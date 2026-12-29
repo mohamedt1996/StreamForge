@@ -152,7 +152,17 @@ struct SearchView: View {
         #if os(iOS)
         .searchable(text: $model.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Movies, series, channels")
         #endif
-        .onChange(of: model.query) { model.run() }
+        .onChange(of: model.query) {
+            model.run()
+            #if os(iOS)
+            RemotePhone.shared.shows(.search, nil, query: model.query)
+            #endif
+        }
+        .onChange(of: router.pendingSearch, initial: true) { _, text in
+            guard let text else { return }
+            model.query = text
+            router.pendingSearch = nil
+        }
         .task(id: ProfileStore.shared.activeProfileID) { model.loadRecent() }
     }
 

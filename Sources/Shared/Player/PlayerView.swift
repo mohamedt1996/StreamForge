@@ -27,6 +27,9 @@ struct PlayerView: View {
         .environment(\.layoutDirection, .leftToRight)
         .onAppear {
             if model == nil { model = PlayerModel(request: request) }
+            #if os(tvOS)
+            RemoteTV.shared.model = model
+            #endif
         }
     }
 }

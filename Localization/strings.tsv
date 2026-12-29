@@ -424,7 +424,7 @@ Paired	مقترن	Associé	Vinculado
 Connected	متصل	Connecté	Conectado
 Couldn't connect to %s	تعذّر الاتصال بـ %s	Connexion à %s impossible	No se pudo conectar a %s
 %s said no	رفض %s الطلب	%s a refusé	%s dijo que no
-The TV is busy. Open StreamForge on it again and retry.	التلفزيون مشغول. أعد فتح StreamForge عليه وحاول مجددًا.	La TV est occupée. Rouvrez StreamForge dessus et réessayez.	La TV está ocupada. Vuelve a abrir StreamForge en ella e inténtalo de nuevo.
+The TV can't pair right now. Close what it plays, or open StreamForge on it again.	لا يمكن للتلفزيون الاقتران الآن. أغلق ما يعمل عليه أو أعد فتح StreamForge.	La TV ne peut pas s'associer maintenant. Fermez la lecture ou rouvrez StreamForge dessus.	La TV no puede vincularse ahora. Cierra lo que reproduce o vuelve a abrir StreamForge en ella.
 Couldn't look for TVs on this network	تعذّر البحث عن أجهزة التلفزيون على هذه الشبكة	Impossible de chercher des TV sur ce réseau	No se pudieron buscar televisores en esta red
 Choose a profile on the TV first	اختر ملفًا شخصيًا على التلفزيون أولًا	Choisissez d'abord un profil sur la TV	Primero elige un perfil en la TV
 Not available in the kids profile on the TV	غير متاح في ملف الأطفال على التلفزيون	Indisponible dans le profil enfant de la TV	No disponible en el perfil infantil de la TV

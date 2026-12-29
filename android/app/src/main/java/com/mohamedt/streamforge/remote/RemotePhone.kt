@@ -200,7 +200,7 @@ object RemotePhone {
 
     private fun pair(l: RemoteLink, tv: Tv, me: RemoteSelf, ui: (() -> Unit) -> Unit) {
         val p = try { l.phonePair(me) } catch (e: java.io.IOException) {
-            ui { lost(if (e.message == "busy") tr("The TV is busy. Open StreamForge on it again and retry.") else tr("Couldn't connect to %s", tv.name)) }
+            ui { lost(if (e.message == "busy") tr("The TV can't pair right now. Close what it plays, or open StreamForge on it again.") else tr("Couldn't connect to %s", tv.name)) }
             return
         }
         ui { connecting = null; pendingKey = p.key; pairing = Pairing(tv.copy(id = p.otherId), p.code) }

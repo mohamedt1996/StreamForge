@@ -43,9 +43,17 @@ final class PlayerCoordinator {
     var multiview: [XCChannel]?
     private init() {}
 
-    func play(_ request: PlaybackRequest) { current = request }
+    func play(_ request: PlaybackRequest) {
+        #if os(iOS)
+        if RemotePhone.shared.takes(request) { return }
+        #endif
+        current = request
+    }
 
     func playChannel(_ channel: XCChannel, in list: [XCChannel]) {
+        #if os(iOS)
+        if RemotePhone.shared.takes(channel) { return }
+        #endif
         let store = DispatcharrStore.shared
         guard let server = store.activeServer, let url = store.client?.liveURL(channel.id) else { return }
         let source = PlaybackSource(id: "live:\(channel.id)", kind: .direct(url, headers: [:]), title: channel.name, provider: server.name)
@@ -55,6 +63,9 @@ final class PlayerCoordinator {
     }
 
     func playCatchup(_ channel: XCChannel, programme: XCEPGListing) {
+        #if os(iOS)
+        if RemotePhone.shared.takes(channel, programme: programme) { return }
+        #endif
         let store = DispatcharrStore.shared
         guard let server = store.activeServer,
               let url = store.client?.catchupURL(channelID: channel.id, start: programme.start, end: programme.end) else { return }
@@ -70,13 +81,13 @@ final class PlayerCoordinator {
                              overview: recording.description, origin: .dispatcharrChannel(serverID: server.id, channelID: recording.channelID ?? 0))
         let source = PlaybackSource(id: "rec:\(recording.id)", kind: .dispatcharrRecording(id: recording.id), title: recording.title, provider: server.name)
         let resume = LibraryStore.shared.progress(for: item)?.position
-        current = PlaybackRequest(item: item, source: source, startPosition: resume)
+        play(PlaybackRequest(item: item, source: source, startPosition: resume))
     }
 
     func playMagnet(_ magnet: String) {
         guard let t = TorrentSource.parse(magnet: magnet) else { return }
         let item = MediaItem(id: "torrent:\(t.infoHash)", type: .other, title: t.title ?? "Torrent", origin: .tmdb(id: 0))
-        current = PlaybackRequest(item: item, source: PlaybackSource(id: "magnet:\(t.infoHash)", kind: .torrent(t), title: t.title ?? "Torrent", provider: "Magnet"))
+        play(PlaybackRequest(item: item, source: PlaybackSource(id: "magnet:\(t.infoHash)", kind: .torrent(t), title: t.title ?? "Torrent", provider: "Magnet")))
     }
 
     /// Opens the multiview grid (2–4 live channels; 2 on iPhone). Extra channels are dropped.
@@ -862,6 +873,12 @@ final class PlayerModel: MPVPlayerDelegate {
 
     var canTryAnotherSource: Bool {
         !isLive && request.catchup == nil && (request.item.type == .movie || request.item.type == .series)
+    }
+
+    /// Something else, in the player that is already open.
+    func play(_ next: PlaybackRequest) {
+        saveProgress(force: true)
+        load(next)
     }
 
     /// Plays the same title from the source the viewer picked, from the same moment.

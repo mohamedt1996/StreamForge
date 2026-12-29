@@ -85,6 +85,7 @@ struct StreamForgeApp: App {
                     switch phase {
                     case .active:
                         ServerSync.shared.setForeground(true)
+                        setRemoteForeground(true)
                         // Drop connections that died while suspended and revive the torrent engine,
                         // so playing (or starting) anything after returning works.
                         torrents.returnedToForeground()
@@ -98,11 +99,21 @@ struct StreamForgeApp: App {
                         SnapshotPublisher.publish()
                         CloudSync.shared.push()
                         ServerSync.shared.setForeground(false)
+                        setRemoteForeground(false)
                     default:
                         break
                     }
                 }
         }
+    }
+
+    @MainActor
+    private func setRemoteForeground(_ on: Bool) {
+        #if os(tvOS)
+        RemoteTV.shared.setForeground(on)
+        #else
+        RemotePhone.shared.setForeground(on)
+        #endif
     }
 
     @MainActor
@@ -194,7 +205,7 @@ final class AppRouter {
     var paths: [AppTab: NavigationPath] = [:]
     var alert: String?
     var pendingAddonInstall: String?
-    /// Set by Siri / deep links; SearchView picks it up.
+    /// Set by Siri, deep links and the phone that controls this TV; SearchView picks it up.
     var pendingSearch: String?
     @ObservationIgnored private var pendingURLs: [URL] = []
     @ObservationIgnored private var loaded = false

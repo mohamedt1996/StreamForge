@@ -46,6 +46,9 @@ struct SettingsView: View {
                 NavigationLink { ProfilesSettingsView() } label: {
                     row("Profiles", icon: "person.2", tint: Color(red: 0.83, green: 0.27, blue: 0.56), value: ProfileStore.shared.activeProfile.name)
                 }
+                NavigationLink { RemoteSettingsView() } label: {
+                    row("Phone as TV remote", icon: "appletvremote.gen4", tint: Color(red: 0.31, green: 0.42, blue: 0.93), value: nil)
+                }
                 NavigationLink { SyncSettingsView() } label: {
                     row("Sync & Backup", icon: "arrow.triangle.2.circlepath", tint: Color(red: 0.42, green: 0.44, blue: 0.50), value: nil)
                 }

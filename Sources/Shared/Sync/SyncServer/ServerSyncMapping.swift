@@ -347,7 +347,7 @@ extension ServerSync {
         return item
     }
 
-    private func episodeRef(_ j: SyncJSON?, season: Int, episode: Int, item: MediaItem, senderOrigin: SyncJSON?) -> EpisodeRef {
+    func episodeRef(_ j: SyncJSON?, season: Int, episode: Int, item: MediaItem, senderOrigin: SyncJSON?) -> EpisodeRef {
         var episodeID: Int?
         // A Dispatcharr episode id only plays on the server it came from.
         if case .dispatcharrSeries(let sid, _) = item.origin,

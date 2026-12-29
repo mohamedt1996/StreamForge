@@ -17,13 +17,18 @@ struct RootView: View {
             ForEach(AppTab.visible, id: \.self) { tab in
                 NavigationStack(path: router.path(tab)) {
                     tabRoot(tab)
-                        .navigationDestination(for: Route.self) { RouteView(route: $0) }
+                        .followedByTV(tab)
+                        .navigationDestination(for: Route.self) { RouteView(route: $0).followedByTV(tab, $0) }
                 }
+                #if os(iOS)
+                .safeAreaInset(edge: .bottom, spacing: 0) { RemoteBar() }
+                #endif
                 .tabItem { Label(tab.title.localizedUI, systemImage: tab.icon) }
                 .tag(tab)
             }
         }
         .playerPresentation()
+        .phoneRemote()
         .overlay(alignment: .top) {
             if let alert = reminders.activeAlert {
                 ReminderBanner(reminder: alert)

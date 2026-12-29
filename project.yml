@@ -84,8 +84,8 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
-        NSLocalNetworkUsageDescription: StreamForge connects to your Dispatcharr and TorrServer on your local network.
-        NSBonjourServices: [_http._tcp, _streamforge._tcp]
+        NSLocalNetworkUsageDescription: StreamForge connects to your Dispatcharr and TorrServer on your local network, and to your TV when you use the phone as its remote.
+        NSBonjourServices: [_http._tcp, _streamforge._tcp, _sfremote._tcp]
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
           NSAllowsArbitraryLoadsForMedia: true
@@ -148,8 +148,8 @@ targets:
           UIColorName: LaunchBackground
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
-        NSLocalNetworkUsageDescription: StreamForge connects to your Dispatcharr and TorrServer on your local network.
-        NSBonjourServices: [_http._tcp, _streamforge._tcp]
+        NSLocalNetworkUsageDescription: StreamForge connects to your Dispatcharr and TorrServer on your local network, and to your TV when you use the phone as its remote.
+        NSBonjourServices: [_http._tcp, _streamforge._tcp, _sfremote._tcp]
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
           NSAllowsArbitraryLoadsForMedia: true

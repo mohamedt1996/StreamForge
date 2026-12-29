@@ -261,6 +261,8 @@ struct HomeView: View {
                         }
                 }
                 .accessibilityLabel("Activity")
+                Button { RemotePhone.shared.isOpen = true } label: { Image(systemName: "appletvremote.gen4") }
+                    .accessibilityLabel("TV remote")
                 Button { router.push(.library) } label: { Image(systemName: "books.vertical") }
                     .accessibilityLabel("Library")
                 Button { router.push(.settings) } label: { Image(systemName: "gearshape") }
