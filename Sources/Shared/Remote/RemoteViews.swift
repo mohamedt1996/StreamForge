@@ -98,7 +98,7 @@ private struct RemotePresentation: ViewModifier {
 }
 
 /// Seconds, counted on between two messages of the TV.
-private func position(_ p: RemotePlaying, since: Date, now: Date) -> Double {
+private func playingPosition(_ p: RemotePlaying, since: Date, now: Date) -> Double {
     let more = p.paused || p.buffering ? 0 : min(3, max(0, now.timeIntervalSince(since)))
     return min(p.position + more, max(p.duration, p.position))
 }
@@ -139,7 +139,7 @@ struct RemoteBar: View {
                 if let p = remote.state.player, !p.live, p.duration > 0 {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         GeometryReader { box in
-                            Theme.accent.frame(width: box.size.width * min(1, position(p, since: remote.stateAt, now: context.date) / p.duration))
+                            Theme.accent.frame(width: box.size.width * min(1, playingPosition(p, since: remote.stateAt, now: context.date) / p.duration))
                         }
                         .frame(height: 2)
                     }
@@ -414,7 +414,7 @@ private struct NowOnTV: View {
 
     private var timeline: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
-            let at = dragging ?? position(p, since: remote.stateAt, now: context.date)
+            let at = dragging ?? playingPosition(p, since: remote.stateAt, now: context.date)
             VStack(spacing: 4) {
                 Slider(value: Binding(get: { min(at, p.duration) }, set: { dragging = $0 }), in: 0...p.duration) { editing in
                     if !editing, let d = dragging {
