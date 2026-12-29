@@ -816,11 +816,18 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
                         }
                     }
                     Panel.SUBTITLES -> {
-                        item { Option("Off", c.subtitleTracks.none { it.selected }, Modifier.focusRequester(first)) { c.selectSubtitle(null) } }
-                        items(c.subtitleTracks) { t -> Option(t.label, t.selected) { c.selectSubtitle(t) } }
+                        item { Option("Off", c.mainSubtitleId == null, Modifier.focusRequester(first)) { c.selectSubtitle(null) } }
+                        items(c.subtitleTracks) { t -> Option(t.label, t.id == c.mainSubtitleId) { c.selectSubtitle(t) } }
                         if (c.addonSubtitles.isNotEmpty()) item { Text("From addons", fontSize = if (tv) 16.sp else 11.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
                         items(c.addonSubtitles.take(60)) { s ->
                             Option(java.util.Locale.forLanguageTag(s.lang).displayLanguage.ifEmpty { s.lang }, false) { c.loadAddonSubtitle(s) }
+                        }
+                        if (c.subtitleTracks.size > 1) {
+                            item { Text("Second subtitle (top of the screen)", fontSize = if (tv) 16.sp else 11.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
+                            item { Option("Off", c.secondSubtitleId == null) { c.selectSecondSubtitle(null) } }
+                            items(c.subtitleTracks.filter { it.id != c.mainSubtitleId }) { t ->
+                                Option(t.label, t.id == c.secondSubtitleId) { c.selectSecondSubtitle(t) }
+                            }
                         }
                         item {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {

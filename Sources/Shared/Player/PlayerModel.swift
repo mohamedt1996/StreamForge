@@ -159,6 +159,8 @@ final class PlayerModel: MPVPlayerDelegate {
     // Tracks
     private(set) var audioTracks: [MPVTrack] = []
     private(set) var subtitleTracks: [MPVTrack] = []
+    /// The track shown at the top of the screen next to the main one (mpv marks both as selected).
+    private(set) var secondSubtitleID: Int?
     private(set) var videoTracks: [MPVTrack] = []
     private(set) var chapters: [MPVPlayer.Chapter] = []
     private(set) var addonSubtitles: [StremioSubtitle] = []
@@ -414,6 +416,8 @@ final class PlayerModel: MPVPlayerDelegate {
         userPaused = false
         pausedByInterruption = false
         player.setFlag("pause", false)
+        // Track numbers belong to one file: the next one could show a random language.
+        player.set("secondary-sid", "no")
         resolveTask?.cancel()
         isResolving = true
         resolveTask = Task { [weak self] in
@@ -806,7 +810,17 @@ final class PlayerModel: MPVPlayerDelegate {
     func selectAudio(_ track: MPVTrack) { player.set("aid", String(track.id)); refreshTracks() }
     func selectVideo(_ track: MPVTrack) { player.set("vid", String(track.id)); refreshTracks() }
     func selectSubtitle(_ track: MPVTrack?) {
+        // mpv refuses a track that is already the second subtitle.
+        if let track, track.id == secondSubtitleID { player.set("secondary-sid", "no") }
         player.set("sid", track.map { String($0.id) } ?? "no")
+        refreshTracks()
+    }
+
+    var mainSubtitleID: Int? { subtitleTracks.first { $0.isSelected && $0.id != secondSubtitleID }?.id }
+
+    /// Nil turns the second subtitle off.
+    func selectSecondSubtitle(_ track: MPVTrack?) {
+        player.set("secondary-sid", track.map { String($0.id) } ?? "no")
         refreshTracks()
     }
 
@@ -1159,6 +1173,7 @@ final class PlayerModel: MPVPlayerDelegate {
         let all = player.tracks()
         audioTracks = all.filter { $0.kind == .audio }
         subtitleTracks = all.filter { $0.kind == .sub }
+        secondSubtitleID = player.int("secondary-sid")
         videoTracks = all.filter { $0.kind == .video }
     }
 

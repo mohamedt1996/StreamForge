@@ -102,6 +102,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     var error by mutableStateOf<String?>(null); private set
     var audioTracks by mutableStateOf<List<Track>>(emptyList()); private set
     var subtitleTracks by mutableStateOf<List<Track>>(emptyList()); private set
+    /** The track shown at the top of the screen next to the main one (mpv marks both as selected). */
+    var secondSubtitleId by mutableStateOf<Int?>(null); private set
+    val mainSubtitleId: Int? get() = subtitleTracks.firstOrNull { it.selected && it.id != secondSubtitleId }?.id
     var addonSubtitles by mutableStateOf<List<Subtitle>>(emptyList()); private set
     var chapters by mutableStateOf<List<Mpv.Chapter>>(emptyList()); private set
     var segments by mutableStateOf<List<SkipSegment>>(emptyList()); private set
@@ -203,6 +206,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         // New content always plays: mpv keeps `pause` across loadfile (and keep-open pauses at EOF).
         userPaused = false; pausedForBackground = false
         mpv.setFlag("pause", false)
+        // Track numbers belong to one file: the next one could show a random language.
+        mpv.set("secondary-sid", "no")
         resolveJob?.cancel()
         resolving = true
         resolveJob = scope.launch {
@@ -334,7 +339,14 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     fun selectAudio(t: Track) { mpv.set("aid", t.id.toString()); refreshTracks() }
-    fun selectSubtitle(t: Track?) { mpv.set("sid", t?.id?.toString() ?: "no"); refreshTracks() }
+    fun selectSubtitle(t: Track?) {
+        // mpv refuses a track that is already the second subtitle.
+        if (t != null && t.id == secondSubtitleId) mpv.set("secondary-sid", "no")
+        mpv.set("sid", t?.id?.toString() ?: "no")
+        refreshTracks()
+    }
+    /** Null turns the second subtitle off. */
+    fun selectSecondSubtitle(t: Track?) { mpv.set("secondary-sid", t?.id?.toString() ?: "no"); refreshTracks() }
     fun loadAddonSubtitle(s: Subtitle) { mpv.command("sub-add", s.url, "select", s.lang, s.lang); scope.launch { delay(800); refreshTracks() } }
     fun changeSubtitleDelay(delta: Double) { subtitleDelay += delta; mpv.setDouble("sub-delay", subtitleDelay) }
     fun changeVolume(delta: Int) { volume = (volume + delta).coerceIn(0, 200); mpv.set("volume", volume.toString()); showToast("Volume $volume%") }
@@ -715,6 +727,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         val all = mpv.tracks()
         audioTracks = all.filter { it.type == "audio" }
         subtitleTracks = all.filter { it.type == "sub" }
+        secondSubtitleId = mpv.string("secondary-sid")?.toIntOrNull()
     }
 
     private suspend fun tick() {

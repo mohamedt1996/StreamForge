@@ -122,15 +122,22 @@ extension PlayerScreen {
     // MARK: Subtitles
 
     @ViewBuilder var subtitlePanel: some View {
-        optionRow("Off", selected: !model.subtitleTracks.contains { $0.isSelected }) { model.selectSubtitle(nil) }
+        optionRow("Off", selected: model.mainSubtitleID == nil) { model.selectSubtitle(nil) }
         ForEach(model.subtitleTracks) { t in
-            optionRow(t.displayName, selected: t.isSelected) { model.selectSubtitle(t) }
+            optionRow(t.displayName, selected: t.id == model.mainSubtitleID) { model.selectSubtitle(t) }
         }
         if !model.addonSubtitles.isEmpty {
             sectionLabel("From addons")
             ForEach(model.addonSubtitles.prefix(60)) { s in
                 optionRow(s.languageName, subtitle: model.loadedAddonSubtitleIDs.contains(s.id) ? "Loaded" : s.url.host,
                           selected: false) { model.loadAddonSubtitle(s) }
+            }
+        }
+        if model.subtitleTracks.count > 1 {
+            sectionLabel("Second subtitle (top of the screen)")
+            optionRow("Off", selected: model.secondSubtitleID == nil) { model.selectSecondSubtitle(nil) }
+            ForEach(model.subtitleTracks.filter { $0.id != model.mainSubtitleID }) { t in
+                optionRow(t.displayName, selected: t.id == model.secondSubtitleID) { model.selectSecondSubtitle(t) }
             }
         }
         sectionLabel("Timing")
