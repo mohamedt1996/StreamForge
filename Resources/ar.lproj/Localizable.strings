@@ -43,6 +43,8 @@
 "Add Server" = "إضافة خادم";
 "Add a channel" = "إضافة قناة";
 "Add profile" = "إضافة ملف شخصي";
+"Add series and movies to My List, or start watching a series. New episodes and releases then show here." = "أضف مسلسلات وأفلامًا إلى قائمتي أو ابدأ مشاهدة مسلسل. ستظهر هنا الحلقات والإصدارات الجديدة.";
+"Add series and movies to my list, or start watching a series. new episodes and releases then show here." = "أضف مسلسلات وأفلامًا إلى قائمتي أو ابدأ مشاهدة مسلسل. ستظهر هنا الحلقات والإصدارات الجديدة.";
 "Add server" = "إضافة خادم";
 "Add to My List" = "إضافة إلى قائمتي";
 "Add to favorites" = "إضافة إلى المفضلة";
@@ -99,7 +101,6 @@
 "Browse by genre" = "تصفح حسب النوع";
 "Buffering %@%%" = "جارٍ التحميل %@%%";
 "Buffering %lld%%" = "جارٍ التحميل %lld%%";
-"By mood and by how much time you have" = "حسب مزاجك والوقت المتاح لديك";
 "Cache" = "الذاكرة المؤقتة";
 "Can't play this" = "تعذّر التشغيل";
 "Cancel" = "إلغاء";
@@ -110,8 +111,10 @@
 "Change source" = "تغيير المصدر";
 "Channels" = "القنوات";
 "Chapters" = "الفصول";
+"Check again" = "تحقق مجددًا";
 "Check for updates" = "البحث عن تحديثات";
 "Check your connection and try again." = "تحقق من اتصالك وحاول مرة أخرى.";
+"Checking release dates…" = "جارٍ التحقق من تواريخ الإصدار…";
 "Choose a channel" = "اختر قناة";
 "Choose a profile on the TV first" = "اختر ملفًا شخصيًا على التلفزيون أولًا";
 "Choose a profile on the tv first" = "اختر ملفًا شخصيًا على التلفزيون أولًا";
@@ -219,6 +222,7 @@
 "Horror" = "رعب";
 "Household" = "أفراد المنزل";
 "In My List" = "في قائمتي";
+"In cinemas" = "في دور السينما";
 "In my list" = "في قائمتي";
 "Install" = "تثبيت";
 "Install Addon" = "تثبيت إضافة";
@@ -290,6 +294,8 @@
 "My list" = "قائمتي";
 "Mystery" = "غموض";
 "NEW" = "جديد";
+"NEW SEASON" = "موسم جديد";
+"NEW SERIES" = "مسلسل جديد";
 "Name" = "الاسم";
 "Name (optional)" = "الاسم (اختياري)";
 "Needs %@/s, about %@/s expected" = "يحتاج %@/ث، والمتوقع نحو %@/ث";
@@ -300,6 +306,8 @@
 "Never" = "أبدًا";
 "New" = "جديد";
 "New password" = "كلمة مرور جديدة";
+"New season" = "موسم جديد";
+"New series" = "مسلسل جديد";
 "Next channel" = "القناة التالية";
 "Next episode" = "الحلقة التالية";
 "Next on Trakt" = "التالي على Trakt";
@@ -329,6 +337,7 @@
 "Not available in the kids profile on the TV" = "غير متاح في ملف الأطفال على التلفزيون";
 "Not available in the kids profile on the tv" = "غير متاح في ملف الأطفال على التلفزيون";
 "Not now" = "ليس الآن";
+"Nothing coming up yet" = "لا شيء قادم بعد";
 "Nothing fits that" = "لا شيء يناسب ذلك";
 "Nothing here" = "لا شيء هنا";
 "Nothing here yet" = "لا شيء هنا بعد";
@@ -361,6 +370,7 @@
 "Open trakt" = "فتح Trakt";
 "Options" = "الخيارات";
 "Organizing your library…" = "جارٍ تنظيم مكتبتك…";
+"Out in the last 7 days" = "صدر خلال آخر 7 أيام";
 "Out of this world" = "من عالم آخر";
 "PIN (4 digits, optional)" = "رمز (4 أرقام، اختياري)";
 "Paired" = "مقترن";
@@ -374,6 +384,7 @@
 "Permissions" = "الأذونات";
 "Phone as TV remote" = "الهاتف كجهاز تحكم للتلفزيون";
 "Phone as tv remote" = "الهاتف كجهاز تحكم للتلفزيون";
+"Pick for me" = "اختر لي";
 "Pick something for me" = "اختر لي شيئًا";
 "Picture" = "الصورة";
 "Picture in picture" = "صورة داخل صورة";
@@ -429,6 +440,7 @@
 "Refresh Guide Now" = "تحديث الدليل الآن";
 "Refresh guide now" = "تحديث الدليل الآن";
 "Refresh library" = "تحديث المكتبة";
+"Release calendar" = "تقويم الإصدارات";
 "Reminders" = "التذكيرات";
 "Remote" = "جهاز التحكم";
 "Remove" = "إزالة";
@@ -495,6 +507,8 @@
 "Skip intros automatically" = "تخطي المقدمات تلقائيًا";
 "Skip recap" = "تخطي الملخص";
 "Sleep timer" = "مؤقت النوم";
+"Some titles couldn't be checked. Open this page again later." = "تعذّر التحقق من بعض العناوين. افتح هذه الصفحة لاحقًا.";
+"Some titles couldn't be checked. open this page again later." = "تعذّر التحقق من بعض العناوين. افتح هذه الصفحة لاحقًا.";
 "Sort" = "ترتيب";
 "Sound" = "الصوت";
 "Source: %@" = "المصدر: %@";
@@ -563,6 +577,9 @@
 "This week on tmdb" = "هذا الأسبوع على TMDB";
 "Thriller" = "إثارة";
 "Tmdb, ratings, trakt account" = "TMDB والتقييمات وحساب Trakt";
+"To stream or buy" = "للمشاهدة المنزلية أو الشراء";
+"Today" = "اليوم";
+"Tomorrow" = "غدًا";
 "Top Rated" = "الأعلى تقييمًا";
 "Top rated" = "الأعلى تقييمًا";
 "Torrent streaming" = "بث التورنت";

@@ -79,6 +79,9 @@ object Tmdb {
     suspend fun trending(type: MediaType): List<MediaItem> =
         get(if (type == MediaType.SERIES) "trending/tv/week" else "trending/movie/week").objects("results").mapNotNull { summary(it, type) }
 
+    /** A title's record as TMDB sends it, for release dates. */
+    suspend fun raw(path: String, query: Map<String, String?> = emptyMap()): JsonObject = get(path, query)
+
     /** Well-rated titles of some genres ("35|18"), for "Pick something for me". */
     suspend fun discover(type: MediaType, genres: String, maxMinutes: Int?, page: Int): List<MediaItem> {
         val series = type == MediaType.SERIES

@@ -65,7 +65,7 @@ so replayed, reordered or forged frames do nothing. The TV acts on nothing befor
 
 `tab`: `home live movies series search activity settings`. `screen.kind`: `detail` (`item`),
 `person` (`id`, `name`), `collection` (`id`, `name`), `catalog` (`addonId`, `type`, `id`, `name`),
-`category` (`type`, `id`, `name`), `guide`, `recordings`.
+`category` (`type`, `id`, `name`), `guide`, `recordings`, `calendar`.
 
 `do.what`: `toggle`, `play`, `pause`, `seek` (s), `seekBy` (s), `next`, `previous`, `stop`,
 `audio` (track id), `subtitle` (track id, -1 = off), `skip` (intro or credits), `volumeBy` (percent),

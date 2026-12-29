@@ -350,6 +350,30 @@ struct TMDBClient {
         var episodes: [Episode]
     }
 
+    /// When a series is on next, and was on last.
+    struct Airing: Decodable {
+        struct Episode: Decodable { var season_number: Int; var air_date: String? }
+        var poster_path: String?
+        var backdrop_path: String?
+        var next_episode_to_air: Episode?
+        var last_episode_to_air: Episode?
+    }
+
+    struct MovieReleases: Decodable {
+        struct Dates: Decodable {
+            struct Country: Decodable {
+                struct Release: Decodable { var type: Int?; var release_date: String? }
+                var iso_3166_1: String
+                var release_dates: [Release]
+            }
+            var results: [Country]
+        }
+        var poster_path: String?
+        var backdrop_path: String?
+        var release_date: String?
+        var release_dates: Dates?
+    }
+
     struct FindResult: Decodable {
         var movie_results: LossyArray<Summary>?
         var tv_results: LossyArray<Summary>?
@@ -364,6 +388,12 @@ struct TMDBClient {
 
     func list(_ path: String, type: MediaType, page: Int = 1) async throws -> [MediaItem] {
         try await request(Page<Summary>.self, path, ["page": String(page)]).results.elements.map { $0.mediaItem(defaultType: type) }
+    }
+
+    func airing(id: Int) async throws -> Airing { try await request(Airing.self, "tv/\(id)") }
+
+    func releases(id: Int) async throws -> MovieReleases {
+        try await request(MovieReleases.self, "movie/\(id)", ["append_to_response": "release_dates"])
     }
 
     /// Well-rated titles of some genres ("35|18"), for "Pick something for me".

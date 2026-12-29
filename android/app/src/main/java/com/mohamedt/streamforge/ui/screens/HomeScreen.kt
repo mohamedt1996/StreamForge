@@ -36,7 +36,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Info
@@ -67,6 +66,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -324,7 +324,10 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
                 }
             }
         }
-        item { PickBanner { nav.push(Screen.Pick) } }
+        item { Row(Modifier.padding(horizontal = Dims.gutter(), vertical = 6.dp).widthIn(max = 620.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HomeDoor(Icons.Filled.AutoAwesome, "Pick for me", Modifier.weight(1f)) { nav.push(Screen.Pick) }
+            HomeDoor(Icons.Filled.CalendarMonth, "Release calendar", Modifier.weight(1f)) { nav.push(Screen.Calendar) }
+        } }
         item { Shelf("Continue Watching", Library.continueWatching.filter { !it.finished }, key = { it.key }) { p -> ContinueCard(p) } }
         item { Shelf("Up Next", Library.upNext, key = { it.key }) { p -> UpNextCard(p) } }
         item { Shelf("Next on Trakt", traktUpNext(), key = { it.key }) { p -> UpNextCard(p, next = true) } }
@@ -368,19 +371,14 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
 }
 
 @Composable
-private fun PickBanner(onClick: () -> Unit) {
+private fun HomeDoor(icon: ImageVector, title: String, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
-    Row(Modifier.padding(horizontal = Dims.gutter(), vertical = 6.dp).widthIn(max = 520.dp).fillMaxWidth().card(onClick, shape = shape)
-        .background(Palette.surface).hairline(shape).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).clip(CircleShape).background(Palette.gradient), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(22.dp))
+    Row(modifier.height(64.dp).card(onClick, shape = shape).background(Palette.surface).hairline(shape).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(Palette.gradient), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(tr("Pick something for me"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(tr("By mood and by how much time you have"), fontSize = 13.sp, color = Palette.secondary, maxLines = 2)
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Palette.secondary)
+        Spacer(Modifier.width(10.dp))
+        Text(tr(title), Modifier.weight(1f), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -852,6 +850,7 @@ private fun Billboard(
                         focusRequester = playFocus, onFocus = onButtonFocus)
                 }
                 if (hero != null) SfButton(null, { nav.push(Screen.Pick) }, icon = Icons.Filled.AutoAwesome, contentDescription = "Pick something for me", onFocus = onButtonFocus)
+                if (hero != null) SfButton(null, { nav.push(Screen.Calendar) }, icon = Icons.Filled.CalendarMonth, contentDescription = "Release calendar", onFocus = onButtonFocus)
             }
         }
     }

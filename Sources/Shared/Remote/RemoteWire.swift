@@ -195,6 +195,7 @@ enum RemoteWire {
         case .channels(let id, let title): screen("channels", ["id": .string(id), "name": .string(title)])
         case .guide: screen("guide", [:])
         case .recordings: screen("recordings", [:])
+        case .calendar: screen("calendar", [:])
         case .tmdbList, .library, .settings, .torrents, .upNext, .pick: return nil
         }
         return o
@@ -222,6 +223,7 @@ enum RemoteWire {
         case "channels": route = id.map { .channels(categoryID: $0, title: name) }
         case "guide": route = .guide
         case "recordings": route = .recordings
+        case "calendar": route = .calendar
         default: break
         }
         guard let route else { return nil }

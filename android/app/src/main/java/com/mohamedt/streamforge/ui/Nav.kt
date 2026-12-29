@@ -26,6 +26,7 @@ sealed interface Screen {
     data object Recordings : Screen
     /** "Pick something for me". */
     data object Pick : Screen
+    data object Calendar : Screen
 }
 
 /** A tiny back stack: tabs at the root, pushed screens on top. */

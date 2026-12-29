@@ -184,6 +184,7 @@ internal object RemoteWire {
         }
         Screen.Guide -> buildJsonObject { put("kind", "guide") }
         Screen.Recordings -> buildJsonObject { put("kind", "recordings") }
+        Screen.Calendar -> buildJsonObject { put("kind", "calendar") }
         // Each device would pick something else.
         Screen.Pick -> null
     }
@@ -202,6 +203,7 @@ internal object RemoteWire {
             "category" -> s.str("id")?.let { Screen.Category(if (s.str("type") == "series") MediaType.SERIES else MediaType.MOVIE, it, name) }
             "guide" -> Screen.Guide
             "recordings" -> Screen.Recordings
+            "calendar" -> Screen.Calendar
             else -> null
         }
         // A page this device can't show: leave the TV where it is.

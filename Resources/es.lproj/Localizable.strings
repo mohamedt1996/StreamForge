@@ -43,6 +43,8 @@
 "Add Server" = "Añadir servidor";
 "Add a channel" = "Añadir un canal";
 "Add profile" = "Añadir perfil";
+"Add series and movies to My List, or start watching a series. New episodes and releases then show here." = "Añade series y películas a Mi lista o empieza una serie. Aquí verás los nuevos episodios y estrenos.";
+"Add series and movies to my list, or start watching a series. new episodes and releases then show here." = "Añade series y películas a Mi lista o empieza una serie. Aquí verás los nuevos episodios y estrenos.";
 "Add server" = "Añadir servidor";
 "Add to My List" = "Añadir a mi lista";
 "Add to favorites" = "Añadir a favoritos";
@@ -99,7 +101,6 @@
 "Browse by genre" = "Explorar por género";
 "Buffering %@%%" = "Cargando %@%%";
 "Buffering %lld%%" = "Cargando %lld%%";
-"By mood and by how much time you have" = "Según tu ánimo y el tiempo que tengas";
 "Cache" = "Caché";
 "Can't play this" = "No se puede reproducir";
 "Cancel" = "Cancelar";
@@ -110,8 +111,10 @@
 "Change source" = "Cambiar de fuente";
 "Channels" = "Canales";
 "Chapters" = "Capítulos";
+"Check again" = "Comprobar de nuevo";
 "Check for updates" = "Buscar actualizaciones";
 "Check your connection and try again." = "Comprueba tu conexión e inténtalo de nuevo.";
+"Checking release dates…" = "Consultando fechas de estreno…";
 "Choose a channel" = "Elige un canal";
 "Choose a profile on the TV first" = "Primero elige un perfil en la TV";
 "Choose a profile on the tv first" = "Primero elige un perfil en la TV";
@@ -219,6 +222,7 @@
 "Horror" = "Terror";
 "Household" = "Hogar";
 "In My List" = "En mi lista";
+"In cinemas" = "En cines";
 "In my list" = "En mi lista";
 "Install" = "Instalar";
 "Install Addon" = "Instalar complemento";
@@ -290,6 +294,8 @@
 "My list" = "Mi lista";
 "Mystery" = "Misterio";
 "NEW" = "NUEVO";
+"NEW SEASON" = "NUEVA TEMPORADA";
+"NEW SERIES" = "SERIE NUEVA";
 "Name" = "Nombre";
 "Name (optional)" = "Nombre (opcional)";
 "Needs %@/s, about %@/s expected" = "Necesita %@/s, se esperan unos %@/s";
@@ -300,6 +306,8 @@
 "Never" = "Nunca";
 "New" = "NUEVO";
 "New password" = "Nueva contraseña";
+"New season" = "NUEVA TEMPORADA";
+"New series" = "SERIE NUEVA";
 "Next channel" = "Canal siguiente";
 "Next episode" = "Siguiente episodio";
 "Next on Trakt" = "Siguiente en Trakt";
@@ -329,6 +337,7 @@
 "Not available in the kids profile on the TV" = "No disponible en el perfil infantil de la TV";
 "Not available in the kids profile on the tv" = "No disponible en el perfil infantil de la TV";
 "Not now" = "Ahora no";
+"Nothing coming up yet" = "Nada próximo por ahora";
 "Nothing fits that" = "Nada encaja con eso";
 "Nothing here" = "Nada por aquí";
 "Nothing here yet" = "Aún no hay nada";
@@ -361,6 +370,7 @@
 "Open trakt" = "Abrir Trakt";
 "Options" = "Opciones";
 "Organizing your library…" = "Organizando tu biblioteca…";
+"Out in the last 7 days" = "Estrenado en los últimos 7 días";
 "Out of this world" = "De otro mundo";
 "PIN (4 digits, optional)" = "PIN (4 dígitos, opcional)";
 "Paired" = "Vinculado";
@@ -374,6 +384,7 @@
 "Permissions" = "Permisos";
 "Phone as TV remote" = "Teléfono como control de la TV";
 "Phone as tv remote" = "Teléfono como control de la TV";
+"Pick for me" = "Elige por mí";
 "Pick something for me" = "Elige algo para mí";
 "Picture" = "Imagen";
 "Picture in picture" = "Imagen en imagen";
@@ -429,6 +440,7 @@
 "Refresh Guide Now" = "Actualizar la guía ahora";
 "Refresh guide now" = "Actualizar la guía ahora";
 "Refresh library" = "Actualizar la biblioteca";
+"Release calendar" = "Calendario de estrenos";
 "Reminders" = "Recordatorios";
 "Remote" = "Control";
 "Remove" = "Quitar";
@@ -495,6 +507,8 @@
 "Skip intros automatically" = "Saltar introducciones automáticamente";
 "Skip recap" = "Saltar resumen";
 "Sleep timer" = "Temporizador de apagado";
+"Some titles couldn't be checked. Open this page again later." = "No se pudieron comprobar algunos títulos. Abre esta página más tarde.";
+"Some titles couldn't be checked. open this page again later." = "No se pudieron comprobar algunos títulos. Abre esta página más tarde.";
 "Sort" = "Ordenar";
 "Sound" = "Sonido";
 "Source: %@" = "Fuente: %@";
@@ -563,6 +577,9 @@
 "This week on tmdb" = "Esta semana en TMDB";
 "Thriller" = "Suspense";
 "Tmdb, ratings, trakt account" = "TMDB, notas, cuenta de Trakt";
+"To stream or buy" = "Para ver en casa o comprar";
+"Today" = "Hoy";
+"Tomorrow" = "Mañana";
 "Top Rated" = "Mejor valoradas";
 "Top rated" = "Mejor valoradas";
 "Torrent streaming" = "Streaming por torrent";

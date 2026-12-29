@@ -267,36 +267,46 @@ struct PickView: View {
     }
 }
 
-/// The way in from Home.
-struct PickBanner: View {
-    var action: () -> Void
+/// The ways in from Home.
+struct HomeDoors: View {
+    var onPick: () -> Void
+    var onCalendar: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: "sparkles")
-                    .font(.headline)
-                    .frame(width: 42, height: 42)
-                    .background(Theme.accentGradient, in: Circle())
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Pick something for me").font(.headline)
-                    Text("By mood and by how much time you have").font(.footnote).foregroundStyle(Theme.secondaryText)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondaryText)
-            }
-            .foregroundStyle(.white)
-            .padding(14)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-            .hairline()
+        HStack(spacing: Theme.gutter > 40 ? 32 : 10) {
+            door("Pick for me", "sparkles", onPick)
+            door("Release calendar", "calendar", onCalendar)
         }
-        .cardButtonStyle()
         #if os(tvOS)
-        .frame(maxWidth: 760)
+        .frame(maxWidth: 1000)
         #else
-        .frame(maxWidth: 520)
+        .frame(maxWidth: 620)
         #endif
         .padding(.horizontal, Theme.gutter)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private func door(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(width: size, height: size)
+                    .background(Theme.accentGradient, in: Circle())
+                Text(title.localizedUI).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white)
+            .padding(12)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+            .hairline()
+        }
+        .cardButtonStyle()
+    }
+
+    #if os(tvOS)
+    private let size: CGFloat = 60
+    #else
+    private let size: CGFloat = 38
+    #endif
 }

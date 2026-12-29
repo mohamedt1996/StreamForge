@@ -197,6 +197,8 @@ enum Route: Hashable {
     case upNext
     /// "Pick something for me".
     case pick
+    /// New episodes and films by day.
+    case calendar
 }
 
 @MainActor
