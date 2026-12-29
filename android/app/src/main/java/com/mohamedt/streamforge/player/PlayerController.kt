@@ -198,6 +198,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             try {
                 val (url, headers) = resolve(r.source)
                 if (generation != loadGeneration) return@launch
+                mpv.setStartPrecision(exact = !r.source.isTorrent)
                 val start = r.startMs?.let { it / 1000.0 } ?: resume(r)
                 lastProgressAt = SystemClock.elapsedRealtime()
                 mpv.load(url, start, headers, r.isLive, r.catchup?.title ?: r.item.title)
@@ -291,11 +292,16 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         mpv.setFlag("pause", pause)
     }
 
-    fun seekTo(ms: Long) {
+    /** Long jumps in a torrent land on the keyframe just before the target, usually a few seconds early,
+     *  unless [exact] is set. */
+    fun seekTo(ms: Long, exact: Boolean = false) {
         if (isLive && !Settings.values.timeshiftMinutes.let { it > 0 }) return
         val target = if (durationMs > 0) ms.coerceIn(0L, maxOf(0L, durationMs - 1000L)) else maxOf(0, ms)
+        // An exact seek first downloads everything from the keyframe to the target, which on a torrent
+        // about doubles the wait.
+        val toKeyframe = !exact && request.source.isTorrent && kotlin.math.abs(target - positionMs) > 60_000
         positionMs = target
-        mpv.seek(target / 1000.0)
+        mpv.seek(target / 1000.0, exact = !toKeyframe)
     }
 
     fun seekBy(deltaMs: Long) {
@@ -307,7 +313,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     fun skipSegment() {
         val s = activeSegment ?: return
-        if (s.kind == "credits" && nextEpisode != null) playNextEpisode() else seekTo(s.end)
+        if (s.kind == "credits" && nextEpisode != null) playNextEpisode() else seekTo(s.end, exact = true)
     }
 
     fun markIntro(start: Boolean) {
@@ -648,7 +654,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         trackHealth()
         activeSegment?.let { s ->
             if (Settings.values.autoSkip && s.kind != "credits" && autoSkipped.add("${s.kind}${s.start}")) {
-                seekTo(s.end)
+                seekTo(s.end, exact = true)
                 showToast(s.label.replace("Skip", "Skipped"))
             }
         }

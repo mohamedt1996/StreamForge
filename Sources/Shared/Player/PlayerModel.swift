@@ -425,6 +425,7 @@ final class PlayerModel: MPVPlayerDelegate {
                 self.timeshiftActive = timeshift != nil
                 if timeshift != nil { self.usedTimeshift = true }
                 self.lastProgressAt = Date()
+                self.player.setStartPrecision(exact: !req.source.isTorrent)
                 self.player.load(url, start: start, headers: headers, title: req.displayTitle, live: req.isLive, timeshift: timeshift)
                 self.isResolving = false
                 self.updateNowPlaying()
@@ -562,7 +563,7 @@ final class PlayerModel: MPVPlayerDelegate {
     func seek(to seconds: Double) {
         guard canSeek else { return }
         noteUserSeek(from: position, to: seconds)
-        performSeek(to: seconds)
+        performSeek(to: seconds, exact: false)
     }
 
     func seek(by delta: Double) {
@@ -571,8 +572,9 @@ final class PlayerModel: MPVPlayerDelegate {
         seek(to: position + delta)
     }
 
-    /// Seeks without treating it as a user gesture (no intro learning).
-    func performSeek(to seconds: Double) {
+    /// Seeks without treating it as a user gesture (no intro learning). With `exact` false, long jumps in
+    /// a torrent land on the keyframe just before the target, usually a few seconds early.
+    func performSeek(to seconds: Double, exact: Bool = true) {
         let target: Double
         if isLive {
             guard timeshiftActive, liveRangeEnd > liveRangeStart else { return }
@@ -580,8 +582,12 @@ final class PlayerModel: MPVPlayerDelegate {
         } else {
             target = max(0, duration > 0 ? min(seconds, duration - 1) : seconds)
         }
+        // An exact seek first downloads everything from the keyframe to the target, which on a torrent
+        // about doubles the wait.
+        let toKeyframe = !exact && request.source.isTorrent && abs(target - position) > 60
         position = target
-        player.command("seek", String(format: "%.3f", target), isLive ? "absolute" : "absolute+exact")
+        player.command("seek", String(format: "%.3f", target),
+                       isLive ? "absolute" : toKeyframe ? "absolute+keyframes" : "absolute+exact")
         updateNowPlaying()
         pipSync?()
     }
@@ -1423,6 +1429,7 @@ final class PlayerModel: MPVPlayerDelegate {
                 self.recoveryTask = nil
                 // mpv keeps `pause` across loadfile; keep-open set it at EOF. Restore the user's choice.
                 self.player.setFlag("pause", stayPaused)
+                self.player.setStartPrecision(exact: !req.source.isTorrent)
                 self.player.load(url, start: resumeAt, headers: headers, title: req.displayTitle, live: req.isLive, timeshift: timeshift)
                 self.updateNowPlaying()
             } catch {

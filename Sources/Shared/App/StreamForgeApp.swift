@@ -105,6 +105,14 @@ struct StreamForgeApp: App {
 
     @MainActor
     private func startup() async {
+        // Warm up the embedded engine so the first torrent starts faster. On its own task: the refreshes
+        // below wait for servers and can take a while.
+        if TorrentEngine.embeddedAvailable, settings.values.torrentMode == .embedded {
+            Task {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                await torrents.startEmbeddedIfNeeded()
+            }
+        }
         await guide.loadCacheIfNeeded()
         // Channels and the library come from the disk cache at launch, so deep links can run now.
         router.appDidLoad()
@@ -118,11 +126,6 @@ struct StreamForgeApp: App {
         _ = await (watchlist, upNext)
         if trakt.isSignedIn { await trakt.syncPlayback() }
         SnapshotPublisher.publish()
-        // Warm up the embedded engine so the first torrent starts faster.
-        if TorrentEngine.embeddedAvailable, settings.values.torrentMode == .embedded {
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            await torrents.startEmbeddedIfNeeded()
-        }
         await guideRefresh
     }
 }

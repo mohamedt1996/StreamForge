@@ -153,9 +153,11 @@ object TorrServer {
             // Only trust the engine once it answers: the Go side can report "already running" while
             // its HTTP listener is gone.
             if (waitUntilReachable(8_000)) {
+                // Before the engine counts as running: changing settings drops every torrent, so one
+                // added in between would be lost.
+                applyEmbeddedSettings()
                 embeddedRunning = true
                 lastError = null
-                applyEmbeddedSettings()
             } else {
                 embeddedRunning = false
                 lastError = if (err.isEmpty()) "The torrent engine didn't start. Try again in a moment." else
@@ -229,6 +231,9 @@ object TorrServer {
         sets["RemoveCacheOnDrop"] = JsonPrimitive(true)
         sets["ConnectionsLimit"] = JsonPrimitive(40)
         sets["EnableDLNA"] = JsonPrimitive(false)
+        // The engine remembers its settings. Saving them restarts its torrent client, which takes 2 to 6
+        // seconds, so only do that when something changed.
+        if (sets == current.toMap()) return
         val body = buildJsonObject { put("action", "set"); put("sets", JsonObject(sets)) }.toString()
         runCatching { Http.text("$base/settings", method = "POST", body = body) }
     }
@@ -291,10 +296,12 @@ object TorrServer {
         }
         var status = add(source)
         val hash = status.hash.ifEmpty { source.infoHash }
-        var attempts = 0
+        val began = System.currentTimeMillis()
         while (!status.hasMetadata) {
-            if (++attempts > 90) throw IllegalStateException("No peers responded. The torrent may be dead.")
-            delay(500)
+            val waited = System.currentTimeMillis() - began
+            if (waited > 45_000) throw IllegalStateException("No peers responded. The torrent may be dead.")
+            // The info usually arrives within a second or two: check often at first.
+            delay(if (waited > 5_000) 500 else if (embedded) 100 else 250)
             status = status(hash)
             progress("Fetching torrent info…" + if (status.activePeers > 0) " · ${status.activePeers} peers" else "")
         }

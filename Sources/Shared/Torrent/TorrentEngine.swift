@@ -250,9 +250,11 @@ final class TorrentEngine {
             // Only trust the engine once it answers: after iOS suspended the app, the Go side can
             // still report "already running" while its HTTP listener is gone.
             if await waitUntilReachable(seconds: 8) {
+                // Before the engine counts as running: changing settings drops every torrent, so one
+                // added in between would be lost.
+                await applyEmbeddedSettings()
                 embeddedRunning = true
                 lastError = nil
-                await applyEmbeddedSettings()
             } else {
                 embeddedRunning = false
                 lastError = err.isEmpty
@@ -360,6 +362,10 @@ final class TorrentEngine {
             "EnableBonjour": false,
             "EnableIPv6": false,
         ]
+        // The engine remembers its settings. Saving them restarts its torrent client, which takes 2 to 6
+        // seconds, so only do that when something changed.
+        let changed = overrides.contains { key, value in !((sets[key] as? NSObject)?.isEqual(value) ?? false) }
+        guard changed else { return }
         for (k, v) in overrides { sets[k] = v }
         if let data = try? JSONSerialization.data(withJSONObject: ["action": "set", "sets": sets]) {
             _ = try? await http.data(base.appendingRawPath("settings"), method: "POST", headers: authHeaders, body: data)
@@ -483,12 +489,14 @@ final class TorrentEngine {
         try Task.checkCancellation()
         var status = try await add(source)
         let hash = status.hash.isEmpty ? source.infoHash : status.hash
-        var attempts = 0
+        let began = Date()
         while !status.hasMetadata {
             try Task.checkCancellation()
-            attempts += 1
-            if attempts > 90 { throw HTTPError.transport("No peers responded. The torrent may be dead.") }
-            try await Task.sleep(nanoseconds: 500_000_000)
+            let waited = Date().timeIntervalSince(began)
+            if waited > 45 { throw HTTPError.transport("No peers responded. The torrent may be dead.") }
+            // The info usually arrives within a second or two: check often at first.
+            let interval = waited > 5 ? 0.5 : (mode == .embedded ? 0.1 : 0.25)
+            try await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
             status = try await self.status(hash)
             let peers = status.activePeers > 0 ? " · \(status.activePeers) peers" : ""
             progress("Fetching torrent info…\(peers)")
