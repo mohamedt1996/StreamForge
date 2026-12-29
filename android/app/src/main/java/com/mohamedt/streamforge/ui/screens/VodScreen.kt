@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -32,6 +33,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -56,7 +60,9 @@ import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.WatchlistCard
 import com.mohamedt.streamforge.ui.PosterCard
 import com.mohamedt.streamforge.ui.Screen
+import com.mohamedt.streamforge.ui.ScrollToTop
 import com.mohamedt.streamforge.ui.Shelf
+import com.mohamedt.streamforge.ui.Tab
 import com.mohamedt.streamforge.ui.isTv
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -66,6 +72,26 @@ enum class VodSort(val label: String) { ADDED("Recently Added"), TITLE("A–Z"),
 
 data class VodFilter(val sort: VodSort = VodSort.ADDED, val genre: String? = null, val decade: Int? = null, val unwatched: Boolean = false, val query: String = "") {
     val active get() = genre != null || decade != null || unwatched || query.isNotBlank()
+
+    companion object {
+        /** Coming back from a title keeps the filters. */
+        val Saver: Saver<VodFilter, Any> = listSaver(
+            { listOf(it.sort.name, it.genre, it.decade, it.unwatched, it.query) },
+            { VodFilter(VodSort.valueOf(it[0] as String), it[1] as String?, it[2] as Int?, it[3] as Boolean, it[4] as String) },
+        )
+    }
+}
+
+/**
+ * The last few lists a page worked out or downloaded. Coming back shows them at once, so the page can
+ * return to the same row; without them it would be empty for a moment and start at the top.
+ */
+private object RecentLists {
+    private val lists = object : LinkedHashMap<Any, List<MediaItem>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<Any, List<MediaItem>>) = size > 8
+    }
+    operator fun get(key: Any): List<MediaItem> = lists[key].orEmpty()
+    operator fun set(key: Any, value: List<MediaItem>) { lists[key] = value }
 }
 
 /** Runs on Dispatchers.Default (it walks the whole library). */
@@ -121,7 +147,7 @@ fun PosterGrid(items: List<MediaItem>, header: @Composable (() -> Unit)? = null)
     val nav = LocalNav.current
     // Unique ids only: duplicate lazy keys crash (addon catalogs and collections can repeat items).
     val unique = remember(items) { items.distinctBy { it.id } }
-    var visible by remember(items) { mutableStateOf(150) }
+    var visible by rememberSaveable { mutableStateOf(150) }
     val tv = isTv()
     CompositionLocalProvider(LocalShelfKey provides "grid") {
     LazyVerticalGrid(
@@ -144,9 +170,9 @@ fun PosterGrid(items: List<MediaItem>, header: @Composable (() -> Unit)? = null)
 @Composable
 fun VodScreen(kind: MediaType) {
     val nav = LocalNav.current
-    var filter by remember { mutableStateOf(VodFilter()) }
-    var grid by remember { mutableStateOf(false) }
-    var section by remember { mutableStateOf<String?>(null) }
+    var filter by rememberSaveable(stateSaver = VodFilter.Saver) { mutableStateOf(VodFilter()) }
+    var grid by rememberSaveable { mutableStateOf(false) }
+    var section by rememberSaveable { mutableStateOf<String?>(null) }
     val all = if (kind == MediaType.SERIES) DispatcharrRepo.seriesItems else DispatcharrRepo.movieItems
     val state = DispatcharrRepo.vodState
 
@@ -157,11 +183,12 @@ fun VodScreen(kind: MediaType) {
     }
 
     if (grid || filter.active || filter.sort != VodSort.ADDED) {
-        var results by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+        var results by remember { mutableStateOf(RecentLists[kind to filter]) }
         LaunchedEffect(filter, all) {
             // Typing restarts this effect: wait for a pause before walking the whole library.
             if (filter.query.isNotBlank()) delay(250)
             results = withContext(Dispatchers.Default) { applyFilter(filter, all) }
+            RecentLists[kind to filter] = results
         }
         PosterGrid(results) {
             Column {
@@ -177,8 +204,10 @@ fun VodScreen(kind: MediaType) {
     val open: (MediaItem) -> Unit = { nav.push(Screen.Detail(it)) }
 
     val tv = isTv()
+    val list = rememberLazyListState()
+    if (!tv) ScrollToTop(if (kind == MediaType.SERIES) Tab.SERIES else Tab.MOVIES) { list.animateScrollToItem(0) }
     KeylineScroll(TvRowCardOffset, enabled = tv) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = if (tv) Dims.overscanY else 0.dp, bottom = if (tv) 120.dp else 0.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = if (tv) Dims.overscanY else 0.dp, bottom = if (tv) 120.dp else 0.dp)) {
         item { FilterBar(kind, filter, grid, { grid = it }, title = if (tv) (if (kind == MediaType.SERIES) "Series" else "Movies") else null) { filter = it } }
         item {
             val cont = Library.continueWatching.filter { it.item.type == kind && it.item.origin.kind.startsWith("xc") }
@@ -246,12 +275,13 @@ private fun CollectionsShelf(all: List<MediaItem>) {
 
 @Composable
 fun CategoryScreen(kind: MediaType, categoryId: String, title: String) {
-    var filter by remember { mutableStateOf(VodFilter()) }
+    var filter by rememberSaveable(stateSaver = VodFilter.Saver) { mutableStateOf(VodFilter()) }
     val items = if (kind == MediaType.SERIES) DispatcharrRepo.series(categoryId) else DispatcharrRepo.movies(categoryId)
-    var results by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var results by remember { mutableStateOf(RecentLists[Triple(kind, categoryId, filter)]) }
     LaunchedEffect(filter, items) {
         if (filter.query.isNotBlank()) delay(250)
         results = withContext(Dispatchers.Default) { applyFilter(filter, items) }
+        RecentLists[Triple(kind, categoryId, filter)] = results
     }
     PosterGrid(results) {
         Column {
@@ -267,13 +297,19 @@ fun CategoryScreen(kind: MediaType, categoryId: String, title: String) {
 
 @Composable
 fun CatalogScreen(entry: Addons.CatalogEntry) {
-    var items by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
-    var genre by remember { mutableStateOf<String?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(genre) {
+    var genre by rememberSaveable { mutableStateOf<String?>(null) }
+    var items by remember { mutableStateOf(RecentLists[entry to genre]) }
+    var loading by remember { mutableStateOf(items.isEmpty()) }
+    var failed by remember { mutableStateOf(false) }
+    var attempt by remember { mutableStateOf(0) }
+    LaunchedEffect(genre, attempt) {
+        items = RecentLists[entry to genre]
+        if (items.isNotEmpty()) return@LaunchedEffect
         loading = true
+        failed = false
         val extra = genre?.let { mapOf("genre" to it) } ?: emptyMap()
-        val first = runCatching { Addons.catalog(entry, extra) }.getOrDefault(emptyList()).map { it.toItem(entry.addon.id) }
+        val first = runCatching { Addons.catalog(entry, extra) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; failed = true }
+            .getOrDefault(emptyList()).map { it.toItem(entry.addon.id) }
         items = first
         if (entry.catalog.supportsSkip && first.isNotEmpty()) {
             for (page in 1..4) {
@@ -284,6 +320,7 @@ fun CatalogScreen(entry: Addons.CatalogEntry) {
             }
         }
         loading = false
+        RecentLists[entry to genre] = items
     }
     PosterGrid(items.forProfile()) {
         Column {
@@ -296,6 +333,10 @@ fun CatalogScreen(entry: Addons.CatalogEntry) {
                 }
             }
             if (loading) Text("Loading…", color = Palette.secondary)
+            else if (failed) {
+                Text("${entry.addon.name} isn't answering.", color = Palette.secondary, modifier = Modifier.padding(vertical = 8.dp))
+                Chip("Try again", false) { attempt++ }
+            } else if (items.isEmpty()) Text("Nothing here.", color = Palette.secondary)
         }
     }
 }

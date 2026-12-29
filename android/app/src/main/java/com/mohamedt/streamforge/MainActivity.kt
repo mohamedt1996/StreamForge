@@ -212,7 +212,7 @@ private fun Root() {
     val nav = remember { Navigator() }
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     val tv = isTv()
-    val select: (Tab) -> Unit = { t -> tab = t; nav.clear() }
+    val select: (Tab) -> Unit = { t -> if (t == tab && nav.stack.isEmpty()) nav.reselect(); tab = t; nav.clear() }
 
     // A card opened from the Google TV home screen: resume it.
     val context = LocalContext.current

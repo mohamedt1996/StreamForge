@@ -41,6 +41,8 @@ class App : Application(), SingletonImageLoader.Factory {
         // so starting anything after returning never reuses a stale socket or a dead engine.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
+                // Anything older than 15 minutes is reloaded, so the lineup isn't yesterday's.
+                DispatcharrRepo.refreshAll()
                 scope.launch {
                     runCatching { TorrServer.returnedToForeground() }
                     // Here rather than at launch: Android also wakes the app for widgets and reminders.

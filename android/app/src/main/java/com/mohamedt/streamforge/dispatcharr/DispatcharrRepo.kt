@@ -15,6 +15,7 @@ import java.security.SecureRandom
 import java.text.Normalizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -109,6 +110,9 @@ object DispatcharrRepo {
     var liveState by mutableStateOf<LoadState>(LoadState.Idle); private set
     var vodState by mutableStateOf<LoadState>(LoadState.Idle); private set
     var lastRefresh by mutableStateOf(0L); private set
+    /** The server didn't answer the last refresh; what is shown was saved earlier. */
+    var offline by mutableStateOf(false); private set
+    private var refreshJob: Job? = null
     /** Newest 30 movies / series (by added / last update), for Home and the VOD shelves. */
     var recentMovies by mutableStateOf<List<MediaItem>>(emptyList()); private set
     var recentSeries by mutableStateOf<List<MediaItem>>(emptyList()); private set
@@ -294,7 +298,7 @@ object DispatcharrRepo {
         movieCategoryNames = emptyMap(); seriesCategoryNames = emptyMap(); liveCategoryNames = emptyMap()
         movieIndex = MatchIndex(); seriesIndex = MatchIndex()
         liveGen++; vodGen++
-        liveFromNetwork = false; vodFromNetwork = false
+        liveFromNetwork = false; vodFromNetwork = false; offline = false
         liveState = LoadState.Idle; vodState = LoadState.Idle
     }
 
@@ -302,8 +306,8 @@ object DispatcharrRepo {
 
     fun refreshAll(force: Boolean = false) {
         val server = active ?: return
-        if (!force && System.currentTimeMillis() - lastRefresh < 15 * 60_000 && channels.isNotEmpty()) return
-        scope.launch {
+        if (!force && (refreshJob?.isActive == true || System.currentTimeMillis() - lastRefresh < 15 * 60_000 && channels.isNotEmpty())) return
+        refreshJob = scope.launch {
             syncCredentials(server)
             val c = client ?: return@launch
             if (channels.isEmpty()) liveState = LoadState.Loading
@@ -321,6 +325,9 @@ object DispatcharrRepo {
             vodResult.onSuccess { (cats, data) -> if (applyVod(cats[0], data.first, cats[1], data.second)) vodState = LoadState.Loaded }
                 .onFailure { if (movieItems.isEmpty() && seriesItems.isEmpty()) vodState = LoadState.Failed(loadError(it, c, "Couldn't load the library")) }
             if (active?.id != server.id) return@launch
+            offline = liveResult.isFailure && vodResult.isFailure
+            // Failed: the next return to the app tries again instead of waiting out the 15 minutes.
+            if (offline) return@launch
             lastRefresh = System.currentTimeMillis()
             saveDiskCache()
             GuideRepo.refreshIfStale()

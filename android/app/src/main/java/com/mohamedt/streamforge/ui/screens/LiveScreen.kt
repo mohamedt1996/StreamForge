@@ -45,6 +45,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -104,6 +106,14 @@ private sealed interface LiveFilter {
     data object Sports : LiveFilter
     data object All : LiveFilter
     data class Category(val id: String) : LiveFilter
+
+    companion object {
+        /** Coming back from the guide or the player keeps the chosen group. */
+        val Saver: Saver<LiveFilter, String> = Saver(
+            { f -> when (f) { Favorites -> "favorites"; Recent -> "recent"; Sports -> "sports"; All -> "all"; is Category -> "c:${f.id}" } },
+            { s -> when (s) { "favorites" -> Favorites; "recent" -> Recent; "sports" -> Sports; "all" -> All; else -> Category(s.removePrefix("c:")) } },
+        )
+    }
 }
 
 fun timeText(ms: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(ms))
@@ -118,7 +128,7 @@ fun LiveScreen() {
     val nav = LocalNav.current
     val context = LocalContext.current
     val tv = isTv()
-    var filter by remember { mutableStateOf<LiveFilter>(if (Library.favoriteChannels.isNotEmpty()) LiveFilter.Favorites else LiveFilter.All) }
+    var filter by rememberSaveable(stateSaver = LiveFilter.Saver) { mutableStateOf<LiveFilter>(if (Library.favoriteChannels.isNotEmpty()) LiveFilter.Favorites else LiveFilter.All) }
     var query by remember { mutableStateOf("") }
     var programmeFor by remember { mutableStateOf<Channel?>(null) }
     var numberEntry by remember { mutableStateOf("") }

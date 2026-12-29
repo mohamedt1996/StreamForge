@@ -30,6 +30,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import com.mohamedt.streamforge.ui.Chip
+import com.mohamedt.streamforge.library.Profiles
+import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
@@ -56,14 +62,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
+/** The last search and what it found, so coming back from a result doesn't search again; and past searches. */
+private object SearchMemory {
+    var key: Any? = null
+    var channels: List<Channel> = emptyList()
+    var groups: List<Pair<String, List<MediaItem>>> = emptyList()
+    fun key(query: String) = Triple(query.trim(), Profiles.activeId, DispatcharrRepo.movieItems.size)
+
+    private fun pref() = "search.recent.${Profiles.activeId}"
+    fun recent(): List<String> = Store.prefs.getString(pref(), null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+    fun remember(query: String) {
+        val q = query.trim().replace('\n', ' ')
+        if (q.length < 2) return
+        Store.prefs.edit().putString(pref(), (listOf(q) + recent().filter { !it.equals(q, ignoreCase = true) }).take(8).joinToString("\n")).apply()
+    }
+    fun forget() = Store.prefs.edit().remove(pref()).apply()
+}
+
 @Composable
 fun SearchScreen() {
     val nav = LocalNav.current
     val context = LocalContext.current
     val tv = isTv()
     var query by rememberSaveable { mutableStateOf("") }
-    var channels by remember { mutableStateOf<List<Channel>>(emptyList()) }
-    var groups by remember { mutableStateOf<List<Pair<String, List<MediaItem>>>>(emptyList()) }
+    val known = remember { SearchMemory.key == SearchMemory.key(query) }
+    var channels by remember { mutableStateOf(if (known) SearchMemory.channels else emptyList()) }
+    var groups by remember { mutableStateOf(if (known) SearchMemory.groups else emptyList()) }
+    var recent by remember { mutableStateOf(SearchMemory.recent()) }
     var searching by remember { mutableStateOf(false) }
     val fieldFocus = remember { FocusRequester() }
 
@@ -71,6 +96,7 @@ fun SearchScreen() {
         val q = query.trim()
         // Reset the spinner too: a cancelled previous search leaves `searching` true.
         if (q.length < 2) { channels = emptyList(); groups = emptyList(); searching = false; return@LaunchedEffect }
+        if (SearchMemory.key == SearchMemory.key(q)) { channels = SearchMemory.channels; groups = SearchMemory.groups; searching = false; return@LaunchedEffect }
         delay(350)
         searching = true
         val serverName = DispatcharrRepo.active?.name ?: "your server"
@@ -96,8 +122,13 @@ fun SearchScreen() {
             if (found.isNotEmpty()) groups = groups + ("${entry.title} · ${entry.addon.name}" to found)
         }
         searching = false
+        SearchMemory.channels = channels
+        SearchMemory.groups = groups
+        SearchMemory.key = SearchMemory.key(q)
     }
-    InitialFocus(fieldFocus)
+    // A search counts as one to remember once something it found was opened.
+    val opened = { SearchMemory.remember(query); recent = SearchMemory.recent() }
+    if (!known) InitialFocus(fieldFocus)
 
     Column(Modifier.fillMaxSize().padding(top = if (tv) Dims.overscanY else 0.dp)) {
         if (tv) {
@@ -115,17 +146,24 @@ fun SearchScreen() {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = if (tv) 120.dp else 16.dp)) {
                 item(key = "channels") {
                     Shelf("Live channels", channels, key = { it.id }, rowKey = "channels") { ch ->
-                        ChannelTile(ch, GuideRepo.now(ch)) { Player.playChannel(context, ch, channels) }
+                        ChannelTile(ch, GuideRepo.now(ch)) { opened(); Player.playChannel(context, ch, channels) }
                     }
                 }
                 groups.forEachIndexed { i, (title, items) ->
                     // Two catalogs can share a display title: key by position to avoid duplicate-key crashes.
-                    item(key = "g$i") { Shelf(title, items, key = { it.id }, rowKey = "g$i") { PosterCard(it, { nav.push(Screen.Detail(it)) }) } }
+                    item(key = "g$i") { Shelf(title, items, key = { it.id }, rowKey = "g$i") { PosterCard(it, { opened(); nav.push(Screen.Detail(it)) }) } }
                 }
                 if (searching) item(key = "spinner") { CircularProgressIndicator(Modifier.padding(horizontal = Dims.gutter(), vertical = 24.dp), color = Color.White) }
                 if (!searching && query.trim().length >= 2 && channels.isEmpty() && groups.isEmpty()) item(key = "none") {
                     Text("Nothing found for “${query.trim()}”. Try another title or check the spelling.", color = Palette.secondary,
                         fontSize = if (tv) 18.sp else 14.sp, modifier = Modifier.padding(horizontal = Dims.gutter(), vertical = 16.dp))
+                }
+                if (query.trim().length < 2 && recent.isNotEmpty()) item(key = "recent") {
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Dims.gutter(), vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
+                        recent.forEach { r -> Chip(r, false) { query = r } }
+                        Chip("Clear", false) { SearchMemory.forget(); recent = emptyList() }
+                    }
                 }
                 if (query.trim().length < 2) {
                     item(key = "explore") {

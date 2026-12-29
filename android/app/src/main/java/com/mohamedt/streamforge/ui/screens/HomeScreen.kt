@@ -71,6 +71,7 @@ import coil3.compose.AsyncImage
 import com.mohamedt.streamforge.core.Details
 import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.MediaType
+import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
@@ -109,37 +110,96 @@ import com.mohamedt.streamforge.ui.ProgressLine
 import com.mohamedt.streamforge.ui.PullRefresh
 import com.mohamedt.streamforge.ui.Screen
 import com.mohamedt.streamforge.ui.SfButton
+import com.mohamedt.streamforge.ui.ScrollToTop
 import com.mohamedt.streamforge.ui.Shelf
+import com.mohamedt.streamforge.ui.Tab
 import com.mohamedt.streamforge.ui.TvRowCardOffset
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isLowEnd
 import com.mohamedt.streamforge.ui.isTv
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 
-/** Home rows fetched from TMDB and addons; kept across visits so coming back is instant. */
+/**
+ * Home rows fetched from TMDB and addons. Kept on disk too, so Home opens full, and each row is
+ * replaced on its own when it arrives: one slow or broken addon doesn't hold up or empty the others.
+ */
 private object HomeData {
-    var trendingMovies by mutableStateOf<List<MediaItem>>(emptyList())
-    var trendingSeries by mutableStateOf<List<MediaItem>>(emptyList())
-    var catalogs by mutableStateOf<List<Pair<Addons.CatalogEntry, List<MediaItem>>>>(emptyList())
+    private const val FILE = "home-rows.json"
+    private const val MAX_AGE = 30 * 60_000L
+    private const val MOVIES = "trending-movies"
+    private const val SERIES = "trending-series"
+    private val serializer = MapSerializer(String.serializer(), ListSerializer(MediaItem.serializer()))
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var rows by mutableStateOf<Map<String, List<MediaItem>>>(emptyMap())
+    private var entries by mutableStateOf<List<Addons.CatalogEntry>>(emptyList())
+    private var restored = false
+    private var loadedAt = 0L
+    private var loadedFor: Any? = null
+    private var job: Job? = null
+
+    val trendingMovies get() = rows[MOVIES].orEmpty()
+    val trendingSeries get() = rows[SERIES].orEmpty()
+    val catalogs get() = entries.mapNotNull { e -> rows[key(e)]?.takeIf { it.isNotEmpty() }?.let { e to it } }
+
+    private fun key(e: Addons.CatalogEntry) = "${e.addon.id}/${e.catalog.type}/${e.catalog.id}"
+
+    /** Reloads when addons or the TMDB key changed, when the rows are older than half an hour, or when asked to. */
+    fun refresh(force: Boolean = false) {
+        val wanted = Addons.catalogs.take(8)
+        val source = wanted.map { key(it) } to Tmdb.configured
+        if (!force && source == loadedFor && System.currentTimeMillis() - loadedAt < MAX_AGE) return
+        loadedFor = source
+        loadedAt = System.currentTimeMillis()
+        entries = wanted
+        job?.cancel()
+        job = scope.launch {
+            if (!restored) {
+                val saved = withContext(Dispatchers.IO) { Store.load(serializer, FILE) }
+                restored = true
+                if (saved != null) rows = saved + rows
+            }
+            var failed = false
+            suspend fun row(key: String, load: suspend () -> List<MediaItem>) {
+                try {
+                    rows = rows + (key to load())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    failed = true
+                }
+            }
+            coroutineScope {
+                if (Tmdb.configured) {
+                    launch { row(MOVIES) { Tmdb.trending(MediaType.MOVIE) } }
+                    launch { row(SERIES) { Tmdb.trending(MediaType.SERIES) } }
+                }
+                for (e in wanted) launch { row(key(e)) { Addons.catalog(e).take(30).map { it.toItem(e.addon.id) } } }
+            }
+            val keep = wanted.mapTo(HashSet()) { key(it) }.apply { if (Tmdb.configured) { add(MOVIES); add(SERIES) } }
+            rows = rows.filterKeys { it in keep }
+            // Something didn't answer: the next visit to Home tries again.
+            if (failed) loadedAt = 0L
+            val done = rows
+            withContext(Dispatchers.IO) { Store.save(serializer, done, FILE) }
+        }
+    }
 }
 
 @Composable
 fun HomeScreen(onSearch: () -> Unit, onSettings: () -> Unit) {
     // Re-run when addons change: on first launch Cinemeta is installed in the background after Home is shown.
-    LaunchedEffect(Addons.addons) {
-        coroutineScope {
-            val m = async { if (Tmdb.configured) runCatching { Tmdb.trending(MediaType.MOVIE) }.getOrDefault(emptyList()) else emptyList() }
-            val s = async { if (Tmdb.configured) runCatching { Tmdb.trending(MediaType.SERIES) }.getOrDefault(emptyList()) else emptyList() }
-            val c = Addons.catalogs.take(8).map { e -> async { e to runCatching { Addons.catalog(e).take(30).map { it.toItem(e.addon.id) } }.getOrDefault(emptyList()) } }
-            HomeData.trendingMovies = m.await()
-            HomeData.trendingSeries = s.await()
-            HomeData.catalogs = c.map { it.await() }.filter { it.second.isNotEmpty() }
-        }
-    }
+    LaunchedEffect(Addons.addons, Tmdb.configured) { HomeData.refresh() }
     if (isTv()) HomeTv(onSettings) else HomePhone(onSearch, onSettings)
 }
 
@@ -152,8 +212,10 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
     val openDetails: (MediaItem) -> Unit = { nav.push(Screen.Detail(it)) }
 
     var homeSection by rememberSaveable { mutableStateOf("Discover") }
-    PullRefresh({ DispatcharrRepo.refreshAll(true); GuideRepo.refresh() }) {
-    LazyColumn(Modifier.fillMaxSize()) {
+    PullRefresh({ DispatcharrRepo.refreshAll(true); GuideRepo.refresh(); HomeData.refresh(force = true) }) {
+    val list = rememberLazyListState()
+    ScrollToTop(Tab.HOME) { list.animateScrollToItem(0) }
+    LazyColumn(Modifier.fillMaxSize(), state = list) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("StreamForge", fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
@@ -164,6 +226,7 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
                 IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Settings") }
             }
         }
+        if (DispatcharrRepo.offline) item(key = "offline") { OfflineNotice(Modifier.padding(horizontal = Dims.gutter(), vertical = 4.dp)) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = 8.dp)
                 .clip(RoundedCornerShape(14.dp)).background(Palette.surface).padding(4.dp).selectableGroup()) {
@@ -248,6 +311,17 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
 
 private const val WELCOME = "Sign in to your Dispatcharr server in Settings for live TV, the guide and your movie and series library. " +
     "Add Stremio addons for more catalogs and streams, and a TMDB key for artwork."
+
+/** The server didn't answer, so channels and films are the ones saved at the last visit. */
+@Composable
+private fun OfflineNotice(modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().background(Palette.surfaceHigh, RoundedCornerShape(14.dp)).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("Your server isn't answering. Showing what was saved last time.", fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text("Retry", color = Palette.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.card({ DispatcharrRepo.refreshAll(true) }).padding(horizontal = 12.dp, vertical = 12.dp))
+    }
+}
 
 /** Trakt's next episodes, without shows this device already lists. */
 private fun traktUpNext(): List<Progress> {

@@ -87,7 +87,7 @@ fun GuideScreen() {
     /** 0 = today (from now on), 1 = tomorrow, -1 = yesterday (catch-up). */
     var day by remember { mutableIntStateOf(0) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var favoritesOnly by remember { mutableStateOf(false) }
+    var favoritesOnly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var detailsFor by remember { mutableStateOf<Channel?>(null) }
     val scroll = rememberScrollState()
     val focus = remember { GuideFocus() }

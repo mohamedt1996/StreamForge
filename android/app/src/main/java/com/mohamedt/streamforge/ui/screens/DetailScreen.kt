@@ -141,7 +141,7 @@ fun DetailScreen(initial: MediaItem, autoPlay: Boolean = false) {
     val context = LocalContext.current
     val tv = isTv()
     var details by remember { mutableStateOf<Details?>(null) }
-    var season by remember { mutableStateOf<Int?>(null) }
+    var season by rememberSaveable { mutableStateOf<Int?>(null) }
     var episodes by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var sources by remember { mutableStateOf<SourcesModel?>(null) }
     var picker by remember { mutableStateOf<Pair<Episode?, List<Episode>>?>(null) }
@@ -180,7 +180,8 @@ fun DetailScreen(initial: MediaItem, autoPlay: Boolean = false) {
         }
         if (d.item.type == MediaType.SERIES) {
             val resume = Library.latestEpisode(d.item)?.episode?.season ?: Library.lastWatchedEpisode(d.item)?.episode?.season
-            season = resume ?: d.seasons.firstOrNull { it > 0 } ?: d.seasons.firstOrNull() ?: 1
+            // Kept when coming back from an episode, a cast member or the player.
+            if (season == null || season !in d.seasons) season = resume ?: d.seasons.firstOrNull { it > 0 } ?: d.seasons.firstOrNull() ?: 1
         } else if (d.item.type == MediaType.MOVIE) {
             val s = SourcesModel(d.item, null)
             sources = s

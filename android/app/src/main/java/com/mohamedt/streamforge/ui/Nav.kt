@@ -1,7 +1,13 @@
 package com.mohamedt.streamforge.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.stremio.Addons
@@ -29,6 +35,21 @@ class Navigator {
     fun push(s: Screen) { stack.add(s) }
     fun pop(): Boolean = if (stack.isNotEmpty()) { stack.removeAt(stack.lastIndex); true } else false
     fun clear() = stack.clear()
+    /** Goes up when the tab that is already open is tapped again: its list scrolls to the top. */
+    var reselected by mutableIntStateOf(0)
+        private set
+    fun reselect() { reselected++ }
 }
 
 val LocalNav = compositionLocalOf { Navigator() }
+
+@Composable
+fun ScrollToTop(tab: Tab, scroll: suspend () -> Unit) {
+    val nav = LocalNav.current
+    val seen = remember(tab) { intArrayOf(nav.reselected) }
+    LaunchedEffect(nav.reselected) {
+        if (nav.reselected == seen[0]) return@LaunchedEffect
+        seen[0] = nav.reselected
+        scroll()
+    }
+}
