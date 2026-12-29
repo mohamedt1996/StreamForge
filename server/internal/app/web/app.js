@@ -52,6 +52,9 @@
     addons: "M9 3h6v3.5a1.5 1.5 0 0 0 3 0V6h3v6h-.5a1.5 1.5 0 0 0 0 3h.5v6h-6v-.5a1.5 1.5 0 0 0-3 0v.5H6v-6h-.5a1.5 1.5 0 0 1 0-3H6V6h3z",
     defaults: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4",
     account: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM4 21a8 8 0 0 1 16 0",
+    recordings: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
+    history: "M12 21a9 9 0 1 0-9-9M3 5v7h7M12 7v5l3 2",
+    lists: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
     messages: "M4 5h16v11H9l-5 4z",
     logout: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3",
     ios: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
@@ -297,6 +300,9 @@
     { id: "pair", label: "Pair a TV", view: viewPair },
     { id: "playlists", label: "Playlists", view: viewPlaylists },
     { id: "channels", label: "Channels", view: viewChannels, hidden: true, parent: "playlists" },
+    { id: "recordings", label: "Recordings", view: viewRecordings },
+    { id: "history", label: "Watch history", view: viewHistory },
+    { id: "lists", label: "Lists & requests", view: viewLists },
     { id: "messages", label: "Messages", view: viewMessages },
     { id: "users", label: "Users", view: viewUsers, admin: true },
     { id: "user", label: "User", view: viewUser, admin: true, hidden: true, parent: "users" },
@@ -544,6 +550,199 @@
     }
     load();
     return h("div", { class: "card" }, h("h2", null, "Copies in another place"), h("p", { class: "sub" }, "If this server's disk dies, its backups go with it. Turn on daily backups above and each one is copied; the newest seven stay."), box);
+  }
+
+  // A button that shows errors as a toast and can't be pressed twice.
+  function actBtn(label, cls, fn) {
+    const b = h("button", { class: "btn " + cls, type: "button" }, label);
+    b.addEventListener("click", busy(b, async () => { try { await fn(); } catch (e) { toast(e.message, "error"); } }));
+    return b;
+  }
+  function gb(bytes) { return bytes >= 1073741824 ? (bytes / 1073741824).toFixed(1) + " GB" : Math.max(bytes ? 1 : 0, Math.round(bytes / 1048576)) + " MB"; }
+  function clock(ms) { return new Date(ms).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+  function duration(secs) { const m = Math.round(secs / 60); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""); }
+
+  // ---------- recordings ----------
+  function viewRecordings() {
+    const plan = h("div", null), list = h("div", null, loadingCard()), space = h("div", null);
+    const isAdmin = state.me.user.role === "admin";
+    let timer = null, planned = false;
+    async function load() {
+      clearTimeout(timer);
+      try {
+        const r = await api("GET", "/api/recordings");
+        list.replaceChildren(...(r.recordings.length ? r.recordings.map(row) : [messageCard("No recordings yet.")]));
+        if (!planned) { planned = true; if (r.allowed) plan.replaceChildren(planCard()); else plan.replaceChildren(messageCard("The admin hasn't allowed recording for users.")); }
+        space.replaceChildren(spaceCard(r));
+        if (r.recordings.some((x) => x.status === "recording" || (x.status === "scheduled" && x.startAt < Date.now() + 60000))) timer = setTimeout(() => { if (list.isConnected) load(); }, 5000);
+      } catch (e) { list.replaceChildren(messageCard(e.message)); }
+    }
+    function row(x) {
+      const label = { scheduled: "Planned", recording: "Recording now", done: "Recorded", partial: "Not complete", failed: "Failed" }[x.status];
+      const cls = { recording: "danger", done: "ok", failed: "danger" }[x.status] || "";
+      return h("div", { class: "card" }, h("div", { class: "card-head" },
+        h("div", null, h("h3", null, x.title), h("p", { class: "sub" }, x.channel + " · " + clock(x.startAt) + " to " + new Date(x.stopAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) + (x.bytes ? " · " + gb(x.bytes) : ""))),
+        h("div", { class: "btns" },
+          x.path && x.status !== "recording" ? h("a", { class: "btn sm", href: x.path, download: x.title.replace(/[^\p{L}\p{N} ._-]+/gu, "") + "." + x.path.split(".").pop() }, "Download") : null,
+          x.status === "recording" ? actBtn("Stop", "sm", async () => { await api("POST", "/api/recordings/" + enc(x.id) + "/stop", {}); setTimeout(load, 500); }) : null,
+          actBtn(x.status === "scheduled" ? "Cancel" : "Delete", "sm danger", async () => {
+            if (x.status !== "scheduled" && x.bytes && !await confirmDialog("Delete " + x.title + "?", "The recording is deleted from the server.", "Delete", true)) return;
+            await api("DELETE", "/api/recordings/" + enc(x.id)); load();
+          }))),
+        h("p", null, h("span", { class: "badge " + cls }, label), x.error ? h("span", { class: "muted small" }, " " + x.error) : null));
+    }
+    function planCard() {
+      const src = h("select", { class: "input" }), find = h("input", { class: "input", type: "search", placeholder: "Find a channel", autocomplete: "off" });
+      const chans = h("div", { class: "picker" }), step = h("div", null), err = h("div", { class: "form-error", role: "alert" });
+      let channels = [];
+      const show = () => {
+        const q = find.value.trim().toLowerCase();
+        const hits = channels.filter((c) => !q || c.name.toLowerCase().includes(q) || String(c.num) === q);
+        chans.replaceChildren(...hits.slice(0, 40).map((c) => h("button", { class: "btn sm", type: "button", onclick: () => choose(c) }, c.name)), hits.length > 40 ? h("span", { class: "muted small" }, "and " + (hits.length - 40) + " more, keep typing") : "");
+      };
+      const pick = async () => {
+        err.textContent = ""; step.replaceChildren(); channels = []; chans.replaceChildren("Loading channels…");
+        try { channels = (await api("GET", "/api/record/sources/" + enc(src.value) + "/channels")).channels; show(); } catch (e) { chans.replaceChildren(); err.textContent = e.message; }
+      };
+      async function choose(c) {
+        step.replaceChildren(h("p", null, "Loading the guide of " + c.name + "…"));
+        const id = src.value;
+        const save = async (title, startAt, stopAt, pad) => { await api("POST", "/api/recordings", { serverId: id, channelId: c.id, channel: c.name, title, startAt, stopAt, pad }); toast("Recording planned.", "ok"); step.replaceChildren(); load(); };
+        let list = [];
+        try { list = (await api("GET", "/api/record/sources/" + enc(id) + "/channels/" + c.id + "/guide")).programmes; } catch { /* times can be typed */ }
+        const local = (ms) => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+        const from = h("input", { class: "input", type: "datetime-local", value: local(Date.now()) }), to = h("input", { class: "input", type: "datetime-local", value: local(Date.now() + 3600000) }), title = h("input", { class: "input", placeholder: c.name, maxlength: "200" });
+        step.replaceChildren(h("h3", null, c.name),
+          list.length ? h("div", { class: "picker tall" }, list.map((p) => h("div", { class: "row invite-row" }, h("span", null, h("b", null, p.title || "Programme"), " ", h("span", { class: "muted small" }, clock(p.startAt))), actBtn("Record", "sm", () => save(p.title, p.startAt, p.stopAt, true))))) : h("p", { class: "muted small" }, "No guide for this channel."),
+          h("details", null, h("summary", null, "Choose the times yourself"), h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "From"), from), h("label", { class: "field" }, h("span", null, "To"), to)),
+            h("label", { class: "field" }, h("span", null, "Name"), title), actBtn("Plan recording", "primary", () => save(title.value.trim(), new Date(from.value).getTime(), new Date(to.value).getTime(), false))));
+      }
+      src.addEventListener("change", pick); find.addEventListener("input", show);
+      const card = h("div", { class: "card" }, h("h2", null, "Plan a recording"), h("p", { class: "sub" }, "It runs on this server, also when every app is closed. Programmes are recorded from a minute before until three minutes after."),
+        h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Source"), src), h("label", { class: "field" }, h("span", null, "Channel"), find)), chans, err, step);
+      api("GET", "/api/record/sources").then((r) => {
+        const ok = r.sources.filter((s) => s.ok), no = r.sources.filter((s) => !s.ok);
+        if (no.length) card.append(h("p", { class: "muted small" }, no.map((s) => s.name).join(", ") + ": needs an XC password to be recorded here. Dispatcharr's own recordings still work from the app."));
+        if (!ok.length) { chans.replaceChildren("Add a playlist or a Dispatcharr server with an XC sign-in first."); return; }
+        src.replaceChildren(...ok.map((s) => h("option", { value: s.id }, s.name))); pick();
+      }).catch((e) => { err.textContent = e.message; });
+      return card;
+    }
+    function spaceCard(r) {
+      if (!isAdmin) return h("p", { class: "muted small" }, gb(r.usedBytes) + " of " + r.limitGb + " GB used by all recordings.");
+      const limit = h("input", { class: "input", type: "number", min: "1", value: String(r.limitGb) }), members = h("input", { type: "checkbox", class: "chk", checked: r.members });
+      return h("div", { class: "card" }, h("h2", null, "Space and access"), h("p", { class: "sub" }, gb(r.usedBytes) + " used. Recording stops when the limit is reached or less than 2 GB is free on the disk."),
+        h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Limit in GB"), limit)), h("label", { class: "inline-check" }, members, "Let users who aren't admins record too"),
+        h("div", { class: "btns" }, actBtn("Save", "primary", async () => { await api("PUT", "/api/admin/recordings", { limitGb: Number(limit.value), members: members.checked }); toast("Saved.", "ok"); load(); })));
+    }
+    load();
+    return h("div", null, pageHead("Recordings", "Live TV recorded on this server. Watch it in the app, on any device, under Recordings."), plan, list, space);
+  }
+
+  // ---------- watch history and limits ----------
+  function viewHistory() {
+    const box = h("div", null, loadingCard());
+    const isAdmin = state.me.user.role === "admin", who = h("select", { class: "input", "aria-label": "User" });
+    const q = () => (who.value && who.value !== state.me.user.id ? "?user=" + enc(who.value) : "");
+    async function load() {
+      try {
+        const r = await api("GET", "/api/history" + q());
+        const name = (id) => (r.profiles.find((p) => p.id === id) || { name: "Deleted profile" }).name;
+        const days = [];
+        for (let i = 13; i >= 0; i--) { const d = new Date(Date.now() - i * 86400000); const key = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); days.push({ key, label: d.toLocaleDateString(undefined, { weekday: "short", day: "numeric" }), secs: r.days.filter((x) => x.day === key).reduce((n, x) => n + x.seconds, 0) }); }
+        const max = Math.max(1, ...days.map((d) => d.secs));
+        box.replaceChildren(
+          h("div", { class: "card" }, h("h2", null, "Last 14 days"), h("p", { class: "sub" }, duration(days.reduce((n, d) => n + d.secs, 0)) + " in total, live TV included."),
+            h("div", { class: "bars" }, days.map((d) => { const f = h("div", { class: "bar-fill" }); f.style.width = (d.secs ? Math.max(1, (d.secs / max) * 100) : 0) + "%"; return h("div", { class: "bar-row" }, h("div", { class: "name" }, d.label), h("div", { class: "bar-track" }, d.secs ? f : null), h("div", { class: "num" }, d.secs ? duration(d.secs) : "–")); }))),
+          h("div", { class: "card" }, h("h2", null, "Profiles and limits"), h("p", { class: "sub" }, "A limit counts on all devices together. Give your own profile a PIN in the app, or a child can switch to it."),
+            r.profiles.map((p) => {
+              const l = p.limits, parts = [];
+              if (l.minutes) parts.push(duration(l.minutes * 60) + " a day");
+              if (l.from) parts.push(l.from + " to " + l.to);
+              return h("div", { class: "row invite-row" }, h("span", null, h("b", null, p.name || "Profile"), p.kids ? h("span", { class: "badge" }, "Kids") : null, h("div", { class: "muted small" }, (p.today ? duration(p.today) + " today" : "Nothing today") + " · " + (parts.join(", ") || "no limit") + (p.now.allowed ? "" : " · blocked now"))),
+                h("div", { class: "btns" }, l.minutes ? actBtn("+30 min today", "sm", async () => { await api("PUT", "/api/limits/" + enc(p.id) + q(), { addToday: 30 }); load(); }) : null, actBtn("Limits", "sm", () => limits(p))));
+            })),
+          h("div", { class: "card" }, h("h2", null, "Watched in the last 30 days"),
+            r.items.length ? r.items.slice(0, 100).map((x) => h("div", { class: "row invite-row" }, h("span", null, h("b", null, x.title || "Untitled"), x.detail ? h("div", { class: "small" }, x.detail) : null, h("div", { class: "muted small" }, name(x.profile) + " · " + ({ live: "Live TV", movie: "Film", series: "Series" }[x.kind] || "Other") + " · " + clock(x.lastAt))), h("span", null, duration(x.seconds)))) : h("div", { class: "empty" }, "Nothing yet. It fills up while the updated apps play something."),
+            !q() && r.items.length ? h("div", { class: "btns" }, actBtn("Clear history", "danger", async () => { if (await confirmDialog("Clear your watch history?", "Titles and times are deleted. Where you stopped in films and series stays.", "Clear", true)) { await api("DELETE", "/api/history"); load(); } })) : null));
+      } catch (e) { box.replaceChildren(messageCard(e.message)); }
+    }
+    async function limits(p) {
+      const ok = await showDialog((close) => {
+        const min = h("input", { class: "input", type: "number", min: "0", max: "1440", value: p.limits.minutes ? String(p.limits.minutes) : "", placeholder: "no limit" });
+        const from = h("input", { class: "input", type: "time", value: p.limits.from || "" }), to = h("input", { class: "input", type: "time", value: p.limits.to || "" });
+        const err = h("div", { class: "form-error", role: "alert" }), zone = p.limits.zone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        const btn = h("button", { class: "btn primary", type: "submit" }, "Save");
+        const submit = busy(btn, async () => { err.textContent = ""; try { await api("PUT", "/api/limits/" + enc(p.id) + q(), { minutes: Number(min.value) || 0, from: from.value.slice(0, 5), to: to.value.slice(0, 5), zone }); close(true); } catch (e) { err.textContent = e.message; } });
+        return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); submit(); } }, h("h3", null, "Limits for " + (p.name || "this profile")),
+          h("label", { class: "field" }, h("span", null, "Minutes a day"), min),
+          h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Allowed from"), from), h("label", { class: "field" }, h("span", null, "until"), to)),
+          h("p", { class: "sub" }, "Leave a field empty for no limit. Times are in " + zone + "."), err,
+          h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel"), btn));
+      });
+      if (ok) load();
+    }
+    who.addEventListener("change", load);
+    if (isAdmin) api("GET", "/api/users").then((r) => { who.replaceChildren(...r.users.map((u) => h("option", { value: u.id }, u.username))); who.value = state.me.user.id; }).catch(() => {});
+    load();
+    return h("div", null, pageHead("Watch history", isAdmin ? "What was watched and for how long." : "What you watched and for how long. The admin can see it too.", isAdmin ? h("div", null, who) : null), box);
+  }
+
+  // ---------- shared lists and requests ----------
+  function titleLine(t) { return h("span", null, t.imdbId ? h("a", { href: "https://www.imdb.com/title/" + t.imdbId + "/", target: "_blank", rel: "noopener noreferrer" }, t.title) : t.title, h("span", { class: "muted small" }, (t.year ? " " + t.year : "") + (t.type === "series" ? " · Series" : ""))); }
+  function searchTitle(heading, ok) {
+    return showDialog((close) => {
+      const q = h("input", { class: "input", type: "search", placeholder: "Film or series", autocomplete: "off" }), out = h("div", { class: "picker tall" });
+      const btn = h("button", { class: "btn primary", type: "submit" }, "Search");
+      const find = busy(btn, async () => { out.replaceChildren("Searching…"); try { const r = await api("GET", "/api/titles?q=" + enc(q.value.trim())); out.replaceChildren(...(r.titles.length ? r.titles.map((t) => h("div", { class: "row invite-row" }, titleLine(t), h("button", { class: "btn sm", type: "button", onclick: () => close(t) }, ok))) : ["Nothing found."])); } catch (e) { out.replaceChildren(e.message); } });
+      return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); find(); } }, h("h3", null, heading), h("div", { class: "row" }, h("div", { class: "field" }, q), btn), out, h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel")));
+    });
+  }
+  function viewLists() {
+    const lists = h("div", null, loadingCard()), reqs = h("div", null, loadingCard());
+    const isAdmin = state.me.user.role === "admin";
+    async function editList(l) {
+      const v = await formDialog(l ? "Change " + l.name : "New shared list", "Everyone on the list sees it in their app and can add to it.", [
+        { key: "name", label: "Name", value: l ? l.name : "", required: true, placeholder: "e.g. Movie night" },
+        { key: "members", label: "Usernames, with commas", value: l ? l.members.slice(1).join(", ") : "", placeholder: "sara, tom" }]);
+      if (!v) return;
+      await api(l ? "PATCH" : "POST", "/api/lists" + (l ? "/" + enc(l.id) : ""), { name: v.name, members: v.members.split(",").map((x) => x.trim()).filter(Boolean) }); loadLists();
+    }
+    async function loadLists() {
+      try {
+        const r = await api("GET", "/api/lists");
+        lists.replaceChildren(...(r.lists.length ? r.lists.map((l) => {
+          const base = "/api/lists/" + enc(l.id);
+          return h("div", { class: "card" }, h("div", { class: "card-head" }, h("div", null, h("h3", null, l.name), h("p", { class: "sub" }, l.members.join(", "))),
+            h("div", { class: "btns" }, actBtn("Add title", "sm primary", async () => { const t = await searchTitle("Add to " + l.name, "Add"); if (t) { await api("POST", base + "/items", { item: t }); loadLists(); } }),
+              l.mine ? actBtn("Change", "sm", () => editList(l)) : null,
+              actBtn(l.mine ? "Delete" : "Leave", "sm danger", async () => { if (await confirmDialog((l.mine ? "Delete " : "Leave ") + l.name + "?", l.mine ? "It disappears for everyone on it." : "You no longer see it.", l.mine ? "Delete" : "Leave", true)) { await api("DELETE", base); loadLists(); } }))),
+            l.items.length ? l.items.map((x) => h("div", { class: "row invite-row" }, h("span", null, titleLine(x.item), h("div", { class: "muted small" }, "added by " + x.addedBy)), actBtn("Remove", "sm", async () => { await api("POST", base + "/items", { item: x.item, remove: true }); loadLists(); }))) : h("p", { class: "muted small" }, "Empty."));
+        }) : [messageCard("No shared lists yet.")]));
+      } catch (e) { lists.replaceChildren(messageCard(e.message)); }
+    }
+    async function loadReqs() {
+      try {
+        const r = await api("GET", "/api/requests");
+        const word = { open: "Waiting", approved: "Approved", added: "Ready to watch", declined: "Declined" };
+        reqs.replaceChildren(h("div", { class: "card" }, r.requests.length ? r.requests.map((q) => {
+          const answer = async (status, title) => {
+            let text = "";
+            if (status === "declined") { const v = await formDialog(title, "They get your answer as a message.", [{ key: "a", label: "Reason (optional)" }], "Decline"); if (!v) return; text = v.a; }
+            await api("PATCH", "/api/requests/" + enc(q.id), { status, answer: text }); loadReqs();
+          };
+          return h("div", { class: "row invite-row" }, h("span", null, titleLine(q.item), h("div", { class: "muted small" }, (isAdmin ? q.user + " · " : "") + ago(q.createdAt) + (q.note ? " · “" + q.note + "”" : "")), h("div", null, h("span", { class: "badge " + ({ added: "ok", declined: "danger" }[q.status] || "") }, word[q.status]), q.answer ? h("span", { class: "muted small" }, " " + q.answer) : null)),
+            h("div", { class: "btns" },
+              isAdmin && q.status === "open" ? [actBtn("Approve", "sm primary", () => answer("approved")), actBtn("Decline", "sm", () => answer("declined", "Decline " + q.item.title))] : null,
+              isAdmin && (q.status === "open" || q.status === "approved") ? actBtn("It's there", "sm", () => answer("added")) : null,
+              q.mine || isAdmin ? actBtn("Delete", "sm ghost", async () => { await api("DELETE", "/api/requests/" + enc(q.id)); loadReqs(); }) : null));
+        }) : h("div", { class: "empty" }, "No requests.")));
+      } catch (e) { reqs.replaceChildren(messageCard(e.message)); }
+    }
+    loadLists(); loadReqs();
+    return h("div", null, pageHead("Lists & requests", "Watchlists you share with other users, and films or series people ask for."),
+      h("div", { class: "page-head" }, h("h2", null, "Shared lists"), actBtn("New list", "", () => editList(null))), lists,
+      h("div", { class: "page-head" }, h("h2", null, "Requests"), actBtn("Ask for a title", "", async () => { const t = await searchTitle("Ask for a film or series", "Ask"); if (t) { await api("POST", "/api/requests", { item: t }); toast("Request sent.", "ok"); loadReqs(); } })), reqs);
   }
 
   // ---------- messages ----------

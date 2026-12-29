@@ -426,3 +426,8 @@ th.center, td.center { text-align: center; }
 .invite-row { justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--line-2); }
 .codes { font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; user-select: all; }
 .chk { flex: none; }
+.picker { display: flex; flex-wrap: wrap; gap: 8px; max-height: 190px; overflow-y: auto; margin: 6px 0; }
+.picker.tall { display: block; max-height: 340px; }
+.invite-row > span:first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.invite-row { flex-wrap: wrap; }
+.invite-row .btns { gap: 6px; flex-wrap: wrap; margin: 0; }
