@@ -45,6 +45,8 @@ data class SettingsValues(
     val trailerAutoplay: Boolean = true,
     /** TV only: match the display's refresh rate to films and series. */
     val matchFrameRate: Boolean = true,
+    /** Pictures while seeking: "off", "auto" or "all" (also from the own server). */
+    val seekPreviews: String = "auto",
     val updateAlerts: Boolean = true,
     /** Phones: wait for Wi-Fi before downloading films and episodes. */
     val downloadWifiOnly: Boolean = true,

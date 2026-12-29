@@ -619,3 +619,7 @@ Delete them once watched	احذفها بعد مشاهدتها	Les supprimer une 
 No source to download yet	لا يوجد مصدر للتنزيل بعد	Pas encore de source à télécharger	Aún no hay fuente para descargar
 Not enough free storage	لا توجد مساحة كافية	Espace de stockage insuffisant	No hay espacio suficiente
 The download failed	فشل التنزيل	Le téléchargement a échoué	La descarga falló
+Preview pictures while seeking	صور معاينة أثناء التقديم	Aperçus pendant l'avance	Vistas previas al avanzar
+Automatic shows them for downloads, direct links and torrents that are well ahead. Always also covers films on your server; it opens a second connection, which some providers don't allow.	الوضع التلقائي يعرضها للتنزيلات والروابط المباشرة وملفات التورنت المحمَّلة مسبقًا بما يكفي. أما «دائمًا» فيشمل أفلام خادمك أيضًا؛ ويفتح اتصالًا ثانيًا لا يسمح به بعض المزوّدين.	Automatique les affiche pour les téléchargements, les liens directs et les torrents bien avancés. Toujours couvre aussi les films de votre serveur ; une deuxième connexion est ouverte, ce que certains fournisseurs n'autorisent pas.	Automático las muestra en descargas, enlaces directos y torrents bien adelantados. Siempre incluye también las películas de tu servidor; abre una segunda conexión, que algunos proveedores no permiten.
+Automatic	تلقائي	Automatique	Automático
+Always	دائمًا	Toujours	Siempre

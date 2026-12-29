@@ -390,6 +390,8 @@ private fun PlayerSection(s: SettingsValues) {
         Choice("Decoding", listOf("mediacodec" to "Hardware", "mediacodec-copy" to "Hardware (compatible)", "no" to "Software"), s.hwdec) { v -> upd { it.copy(hwdec = v) } }
         if (isTv()) Toggle("Match frame rate (the screen may go black for a moment when a film starts)", s.matchFrameRate) { v -> upd { it.copy(matchFrameRate = v) } }
         Choice("Skip interval", listOf(5 to "5s", 10 to "10s", 15 to "15s", 30 to "30s"), s.seekStep) { v -> upd { it.copy(seekStep = v) } }
+        Choice("Preview pictures while seeking", listOf("off" to "Off", "auto" to "Automatic", "all" to "Always"), s.seekPreviews) { v -> upd { it.copy(seekPreviews = v) } }
+        Text(tr("Automatic shows them for downloads, direct links and torrents that are well ahead. Always also covers films on your server; it opens a second connection, which some providers don't allow."), fontSize = if (isTv()) 15.sp else 12.sp, color = Palette.secondary)
         Toggle("Autoplay next episode", s.autoplayNext) { v -> upd { it.copy(autoplayNext = v) } }
         Toggle("Show “Skip Intro” (TheIntroDB, chapters, your markers)", s.skipIntros) { v -> upd { it.copy(skipIntros = v) } }
         Toggle("Skip intros automatically", s.autoSkip) { v -> upd { it.copy(autoSkip = v) } }

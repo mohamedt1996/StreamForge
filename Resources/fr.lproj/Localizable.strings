@@ -96,6 +96,7 @@
 "Allow the microphone for StreamForge in the TV's settings, under Apps." = "Autorisez le micro pour StreamForge dans les réglages de la TV, sous Applications.";
 "Allow the microphone for streamforge in the tv's settings, under apps." = "Autorisez le micro pour StreamForge dans les réglages de la TV, sous Applications.";
 "Allowed channel groups" = "Groupes de chaînes autorisés";
+"Always" = "Toujours";
 "An hour" = "Une heure";
 "Animation" = "Animation";
 "Another one" = "Un autre";
@@ -123,7 +124,10 @@
 "Audio & subtitles" = "Audio et sous-titres";
 "Audio delay" = "Décalage audio";
 "Auto-download" = "Téléch. auto";
+"Automatic" = "Automatique";
 "Automatic episode downloads" = "Téléchargement automatique des épisodes";
+"Automatic shows them for downloads, direct links and torrents that are well ahead. Always also covers films on your server; it opens a second connection, which some providers don't allow." = "Automatique les affiche pour les téléchargements, les liens directs et les torrents bien avancés. Toujours couvre aussi les films de votre serveur ; une deuxième connexion est ouverte, ce que certains fournisseurs n'autorisent pas.";
+"Automatic shows them for downloads, direct links and torrents that are well ahead. always also covers films on your server; it opens a second connection, which some providers don't allow." = "Automatique les affiche pour les téléchargements, les liens directs et les torrents bien avancés. Toujours couvre aussi les films de votre serveur ; une deuxième connexion est ouverte, ce que certains fournisseurs n'autorisent pas.";
 "Autoplay next episode" = "Lire l'épisode suivant automatiquement";
 "Autoplay trailers" = "Lire les bandes-annonces automatiquement";
 "Avatar" = "Avatar";
@@ -537,6 +541,7 @@
 "Preparing torrent…" = "Préparation du torrent…";
 "Press Back again to exit" = "Appuyez encore sur Retour pour quitter";
 "Press back again to exit" = "Appuyez encore sur Retour pour quitter";
+"Preview pictures while seeking" = "Aperçus pendant l'avance";
 "Previous channel" = "Chaîne précédente";
 "Profile PIN" = "Code PIN du profil";
 "Profile pin" = "Code PIN du profil";

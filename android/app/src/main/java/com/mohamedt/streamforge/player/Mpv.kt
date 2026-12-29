@@ -29,9 +29,10 @@ interface MpvListener {
 
 /**
  * Thin wrapper over libmpv (dev.jdtech.mpv) with the options StreamForge uses everywhere.
+ * [preview]: only for a small still picture while seeking; no sound, and it reads as little as it can.
  * [tile]: one of several small players on screen (multiview), with little memory and no rewind.
  */
-class Mpv(context: Context, private val listener: MpvListener, private val tile: Boolean = false) : MPVLib.EventObserver {
+class Mpv(context: Context, private val listener: MpvListener, private val tile: Boolean = false, private val preview: Boolean = false) : MPVLib.EventObserver {
     private val lib: MPVLib = MPVLib.create(context) ?: throw IllegalStateException("libmpv failed to start")
     private val main = Handler(Looper.getMainLooper())
     var destroyed = false
@@ -44,7 +45,7 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
      * stutter on 4K and HDR streams. Decoding stays in hardware (MediaCodec) either way.
      */
     private val lowEnd = com.mohamedt.streamforge.ui.Perf.lowEnd(context)
-    private val videoOutput = if (lowEnd) "gpu" else "gpu-next"
+    private val videoOutput = if (lowEnd || preview) "gpu" else "gpu-next"
 
     init {
         val config = File(context.filesDir, "mpv").apply { mkdirs() }
@@ -66,7 +67,13 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
         for ((k, v) in opts) lib.setOptionString(k, v)
         // Several software decoders at once would overwhelm any device.
         if (tile && s.hwdec == "no") lib.setOptionString("hwdec", "mediacodec")
-        if (lowEnd || tile) {
+        // Software decoding: one picture is quick, and the film keeps the hardware decoder to itself.
+        if (preview) for ((k, v) in listOf(
+            "hwdec" to "no", "aid" to "no", "sid" to "no", "pause" to "yes", "hr-seek" to "no", "cache" to "no",
+            "demuxer-max-bytes" to "1MiB", "demuxer-max-back-bytes" to "0", "demuxer-readahead-secs" to "0", "network-timeout" to "10",
+            "vd-lavc-fast" to "yes", "vd-lavc-skiploopfilter" to "all",
+        )) lib.setOptionString(k, v)
+        if (lowEnd || tile || preview) {
             for ((k, v) in listOf(
                 "scale" to "bilinear", "cscale" to "bilinear", "dscale" to "bilinear",
                 "dither-depth" to "no", "correct-downscaling" to "no", "linear-downscaling" to "no",
@@ -123,7 +130,9 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
         lib.setPropertyString("http-header-fields", headers.entries.joinToString(",") { "${it.key}: ${it.value}" })
         lib.setPropertyString("start", start?.let { "%.2f".format(java.util.Locale.US, it) } ?: "none")
         lib.setPropertyString("force-media-title", title ?: "")
-        if (tile) {
+        if (preview) {
+            // Everything is set for it already.
+        } else if (tile) {
             for ((k, v) in listOf("cache-on-disk" to "no", "demuxer-max-bytes" to "24MiB", "demuxer-max-back-bytes" to "1MiB",
                 "demuxer-readahead-secs" to "10", "cache-pause-initial" to "yes", "cache-pause-wait" to s.liveBufferSeconds.toString())) lib.setPropertyString(k, v)
         } else if (live) {

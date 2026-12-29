@@ -96,6 +96,7 @@
 "Allow the microphone for StreamForge in the TV's settings, under Apps." = "اسمح لـ StreamForge باستخدام الميكروفون من إعدادات التلفاز، ضمن التطبيقات.";
 "Allow the microphone for streamforge in the tv's settings, under apps." = "اسمح لـ StreamForge باستخدام الميكروفون من إعدادات التلفاز، ضمن التطبيقات.";
 "Allowed channel groups" = "مجموعات القنوات المسموح بها";
+"Always" = "دائمًا";
 "An hour" = "ساعة";
 "Animation" = "رسوم متحركة";
 "Another one" = "اقتراح آخر";
@@ -123,7 +124,10 @@
 "Audio & subtitles" = "الصوت والترجمة";
 "Audio delay" = "تأخير الصوت";
 "Auto-download" = "تنزيل تلقائي";
+"Automatic" = "تلقائي";
 "Automatic episode downloads" = "تنزيل الحلقات تلقائيًا";
+"Automatic shows them for downloads, direct links and torrents that are well ahead. Always also covers films on your server; it opens a second connection, which some providers don't allow." = "الوضع التلقائي يعرضها للتنزيلات والروابط المباشرة وملفات التورنت المحمَّلة مسبقًا بما يكفي. أما «دائمًا» فيشمل أفلام خادمك أيضًا؛ ويفتح اتصالًا ثانيًا لا يسمح به بعض المزوّدين.";
+"Automatic shows them for downloads, direct links and torrents that are well ahead. always also covers films on your server; it opens a second connection, which some providers don't allow." = "الوضع التلقائي يعرضها للتنزيلات والروابط المباشرة وملفات التورنت المحمَّلة مسبقًا بما يكفي. أما «دائمًا» فيشمل أفلام خادمك أيضًا؛ ويفتح اتصالًا ثانيًا لا يسمح به بعض المزوّدين.";
 "Autoplay next episode" = "تشغيل الحلقة التالية تلقائيًا";
 "Autoplay trailers" = "تشغيل الإعلانات تلقائيًا";
 "Avatar" = "الصورة الرمزية";
@@ -537,6 +541,7 @@
 "Preparing torrent…" = "جارٍ تجهيز التورنت…";
 "Press Back again to exit" = "اضغط رجوع مرة أخرى للخروج";
 "Press back again to exit" = "اضغط رجوع مرة أخرى للخروج";
+"Preview pictures while seeking" = "صور معاينة أثناء التقديم";
 "Previous channel" = "القناة السابقة";
 "Profile PIN" = "رمز الملف الشخصي";
 "Profile pin" = "رمز الملف الشخصي";

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -565,6 +566,14 @@ private fun Controls(c: PlayerController, onClose: () -> Unit, onPip: () -> Unit
                     var scrub by remember { mutableStateOf<Float?>(null) }
                     val total = c.durationMs.coerceAtLeast(1).toFloat()
                     val sliderColors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Palette.accent, inactiveTrackColor = Color.White.copy(alpha = 0.25f))
+                    // No height of its own: the picture floats above the line.
+                    BoxWithConstraints(Modifier.fillMaxWidth().height(0.dp)) {
+                        val w = 208.dp
+                        val x = (maxWidth * (scrub ?: 0f) - w / 2).coerceIn(0.dp, (maxWidth - w).coerceAtLeast(0.dp))
+                        Box(Modifier.wrapContentSize(Alignment.BottomStart, unbounded = true).offset(x = x, y = (-6).dp)) {
+                            SeekPicture(c, scrub?.let { (it * total).toLong() }, w)
+                        }
+                    }
                     @OptIn(ExperimentalMaterial3Api::class)
                     Slider(
                         value = scrub ?: (c.positionMs / total).coerceIn(0f, 1f),
@@ -695,9 +704,11 @@ private fun TvSeekBar(c: PlayerController, step: Long, requester: FocusRequester
         scrub = null
     }
 
+    var pictured by remember { mutableStateOf(false) }
     LaunchedEffect(scrub, scrubStamp) {
         if (scrub == null) return@LaunchedEffect
-        delay(1300)
+        // Time to look at the picture, when there is one.
+        delay(if (pictured) 2600 else 1300)
         commit()
     }
     BackHandler(enabled = scrub != null) { scrub = null }
@@ -706,6 +717,12 @@ private fun TvSeekBar(c: PlayerController, step: Long, requester: FocusRequester
         // Time preview above the thumb while scrubbing.
         BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp).padding(start = 96.dp, end = 110.dp)) {
             val s = scrub
+            val pw = 288.dp
+            // Above the time, over whatever is there.
+            Box(Modifier.wrapContentSize(Alignment.BottomStart, unbounded = true)
+                .offset(x = (maxWidth * fraction - pw / 2).coerceIn(0.dp, (maxWidth - pw).coerceAtLeast(0.dp)), y = (-48).dp)) {
+                SeekPicture(c, s, pw) { pictured = it }
+            }
             if (s != null) {
                 val bubble = 120.dp
                 val x = minOf(maxOf(maxWidth * fraction - bubble / 2, 0.dp), (maxWidth - bubble).coerceAtLeast(0.dp))
