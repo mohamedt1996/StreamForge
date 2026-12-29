@@ -17,8 +17,8 @@ final class AppFontTests: XCTestCase {
 
     func testTextStylesUseTheTypeface() {
         let size = UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
-        XCTAssertEqual(width(.body), width(.custom("PlusJakartaSans-Regular", fixedSize: size)), accuracy: 1)
-        XCTAssertNotEqual(width(.body), width(.system(size: size)), accuracy: 1)
+        XCTAssertEqual(width(.bodyInApp), width(.custom("PlusJakartaSans-Regular", fixedSize: size)), accuracy: 1)
+        XCTAssertNotEqual(width(.bodyInApp), width(.system(size: size)), accuracy: 1)
     }
 
     func testWeightsPickTheirOwnFace() {

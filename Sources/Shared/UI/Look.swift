@@ -33,6 +33,8 @@ extension Font {
     static let footnote = style(.footnote, .footnote)
     static let caption = style(.caption, .caption1)
     static let caption2 = style(.caption2, .caption2)
+    /// What `.body` means inside the app. Tests import SwiftUI next to the app, where the plain name is ambiguous.
+    static let bodyInApp: Font = .body
 
     /// A fixed size, for text that has to fit a shape (initials, badges, keypads).
     static func app(_ size: CGFloat, _ weight: Font.Weight) -> Font {
