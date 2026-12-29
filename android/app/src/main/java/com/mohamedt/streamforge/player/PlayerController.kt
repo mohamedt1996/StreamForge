@@ -24,6 +24,7 @@ import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.stremio.Subtitle
 import com.mohamedt.streamforge.sync.PartyPlayer
 import com.mohamedt.streamforge.sync.WatchParty
+import com.mohamedt.streamforge.sync.WatchTime
 import com.mohamedt.streamforge.torrent.TorrServer
 import com.mohamedt.streamforge.torrent.TorrentContext
 import kotlinx.coroutines.CancellationException
@@ -117,6 +118,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     var volume by mutableStateOf(100); private set
     var nightMode by mutableStateOf(Settings.values.nightMode); private set
     var toast by mutableStateOf<String?>(null); private set
+    /** Why this profile may not watch now (limits set on the sync server), or null. */
+    var limit by mutableStateOf<String?>(null); private set
     var numberEntry by mutableStateOf(""); private set
 
     private var torrentHash: String? = null
@@ -785,6 +788,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         saveProgress(force = false)
         trackHealth()
         WatchParty.tick(this)
+        limit = WatchTime.tick(watching(), running = partyReady && !paused)
+        if (limit != null && !paused) applyPause(true)
         activeSegment?.let { s ->
             if (Settings.values.autoSkip && s.kind != "credits" && autoSkipped.add("${s.kind}${s.start}")) {
                 seekTo(s.end)
@@ -805,6 +810,18 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             mpv.double("cache-speed")?.let { throughputContext = false to null; throughput.add(it) }
         }
         if (isLive) nowProgramme?.let { if (it.end < System.currentTimeMillis()) refreshProgramme() }
+    }
+
+    private fun watching(): WatchTime.Playing {
+        val item = request.item
+        val id = item.imdbId ?: item.tmdbId?.let { "tmdb:$it" } ?: item.id
+        return when {
+            isLive -> WatchTime.Playing("live", "live:${request.channelId}", title, nowProgramme?.title.orEmpty())
+            request.catchup != null -> WatchTime.Playing("live", "catchup:${request.channelId}:${request.catchup?.start}", title, currentChannel?.name.orEmpty())
+            item.type == MediaType.SERIES -> WatchTime.Playing("series", "series:$id:${request.episode?.code}", item.title, subtitle.orEmpty())
+            item.type == MediaType.MOVIE -> WatchTime.Playing("movie", "movie:$id", item.title, "")
+            else -> WatchTime.Playing("other", item.id, item.title, "")
+        }
     }
 
     fun saveProgress(force: Boolean) {
@@ -835,6 +852,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     fun release() {
         WatchParty.detach(this)
+        WatchTime.close()
         saveProgress(force = true)
         flushThroughput()
         torrentHash?.let { h -> CoroutineScope(Dispatchers.IO).launch { TorrServer.drop(h) } }

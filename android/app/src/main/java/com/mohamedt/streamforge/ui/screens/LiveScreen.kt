@@ -65,6 +65,8 @@ import com.mohamedt.streamforge.dispatcharr.Programme
 import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.LiveRecorder
 import com.mohamedt.streamforge.player.Player
+import com.mohamedt.streamforge.sync.ServerExtras
+import com.mohamedt.streamforge.sync.ServerSync
 import com.mohamedt.streamforge.ui.ButtonKind
 import com.mohamedt.streamforge.ui.ChannelLogo
 import com.mohamedt.streamforge.ui.Chip
@@ -197,7 +199,7 @@ fun LiveScreen() {
                 Spacer(Modifier.width(8.dp))
                 HeaderAction(Icons.Filled.CalendarMonth, "Guide", showLabel = wide) { nav.push(Screen.Guide) }
                 if (DispatcharrRepo.servers.size > 1 && wide) { Spacer(Modifier.width(8.dp)); SourceButton() }
-                if (DispatcharrRepo.restClient() != null || LiveRecorder.recordings.isNotEmpty()) {
+                if (canRecordOnServer() || LiveRecorder.recordings.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
                     HeaderAction(Icons.Filled.FiberManualRecord, "Recordings", showLabel = wide) { nav.push(Screen.Recordings) }
                 }
@@ -300,7 +302,7 @@ private fun LiveTv(
                 Spacer(Modifier.width(14.dp))
                 if (DispatcharrRepo.servers.size > 1) { SourceButton(); Spacer(Modifier.width(14.dp)) }
                 SfButton("Guide", { nav.push(Screen.Guide) }, icon = Icons.Filled.CalendarMonth)
-                if (DispatcharrRepo.restClient() != null || LiveRecorder.recordings.isNotEmpty()) {
+                if (canRecordOnServer() || LiveRecorder.recordings.isNotEmpty()) {
                     Spacer(Modifier.width(14.dp))
                     SfButton("Recordings", { nav.push(Screen.Recordings) }, icon = Icons.Filled.FiberManualRecord)
                 }
@@ -502,6 +504,15 @@ fun ChannelRow(ch: Channel, list: List<Channel>, onLongClick: () -> Unit) {
 
 // MARK: Schedule
 
+private fun canRecordOnServer() = DispatcharrRepo.restClient() != null || ServerSync.signedIn
+
+/** Dispatcharr records when it can; playlists and XC-only sign-ins are recorded by the sync server. */
+private suspend fun scheduleRecording(ch: Channel, p: Programme) {
+    val rest = DispatcharrRepo.restClient()
+    if (rest != null) { rest.scheduleRecording(ch.id, p); return }
+    ServerExtras.record(DispatcharrRepo.active?.id ?: throw java.io.IOException("No source is active"), ch, p)
+}
+
 /** Full schedule for one channel: watch, catch-up, record, favorite. */
 @Composable
 fun ProgrammeDialog(ch: Channel, onDismiss: () -> Unit) {
@@ -518,7 +529,7 @@ fun ProgrammeDialog(ch: Channel, onDismiss: () -> Unit) {
     val watch = { onDismiss(); Player.playChannel(context, ch, emptyList()) }
     val record: (Programme) -> Unit = { p ->
         scope.launch {
-            message = runCatching { DispatcharrRepo.restClient()?.scheduleRecording(ch.id, p); "Scheduled “${p.title}”" }
+            message = runCatching { scheduleRecording(ch, p); "Scheduled “${p.title}”" }
                 .getOrElse { it.message ?: "Couldn't schedule" }
         }
     }
@@ -541,7 +552,7 @@ fun ProgrammeDialog(ch: Channel, onDismiss: () -> Unit) {
             if (programmes.isEmpty()) item { Text("No guide data for this channel.", color = Palette.secondary, fontSize = if (tv) 18.sp else 14.sp) }
             itemsIndexed(programmes) { i, p ->
                 val past = p.end < System.currentTimeMillis()
-                val canRecord = !past && !p.isLive && DispatcharrRepo.restClient() != null
+                val canRecord = !past && !p.isLive && canRecordOnServer()
                 if (tv) {
                     val action: (() -> Unit)? = when {
                         p.isLive -> watch
@@ -585,7 +596,7 @@ private fun ProgrammeRow(ch: Channel, p: Programme, onWatch: () -> Unit, onCatch
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (p.isLive) TextButton(onClick = onWatch) { Text("Watch") }
             if (past && ch.hasArchive) TextButton(onClick = onCatchup) { Text("Catch-up") }
-            if (!past && !p.isLive && DispatcharrRepo.restClient() != null) TextButton(onClick = onRecord) { Text("Record") }
+            if (!past && !p.isLive && canRecordOnServer()) TextButton(onClick = onRecord) { Text("Record") }
         }
     }
 }

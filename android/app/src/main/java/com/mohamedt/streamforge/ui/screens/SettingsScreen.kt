@@ -590,13 +590,58 @@ fun RecordingsScreen() {
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         val rest = DispatcharrRepo.restClient()
-        if (rest == null) error = "Sign in with your Dispatcharr account to see recordings."
+        if (rest == null) { if (!ServerSync.signedIn) error = "Sign in with your Dispatcharr account or your sync server to see recordings." }
         else runCatching { rest.recordings() }.onSuccess { list = it }.onFailure { error = it.message }
+    }
+    val scope = rememberCoroutineScope()
+    var synced by remember { mutableStateOf<List<com.mohamedt.streamforge.sync.ServerRecording>>(emptyList()) }
+    var syncedError by remember { mutableStateOf<String?>(null) }
+    val reload: suspend () -> Unit = {
+        runCatching { com.mohamedt.streamforge.sync.ServerExtras.recordings() }.onSuccess { synced = it; syncedError = null }.onFailure { syncedError = it.message }
+    }
+    LaunchedEffect(ServerSync.signedIn) {
+        while (ServerSync.signedIn) { reload(); kotlinx.coroutines.delay(15_000) }
     }
     val tv = isTv()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = if (tv) PaddingValues(horizontal = Dims.gutter(), vertical = Dims.overscanY) else PaddingValues(Dims.gutter()),
         verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 8.dp)) {
         item { PageTitle("Recordings") }
+        if (synced.isNotEmpty() || syncedError != null) {
+            item { Text("On your sync server", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 20.sp else 16.sp) }
+            syncedError?.let { item { Text(it, color = Palette.secondary) } }
+        }
+        items(synced, key = { it.id }) { r ->
+            val running = r.status == "recording"
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).card({
+                    if (r.path.isNotEmpty()) Player.play(context, PlaybackRequest(
+                        MediaItem("sync-recording:${r.id}", MediaType.OTHER, r.title, origin = Origin("recording")),
+                        source = PlaybackSource("sync-rec:${r.id}", SourceKind.Direct(com.mohamedt.streamforge.sync.ServerExtras.url(r)), r.title, provider = r.channel)))
+                }).background(Palette.surface).padding(12.dp)) {
+                    Text(r.title, fontWeight = FontWeight.SemiBold)
+                    val state = when (r.status) {
+                        "scheduled" -> "Scheduled · "
+                        "recording" -> "Recording now · "
+                        "failed" -> "Failed · "
+                        "partial" -> "Not complete · "
+                        else -> ""
+                    }
+                    Text(state + "${r.channel} · " +
+                        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(r.startAt)) +
+                        (if (r.bytes > 0) " · ${r.bytes.byteText()}" else "") + if (r.error.isEmpty()) "" else " · ${r.error}",
+                        fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary)
+                }
+                ActionText(onClick = {
+                    scope.launch {
+                        runCatching {
+                            if (running) com.mohamedt.streamforge.sync.ServerExtras.stop(r) else com.mohamedt.streamforge.sync.ServerExtras.delete(r)
+                        }.onFailure { syncedError = it.message }
+                        if (running) kotlinx.coroutines.delay(1000)
+                        reload()
+                    }
+                }) { Text(if (running) "Stop" else if (r.status == "scheduled") "Cancel" else "Delete") }
+            }
+        }
         val local = LiveRecorder.recordings
         if (local.isNotEmpty() || LiveRecorder.notice != null) {
             item { Text("On this device", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 20.sp else 16.sp) }
@@ -618,7 +663,7 @@ fun RecordingsScreen() {
                 ActionText(onClick = { if (recording) LiveRecorder.stop() else LiveRecorder.delete(r) }) { Text(if (recording) "Stop" else "Delete") }
             }
         }
-        if (local.isNotEmpty()) item { Text("On your server", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 20.sp else 16.sp) }
+        if (local.isNotEmpty() || synced.isNotEmpty()) if (list.isNotEmpty() || error != null) item { Text("In Dispatcharr", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 20.sp else 16.sp) }
         error?.let { item { Text(it, color = Palette.live) } }
         items(list, key = { it.id }) { r ->
             val upcoming = r.start > System.currentTimeMillis()

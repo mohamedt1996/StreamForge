@@ -12,8 +12,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -376,6 +378,15 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                         }
                     }
                 }
+            }
+        }
+
+        c.limit?.let { text ->
+            Column(Modifier.fillMaxSize().background(Color(0xF2101020)).clickable(remember { MutableInteractionSource() }, null) {}.padding(32.dp),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text, fontSize = if (tv) 28.sp else 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                if (tv) Text("Press Back to close.", color = Palette.secondary, fontSize = 18.sp) else TextButton(onClick = onClose) { Text("Close") }
             }
         }
 

@@ -25,6 +25,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.verticalScroll
+import com.mohamedt.streamforge.sync.PartyItem
+import com.mohamedt.streamforge.sync.ServerExtras
+import com.mohamedt.streamforge.sync.ServerSync
 import com.mohamedt.streamforge.ui.isExpandedWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -39,6 +42,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CollectionsBookmark
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -110,6 +114,7 @@ import com.mohamedt.streamforge.ui.Screen
 import com.mohamedt.streamforge.ui.SectionHeader
 import com.mohamedt.streamforge.ui.SfButton
 import com.mohamedt.streamforge.ui.SfDialog
+import com.mohamedt.streamforge.ui.SfListRow
 import com.mohamedt.streamforge.ui.Shelf
 import com.mohamedt.streamforge.ui.TrailerButton
 import com.mohamedt.streamforge.ui.TrailerController
@@ -381,7 +386,55 @@ private fun PhoneActions(item: MediaItem, playLabel: String, onPlay: () -> Unit,
             SfButton(if (Library.isFavorite(item)) "In My List" else "My List", { Library.toggleFavorite(item) },
                 icon = if (Library.isFavorite(item)) Icons.Filled.Check else Icons.Filled.Add)
             if (onTrailer != null) SfButton("Trailer", onTrailer, icon = Icons.Filled.Movie)
+            ShareButton(item)
         }
+    }
+}
+
+/** Shared lists of the sync server, and asking its admin for the title. */
+@Composable
+private fun ShareButton(item: MediaItem) {
+    if (!ServerSync.signedIn || (item.type != MediaType.MOVIE && item.type != MediaType.SERIES)) return
+    var open by remember { mutableStateOf(false) }
+    SfButton("Share", { open = true }, icon = Icons.Filled.Group)
+    if (open) ShareDialog(item) { open = false }
+}
+
+@Composable
+private fun ShareDialog(item: MediaItem, onDismiss: () -> Unit) {
+    val tv = isTv()
+    val scope = rememberCoroutineScope()
+    var ref by remember { mutableStateOf<PartyItem?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(item.id) {
+        ServerExtras.refresh(force = true)
+        runCatching { ServerExtras.reference(item) }.onSuccess { ref = it }.onFailure { message = it.message }
+    }
+    val act: (suspend (PartyItem) -> Unit) -> Unit = { work ->
+        ref?.let { r -> scope.launch { message = runCatching { work(r); null }.getOrElse { it.message ?: "That didn't work" } } }
+    }
+    SfDialog(item.title, onDismiss, subtitle = message ?: "Shared lists and requests") {
+        LazyColumn(if (tv) Modifier.fillMaxSize() else Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            item(key = "request") {
+                val asked = ref?.let { r -> ServerExtras.requests.firstOrNull { it.item.matches(r) } }
+                SfListRow(if (asked == null || asked.status == "declined") "Ask the admin for this title" else "You asked for this title",
+                    onClick = { if (asked == null || asked.status == "declined") act { ServerExtras.request(it) } },
+                    detail = asked?.statusText, focusRequester = first)
+            }
+            ServerExtras.lists.forEach { list ->
+                item(key = list.id) {
+                    val listed = ref?.let { ServerExtras.contains(list, it) } == true
+                    SfListRow(list.name, onClick = { act { ServerExtras.setListed(list, it, !listed) } }, detail = list.members.joinToString(", "),
+                        selected = listed, trailing = if (listed) "Remove" else "Add")
+                }
+            }
+            if (ServerExtras.lists.isEmpty()) item(key = "none") {
+                Text("Make a shared list on your sync server's web page, under Lists & requests.", color = Palette.secondary, fontSize = if (tv) 16.sp else 13.sp,
+                    modifier = Modifier.padding(10.dp))
+            }
+        }
+        if (tv) InitialFocus(first, always = true)
     }
 }
 
@@ -579,6 +632,7 @@ private fun DetailTv(
                             TrailerController.Phase.IDLE, TrailerController.Phase.LOADING, TrailerController.Phase.UNAVAILABLE ->
                                 if (onTrailer != null) SfButton("Trailer", onTrailer, icon = Icons.Filled.Movie)
                         }
+                        ShareButton(item)
                         Metadata.collections[item.id]?.takeIf { it.first > 0 }?.let { (cid, cname) ->
                             SfButton(null, { nav.push(Screen.Collection(cid, cname)) }, icon = Icons.Filled.CollectionsBookmark, contentDescription = cname)
                         }

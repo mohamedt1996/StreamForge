@@ -84,6 +84,8 @@ import com.mohamedt.streamforge.player.PlaybackSource
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.player.SourceKind
 import com.mohamedt.streamforge.stremio.Addons
+import com.mohamedt.streamforge.sync.ServerExtras
+import com.mohamedt.streamforge.sync.ServerSync
 import com.mohamedt.streamforge.ui.ButtonKind
 import com.mohamedt.streamforge.ui.ChannelLogo
 import com.mohamedt.streamforge.ui.Dims
@@ -133,6 +135,9 @@ fun HomeScreen(onSearch: () -> Unit, onSettings: () -> Unit) {
             HomeData.trendingSeries = s.await()
             HomeData.catalogs = c.map { it.await() }.filter { it.second.isNotEmpty() }
         }
+    }
+    LaunchedEffect(ServerSync.signedIn) {
+        while (true) { ServerExtras.refresh(); delay(120_000) }
     }
     if (isTv()) HomeTv(onSettings) else HomePhone(onSearch, onSettings)
 }
@@ -228,6 +233,13 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
             }
         }
         item { Shelf("My List", Library.favorites, key = { it.id }) { WatchlistCard(it, { openDetails(it) }) } }
+        ServerExtras.lists.forEach { shared ->
+            item(key = "shared-${shared.id}") {
+                Shelf(shared.name, shared.items, subtitle = "Shared with ${shared.members.joinToString(", ")}", key = { it.key }) {
+                    PosterCard(it.item.toItem(), { openDetails(it.item.toItem()) })
+                }
+            }
+        }
         item { Shelf("Trending Movies", HomeData.trendingMovies, subtitle = "This week on TMDB", key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
         item { Shelf("Trending Series", HomeData.trendingSeries, subtitle = "This week on TMDB", key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
         HomeData.catalogs.forEachIndexed { i, (entry, items) ->
@@ -415,6 +427,13 @@ private fun HomeTv(onSettings: () -> Unit) {
         if (Library.favorites.isNotEmpty()) add(HomeRow("mylist") {
             Shelf("My List", Library.favorites, key = { it.id }, rowKey = "mylist") { WatchlistCard(it, { open(it) }) }
         })
+        ServerExtras.lists.filter { it.items.isNotEmpty() }.forEach { shared ->
+            add(HomeRow("shared-${shared.id}") {
+                Shelf(shared.name, shared.items, subtitle = "Shared with ${shared.members.joinToString(", ")}", key = { it.key }, rowKey = "shared-${shared.id}") {
+                    PosterCard(it.item.toItem(), { open(it.item.toItem()) })
+                }
+            })
+        }
         if (movies.isNotEmpty()) add(HomeRow("movies") {
             Shelf("Recently added movies", movies, subtitle = DispatcharrRepo.active?.name, key = { it.id }, rowKey = "movies") {
                 PosterCard(it, { open(it) }, { Library.toggleFavorite(it) })

@@ -1062,6 +1062,8 @@ object ServerSync {
         Store.setSecret(TOKEN_KEY, "")
         signedIn = false
         WatchParty.end()
+        ServerExtras.clear()
+        WatchTime.reset()
         stopLoop()
         pushJob?.cancel()
         pushJob = null
