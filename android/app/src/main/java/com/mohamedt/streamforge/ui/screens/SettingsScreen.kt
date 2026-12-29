@@ -3,6 +3,7 @@ package com.mohamedt.streamforge.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -69,14 +70,16 @@ import com.mohamedt.streamforge.sync.SyncDevice
 import com.mohamedt.streamforge.torrent.TorrServer
 import com.mohamedt.streamforge.ui.Chip
 import com.mohamedt.streamforge.ui.Dims
+import com.mohamedt.streamforge.library.Profiles
 import com.mohamedt.streamforge.ui.Palette
+import com.mohamedt.streamforge.ui.PinPad
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isTv
 import com.mohamedt.streamforge.ui.updateStatus
 import kotlinx.coroutines.launch
 
 @Composable
-private fun Section(title: String, footer: String? = null, content: @Composable () -> Unit) {
+internal fun Section(title: String, footer: String? = null, content: @Composable () -> Unit) {
     val tv = isTv()
     Column(Modifier.fillMaxWidth().widthIn(max = 900.dp).padding(vertical = if (tv) 14.dp else 8.dp)) {
         if (tv) {
@@ -93,7 +96,7 @@ private fun Section(title: String, footer: String? = null, content: @Composable 
 }
 
 @Composable
-private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     if (!isTv()) {
         Row(Modifier.fillMaxWidth().card({ onChange(!value) }).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f))
@@ -116,7 +119,7 @@ private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun <T> Choice(label: String, options: List<Pair<T, String>>, value: T, onChange: (T) -> Unit) {
+internal fun <T> Choice(label: String, options: List<Pair<T, String>>, value: T, onChange: (T) -> Unit) {
     val tv = isTv()
     Column {
         Text(label)
@@ -128,13 +131,13 @@ private fun <T> Choice(label: String, options: List<Pair<T, String>>, value: T, 
 }
 
 @Composable
-private fun Field(label: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
+internal fun Field(label: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
     SfTextField(value, onChange, if (isTv()) "Not set" else label, label = label, secret = secret)
 }
 
 /** Text-style action: a material text button on phones, a large focusable pill on TV. */
 @Composable
-private fun ActionText(onClick: () -> Unit, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+internal fun ActionText(onClick: () -> Unit, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
     if (!isTv()) {
         TextButton(onClick = onClick, enabled = enabled, content = content)
         return
@@ -144,7 +147,7 @@ private fun ActionText(onClick: () -> Unit, enabled: Boolean = true, content: @C
 
 /** Filled action: a material button on phones, a gradient pill (white when focused) on TV. */
 @Composable
-private fun ActionPrimary(
+internal fun ActionPrimary(
     onClick: () -> Unit,
     enabled: Boolean = true,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
@@ -195,6 +198,13 @@ private fun upd(f: (SettingsValues) -> SettingsValues) = Settings.update(f)
 fun SettingsScreen() {
     val s = Settings.values
     val tv = isTv()
+    if (Profiles.settingsLocked) {
+        val nav = com.mohamedt.streamforge.ui.LocalNav.current
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            PinPad("Parent PIN", onCancel = { if (Profiles.all.size > 1) Profiles.choosing = true else nav.clear() }) { Profiles.openSettings(it) }
+        }
+        return
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = if (tv) PaddingValues(start = Dims.gutter(), end = Dims.gutter(), top = Dims.overscanY, bottom = Dims.overscanY + 40.dp)
@@ -202,6 +212,7 @@ fun SettingsScreen() {
     ) {
         item { PageTitle("Settings") }
         item { com.mohamedt.streamforge.ui.InterfaceSetting() }
+        item { ProfilesSection() }
         item { SyncServerSection() }
         item { DispatcharrSection() }
         item { AddonsSection() }
@@ -229,9 +240,10 @@ fun SettingsScreen() {
                 var omdbKey by remember { mutableStateOf(Settings.omdbKey) }
                 Field("OMDb API key", omdbKey, secret = true) { omdbKey = it; Settings.omdbKey = it }
                 Field("Language (ISO code)", s.metadataLanguage) { v -> upd { it.copy(metadataLanguage = v) } }
-                Toggle("Hide adult content", s.hideAdult) { v -> upd { it.copy(hideAdult = v) } }
+                Toggle("Hide adult content", s.hideAdult) { v -> upd { it.copy(hideAdult = v) }; DispatcharrRepo.reapplyFilters() }
             }
         }
+        item { TraktSection() }
         item {
             Section("Player") {
                 Choice("Decoding", listOf("mediacodec" to "Hardware", "mediacodec-copy" to "Hardware (compatible)", "no" to "Software"), s.hwdec) { v -> upd { it.copy(hwdec = v) } }

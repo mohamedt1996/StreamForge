@@ -35,6 +35,7 @@ class App : Application(), SingletonImageLoader.Factory {
         // After the stores: diffs their data against the last sync and pulls while the app is in the foreground.
         ServerSync.init()
         if (BuildConfig.TV_BUILD) com.mohamedt.streamforge.library.WatchNext.start(this, scope)
+        com.mohamedt.streamforge.library.Reminders.start(this, scope)
         scope.launch {
             delay(2000)
             TorrServer.startEmbeddedIfNeeded()

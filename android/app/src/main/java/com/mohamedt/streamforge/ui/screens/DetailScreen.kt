@@ -82,6 +82,7 @@ import com.mohamedt.streamforge.core.byteText
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.toItem
 import com.mohamedt.streamforge.library.Library
+import com.mohamedt.streamforge.library.forProfile
 import com.mohamedt.streamforge.metadata.Metadata
 import com.mohamedt.streamforge.metadata.Tmdb
 import com.mohamedt.streamforge.player.PlaybackRequest
@@ -442,7 +443,7 @@ private fun LazyListScope.phoneBody(
     if (d.cast.isNotEmpty()) item(key = "cast") {
         Shelf("Cast", d.cast, key = { it.id }) { person -> CastCard(person) }
     }
-    item(key = "similar") { Shelf("More Like This", d.similar, key = { it.id }) { PosterCard(it, { onOpen(it) }) } }
+    item(key = "similar") { Shelf("More Like This", d.similar.forProfile(), key = { it.id }) { PosterCard(it, { onOpen(it) }) } }
     item(key = "bottom") { Spacer(Modifier.height(40.dp)) }
 }
 
@@ -632,7 +633,7 @@ private fun DetailTv(
             if (d.cast.isNotEmpty()) item(key = "cast") {
                 Shelf("Cast", d.cast, key = { it.id }, rowKey = "cast") { person -> CastCard(person) }
             }
-            item(key = "similar") { Shelf("More like this", d.similar, key = { it.id }, rowKey = "similar") { PosterCard(it, { nav.push(Screen.Detail(it)) }) } }
+            item(key = "similar") { Shelf("More like this", d.similar.forProfile(), key = { it.id }, rowKey = "similar") { PosterCard(it, { nav.push(Screen.Detail(it)) }) } }
         }
         }
     }
@@ -785,7 +786,7 @@ fun PersonScreen(id: Int?, name: String, photo: String? = null) {
     val i = info
     if (i == null && !failed) { Loading(); return }
     // What's playable from your own server first.
-    val credits = i?.credits ?: emptyList()
+    val credits = (i?.credits ?: emptyList()).forProfile()
     // O(1) lookups per credit; remembered so recompositions don't redo them (re-run when the library changes).
     val movieLib = DispatcharrRepo.movieItems
     val seriesLib = DispatcharrRepo.seriesItems
@@ -876,7 +877,7 @@ fun CollectionScreen(id: Int, name: String) {
         val local = sid?.let { s -> DispatcharrRepo.matchMovie(p.tmdbId, null, p.title, p.year)?.toItem(s) }
         (local ?: p) to (local != null)
     }
-    PosterGrid(parts.map { it.first }) {
+    PosterGrid(parts.map { it.first }.forProfile()) {
         Column {
             Text(c.name, fontSize = if (isTv()) 32.sp else 26.sp, fontWeight = FontWeight.Bold)
             Text("${parts.count { it.second }} of ${parts.size} on your server", color = Palette.accent)

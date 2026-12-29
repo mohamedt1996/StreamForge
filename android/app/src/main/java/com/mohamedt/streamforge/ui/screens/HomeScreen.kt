@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -74,7 +75,12 @@ import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.dispatcharr.Programme
+import com.mohamedt.streamforge.library.KidsFilter
 import com.mohamedt.streamforge.library.Library
+import com.mohamedt.streamforge.library.Profiles
+import com.mohamedt.streamforge.library.forProfile
+import com.mohamedt.streamforge.metadata.Trakt
+import com.mohamedt.streamforge.ui.ProfileAvatar
 import com.mohamedt.streamforge.library.Progress
 import com.mohamedt.streamforge.metadata.Metadata
 import com.mohamedt.streamforge.metadata.Tmdb
@@ -150,6 +156,9 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("StreamForge", fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                if (Profiles.all.size > 1) {
+                    Box(Modifier.padding(end = 4.dp).card({ Profiles.choosing = true }, shape = CircleShape)) { ProfileAvatar(Profiles.active, 36.dp) }
+                }
                 IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, "Search") }
                 IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Settings") }
             }
@@ -183,7 +192,7 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
             item { Shelf("Saved series", Library.favorites.filter { it.type == MediaType.SERIES }, key = { it.id }) { WatchlistCard(it, { openDetails(it) }) } }
         } else {
         val progress = Library.continueWatching.firstOrNull { !it.finished }
-        val featured = progress?.item ?: (HomeData.trendingMovies + HomeData.catalogs.flatMap { it.second } + recentMovies()).firstOrNull()
+        val featured = progress?.item ?: (HomeData.trendingMovies.forProfile() + HomeData.catalogs.flatMap { it.second.forProfile() } + recentMovies()).firstOrNull()
         if (featured != null) { item(key = "featured") { MobileFeatured(featured, progress) } }
         if (!DispatcharrRepo.isConfigured) {
             item {
@@ -198,6 +207,7 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
         }
         item { Shelf("Continue Watching", Library.continueWatching.filter { !it.finished }, key = { it.key }) { p -> ContinueCard(p) } }
         item { Shelf("Up Next", Library.upNext, key = { it.key }) { p -> UpNextCard(p) } }
+        item { Shelf("Next on Trakt", traktUpNext(), key = { it.key }) { p -> UpNextCard(p, next = true) } }
         item {
             val sports = GuideRepo.liveSports()
             Shelf("Live Sports Now", sports, subtitle = "Matches and events on air", key = { it.first.id }) { (ch, prog) ->
@@ -221,9 +231,10 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
             }
         }
         item { Shelf("My List", Library.favorites, key = { it.id }) { WatchlistCard(it, { openDetails(it) }) } }
-        item { Shelf("Trending Movies", HomeData.trendingMovies, subtitle = "This week on TMDB", key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
-        item { Shelf("Trending Series", HomeData.trendingSeries, subtitle = "This week on TMDB", key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
-        HomeData.catalogs.forEachIndexed { i, (entry, items) ->
+        item { Shelf("Trakt Watchlist", Trakt.watchlist.forProfile(), key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
+        item { Shelf("Trending Movies", HomeData.trendingMovies.forProfile(), subtitle = "This week on TMDB", key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
+        item { Shelf("Trending Series", HomeData.trendingSeries.forProfile(), subtitle = "This week on TMDB", key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
+        HomeData.catalogs.map { it.first to it.second.forProfile() }.filter { it.second.isNotEmpty() }.forEachIndexed { i, (entry, items) ->
             item(key = "cat-$i-${entry.addon.id}-${entry.catalog.type}-${entry.catalog.id}") {
                 Shelf(entry.title, items, subtitle = entry.addon.name, seeAll = { nav.push(Screen.Catalog(entry)) }, key = { it.id }) { PosterCard(it, { openDetails(it) }) }
             }
@@ -236,6 +247,12 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
 
 private const val WELCOME = "Sign in to your Dispatcharr server in Settings for live TV, the guide and your movie and series library. " +
     "Add Stremio addons for more catalogs and streams, and a TMDB key for artwork."
+
+/** Trakt's next episodes, without shows this device already lists. */
+private fun traktUpNext(): List<Progress> {
+    val shown = (Library.continueWatching + Library.upNext).mapTo(HashSet()) { it.item.id }
+    return Trakt.upNext.filter { it.item.id !in shown && (!Profiles.kidsMode || KidsFilter.allows(it.item)) }
+}
 
 private fun homeChannels(): List<Channel> {
     val ids = Library.favoriteChannels.ifEmpty { Library.recentChannels.take(12) }
@@ -381,7 +398,7 @@ private fun HomeTv(onSettings: () -> Unit) {
     }
 
     val featured: Hero? = resume.firstOrNull()?.let { heroOf(it) }
-        ?: (Library.favorites + HomeData.trendingMovies + HomeData.catalogs.flatMap { it.second } + movies)
+        ?: (Library.favorites + HomeData.trendingMovies.forProfile() + HomeData.catalogs.flatMap { it.second.forProfile() } + movies)
             .firstOrNull()?.let { heroOf(it) }
 
     val rows = buildList {
@@ -393,6 +410,12 @@ private fun HomeTv(onSettings: () -> Unit) {
         if (upNext.isNotEmpty()) add(HomeRow("upnext") {
             Shelf("Up next", upNext, key = { it.key }, rowKey = "upnext") { p ->
                 CompositionLocalProvider(LocalItemFocus provides { _ -> focus(heroOf(p)) }) { UpNextCard(p) }
+            }
+        })
+        val trakt = traktUpNext()
+        if (trakt.isNotEmpty()) add(HomeRow("trakt") {
+            Shelf("Next on Trakt", trakt, key = { it.key }, rowKey = "trakt") { p ->
+                CompositionLocalProvider(LocalItemFocus provides { _ -> focus(heroOf(p)) }) { UpNextCard(p, next = true) }
             }
         })
         if (sports.isNotEmpty()) add(HomeRow("sports") {
@@ -418,13 +441,17 @@ private fun HomeTv(onSettings: () -> Unit) {
                 PosterCard(it, { open(it) }, { Library.toggleFavorite(it) })
             }
         })
-        if (HomeData.trendingMovies.isNotEmpty()) add(HomeRow("tmovies") {
-            Shelf("Trending movies", HomeData.trendingMovies, subtitle = "This week on TMDB", key = { it.id }, rowKey = "tmovies") { PosterCard(it, { open(it) }) }
+        val watchlist = Trakt.watchlist.forProfile()
+        if (watchlist.isNotEmpty()) add(HomeRow("twatchlist") {
+            Shelf("Trakt watchlist", watchlist, key = { it.id }, rowKey = "twatchlist") { PosterCard(it, { open(it) }) }
         })
-        if (HomeData.trendingSeries.isNotEmpty()) add(HomeRow("tseries") {
-            Shelf("Trending series", HomeData.trendingSeries, subtitle = "This week on TMDB", key = { it.id }, rowKey = "tseries") { PosterCard(it, { open(it) }) }
+        if (HomeData.trendingMovies.forProfile().isNotEmpty()) add(HomeRow("tmovies") {
+            Shelf("Trending movies", HomeData.trendingMovies.forProfile(), subtitle = "This week on TMDB", key = { it.id }, rowKey = "tmovies") { PosterCard(it, { open(it) }) }
         })
-        HomeData.catalogs.forEachIndexed { i, (entry, items) ->
+        if (HomeData.trendingSeries.forProfile().isNotEmpty()) add(HomeRow("tseries") {
+            Shelf("Trending series", HomeData.trendingSeries.forProfile(), subtitle = "This week on TMDB", key = { it.id }, rowKey = "tseries") { PosterCard(it, { open(it) }) }
+        })
+        HomeData.catalogs.map { it.first to it.second.forProfile() }.filter { it.second.isNotEmpty() }.forEachIndexed { i, (entry, items) ->
             val k = "cat-$i-${entry.addon.id}-${entry.catalog.type}-${entry.catalog.id}"
             add(HomeRow(k) {
                 Shelf(entry.title, items, subtitle = entry.addon.name, seeAll = { nav.push(Screen.Catalog(entry)) }, key = { it.id }, rowKey = k) {
@@ -618,9 +645,9 @@ fun ContinueCard(p: Progress) {
 }
 
 @Composable
-fun UpNextCard(p: Progress) {
+fun UpNextCard(p: Progress, next: Boolean = false) {
     val nav = LocalNav.current
-    LandscapeCard(p.item.title, p.episode?.let { "After ${it.code}" }, p.item.backdrop ?: p.episode?.still ?: p.item.poster,
+    LandscapeCard(p.item.title, p.episode?.let { if (next) "${it.code} · ${it.title}" else "After ${it.code}" }, p.item.backdrop ?: p.episode?.still ?: p.item.poster,
         badge = "UP NEXT", item = p.item, focusId = p.key) {
         nav.push(Screen.Detail(p.item))
     }

@@ -164,6 +164,17 @@ object ServerSync {
             state.managedTracked = true
             state.lastRev = 0
         }
+        if (!state.profilesTracked) {
+            // Records Android used to skip were stamped as seen: forget those stamps and pull once more.
+            state.profilesTracked = true
+            state.lastRev = 0
+            val perProfile = setOf("progress", "watched", "favorites", "channels")
+            state.stamps.keys.removeAll { k ->
+                val c = k.substringBefore('/')
+                val id = k.substringAfter('/', "")
+                k !in state.known && (c == "profiles" || (c == "secrets" && !id.startsWith("server:")) || (c in perProfile && !id.startsWith("default|")))
+            }
+        }
         outbox.clear()
         outbox.addAll(Store.load(ListSerializer(OutboxEntry.serializer()), OUTBOX_FILE) ?: emptyList())
         pending = outbox.size
@@ -513,9 +524,10 @@ object ServerSync {
         }
         val ordered = accepted.sortedBy {
             when (raw(it, "collection")) {
-                "secrets" -> 0
-                "servers" -> 1
-                else -> 2
+                "profiles" -> 0
+                "secrets" -> 1
+                "servers" -> 2
+                else -> 3
             }
         }
         val ctx = SyncMapping.ApplyContext(state, ordered)

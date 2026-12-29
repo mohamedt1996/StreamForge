@@ -1,6 +1,10 @@
 package com.mohamedt.streamforge.ui.screens
 
+import android.Manifest
+import android.os.Build
 import android.view.KeyEvent as NativeKeyEvent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +66,8 @@ import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.dispatcharr.LoadState
 import com.mohamedt.streamforge.dispatcharr.Programme
 import com.mohamedt.streamforge.library.Library
+import com.mohamedt.streamforge.library.Profiles
+import com.mohamedt.streamforge.library.Reminders
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.ui.ButtonKind
 import com.mohamedt.streamforge.ui.ChannelLogo
@@ -119,6 +125,8 @@ fun LiveScreen() {
         !DispatcharrRepo.isConfigured -> { EmptyState("No Dispatcharr server", "Sign in to your Dispatcharr server in Settings to watch live channels with the full TV guide."); return }
         DispatcharrRepo.liveState is LoadState.Failed && DispatcharrRepo.channels.isEmpty() ->
             { EmptyState("Couldn't load channels", (DispatcharrRepo.liveState as LoadState.Failed).message, "Retry") { DispatcharrRepo.refreshAll(true) }; return }
+        DispatcharrRepo.channels.isEmpty() && DispatcharrRepo.liveState == LoadState.Loaded ->
+            { EmptyState("No channels here", if (Profiles.kidsMode) "Your server has no channel group for kids." else "Your server has no channels."); return }
         DispatcharrRepo.channels.isEmpty() -> { Loading("Loading channels…"); return }
     }
 
@@ -469,6 +477,17 @@ fun ProgrammeDialog(ch: Channel, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val tv = isTv()
     var message by remember { mutableStateOf<String?>(null) }
+    // Asked for the first time somebody sets a reminder; without it reminders show inside the app only.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) message = "Notifications are off: reminders only show while StreamForge is open."
+    }
+    val remind: (Programme) -> Unit = { p ->
+        Reminders.toggle(context, ch, p)
+        message = if (Reminders.has(ch.id, p)) "We'll remind you when “${p.title}” starts" else "Reminder removed"
+        if (!tv && Build.VERSION.SDK_INT >= 33 && !Reminders.canNotify(context)) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    // TV: future programmes offer more than one action, so choosing one asks which.
+    var choosing by remember { mutableStateOf<Programme?>(null) }
     LaunchedEffect(ch.id) { GuideRepo.ensure(ch) }
     val programmes = GuideRepo.forChannel(ch).filter { it.end > System.currentTimeMillis() - (ch.archiveDays.coerceAtLeast(1)) * 86_400_000L }
     val liveIndex = programmes.indexOfFirst { it.isLive }.coerceAtLeast(0)
@@ -506,13 +525,16 @@ fun ProgrammeDialog(ch: Channel, onDismiss: () -> Unit) {
                     val action: (() -> Unit)? = when {
                         p.isLive -> watch
                         past && ch.hasArchive -> { { onDismiss(); Player.playCatchup(context, ch, p) } }
-                        canRecord -> { { record(p) } }
+                        canRecord -> { { choosing = p } }
+                        !past -> { { remind(p) } }
                         else -> null
                     }
                     val label = when {
                         p.isLive -> "Watch"
                         past && ch.hasArchive -> "Catch-up"
-                        canRecord -> "Record"
+                        !past && Reminders.has(ch.id, p) -> "Reminder set"
+                        canRecord -> "Remind or record"
+                        !past -> "Remind me"
                         else -> null
                     }
                     SfListRow(
@@ -524,16 +546,25 @@ fun ProgrammeDialog(ch: Channel, onDismiss: () -> Unit) {
                         focusRequester = if (i == liveIndex) first else null,
                     )
                 } else {
-                    ProgrammeRow(ch, p, onWatch = watch, onCatchup = { onDismiss(); Player.playCatchup(context, ch, p) }, onRecord = { record(p) })
+                    ProgrammeRow(ch, p, onWatch = watch, onCatchup = { onDismiss(); Player.playCatchup(context, ch, p) },
+                        onRecord = { record(p) }, onRemind = { remind(p) })
                 }
             }
         }
         if (tv && programmes.isNotEmpty()) InitialFocus(first, always = true)
     }
+    choosing?.let { p ->
+        val top = remember { FocusRequester() }
+        SfDialog(p.title, { choosing = null }, subtitle = "${ch.name} · ${timeText(p.start)}") {
+            SfListRow(if (Reminders.has(ch.id, p)) "Remove reminder" else "Remind me", { choosing = null; remind(p) }, focusRequester = top)
+            SfListRow("Record", { choosing = null; record(p) })
+            InitialFocus(top, always = true)
+        }
+    }
 }
 
 @Composable
-private fun ProgrammeRow(ch: Channel, p: Programme, onWatch: () -> Unit, onCatchup: () -> Unit, onRecord: () -> Unit) {
+private fun ProgrammeRow(ch: Channel, p: Programme, onWatch: () -> Unit, onCatchup: () -> Unit, onRecord: () -> Unit, onRemind: () -> Unit) {
     val past = p.end < System.currentTimeMillis()
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -546,6 +577,7 @@ private fun ProgrammeRow(ch: Channel, p: Programme, onWatch: () -> Unit, onCatch
             if (p.isLive) TextButton(onClick = onWatch) { Text("Watch") }
             if (past && ch.hasArchive) TextButton(onClick = onCatchup) { Text("Catch-up") }
             if (!past && !p.isLive && DispatcharrRepo.restClient() != null) TextButton(onClick = onRecord) { Text("Record") }
+            if (p.start > System.currentTimeMillis()) TextButton(onClick = onRemind) { Text(if (Reminders.has(ch.id, p)) "Remove reminder" else "Remind me") }
         }
     }
 }

@@ -69,6 +69,7 @@ class PlayerActivity : ComponentActivity() {
             }
             StreamForgeTheme {
                 PlayerScreen(c, surface, inPip, interaction, onClose = { finish() }, onPip = { enterPip() })
+                com.mohamedt.streamforge.ui.ReminderBanner()
             }
         }
     }

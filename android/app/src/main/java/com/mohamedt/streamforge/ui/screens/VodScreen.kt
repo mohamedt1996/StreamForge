@@ -43,6 +43,7 @@ import com.mohamedt.streamforge.core.TitleCleaner
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.LoadState
 import com.mohamedt.streamforge.library.Library
+import com.mohamedt.streamforge.library.forProfile
 import com.mohamedt.streamforge.metadata.Metadata
 import com.mohamedt.streamforge.metadata.Tmdb
 import com.mohamedt.streamforge.stremio.Addons
@@ -284,7 +285,7 @@ fun CatalogScreen(entry: Addons.CatalogEntry) {
         }
         loading = false
     }
-    PosterGrid(items) {
+    PosterGrid(items.forProfile()) {
         Column {
             PageTitle(entry.title)
             Text(entry.addon.name, color = Palette.secondary, fontSize = if (isTv()) 17.sp else 14.sp)

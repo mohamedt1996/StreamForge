@@ -5,12 +5,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.media.tv.TvContract
-import android.net.Uri
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import com.mohamedt.streamforge.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -20,10 +15,6 @@ import kotlinx.coroutines.launch
 
 /** Mirrors Continue Watching into the "Continue watching" row of the Google TV home screen. */
 object WatchNext {
-    /** The library key of a card opened from the home screen, until the UI resumes it. */
-    var pendingKey by mutableStateOf<String?>(null)
-
-    private const val SCHEME = "streamforge"
     private val table = TvContract.WatchNextPrograms.CONTENT_URI
 
     fun start(context: Context, scope: CoroutineScope) {
@@ -36,14 +27,6 @@ object WatchNext {
                     launch(Dispatchers.IO) { runCatching { publish(context, items) } }
                 }
         }
-    }
-
-    /** True when the intent came from the home screen row. */
-    fun handle(intent: Intent?): Boolean {
-        val data = intent?.data ?: return false
-        if (data.scheme != SCHEME || data.host != "resume") return false
-        pendingKey = data.getQueryParameter("key")
-        return true
     }
 
     private class Row(val id: Long, val removedByUser: Boolean, val engagedAt: Long)
@@ -73,8 +56,7 @@ object WatchNext {
 
     private fun values(context: Context, p: Progress) = ContentValues().apply {
         val episode = p.episode
-        val open = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
-            .setData(Uri.Builder().scheme(SCHEME).authority("resume").appendQueryParameter("key", p.key).build())
+        val open = DeepLink.resume(context, p.key)
         put(TvContract.WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE, TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE)
         put(TvContract.WatchNextPrograms.COLUMN_TYPE,
             if (episode != null) TvContract.WatchNextPrograms.TYPE_TV_EPISODE else TvContract.WatchNextPrograms.TYPE_MOVIE)

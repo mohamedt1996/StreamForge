@@ -170,6 +170,26 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** How far behind the live edge the timeshift buffer is playing. */
     val behindLiveMs: Long get() = if (isLive && cachedMs > 0) maxOf(0, cachedMs - positionMs - Settings.values.liveBufferSeconds * 1000L) else 0
 
+    /** Trakt was told that this title is playing. */
+    private var scrobbling = false
+
+    private fun scrobble(action: String) {
+        if (isLive || request.catchup != null || durationMs <= 0) return
+        scrobbling = action != "stop"
+        com.mohamedt.streamforge.metadata.Trakt.scrobble(action, request.item, request.episode, positionMs * 100.0 / durationMs)
+    }
+
+    private fun stopScrobble() { if (scrobbling) scrobble("stop") }
+
+    // Sleep timer state. Declared before init: load() runs there and resets it.
+
+    /** When to stop (epoch ms), or null. */
+    var sleepAt by mutableStateOf<Long?>(null); private set
+    /** Stop when this film or episode ends instead of playing the next one. */
+    var sleepAtEnd by mutableStateOf(false); private set
+    /** The timer ran out: the screen may turn off until playback resumes. */
+    var asleep by mutableStateOf(false); private set
+
     init {
         load(initial)
         scope.launch {
@@ -181,6 +201,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     private fun load(r: PlaybackRequest) {
+        stopScrobble()
         request = r
         positionMs = 0; durationMs = 0; cachedMs = 0; started = false; buffering = true; error = null; status = null
         fileStarted = false; fileLoaded = false
@@ -282,13 +303,6 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     // MARK: Controls
 
     // MARK: Sleep timer
-
-    /** When to stop (epoch ms), or null. */
-    var sleepAt by mutableStateOf<Long?>(null); private set
-    /** Stop when this film or episode ends instead of playing the next one. */
-    var sleepAtEnd by mutableStateOf(false); private set
-    /** The timer ran out: the screen may turn off until playback resumes. */
-    var asleep by mutableStateOf(false); private set
 
     fun sleepIn(minutes: Int) { sleepAtEnd = false; sleepAt = System.currentTimeMillis() + minutes * 60_000L; showToast("Stopping in $minutes minutes") }
     fun sleepAfterThis() {
@@ -616,7 +630,11 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 if (it > 0.3 && !started) onStarted()
             }
             "duration" -> durationMs = ((value as? Double) ?: 0.0).times(1000).toLong()
-            "pause" -> paused = value as? Boolean ?: false
+            "pause" -> {
+                val now = value as? Boolean ?: false
+                if (now != paused && started && scrobbling) scrobble(if (now) "pause" else "start")
+                paused = now
+            }
             "paused-for-cache" -> buffering = value as? Boolean ?: false
             "core-idle" -> if (value == false && started) buffering = false
             "demuxer-cache-time" -> cachedMs = ((value as? Double) ?: 0.0).times(1000).toLong()
@@ -658,12 +676,14 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         started = true
         buffering = false
         status = null
+        scrobble("start")
         scope.launch { loadSegments() }
     }
 
     private fun onEnded() {
         if (isLive) return
         saveProgress(force = true)
+        stopScrobble()
         if (sleepAtEnd) fallAsleep()
         else if (Settings.values.autoplayNext && nextEpisode != null) playNextEpisode()
     }
@@ -717,6 +737,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     fun release() {
+        stopScrobble()
         saveProgress(force = true)
         flushThroughput()
         torrentHash?.let { h -> CoroutineScope(Dispatchers.IO).launch { TorrServer.drop(h) } }

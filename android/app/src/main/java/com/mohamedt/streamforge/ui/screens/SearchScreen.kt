@@ -37,6 +37,7 @@ import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.metadata.Tmdb
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.stremio.Addons
+import com.mohamedt.streamforge.library.forProfile
 import com.mohamedt.streamforge.ui.Dims
 import com.mohamedt.streamforge.ui.InitialFocus
 import com.mohamedt.streamforge.ui.KeylineScroll
@@ -89,9 +90,10 @@ fun SearchScreen() {
         }
         channels = foundChannels
         groups = local
-        if (Tmdb.configured) runCatching { Tmdb.search(q) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { groups = groups + ("TMDB" to it) }
+        if (Tmdb.configured) runCatching { Tmdb.search(q) }.getOrNull()?.forProfile()?.takeIf { it.isNotEmpty() }?.let { groups = groups + ("TMDB" to it) }
         for ((entry, metas) in runCatching { Addons.search(q) }.getOrDefault(emptyList())) {
-            groups = groups + ("${entry.title} · ${entry.addon.name}" to metas.take(40).map { it.toItem(entry.addon.id) })
+            val found = metas.take(40).map { it.toItem(entry.addon.id) }.forProfile()
+            if (found.isNotEmpty()) groups = groups + ("${entry.title} · ${entry.addon.name}" to found)
         }
         searching = false
     }

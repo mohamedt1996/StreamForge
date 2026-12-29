@@ -69,7 +69,10 @@ object Settings {
 
     var omdbKey: String
         get() = Store.secret("omdb")
-        set(v) = Store.setSecret("omdb", v.trim())
+        set(v) {
+            Store.setSecret("omdb", v.trim())
+            RemoteSync.changed()
+        }
 
     /** Keys typed in Settings win; otherwise the ones built into the app by CI (never synced). */
     val effectiveTmdbKey: String get() = tmdbKey.ifEmpty { com.mohamedt.streamforge.BuildConfig.TMDB_KEY }

@@ -16,7 +16,10 @@ import com.mohamedt.streamforge.dispatcharr.AuthMode
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.Server
 import com.mohamedt.streamforge.library.Library
+import com.mohamedt.streamforge.library.Profiles
 import com.mohamedt.streamforge.library.Progress
+import com.mohamedt.streamforge.library.UserProfile
+import com.mohamedt.streamforge.metadata.Trakt
 import com.mohamedt.streamforge.stremio.Addon
 import com.mohamedt.streamforge.stremio.Addons
 import kotlinx.serialization.Serializable
@@ -30,9 +33,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
-
-/** Android has no profiles: every profile-scoped record uses this. */
-internal const val PROFILE = "default"
 
 /** Collection of managed items a user continues without (PROTOCOL.md §5, Dismissals). */
 internal const val DISMISSED = "dismissed"
@@ -69,6 +69,8 @@ internal data class SyncState(
     val held: MutableMap<String, HeldRecord> = mutableMapOf(),
     /** False for state saved before managed records were tracked: pull everything again once. */
     var managedTracked: Boolean = false,
+    /** False for state saved before Android had profiles: their records were skipped, so pull everything again once. */
+    var profilesTracked: Boolean = false,
 )
 
 /** A pulled managed record kept out of the stores until the user answers the restore prompt. */
@@ -347,68 +349,28 @@ internal object SyncMapping {
         }
         learnServers(st)
 
-        // Progress: newest first so duplicates (same film from two sources) keep the latest.
-        for (p in Library.syncProgress.values.sortedByDescending { it.updatedAt }) {
-            val base = itemKey(p.item, st) ?: continue
-            val key = p.episode?.let { episodeKey(base, it.season, it.episode) } ?: base
-            add(LocalRecord("progress", "$PROFILE|$key", buildJsonObject {
-                put("profile", PROFILE)
-                put("item", itemJson(p.item, base, st))
-                p.episode?.let { put("episode", episodeJson(it)) }
-                put("position", p.position / 1000.0)
-                put("duration", p.duration / 1000.0)
-            }, natural = p.updatedAt))
-        }
-
-        // Watched marks (only those with item info; very old marks have none).
-        val info = Library.syncWatchedInfo
-        for (k in Library.watched) {
-            val w = info[k] ?: continue
-            val base = itemKey(w.item, st) ?: continue
-            val key = w.episode?.let { episodeKey(base, it.season, it.episode) } ?: base
-            add(LocalRecord("watched", "$PROFILE|$key", buildJsonObject {
-                put("profile", PROFILE)
-                put("key", key)
-            }, natural = w.updatedAt))
-        }
-
-        // Favourites.
-        val now = System.currentTimeMillis()
-        val favKeys = HashSet<String>()
-        for (item in Library.favorites) {
-            val key = itemKey(item, st) ?: continue
-            if (!favKeys.add(key)) continue
-            val added = st.favoriteAddedAt.getOrPut(key) { now }
-            add(LocalRecord("favorites", "$PROFILE|$key", buildJsonObject {
-                put("profile", PROFILE)
-                put("item", itemJson(item, key, st))
-                put("addedAt", added)
+        // Profiles. The one every install starts with only counts once somebody named it.
+        for (p in Profiles.all) {
+            if (p.id == Profiles.DEFAULT && !p.edited) continue
+            add(LocalRecord("profiles", p.id, buildJsonObject {
+                put("name", p.name)
+                put("avatar", p.emoji)
+                put("color", p.color)
+                put("kids", p.kids)
             }))
         }
-        st.favoriteAddedAt.keys.retainAll(favKeys)
+        for (p in Profiles.all) {
+            Profiles.pin(p.id).takeIf { it.isNotEmpty() }?.let { pin -> add(LocalRecord("secrets", "pin:${p.id}", buildJsonObject { put("value", pin) })) }
+        }
+        Profiles.parentPin.takeIf { it.isNotEmpty() }?.let { pin -> add(LocalRecord("secrets", "parentPin", buildJsonObject { put("value", pin) })) }
 
-        // Channel favourites, per server.
         val serverIds = DispatcharrRepo.servers.map { it.id.lowercase() }.toSet()
         val active = DispatcharrRepo.active?.id?.lowercase()
-        if (active != null) {
-            if (st.lastActiveServer != active) {
-                val saved = st.channelFavs[active]
-                if (saved != null && st.lastActiveServer != null) Library.syncReplaceFavoriteChannels(saved)
-                else st.channelFavs[active] = Library.favoriteChannels.toList()
-                st.lastActiveServer = active
-            } else {
-                st.channelFavs[active] = Library.favoriteChannels.toList()
-            }
-        }
-        st.channelFavs.keys.retainAll(serverIds)
-        for ((sid, list) in st.channelFavs) for (ch in list.distinct()) {
-            add(LocalRecord("channels", "$PROFILE|$sid|$ch", buildJsonObject {
-                put("profile", PROFILE)
-                put("serverId", sid)
-                put("channelId", ch)
-                put("favorite", true)
-            }))
-        }
+        val favKeys = HashSet<String>()
+        for (profile in Profiles.all.map { it.id }) collectLibrary(profile, st, active, favKeys, ::add)
+        st.favoriteAddedAt.keys.retainAll(favKeys)
+        if (active != null) st.lastActiveServer = active
+        st.channelFavs.keys.retainAll { key -> key.substringAfterLast('|') in serverIds }
 
         // Addons, in priority order.
         Addons.addons.forEachIndexed { i, a ->
@@ -440,6 +402,10 @@ internal object SyncMapping {
         Settings.tmdbKey.takeIf { it.isNotBlank() }?.let { key ->
             add(LocalRecord("secrets", "key:tmdb", buildJsonObject { put("value", key) }))
         }
+        Settings.omdbKey.takeIf { it.isNotBlank() }?.let { key ->
+            add(LocalRecord("secrets", "key:omdb", buildJsonObject { put("value", key) }))
+        }
+        Trakt.exportedToken?.let { add(LocalRecord("secrets", "trakt", it)) }
 
         // Settings.
         for ((key, value) in settingValues()) add(LocalRecord("settings", key, buildJsonObject { put("value", value) }))
@@ -456,6 +422,70 @@ internal object SyncMapping {
         }
 
         return out
+    }
+
+    /** Keys of SyncState maps from before profiles belong to the default one, so only the others are prefixed. */
+    private fun stateKey(profile: String, key: String) = if (profile == Profiles.DEFAULT) key else "$profile|$key"
+
+    private fun collectLibrary(profile: String, st: SyncState, active: String?, favKeys: MutableSet<String>, add: (LocalRecord) -> Unit) {
+        // Progress: newest first so duplicates (same film from two sources) keep the latest.
+        for (p in Library.syncProgress(profile).values.sortedByDescending { it.updatedAt }) {
+            val base = itemKey(p.item, st) ?: continue
+            val key = p.episode?.let { episodeKey(base, it.season, it.episode) } ?: base
+            add(LocalRecord("progress", "$profile|$key", buildJsonObject {
+                put("profile", profile)
+                put("item", itemJson(p.item, base, st))
+                p.episode?.let { put("episode", episodeJson(it)) }
+                put("position", p.position / 1000.0)
+                put("duration", p.duration / 1000.0)
+            }, natural = p.updatedAt))
+        }
+
+        // Watched marks (only those with item info; very old marks have none).
+        val info = Library.syncWatchedInfo(profile)
+        for (k in Library.syncWatched(profile)) {
+            val w = info[k] ?: continue
+            val base = itemKey(w.item, st) ?: continue
+            val key = w.episode?.let { episodeKey(base, it.season, it.episode) } ?: base
+            add(LocalRecord("watched", "$profile|$key", buildJsonObject {
+                put("profile", profile)
+                put("key", key)
+            }, natural = w.updatedAt))
+        }
+
+        // Favourites.
+        val now = System.currentTimeMillis()
+        for (item in Library.syncFavorites(profile)) {
+            val key = itemKey(item, st) ?: continue
+            if (!favKeys.add(stateKey(profile, key))) continue
+            val added = st.favoriteAddedAt.getOrPut(stateKey(profile, key)) { now }
+            add(LocalRecord("favorites", "$profile|$key", buildJsonObject {
+                put("profile", profile)
+                put("item", itemJson(item, key, st))
+                put("addedAt", added)
+            }))
+        }
+
+        // Channel favourites, per server.
+        if (active != null) {
+            val own = stateKey(profile, active)
+            val saved = st.channelFavs[own]
+            if (st.lastActiveServer != active && st.lastActiveServer != null && saved != null) Library.syncReplaceFavoriteChannels(profile, saved)
+            else st.channelFavs[own] = Library.syncFavoriteChannels(profile).toList()
+        }
+        for ((key, list) in st.channelFavs) {
+            val owner = if ('|' in key) key.substringBefore('|') else Profiles.DEFAULT
+            if (owner != profile) continue
+            val sid = key.substringAfterLast('|')
+            for (ch in list.distinct()) {
+                add(LocalRecord("channels", "$profile|$sid|$ch", buildJsonObject {
+                    put("profile", profile)
+                    put("serverId", sid)
+                    put("channelId", ch)
+                    put("favorite", true)
+                }))
+            }
+        }
     }
 
     /** The synced settings of this device: key → value. */
@@ -492,7 +522,7 @@ internal object SyncMapping {
         val items = HashMap<String, MediaItem>()
         /** Full key (with episode) → episode object. */
         val episodes = HashMap<String, Episode>()
-        /** Full key → local Library keys holding progress / watched for it. */
+        /** "<profile>|<full key>" → local Library keys holding progress / watched for it. */
         val progressKeys = HashMap<String, MutableSet<String>>()
         val watchedKeys = HashMap<String, MutableSet<String>>()
         /** Items embedded in this batch, by base key (for watched marks that arrive without one). */
@@ -501,17 +531,19 @@ internal object SyncMapping {
         val secretsChangedFor = HashSet<String>()
 
         init {
-            fun index(p: Progress, into: HashMap<String, MutableSet<String>>?) {
+            fun index(profile: String, p: Progress, into: HashMap<String, MutableSet<String>>?) {
                 val base = SyncMapping.itemKey(p.item, st) ?: return
                 val full = p.episode?.let { SyncMapping.episodeKey(base, it.season, it.episode) } ?: base
                 items.putIfAbsent(base, p.item)
                 p.episode?.let { episodes.putIfAbsent(full, it) }
-                into?.getOrPut(full) { HashSet() }?.add(p.key)
+                into?.getOrPut("$profile|$full") { HashSet() }?.add(p.key)
             }
-            Library.syncProgress.values.sortedByDescending { it.updatedAt }.forEach { index(it, progressKeys) }
-            val watched = Library.watched
-            Library.syncWatchedInfo.values.forEach { if (it.key in watched) index(it, watchedKeys) else index(it, null) }
-            for (f in Library.favorites) SyncMapping.itemKey(f, st)?.let { items.putIfAbsent(it, f) }
+            for (profile in Profiles.all.map { it.id }) {
+                Library.syncProgress(profile).values.sortedByDescending { it.updatedAt }.forEach { index(profile, it, progressKeys) }
+                val watched = Library.syncWatched(profile)
+                Library.syncWatchedInfo(profile).values.forEach { index(profile, it, if (it.key in watched) watchedKeys else null) }
+                for (f in Library.syncFavorites(profile)) SyncMapping.itemKey(f, st)?.let { items.putIfAbsent(it, f) }
+            }
             for (r in batch) {
                 val item = r.child("data")?.child("item") ?: continue
                 val key = item.str("key") ?: continue
@@ -537,8 +569,30 @@ internal object SyncMapping {
                 if (deleted || data == null) st.dismissed.remove(id) else st.dismissed[id] = data.long("dismissedAt") ?: updatedAt
                 true
             }
-            else -> false // profiles: Android has none; unknown collections are ignored.
+            "profiles" -> applyProfile(id, deleted, data)
+            else -> false
         }
+    }
+
+    /** Any well-formed id: records may arrive before the profile they belong to. It also names a file. */
+    private val profileId = Regex("[A-Za-z0-9-]{1,64}")
+    private fun known(profile: String) = profileId.matches(profile)
+
+    private fun applyProfile(id: String, deleted: Boolean, data: JsonObject?): Boolean {
+        if (!known(id)) return false
+        if (deleted || data == null) {
+            Profiles.remove(id)
+            return true
+        }
+        val old = Profiles.all.firstOrNull { it.id == id } ?: UserProfile(id, "Profile")
+        Profiles.upsertFromSync(old.copy(
+            name = data.str("name") ?: old.name,
+            emoji = data.str("avatar") ?: old.emoji,
+            color = Math.floorMod(data.int("color") ?: old.color, Profiles.COLORS),
+            kids = (data["kids"] as? JsonPrimitive)?.flag() ?: old.kids,
+            edited = true,
+        ))
+        return true
     }
 
     private fun resolveItem(base: String, embedded: JsonObject?, ctx: ApplyContext, st: SyncState): MediaItem? =
@@ -546,9 +600,9 @@ internal object SyncMapping {
 
     private fun applyProgress(id: String, deleted: Boolean, data: JsonObject?, updatedAt: Long, ctx: ApplyContext, st: SyncState): Boolean {
         val (profile, key) = profileAndKey(id)
-        if (profile != PROFILE || key.isEmpty()) return false
+        if (!known(profile) || key.isEmpty()) return false
         if (deleted || data == null) {
-            ctx.progressKeys.remove(key)?.forEach { Library.syncRemoveProgressOnly(it) }
+            ctx.progressKeys.remove(id)?.forEach { Library.syncRemoveProgress(profile, it) }
             return true
         }
         val (base, ep) = splitKey(key)
@@ -560,16 +614,16 @@ internal object SyncMapping {
         val k = Library.key(item, episode)
         val position = ((data.dbl("position") ?: 0.0) * 1000).toLong()
         val duration = ((data.dbl("duration") ?: 0.0) * 1000).toLong()
-        Library.syncSetProgress(k, Progress(k, item, episode, position, duration, updatedAt))
-        ctx.progressKeys.getOrPut(key) { HashSet() }.add(k)
+        Library.syncSetProgress(profile, k, Progress(k, item, episode, position, duration, updatedAt))
+        ctx.progressKeys.getOrPut(id) { HashSet() }.add(k)
         return true
     }
 
     private fun applyWatched(id: String, deleted: Boolean, updatedAt: Long, ctx: ApplyContext, st: SyncState): Boolean {
         val (profile, key) = profileAndKey(id)
-        if (profile != PROFILE || key.isEmpty()) return false
+        if (!known(profile) || key.isEmpty()) return false
         if (deleted) {
-            ctx.watchedKeys.remove(key)?.forEach { Library.syncRemoveWatched(it) }
+            ctx.watchedKeys.remove(id)?.forEach { Library.syncRemoveWatched(profile, it) }
             return true
         }
         val (base, ep) = splitKey(key)
@@ -578,39 +632,40 @@ internal object SyncMapping {
         val episode = if (ep == null) null else ctx.episodes[key] ?: episodeFor(item, ep.first, ep.second, null)
         val k = Library.key(item, episode)
         // A finished item leaves Continue Watching, unless that position is newer than the mark.
-        val dropProgress = Library.syncProgress[k]?.let { it.updatedAt < updatedAt } ?: false
-        Library.syncPutWatched(k, Progress(k, item, episode, 0, 0, updatedAt), dropProgress)
-        ctx.watchedKeys.getOrPut(key) { HashSet() }.add(k)
-        if (dropProgress) ctx.progressKeys[key]?.remove(k)
+        val dropProgress = Library.syncProgress(profile)[k]?.let { it.updatedAt < updatedAt } ?: false
+        Library.syncPutWatched(profile, k, Progress(k, item, episode, 0, 0, updatedAt), dropProgress)
+        ctx.watchedKeys.getOrPut(id) { HashSet() }.add(k)
+        if (dropProgress) ctx.progressKeys[id]?.remove(k)
         return true
     }
 
     private fun applyFavorite(id: String, deleted: Boolean, data: JsonObject?, updatedAt: Long, ctx: ApplyContext, st: SyncState): Boolean {
         val (profile, key) = profileAndKey(id)
-        if (profile != PROFILE || key.isEmpty()) return false
-        val existing = Library.favorites.filter { itemKey(it, st) == key }
+        if (!known(profile) || key.isEmpty()) return false
+        val existing = Library.syncFavorites(profile).filter { itemKey(it, st) == key }
         if (deleted || data == null) {
-            existing.forEach { Library.syncFavorite(it, false) }
-            st.favoriteAddedAt.remove(key)
+            existing.forEach { Library.syncFavorite(profile, it, false) }
+            st.favoriteAddedAt.remove(stateKey(profile, key))
             return true
         }
-        st.favoriteAddedAt[key] = data.long("addedAt") ?: updatedAt
+        st.favoriteAddedAt[stateKey(profile, key)] = data.long("addedAt") ?: updatedAt
         if (existing.isNotEmpty()) return true
         val item = resolveItem(key, data.child("item"), ctx, st) ?: return false
         ctx.items.putIfAbsent(key, item)
-        Library.syncFavorite(item, true)
+        Library.syncFavorite(profile, item, true)
         return true
     }
 
     private fun applyChannel(id: String, deleted: Boolean, data: JsonObject?, st: SyncState): Boolean {
         val parts = id.split("|")
-        if (parts.size != 3 || parts[0] != PROFILE) return false
+        if (parts.size != 3 || !known(parts[0])) return false
+        val profile = parts[0]
         val sid = (data?.str("serverId") ?: parts[1]).lowercase()
         val ch = data?.long("channelId") ?: parts[2].toLongOrNull() ?: return false
         val on = !deleted && data != null && (data["favorite"] as? JsonPrimitive)?.flag() != false
-        val current = st.channelFavs[sid] ?: emptyList()
-        st.channelFavs[sid] = if (on) (current - ch) + ch else current - ch
-        if (DispatcharrRepo.active?.id?.lowercase() == sid) Library.syncFavoriteChannel(ch, on)
+        val current = st.channelFavs[stateKey(profile, sid)] ?: emptyList()
+        st.channelFavs[stateKey(profile, sid)] = if (on) (current - ch) + ch else current - ch
+        if (DispatcharrRepo.active?.id?.lowercase() == sid) Library.syncFavoriteChannel(profile, ch, on)
         return true
     }
 
@@ -658,7 +713,25 @@ internal object SyncMapping {
                 if (v.trim() != Settings.tmdbKey) Settings.tmdbKey = v
                 return true
             }
-            // key:omdb, key:fanart, trakt, pin:*, parentPin — Android has no such features.
+            id == "key:omdb" -> {
+                val v = if (deleted) "" else rawString(data, "value") ?: ""
+                if (v.trim() != Settings.omdbKey) Settings.omdbKey = v
+                return true
+            }
+            id == "trakt" -> { Trakt.importToken(if (deleted) null else data); return true }
+            id == "parentPin" -> {
+                val v = if (deleted) "" else rawString(data, "value") ?: ""
+                if (v != Profiles.parentPin) Profiles.parentPin = v
+                return true
+            }
+            id.startsWith("pin:") -> {
+                val profile = id.removePrefix("pin:")
+                if (!known(profile)) return false
+                val v = if (deleted) "" else rawString(data, "value") ?: ""
+                if (v != Profiles.pin(profile)) Profiles.setPin(profile, v)
+                return true
+            }
+            // key:fanart: Android has no such feature.
             else -> return false
         }
     }

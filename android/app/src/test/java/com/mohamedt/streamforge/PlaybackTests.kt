@@ -53,3 +53,19 @@ class PlaybackTests {
         assertNull(Updates.assetName(false, listOf("x86"), files))
     }
 }
+
+class KidsFilterTests {
+    private fun item(genres: List<String>, kind: String = "tmdb") =
+        com.mohamedt.streamforge.core.MediaItem("x", com.mohamedt.streamforge.core.MediaType.MOVIE, "x", genres = genres,
+            origin = com.mohamedt.streamforge.core.Origin(kind))
+
+    @Test fun kidsSeeFamilyTitlesOnly() {
+        assertTrue(com.mohamedt.streamforge.library.KidsFilter.allows(item(listOf("Adventure", "Animation"))))
+        assertEquals(false, com.mohamedt.streamforge.library.KidsFilter.allows(item(listOf("Horror"))))
+        assertEquals(false, com.mohamedt.streamforge.library.KidsFilter.allows(item(emptyList())))
+        // Titles from the server are filtered when the library is built.
+        assertTrue(com.mohamedt.streamforge.library.KidsFilter.allows(item(emptyList(), "xc-movie")))
+        assertTrue(com.mohamedt.streamforge.library.KidsFilter.category("UK | Kids"))
+        assertEquals(false, com.mohamedt.streamforge.library.KidsFilter.category("UK | Movies"))
+    }
+}

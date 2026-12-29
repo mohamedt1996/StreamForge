@@ -47,7 +47,14 @@ private data class LibrarySnapshot(
 
 /** Favorites, positions, watched marks and channel history. */
 object Library {
-    private var snap by mutableStateOf(Store.load(LibrarySnapshot.serializer(), "library.json") ?: LibrarySnapshot())
+    /** A profile's library together with whose it is, so a save can never land in another profile's file. */
+    private class Loaded(val profile: String, val data: LibrarySnapshot)
+
+    private var loaded by mutableStateOf(Profiles.activeId.let { Loaded(it, read(it)) })
+    private val snap: LibrarySnapshot get() = loaded.data
+
+    private fun file(profile: String) = if (profile == Profiles.DEFAULT) "library.json" else "library-$profile.json"
+    private fun read(profile: String) = Store.load(LibrarySnapshot.serializer(), file(profile)) ?: LibrarySnapshot()
 
     val favorites get() = snap.favorites
     val favoriteChannels get() = snap.favoriteChannels
@@ -61,7 +68,7 @@ object Library {
     private val saveQueued = AtomicBoolean(false)
 
     private fun update(transform: (LibrarySnapshot) -> LibrarySnapshot) {
-        snap = transform(snap)
+        loaded = Loaded(loaded.profile, transform(snap))
         persist()
         RemoteSync.changed()
     }
@@ -71,8 +78,39 @@ object Library {
         saveScope.launch {
             saveQueued.set(false)
             // Reads the latest snapshot: anything changed after this read queues another write.
-            Store.save(LibrarySnapshot.serializer(), snap, "library.json")
+            write(loaded)
         }
+    }
+
+    private fun write(l: Loaded) = Store.save(LibrarySnapshot.serializer(), l.data, file(l.profile))
+
+    // MARK: Profiles
+
+    /** Libraries of the profiles that aren't active, read when sync needs them. */
+    private val others = HashMap<String, LibrarySnapshot>()
+
+    internal fun switchProfile(id: String) {
+        val old = loaded
+        if (old.profile == id) return
+        saveScope.launch { write(old) }
+        others[old.profile] = old.data
+        loaded = Loaded(id, others.remove(id) ?: read(id))
+    }
+
+    internal fun deleteProfile(id: String) {
+        others.remove(id)
+        saveScope.launch { Store.file(file(id)).delete() }
+    }
+
+    private fun of(profile: String): LibrarySnapshot =
+        if (profile == loaded.profile) snap else others.getOrPut(profile) { read(profile) }
+
+    private fun updateIn(profile: String, transform: (LibrarySnapshot) -> LibrarySnapshot) {
+        if (profile == loaded.profile) return update(transform)
+        val changed = Loaded(profile, transform(of(profile)))
+        others[profile] = changed.data
+        saveScope.launch { write(changed) }
+        RemoteSync.changed()
     }
 
     fun key(item: MediaItem, episode: Episode?) = episode?.let { "${item.id}#${it.season}x${it.episode}" } ?: item.id
@@ -149,50 +187,47 @@ object Library {
     fun introMarker(seriesKey: String): Pair<Long, Long>? = snap.introMarkers[seriesKey]?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
     fun setIntroMarker(seriesKey: String, start: Long, end: Long) = update { s -> s.copy(introMarkers = s.introMarkers + (seriesKey to listOf(start, end))) }
 
-    // MARK: Sync (RemoteSync reads and applies through these; every change still goes through update()).
-
-    internal val syncProgress: Map<String, Progress> get() = snap.progress
-    internal val syncWatchedInfo: Map<String, Progress> get() = snap.watchedInfo
-
-    /** Applies a pulled progress record to local key [k]. */
-    internal fun syncPutProgress(k: String, item: MediaItem, episode: Episode?, position: Long, duration: Long, watched: Boolean, at: Long) = update { s ->
-        if (watched) {
-            val info = Progress(k, item, episode, duration, duration, at)
-            s.copy(watched = s.watched + k, progress = s.progress - k, watchedInfo = s.watchedInfo + (k to info))
-        } else {
-            val p = Progress(k, item, episode, position, duration, at)
-            s.copy(progress = s.progress + (k to p), watched = s.watched - k, watchedInfo = s.watchedInfo - k)
-        }
+    /** A position from Trakt: kept when it is newer than what this device knows. */
+    fun mergeRemoteProgress(item: MediaItem, episode: Episode?, fraction: Double, durationMs: Long, at: Long) {
+        val k = key(item, episode)
+        val known = maxOf(snap.progress[k]?.updatedAt ?: 0L, snap.watchedInfo[k]?.updatedAt ?: 0L)
+        if (at <= known || fraction <= 0) return
+        val length = snap.progress[k]?.duration?.takeIf { it > 0 } ?: durationMs
+        val p = Progress(k, item, episode, (length * fraction).toLong(), length, at)
+        if (!p.finished) update { s -> s.copy(progress = s.progress + (k to p)) }
     }
 
-    internal fun syncRemoveProgress(k: String) = update { s ->
-        s.copy(progress = s.progress - k, watched = s.watched - k, watchedInfo = s.watchedInfo - k)
-    }
+    // MARK: Sync. SyncMapping reads and applies through these, for any profile [p].
 
-    internal fun syncFavorite(item: MediaItem, on: Boolean) = update { s ->
+    internal fun syncProgress(p: String): Map<String, Progress> = of(p).progress
+    internal fun syncWatchedInfo(p: String): Map<String, Progress> = of(p).watchedInfo
+    internal fun syncWatched(p: String): Set<String> = of(p).watched
+    internal fun syncFavorites(p: String): List<MediaItem> = of(p).favorites
+    internal fun syncFavoriteChannels(p: String): List<Long> = of(p).favoriteChannels
+
+    internal fun syncFavorite(p: String, item: MediaItem, on: Boolean) = updateIn(p) { s ->
         val without = s.favorites.filter { it.id != item.id }
         s.copy(favorites = if (on) listOf(item) + without else without)
     }
 
-    internal fun syncFavoriteChannel(id: Long, on: Boolean) = update { s ->
+    internal fun syncFavoriteChannel(p: String, id: Long, on: Boolean) = updateIn(p) { s ->
         val without = s.favoriteChannels - id
         s.copy(favoriteChannels = if (on) without + id else without)
     }
 
     /** Sets a pulled position without touching the watched mark (collections sync independently). */
-    internal fun syncSetProgress(k: String, p: Progress) = update { s -> s.copy(progress = s.progress + (k to p)) }
+    internal fun syncSetProgress(p: String, k: String, value: Progress) = updateIn(p) { s -> s.copy(progress = s.progress + (k to value)) }
 
-    internal fun syncRemoveProgressOnly(k: String) = update { s -> s.copy(progress = s.progress - k) }
+    internal fun syncRemoveProgress(p: String, k: String) = updateIn(p) { s -> s.copy(progress = s.progress - k) }
 
-    internal fun syncPutWatched(k: String, info: Progress, dropProgress: Boolean) = update { s ->
+    internal fun syncPutWatched(p: String, k: String, info: Progress, dropProgress: Boolean) = updateIn(p) { s ->
         s.copy(watched = s.watched + k, watchedInfo = s.watchedInfo + (k to info), progress = if (dropProgress) s.progress - k else s.progress)
     }
 
-    internal fun syncRemoveWatched(k: String) = update { s -> s.copy(watched = s.watched - k, watchedInfo = s.watchedInfo - k) }
+    internal fun syncRemoveWatched(p: String, k: String) = updateIn(p) { s -> s.copy(watched = s.watched - k, watchedInfo = s.watchedInfo - k) }
 
     /** Swaps in the favourite channels of another Dispatcharr server (sync keeps them per server). */
-    internal fun syncReplaceFavoriteChannels(ids: List<Long>) {
-        if (ids == snap.favoriteChannels) return
-        update { s -> s.copy(favoriteChannels = ids) }
+    internal fun syncReplaceFavoriteChannels(p: String, ids: List<Long>) {
+        if (ids != of(p).favoriteChannels) updateIn(p) { s -> s.copy(favoriteChannels = ids) }
     }
 }

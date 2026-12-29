@@ -8,6 +8,8 @@ import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.core.TitleCleaner
+import com.mohamedt.streamforge.library.KidsFilter
+import com.mohamedt.streamforge.library.Profiles
 import com.mohamedt.streamforge.sync.RemoteSync
 import java.security.SecureRandom
 import java.text.Normalizer
@@ -66,8 +68,6 @@ private class LiveBuild(
 
 /** The VOD library and everything derived from it, ready to publish (built on Dispatchers.Default). */
 private class VodBuild(
-    val movies: List<Movie>,
-    val series: List<Series>,
     val movieItems: List<MediaItem>,
     val seriesItems: List<MediaItem>,
     val moviesByCategory: Map<String, List<MediaItem>>,
@@ -126,8 +126,11 @@ object DispatcharrRepo {
     private var movieIndex by mutableStateOf(MatchIndex<Movie>())
     private var seriesIndex by mutableStateOf(MatchIndex<Series>())
 
-    private var rawMovies: List<Movie> = emptyList()
-    private var rawSeries: List<Series> = emptyList()
+    /** What the server sent, before the adult and kids filters: switching profiles filters it again. */
+    private class RawLive(val categories: List<Category>, val channels: List<Channel>)
+    private class RawVod(val movieCategories: List<Category>, val movies: List<Movie>, val seriesCategories: List<Category>, val series: List<Series>)
+    private var rawLive: RawLive? = null
+    private var rawVod: RawVod? = null
     // Generations: a build that finishes after a newer load (or a server switch) is dropped. Cached data
     // never replaces data that already came from the network.
     private var liveGen = 0
@@ -285,7 +288,7 @@ object DispatcharrRepo {
         liveCategories = emptyList(); channels = emptyList(); channelsByCategory = emptyMap()
         movieCategories = emptyList(); seriesCategories = emptyList(); movieItems = emptyList(); seriesItems = emptyList()
         movieSections = emptyList(); seriesSections = emptyList(); movieGenres = emptyList(); seriesGenres = emptyList()
-        rawMovies = emptyList(); rawSeries = emptyList()
+        rawLive = null; rawVod = null
         recentMovies = emptyList(); recentSeries = emptyList(); topMovies = emptyList(); topSeries = emptyList()
         moviesByCategory = emptyMap(); seriesByCategory = emptyMap(); channelIndex = emptyMap()
         movieCategoryNames = emptyMap(); seriesCategoryNames = emptyMap(); liveCategoryNames = emptyMap()
@@ -339,9 +342,13 @@ object DispatcharrRepo {
      */
     private suspend fun applyLive(cats: List<Category>, list: List<Channel>, fromCache: Boolean = false): Boolean {
         val gen = if (fromCache) liveGen else ++liveGen
+        if (!fromCache || rawLive == null) rawLive = RawLive(cats, list)
         val hideAdult = Settings.values.hideAdult
-        val built = withContext(Dispatchers.Default) { buildLive(cats, list, hideAdult) }
+        val kids = Profiles.kidsMode
+        val built = withContext(Dispatchers.Default) { buildLive(cats, list, hideAdult, kids) }
         if (gen != liveGen || (fromCache && liveFromNetwork)) return false
+        // The profile changed meanwhile: filter again for the new one.
+        if (kids != Profiles.kidsMode) return applyLive(cats, list, fromCache)
         channels = built.channels
         channelsByCategory = built.byCategory
         liveCategories = built.categories
@@ -351,9 +358,26 @@ object DispatcharrRepo {
         return true
     }
 
-    private fun buildLive(cats: List<Category>, list: List<Channel>, hideAdult: Boolean): LiveBuild {
+    /** Filters the library again: another profile, or the adult filter changed. */
+    fun reapplyFilters() {
+        val sid = active?.id
+        // Nothing the new profile may not see stays on screen while the lists are rebuilt.
+        if (Profiles.kidsMode) {
+            channels = emptyList(); channelsByCategory = emptyMap(); liveCategories = emptyList(); channelIndex = emptyMap()
+            movieItems = emptyList(); seriesItems = emptyList(); movieSections = emptyList(); seriesSections = emptyList()
+            recentMovies = emptyList(); recentSeries = emptyList(); topMovies = emptyList(); topSeries = emptyList()
+            moviesByCategory = emptyMap(); seriesByCategory = emptyMap()
+        }
+        scope.launch {
+            rawLive?.let { if (active?.id == sid) applyLive(it.categories, it.channels) }
+            rawVod?.let { if (active?.id == sid) applyVod(it.movieCategories, it.movies, it.seriesCategories, it.series) }
+        }
+    }
+
+    private fun buildLive(cats: List<Category>, list: List<Channel>, hideAdult: Boolean, kids: Boolean): LiveBuild {
+        val kidsCategories = if (kids) cats.filter { KidsFilter.category(it.name) }.mapTo(HashSet()) { it.id } else emptySet()
         // Channel ids are used as LazyColumn keys everywhere: a duplicate would crash the list.
-        val visible = list.distinctBy { it.id }.filter { !(hideAdult && it.isAdult) }
+        val visible = list.distinctBy { it.id }.filter { !((hideAdult || kids) && it.isAdult) && (!kids || it.categoryId in kidsCategories) }
             .sortedWith(compareBy<Channel> { it.number ?: Int.MAX_VALUE }.thenBy { it.name })
         val grouped = visible.groupBy { it.categoryId }.toMutableMap()
         val known = cats.filter { grouped[it.id]?.isNotEmpty() == true }.toMutableList()
@@ -372,11 +396,18 @@ object DispatcharrRepo {
     private suspend fun applyVod(mc: List<Category>, movies: List<Movie>, sc: List<Category>, series: List<Series>, fromCache: Boolean = false): Boolean {
         val sid = active?.id ?: return false
         val gen = if (fromCache) vodGen else ++vodGen
+        if (!fromCache || rawVod == null) rawVod = RawVod(mc, movies, sc, series)
         val hideAdult = Settings.values.hideAdult
-        val b = withContext(Dispatchers.Default) { buildVod(sid, mc, movies, sc, series, hideAdult) }
+        val kids = Profiles.kidsMode
+        val b = withContext(Dispatchers.Default) {
+            if (!kids) return@withContext buildVod(sid, mc, movies, sc, series, hideAdult)
+            val mk = mc.filter { KidsFilter.category(it.name) }.mapTo(HashSet()) { it.id }
+            val sk = sc.filter { KidsFilter.category(it.name) }.mapTo(HashSet()) { it.id }
+            buildVod(sid, mc, movies.filter { !it.isAdult && (KidsFilter.genre(it.genre) || it.categoryId in mk) }, sc,
+                series.filter { KidsFilter.genre(it.genre) || it.categoryId in sk }, true)
+        }
         if (gen != vodGen || (fromCache && vodFromNetwork) || active?.id != sid) return false
-        rawMovies = b.movies
-        rawSeries = b.series
+        if (kids != Profiles.kidsMode) return applyVod(mc, movies, sc, series, fromCache)
         movieIndex = b.movieIndex
         seriesIndex = b.seriesIndex
         moviesByCategory = b.moviesByCategory
@@ -432,8 +463,6 @@ object DispatcharrRepo {
         val byAdded = compareByDescending<MediaItem> { it.added ?: 0L }
         val byRating = compareByDescending<MediaItem> { it.rating ?: 0.0 }
         return VodBuild(
-            movies = m,
-            series = s,
             movieItems = mItems,
             seriesItems = sItems,
             // Pre-sorted newest first: shelves just take a prefix.
@@ -552,9 +581,11 @@ object DispatcharrRepo {
 
     private fun saveDiskCache() {
         val id = active?.id ?: return
-        if (channels.isEmpty() && rawMovies.isEmpty() && rawSeries.isEmpty()) return
-        val cache = DiskCache(liveCategories.filter { it.id != "__other" }, channels, movieCategories, rawMovies,
-            seriesCategories, rawSeries, System.currentTimeMillis())
+        val live = rawLive
+        val vod = rawVod
+        if (live?.channels.isNullOrEmpty() && vod?.movies.isNullOrEmpty() && vod?.series.isNullOrEmpty()) return
+        val cache = DiskCache(live?.categories.orEmpty(), live?.channels.orEmpty(), vod?.movieCategories.orEmpty(), vod?.movies.orEmpty(),
+            vod?.seriesCategories.orEmpty(), vod?.series.orEmpty(), System.currentTimeMillis())
         scope.launch(Dispatchers.IO) { Store.saveLarge(DiskCache.serializer(), cache, cacheName(id)) }
     }
 }

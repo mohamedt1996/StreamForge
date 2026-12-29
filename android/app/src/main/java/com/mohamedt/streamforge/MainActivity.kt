@@ -83,8 +83,10 @@ import androidx.compose.ui.unit.sp
 import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.core.Origin
+import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.library.Library
-import com.mohamedt.streamforge.library.WatchNext
+import com.mohamedt.streamforge.library.DeepLink
+import com.mohamedt.streamforge.library.Profiles
 import com.mohamedt.streamforge.player.PlaybackRequest
 import com.mohamedt.streamforge.player.PlaybackSource
 import com.mohamedt.streamforge.player.Player
@@ -154,7 +156,8 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
-        handleIntent(intent)
+        // Not again when Android recreates the screen or reopens it from Recents.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleIntent(intent)
         val permissionPrefs = getSharedPreferences("network-permission", MODE_PRIVATE)
         if (android.os.Build.VERSION.SDK_INT >= 37 &&
             checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") != android.content.pm.PackageManager.PERMISSION_GRANTED &&
@@ -164,7 +167,8 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             StreamForgeTheme {
-                Root()
+                if (Profiles.choosing) com.mohamedt.streamforge.ui.ProfilePicker() else Root()
+                com.mohamedt.streamforge.ui.ReminderBanner()
                 // "Set up by your server" questions from the sync server (admin-managed items).
                 com.mohamedt.streamforge.sync.ManagedSyncPrompts()
                 com.mohamedt.streamforge.ui.UpdatePrompt()
@@ -179,7 +183,7 @@ class MainActivity : ComponentActivity() {
 
     /** magnet: links and stremio:// addon links. */
     private fun handleIntent(intent: Intent?) {
-        if (WatchNext.handle(intent)) return
+        if (DeepLink.handle(intent)) return
         val data = intent?.data?.toString() ?: return
         when {
             data.startsWith("magnet:") -> TorrentSource.parse(data)?.let { t ->
@@ -211,11 +215,26 @@ private fun Root() {
 
     // A card opened from the Google TV home screen: resume it.
     val context = LocalContext.current
-    LaunchedEffect(WatchNext.pendingKey) {
-        val key = WatchNext.pendingKey ?: return@LaunchedEffect
-        WatchNext.pendingKey = null
+    LaunchedEffect(DeepLink.resumeKey) {
+        val key = DeepLink.resumeKey ?: return@LaunchedEffect
+        DeepLink.resumeKey = null
         Library.continueWatching.firstOrNull { it.key == key }?.let { resumePlayback(context, nav, it) }
     }
+
+    // A channel opened from a reminder or a widget: tuned as soon as the lineup is there.
+    val linkedChannel = DeepLink.channelId?.let { DispatcharrRepo.channel(it) }
+    LaunchedEffect(linkedChannel) {
+        val ch = linkedChannel ?: return@LaunchedEffect
+        DeepLink.channelId = null
+        Player.playChannel(context, ch, DispatcharrRepo.channels)
+    }
+    // Another profile starts on Home, not on a page the last one had open.
+    val profile = Profiles.activeId
+    val lastProfile = rememberSaveable { mutableStateOf(profile) }
+    LaunchedEffect(profile) {
+        if (lastProfile.value != profile) { lastProfile.value = profile; nav.clear(); tab = Tab.HOME }
+    }
+    LaunchedEffect(profile, DispatcharrRepo.vodState) { com.mohamedt.streamforge.metadata.Trakt.refresh() }
 
     CompositionLocalProvider(LocalNav provides nav) {
         if (tv) {
@@ -473,6 +492,7 @@ private fun TvRail(selected: Tab, requesters: Map<Tab, FocusRequester>, onFocusC
         Spacer(Modifier.weight(1f))
         railOrder.forEach { t -> RailItem(t, t == selected, expanded, requesters.getValue(t)) { onSelect(t) } }
         Spacer(Modifier.weight(1f))
+        if (Profiles.all.size > 1) RailProfile(expanded)
         RailItem(Tab.SETTINGS, Tab.SETTINGS == selected, expanded, requesters.getValue(Tab.SETTINGS)) { onSelect(Tab.SETTINGS) }
     }
 }
@@ -488,6 +508,24 @@ private fun RailMark(expanded: Boolean) {
         AnimatedVisibility(expanded, enter = fadeIn(tween(180, delayMillis = 60)), exit = fadeOut(tween(90))) {
             Text("StreamForge", fontSize = 20.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false,
                 modifier = Modifier.padding(start = 10.dp))
+        }
+    }
+}
+
+/** The active profile at the bottom of the TV rail; opens "Who's watching?". */
+@Composable
+private fun RailProfile(expanded: Boolean) {
+    var focused by remember { mutableStateOf(false) }
+    val p = Profiles.active
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).onFocusChanged { focused = it.isFocused }.clip(RoundedCornerShape(percent = 50))
+            .background(if (focused) Color.White else Color.Transparent).clickable { Profiles.choosing = true }.padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.mohamedt.streamforge.ui.ProfileAvatar(p, 32.dp)
+        AnimatedVisibility(expanded, enter = fadeIn(tween(180, delayMillis = 60)), exit = fadeOut(tween(90))) {
+            Text(p.name, fontSize = 19.sp, fontWeight = FontWeight.Medium, color = if (focused) Palette.onFocus else Color.White.copy(alpha = 0.62f),
+                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
         }
     }
 }
