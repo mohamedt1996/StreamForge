@@ -167,6 +167,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
     val canSkipHidden = !c.isLive || Settings.values.timeshiftMinutes > 0
 
     var choosingSource by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
     val openPanel: (Panel, FocusRequester?) -> Unit = { p, origin ->
         panelOrigin = origin
         shownPanel = p
@@ -355,6 +356,11 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
             }
         }
 
+        // A torrent that keeps waiting: offer the check before the player gives up on it.
+        var stuck by remember { mutableStateOf(false) }
+        LaunchedEffect(c.buffering, c.started, c.error) { stuck = false; if (c.torrentSource != null && (c.buffering || !c.started) && c.error == null) { delay(25_000); stuck = true } }
+        if (stuck && !tv) TextButton(onClick = { checking = true }, Modifier.align(Alignment.BottomCenter).padding(bottom = 90.dp)) { Text(tr("What's wrong?")) }
+
         c.error?.let { err ->
             Column(Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = if (tv) 640.dp else 480.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xE0101020))
                 .padding(if (tv) 32.dp else 24.dp),
@@ -368,6 +374,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                         SfButton("Try again", { c.retry() }, kind = ButtonKind.PRIMARY, focusRequester = errorFocus)
                         if (c.isLive) SfButton("Next channel", { c.zap(1) })
                         if (c.canChangeSource) SfButton("Change source", { choosingSource = true })
+                        if (c.torrentSource != null) SfButton("What's wrong?", { checking = true })
                         SfButton("Close", onClose)
                     }
                 } else {
@@ -377,6 +384,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                         if (c.isLive) TextButton(onClick = { c.zap(1) }) { Text(tr("Next channel")) }
                         if (c.canChangeSource) TextButton(onClick = { choosingSource = true }) { Text(tr("Change source")) }
                     }
+                    if (c.torrentSource != null) TextButton(onClick = { checking = true }) { Text(tr("What's wrong?")) }
                 }
             }
         }
@@ -432,6 +440,8 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
             }
             if (choosingSource && c.canChangeSource) SourcesDialog(c.request.item, c.request.episode, onDismiss = { choosingSource = false },
                 accept = { it.kind !is SourceKind.External }, playing = c.request.source) { choosingSource = false; c.changeSource(it) }
+            val stopped = c.torrentSource
+            if (checking && stopped != null) com.mohamedt.streamforge.ui.SelfCheckDialog(stopped, (c.durationMs / 60_000).toInt().takeIf { it > 0 } ?: c.request.episode?.runtimeMinutes ?: c.request.item.runtimeMinutes) { checking = false }
             // Outside the controls, which hide by themselves.
             if (c.choosingCast) CastDialog(c, { c.choosingCast = false; c.casting = false }, onCast = onClose)
 

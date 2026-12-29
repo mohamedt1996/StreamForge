@@ -505,3 +505,79 @@ NEW SEASON	موسم جديد	NOUVELLE SAISON	NUEVA TEMPORADA
 Today	اليوم	Aujourd'hui	Hoy
 Tomorrow	غدًا	Demain	Mañana
 Pick for me	اختر لي	Choisir pour moi	Elige por mí
+Is everything working?	هل كل شيء يعمل؟	Tout fonctionne ?	¿Funciona todo?
+Checks each part and says what to do	يفحص كل جزء ويخبرك بما يجب فعله	Vérifie chaque élément et dit quoi faire	Comprueba cada parte y te dice qué hacer
+What's wrong?	ما المشكلة؟	Quel est le problème ?	¿Qué pasa?
+Test the speed	اختبار السرعة	Tester la vitesse	Probar la velocidad
+Checking…	جارٍ الفحص…	Vérification…	Comprobando…
+Everything works	كل شيء يعمل	Tout fonctionne	Todo funciona
+1 thing needs attention	شيء واحد يحتاج إلى انتباه	1 point à voir	1 cosa necesita atención
+%s things need attention	%s أشياء تحتاج إلى انتباه	%s points à voir	%s cosas necesitan atención
+Works	يعمل	Fonctionne	Funciona
+Needs attention	يحتاج إلى انتباه	À voir	Necesita atención
+Doesn't work	لا يعمل	Ne fonctionne pas	No funciona
+Not used	غير مستخدم	Non utilisé	No se usa
+This torrent	هذا التورنت	Ce torrent	Este torrent
+Internet	الإنترنت	Internet	Internet
+Your Dispatcharr server	خادم Dispatcharr	Votre serveur Dispatcharr	Tu servidor Dispatcharr
+Torrent engine	محرك التورنت	Moteur de torrents	Motor de torrents
+Artwork and details	الصور والتفاصيل	Images et détails	Imágenes y detalles
+Free space	المساحة الفارغة	Espace libre	Espacio libre
+Not tested, because the internet didn't answer.	لم يُختبر لأن الإنترنت لم يستجب.	Non testée, car Internet n'a pas répondu.	Sin probar, porque internet no respondió.
+Not tested on mobile data. The test downloads about 27 MB.	لم يُختبر على بيانات الهاتف. ينزّل الاختبار نحو 27 ميغابايت.	Non testée en données mobiles. Le test télécharge environ 27 Mo.	Sin probar con datos móviles. La prueba descarga unos 27 MB.
+Answers in %s ms	يستجيب خلال %s مللي ثانية	Répond en %s ms	Responde en %s ms
+No answer	لا يوجد رد	Pas de réponse	Sin respuesta
+Check the Wi-Fi or cable of this device, and restart the router if other devices have no internet either.	تحقق من الواي فاي أو الكابل لهذا الجهاز، وأعد تشغيل الراوتر إذا لم يكن لدى الأجهزة الأخرى إنترنت أيضًا.	Vérifiez le Wi-Fi ou le câble de cet appareil, et redémarrez la box si les autres appareils n'ont pas Internet non plus.	Revisa el wifi o el cable de este dispositivo y reinicia el router si los demás tampoco tienen internet.
+Not set up	غير مُعدّ	Non configuré	Sin configurar
+It answers, but this account has no channels or movies.	يستجيب، لكن هذا الحساب لا يحتوي على قنوات أو أفلام.	Il répond, mais ce compte n'a ni chaînes ni films.	Responde, pero esta cuenta no tiene canales ni películas.
+Give your user a channel profile in Dispatcharr, or refresh the playlist there.	أعطِ المستخدم ملف قنوات في Dispatcharr أو حدّث قائمة التشغيل هناك.	Donnez un profil de chaînes à votre utilisateur dans Dispatcharr, ou actualisez-y la playlist.	Asigna un perfil de canales a tu usuario en Dispatcharr o actualiza allí la lista.
+%s channels, %s movies, %s series	%s قناة، %s فيلم، %s مسلسل	%s chaînes, %s films, %s séries	%s canales, %s películas, %s series
+No addons are on	لا توجد إضافات مفعّلة	Aucun addon actif	No hay addons activos
+Add or turn on an addon in Settings > Addons to find streams.	أضف إضافة أو فعّلها من الإعدادات > الإضافات للعثور على مصادر.	Ajoutez ou activez un addon dans Réglages > Addons pour trouver des flux.	Añade o activa un addon en Ajustes > Addons para encontrar fuentes.
+All %s answer	جميعها (%s) تستجيب	Tous répondent (%s)	Todos responden (%s)
+No answer from %s	لا رد من %s	Pas de réponse de %s	Sin respuesta de %s
+Addons run on other people's servers and are sometimes down for a while. If it stays silent, install it again from its own page.	تعمل الإضافات على خوادم أشخاص آخرين وقد تتوقف لبعض الوقت. إذا استمر الصمت فأعد تثبيتها من صفحتها.	Les addons tournent sur les serveurs d'autres personnes et tombent parfois en panne. Si cela dure, réinstallez-le depuis sa page.	Los addons funcionan en servidores de otras personas y a veces fallan un rato. Si sigue sin responder, instálalo de nuevo desde su página.
+Set a TorrServer address in Settings > Torrents and downloads.	أدخل عنوان TorrServer في الإعدادات > التورنت والتنزيلات.	Indiquez une adresse TorrServer dans Réglages > Torrents et téléchargements.	Indica una dirección de TorrServer en Ajustes > Torrents y descargas.
+It had stopped and was started again	كان متوقفًا وتم تشغيله من جديد	Il s'était arrêté et a été relancé	Se había parado y se ha vuelto a iniciar
+Running	يعمل	En marche	En marcha
+Close StreamForge completely and open it again. If that doesn't help, restart the device.	أغلق StreamForge تمامًا وافتحه مجددًا. إذا لم يفد ذلك فأعد تشغيل الجهاز.	Fermez complètement StreamForge et rouvrez-le. Si cela n'aide pas, redémarrez l'appareil.	Cierra StreamForge por completo y ábrelo de nuevo. Si no ayuda, reinicia el dispositivo.
+Check that your TorrServer is on, and its address in Settings > Torrents and downloads.	تأكد من أن TorrServer يعمل ومن عنوانه في الإعدادات > التورنت والتنزيلات.	Vérifiez que votre TorrServer est allumé, et son adresse dans Réglages > Torrents et téléchargements.	Comprueba que tu TorrServer está encendido y su dirección en Ajustes > Torrents y descargas.
+The torrent engine isn't running, so nothing can be downloaded.	محرك التورنت لا يعمل، لذا لا يمكن تنزيل أي شيء.	Le moteur de torrents ne tourne pas, donc rien ne peut être téléchargé.	El motor de torrents no está en marcha, así que no se puede descargar nada.
+See "Torrent engine" below.	انظر «محرك التورنت» أدناه.	Voir « Moteur de torrents » ci-dessous.	Mira «Motor de torrents» más abajo.
+%s peers	%s أقران	%s pairs	%s pares
+No TMDB key	لا يوجد مفتاح TMDB	Pas de clé TMDB	Sin clave de TMDB
+With a free TMDB key you get better artwork, trailers and the release calendar.	بمفتاح TMDB مجاني تحصل على صور أفضل ومقاطع دعائية وتقويم الإصدارات.	Avec une clé TMDB gratuite, vous avez de meilleures images, les bandes-annonces et le calendrier des sorties.	Con una clave gratuita de TMDB tienes mejores imágenes, tráileres y el calendario de estrenos.
+TMDB answers	TMDB يستجيب	TMDB répond	TMDB responde
+TMDB refused the key	رفض TMDB المفتاح	TMDB a refusé la clé	TMDB rechazó la clave
+Check the TMDB key in Settings > Artwork and Trakt.	تحقق من مفتاح TMDB في الإعدادات > الصور وTrakt.	Vérifiez la clé TMDB dans Réglages > Images et Trakt.	Revisa la clave de TMDB en Ajustes > Imágenes y Trakt.
+Check the TMDB key in Settings > Metadata.	تحقق من مفتاح TMDB في الإعدادات > البيانات الوصفية.	Vérifiez la clé TMDB dans Réglages > Métadonnées.	Revisa la clave de TMDB en Ajustes > Metadatos.
+TMDB has a problem right now	يواجه TMDB مشكلة الآن	TMDB a un problème en ce moment	TMDB tiene un problema ahora mismo
+Nothing to do here. Artwork comes back by itself.	لا حاجة لفعل شيء. ستعود الصور من تلقاء نفسها.	Rien à faire ici. Les images reviendront d'elles-mêmes.	No hay nada que hacer. Las imágenes volverán solas.
+Can't reach %s	تعذّر الوصول إلى %s	%s est injoignable	No se puede acceder a %s
+Check that your sync server is on. Changes made here are kept and sent when it is back.	تأكد من أن خادم المزامنة يعمل. تُحفظ التغييرات هنا وتُرسل عند عودته.	Vérifiez que votre serveur de synchronisation est allumé. Les changements faits ici sont gardés et envoyés à son retour.	Comprueba que tu servidor de sincronización está encendido. Los cambios se guardan y se envían cuando vuelva.
+%s free	%s متاحة	%s libres	%s libres
+Delete downloads or apps you don't use. Android slows down and stops apps when it runs out of space.	احذف التنزيلات أو التطبيقات التي لا تستخدمها. يتباطأ أندرويد ويوقف التطبيقات عند نفاد المساحة.	Supprimez des téléchargements ou des applis inutiles. Android ralentit et arrête des applis quand la place manque.	Borra descargas o apps que no uses. Android va lento y cierra apps cuando se queda sin espacio.
+Delete downloads or apps you don't use.	احذف التنزيلات أو التطبيقات التي لا تستخدمها.	Supprimez des téléchargements ou des applis inutiles.	Borra descargas o apps que no uses.
+It refused the username or password	رفض اسم المستخدم أو كلمة المرور	Il a refusé l'identifiant ou le mot de passe	Rechazó el usuario o la contraseña
+Sign in again in Settings > Server and Live TV.	سجّل الدخول مجددًا من الإعدادات > الخادم والبث المباشر.	Reconnectez-vous dans Réglages > Serveur et TV en direct.	Vuelve a iniciar sesión en Ajustes > Servidor y TV en directo.
+Sign in again in Settings > Dispatcharr.	سجّل الدخول مجددًا من الإعدادات > Dispatcharr.	Reconnectez-vous dans Réglages > Dispatcharr.	Vuelve a iniciar sesión en Ajustes > Dispatcharr.
+It answered with error %s	أجاب بالخطأ %s	Il a répondu par l'erreur %s	Respondió con el error %s
+The server is on but has a problem. Restart Dispatcharr, or ask whoever runs it.	الخادم يعمل لكن لديه مشكلة. أعد تشغيل Dispatcharr أو اسأل من يديره.	Le serveur est allumé mais a un problème. Redémarrez Dispatcharr, ou demandez à la personne qui le gère.	El servidor está encendido pero tiene un problema. Reinicia Dispatcharr o pregunta a quien lo gestiona.
+This address only works on your home network. Check that this device is on the same Wi-Fi and that the server is on.	يعمل هذا العنوان على شبكة المنزل فقط. تأكد من أن هذا الجهاز على نفس الواي فاي وأن الخادم يعمل.	Cette adresse ne marche que sur votre réseau domestique. Vérifiez que cet appareil est sur le même Wi-Fi et que le serveur est allumé.	Esta dirección solo funciona en tu red doméstica. Comprueba que este dispositivo está en el mismo wifi y que el servidor está encendido.
+Check that the server is on and that its address is right.	تأكد من أن الخادم يعمل وأن عنوانه صحيح.	Vérifiez que le serveur est allumé et que son adresse est correcte.	Comprueba que el servidor está encendido y que su dirección es correcta.
+Nobody is sharing it right now	لا أحد يشاركه الآن	Personne ne le partage en ce moment	Nadie lo comparte ahora mismo
+Choose another source, one with more seeders.	اختر مصدرًا آخر لديه عدد أكبر من المزوّدين.	Choisissez une autre source, avec plus de seeders.	Elige otra fuente con más semillas.
+The others sharing it don't answer	من يشاركونه لا يستجيبون	Ceux qui le partagent ne répondent pas	Quienes lo comparten no responden
+Nothing arrives	لا يصل شيء	Rien n'arrive	No llega nada
+Choose another source. If no torrent downloads, your network or DNS may be blocking torrents.	اختر مصدرًا آخر. إذا لم يُنزَّل أي تورنت فقد تكون شبكتك أو DNS تحظر التورنت.	Choisissez une autre source. Si aucun torrent ne se télécharge, votre réseau ou DNS les bloque peut-être.	Elige otra fuente. Si no se descarga ningún torrent, puede que tu red o DNS los bloquee.
+Too slow for this file	بطيء جدًا لهذا الملف	Trop lent pour ce fichier	Demasiado lento para este archivo
+needs %s	يحتاج %s	il faut %s	necesita %s
+Choose a smaller file, such as 1080p instead of 4K, or one with more seeders.	اختر ملفًا أصغر، مثل 1080p بدل 4K، أو مصدرًا لديه مزوّدون أكثر.	Choisissez un fichier plus petit, comme du 1080p au lieu de 4K, ou avec plus de seeders.	Elige un archivo más pequeño, como 1080p en vez de 4K, o con más semillas.
+It downloads fine now	يُنزَّل بشكل جيد الآن	Il se télécharge bien maintenant	Ahora se descarga bien
+Close this and press Try again.	أغلق هذا واضغط على إعادة المحاولة.	Fermez ceci et appuyez sur Réessayer.	Cierra esto y pulsa Reintentar.
+The test didn't finish	لم يكتمل الاختبار	Le test ne s'est pas terminé	La prueba no terminó
+Try again in a minute.	أعد المحاولة بعد دقيقة.	Réessayez dans une minute.	Inténtalo de nuevo en un minuto.
+enough for 4K	كافية لدقة 4K	suffisant pour la 4K	suficiente para 4K
+enough for HD, tight for 4K	كافية لـ HD وضيقة لـ 4K	suffisant pour la HD, juste pour la 4K	suficiente para HD, justo para 4K
+slow for HD	بطيئة لـ HD	lent pour la HD	lento para HD
+Move closer to the router, use a cable, or choose 720p sources.	اقترب من الراوتر أو استخدم كابلًا أو اختر مصادر 720p.	Rapprochez-vous de la box, utilisez un câble ou choisissez des sources 720p.	Acércate al router, usa un cable o elige fuentes de 720p.

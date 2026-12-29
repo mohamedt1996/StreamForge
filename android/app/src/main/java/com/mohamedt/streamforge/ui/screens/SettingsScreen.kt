@@ -27,6 +27,7 @@ import com.mohamedt.streamforge.ui.display
 import com.mohamedt.streamforge.ui.isExpandedWidth
 import com.mohamedt.streamforge.BuildConfig
 import com.mohamedt.streamforge.ui.SfButton
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Tv
 import com.mohamedt.streamforge.core.tr
 import androidx.compose.foundation.background
@@ -298,6 +299,7 @@ private val settingsGroups = listOf(
     },
     SettingsGroup("Phone as TV remote", "Search and play on the TV from the phone", Icons.Filled.SettingsRemote, Color(0xFF4F6BED)) { _ -> item { com.mohamedt.streamforge.ui.RemoteSettings() } },
     SettingsGroup("Sync", "The same library on every device", Icons.Filled.Sync, Color(0xFF1E9FB4)) { _ -> item { SyncServerSection() } },
+    SettingsGroup("Is everything working?", "Checks each part and says what to do", Icons.Filled.MonitorHeart, Color(0xFF2FA36B)) { _ -> item { com.mohamedt.streamforge.ui.SelfCheckSection() } },
     SettingsGroup("About and updates", "Version, new builds", Icons.Filled.Info, Color(0xFF6B7080)) { s -> item { AboutSection(s) } },
 )
 

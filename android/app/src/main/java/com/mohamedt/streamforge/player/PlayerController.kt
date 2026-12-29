@@ -696,6 +696,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     /** Films and episodes; live TV and catch-up have one source. */
+    /** The torrent being played, for "What's wrong?" when it stops. */
+    val torrentSource get() = (request.source.kind as? SourceKind.Torrent)?.source
+
     val canChangeSource: Boolean
         get() = !request.isLive && request.catchup == null && (request.item.type == MediaType.MOVIE || request.item.type == MediaType.SERIES)
 
