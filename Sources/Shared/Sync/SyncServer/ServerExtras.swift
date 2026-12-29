@@ -58,6 +58,8 @@ final class ServerExtras {
     static let shared = ServerExtras()
     private(set) var lists: [SharedList] = []
     private(set) var requests: [TitleRequest] = []
+    /// Goes up when a recording on the server starts, ends, is planned or deleted.
+    private(set) var recordingsRevision = 0
     @ObservationIgnored private var loadedAt: Date?
     private init() {}
 
@@ -111,6 +113,8 @@ final class ServerExtras {
         return URL(string: base + r.path)
     }
 
+    func recordingsChanged() { recordingsRevision += 1 }
+
     // MARK: Shared lists, requests
 
     /// Loads both, at most once a minute unless forced. Quiet when the server is old or away.
@@ -118,13 +122,20 @@ final class ServerExtras {
         guard ServerSync.shared.isSignedIn else { return clear() }
         if !force, let loadedAt, Date().timeIntervalSince(loadedAt) < 60 { return }
         loadedAt = Date()
-        do {
-            let l = try Self.decode(Lists.self, await ServerSync.shared.extraRequest("GET", "api/lists")).lists
-            let r = try Self.decode(Requests.self, await ServerSync.shared.extraRequest("GET", "api/requests", query: [URLQueryItem(name: "mine", value: "1")])).requests
-            guard ServerSync.shared.isSignedIn else { return clear() }
-            lists = l
-            requests = r
-        } catch {}
+        await reloadLists()
+        await reloadRequests()
+    }
+
+    func reloadLists() async {
+        guard let data = try? await ServerSync.shared.extraRequest("GET", "api/lists"),
+              let new = try? Self.decode(Lists.self, data).lists, ServerSync.shared.isSignedIn else { return }
+        lists = new
+    }
+
+    func reloadRequests() async {
+        guard let data = try? await ServerSync.shared.extraRequest("GET", "api/requests", query: [URLQueryItem(name: "mine", value: "1")]),
+              let new = try? Self.decode(Requests.self, data).requests, ServerSync.shared.isSignedIn else { return }
+        requests = new
     }
 
     func clear() {
@@ -235,6 +246,9 @@ final class WatchTime {
         lastTick = nil
         askedAt = nil
     }
+
+    /// The limits changed: ask at the next tick, if something plays.
+    func askAgain() { askedAt = nil }
 
     func reset() {
         answers = [:]

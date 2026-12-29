@@ -326,6 +326,12 @@ final class DispatcharrStore {
         SnapshotPublisher.schedule()
     }
 
+    /// The sync server changed this playlist's channels. Another one than the active is loaded when it's switched to.
+    func changedOnServer(_ id: UUID) {
+        guard activeServer?.id == id else { return }
+        Task { await refreshAll(force: true) }
+    }
+
     private func refreshLive(_ client: XtreamClient) async {
         if channels.isEmpty { liveState = .loading }
         do {
@@ -566,7 +572,7 @@ final class DispatcharrStore {
         guard let client else { return [] }
         let task = Task<[XCEPGListing], Never> {
             let list = (try? await (full ? client.fullEPG(channelID: channelID) : client.shortEPG(channelID: channelID, limit: 12))) ?? []
-            return list.sorted { $0.start < $1.start }
+            return GuideTidy.tidy(list)
         }
         epgInFlight[channelID] = task
         let list = await task.value

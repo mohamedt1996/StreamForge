@@ -348,6 +348,7 @@ func (a *App) handleSetLimits(w http.ResponseWriter, r *http.Request, p *princip
 		writeInternal(w, a, "limits", err)
 		return
 	}
+	a.signal(topicLimits, user)
 	a.audit(user, p.user.Username, p.device.ID, "limits", "changed watch time limits of a profile", p.ip)
 	writeJSON(w, http.StatusOK, l)
 }

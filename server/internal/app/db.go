@@ -128,7 +128,7 @@ func openDB(path string) (*sql.DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("migrate database: %w", err)
 	}
-	for _, migrate := range []func(*sql.DB) error{migrateNotify, migrateRecordings, migrateWatchtime, migrateTogether} {
+	for _, migrate := range []func(*sql.DB) error{migrateNotify, migrateRecordings, migrateWatchtime, migrateTogether, migrateSignals} {
 		if err := migrate(db); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("migrate database: %w", err)

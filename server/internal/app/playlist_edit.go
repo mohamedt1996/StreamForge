@@ -24,6 +24,17 @@ func mustJSON(v any) string {
 	return string(b)
 }
 
+// shownIDs lists the channels the apps would see with these edits and check results.
+func shownIDs(p playlistRow, edits, health string, list []playlistChannel) []int64 {
+	p.edits, p.health = edits, health
+	shown, _ := p.edited(list)
+	ids := make([]int64, 0, len(shown))
+	for _, c := range shown {
+		ids = append(ids, c.ID)
+	}
+	return ids
+}
+
 // merge adds another source's channels, keeping channel ids unique and as stable as they can be.
 func (p *parsedPlaylist) merge(other parsedPlaylist, src string) {
 	used := make(map[int64]bool, len(p.Channels))
@@ -44,9 +55,19 @@ func (p *parsedPlaylist) merge(other parsedPlaylist, src string) {
 	}
 	p.Skipped += other.Skipped
 	for _, g := range other.Guides {
-		if len(p.Guides) < maxGuideLinks && !containsString(p.Guides, g) {
+		if !containsString(p.Guides, g) {
+			if len(p.Guides) >= maxMergedGuides {
+				continue
+			}
 			p.Guides = append(p.Guides, g)
 		}
+		if p.guideOf == nil {
+			p.guideOf = map[string]map[string]bool{}
+		}
+		if p.guideOf[g] == nil {
+			p.guideOf[g] = map[string]bool{}
+		}
+		p.guideOf[g][src] = true
 	}
 }
 
@@ -228,6 +249,7 @@ func (a *App) handlePlaylistEdits(w http.ResponseWriter, r *http.Request, p *pri
 		writeInternal(w, a, "save channel edits", err)
 		return
 	}
+	a.signalPlaylist(row, topicChannels)
 	a.audit(p.user.ID, p.user.Username, p.device.ID, "playlist.channels", row.label, p.ip)
 	a.writePlaylist(w, row.id)
 }
@@ -409,6 +431,11 @@ func (a *App) runCheck(ctx context.Context, id string) {
 	}
 	if _, err := a.db.Exec(`UPDATE playlists SET health = ?, health_at = ? WHERE id = ?`, mustJSON(after), a.nowMs(), id); err != nil {
 		a.log.Printf("playlist %s: save check: %v", id, err)
+		return
+	}
+	// The check may take most of an hour: compare with the edits as they are now.
+	if now, err := a.loadPlaylist(id); err == nil && mustJSON(shownIDs(now, now.edits, p.health, list)) != mustJSON(shownIDs(now, now.edits, now.health, list)) {
+		a.signalPlaylist(now, topicChannels)
 	}
 }
 

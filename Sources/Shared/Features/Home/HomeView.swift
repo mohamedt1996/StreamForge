@@ -144,7 +144,8 @@ struct HomeView: View {
         .task(id: ServerSync.shared.isSignedIn) {
             while !Task.isCancelled {
                 await ServerExtras.shared.refresh()
-                try? await Task.sleep(for: .seconds(120))
+                // Newer sync servers say when something changed; older ones have to be asked.
+                repeat { try? await Task.sleep(for: .seconds(120)) } while !Task.isCancelled && ServerSync.shared.tellsChanges
             }
         }
         #if os(iOS)

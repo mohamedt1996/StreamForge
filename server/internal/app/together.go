@@ -209,6 +209,7 @@ func (a *App) handleSaveList(w http.ResponseWriter, r *http.Request, p *principa
 			}
 		}
 	}
+	before := a.listViewers(id)
 	tx, err := a.db.Begin()
 	if err != nil {
 		writeInternal(w, a, "list", err)
@@ -243,6 +244,7 @@ func (a *App) handleSaveList(w http.ResponseWriter, r *http.Request, p *principa
 		writeInternal(w, a, "list", err)
 		return
 	}
+	a.signal(topicLists, append(before, a.listViewers(id)...)...)
 	a.writeList(w, p.user.ID, id)
 }
 
@@ -252,6 +254,7 @@ func (a *App) handleDeleteList(w http.ResponseWriter, r *http.Request, p *princi
 		return
 	}
 	id := r.PathValue("id")
+	users := a.listViewers(id)
 	_, err := a.db.Exec(`DELETE FROM shared_lists WHERE id = ? AND owner_id = ?`, id, p.user.ID)
 	if err == nil {
 		_, err = a.db.Exec(`DELETE FROM shared_list_members WHERE list_id = ? AND user_id = ?`, id, p.user.ID)
@@ -259,6 +262,9 @@ func (a *App) handleDeleteList(w http.ResponseWriter, r *http.Request, p *princi
 	if err != nil {
 		writeInternal(w, a, "list", err)
 		return
+	}
+	if containsString(users, p.user.ID) {
+		a.signal(topicLists, users...)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -299,6 +305,7 @@ func (a *App) handleListItem(w http.ResponseWriter, r *http.Request, p *principa
 		writeInternal(w, a, "list", err)
 		return
 	}
+	a.signal(topicLists, a.listViewers(id)...)
 	a.writeList(w, p.user.ID, id)
 }
 
@@ -383,6 +390,7 @@ func (a *App) handleCreateRequest(w http.ResponseWriter, r *http.Request, p *pri
 		return
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
+		a.signal(topicRequests, append(a.adminIDs(), p.user.ID)...)
 		text := p.user.Username + " asks for " + in.Item.label() + "."
 		if note != "" {
 			text += " " + note
@@ -429,6 +437,7 @@ func (a *App) handleAnswerRequest(w http.ResponseWriter, r *http.Request, p *pri
 		writeInternal(w, a, "request", err)
 		return
 	}
+	a.signal(topicRequests, append(a.adminIDs(), q.userID)...)
 	if !q.Mine && in.Status != q.Status {
 		text := "Your request for " + q.Item.label() + " " + said + "."
 		if answer != "" {
@@ -449,10 +458,12 @@ func (a *App) handleDeleteRequest(w http.ResponseWriter, r *http.Request, p *pri
 	if !a.canWrite(w, p) {
 		return
 	}
+	who, _ := a.queryStrings(`SELECT user_id FROM requests WHERE id = ?`, r.PathValue("id"))
 	if _, err := a.db.Exec(`DELETE FROM requests WHERE id = ? AND (user_id = ? OR ?)`, r.PathValue("id"), p.user.ID, p.user.Role == "admin"); err != nil {
 		writeInternal(w, a, "request", err)
 		return
 	}
+	a.signal(topicRequests, append(who, a.adminIDs()...)...)
 	w.WriteHeader(http.StatusNoContent)
 }
 

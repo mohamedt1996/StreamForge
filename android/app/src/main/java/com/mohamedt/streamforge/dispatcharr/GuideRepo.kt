@@ -39,6 +39,8 @@ object GuideRepo {
 
     private val fallback = HashMap<Long, Pair<Long, List<Programme>>>()
     private var refreshJob: Job? = null
+    /** The guide changed on the server while it was being downloaded. */
+    private var outdated = false
     private val serializer = MapSerializer(String.serializer(), ListSerializer(Programme.serializer()))
 
     // Each server (or playlist) has its own guide: channel ids and numbers mean something else on another one.
@@ -63,6 +65,7 @@ object GuideRepo {
     internal fun serverChanged() {
         refreshJob?.cancel()
         refreshJob = null
+        outdated = false
         fallback.clear()
         applyProgrammes(emptyMap())
         updatedAt = 0L
@@ -111,6 +114,15 @@ object GuideRepo {
         if (System.currentTimeMillis() - updatedAt > 4 * 3600_000L || programmes.isEmpty()) refresh()
     }
 
+    /** The sync server has a new guide for this playlist. */
+    internal fun changedOnServer(server: String) {
+        if (DispatcharrRepo.active?.id == server) {
+            if (refreshJob?.isActive == true) outdated = true else refresh()
+        } else {
+            Store.prefs.edit().remove(updatedKey(server)).apply() // downloaded when it's switched to
+        }
+    }
+
     fun refresh() {
         if (refreshJob?.isActive == true) return
         val client = DispatcharrRepo.client ?: return
@@ -138,6 +150,11 @@ object GuideRepo {
                 // A job cancelled by a server switch must not end the new server's spinner.
                 if (refreshJob == null || refreshJob === coroutineContext[Job]) refreshing = false
             }
+            if (outdated) {
+                outdated = false
+                refreshJob = null
+                refresh()
+            }
         }
     }
 
@@ -162,7 +179,7 @@ object GuideRepo {
                         "programme" -> {
                             channel = parser.getAttributeValue(null, "channel")
                             start = parseDate(parser.getAttributeValue(null, "start"))
-                            stop = parseDate(parser.getAttributeValue(null, "stop")).takeIf { it > 0 } ?: (start + 1800_000)
+                            stop = parseDate(parser.getAttributeValue(null, "stop")).takeIf { it > start } ?: 0L
                             title = ""; desc = null; sub = null; cats.clear()
                         }
                         "title" -> if (channel != null && title.isEmpty()) title = parser.nextText().trim()
@@ -172,8 +189,8 @@ object GuideRepo {
                     }
                     XmlPullParser.END_TAG -> if (parser.name == "programme") {
                         val ch = channel
-                        if (ch != null && start > 0 && stop > from) {
-                            result.getOrPut(ch) { mutableListOf() }.add(Programme(start, maxOf(stop, start + 60_000), title, desc, sub, cats.toList()))
+                        if (ch != null && start > 0 && (if (stop == 0L) start + 1800_000 else stop) > from) {
+                            result.getOrPut(ch) { mutableListOf() }.add(Programme(start, stop, title, desc, sub, cats.toList()))
                         }
                         channel = null
                     }
@@ -181,7 +198,7 @@ object GuideRepo {
                 event = parser.next()
             }
         }
-        return result.mapValues { (_, list) -> list.sortedBy { it.start } }
+        return result.mapValues { (_, list) -> GuideTidy.tidy(list) }
     }
 
     /** XMLTV dates: "20261014120000 +0000". */

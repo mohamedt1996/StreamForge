@@ -181,6 +181,9 @@ Everyone with an account can add playlists on the **Playlists** page:
   (`url-tvg` / `x-tvg-url`), that one is used; a link you enter wins over it.
 * **This server's address** — what your devices use to reach the server.
 
+Changes show up in open apps within seconds: playlists, channels, servers, addons, settings, shared lists,
+requests, recordings and limits. Nobody has to reopen the app.
+
 The server checks playlist and guide every 6 hours and keeps the last good copy when a source is down.
 Streams are not relayed: each device connects to the channel's own address, so a channel has to be
 reachable and permitted where the device is. Films and episodes in a playlist are left out, and

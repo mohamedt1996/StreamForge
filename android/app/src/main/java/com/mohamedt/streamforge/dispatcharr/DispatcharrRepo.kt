@@ -326,6 +326,11 @@ object DispatcharrRepo {
         }
     }
 
+    /** The sync server changed this playlist's channels. Another one than the active is loaded when it's switched to. */
+    internal fun changedOnServer(server: String) {
+        if (active?.id == server) refreshAll(force = true)
+    }
+
     /** Streamer-level users can't use the REST API, only Xtream Codes. */
     private fun loadError(e: Throwable, c: XtreamClient, fallback: String): String =
         if (c.server.usesRestStreaming && e is HttpException && (e.code == 401 || e.code == 403)) {

@@ -211,6 +211,7 @@ struct RecordingsView: View {
         .navigationTitle("Recordings")
         .refreshable { await load() }
         .task { await load() }
+        .onChange(of: ServerExtras.shared.recordingsRevision) { _, _ in Task { await loadSynced() } }
     }
 
     private func row(_ r: DispatcharrRecording) -> some View {

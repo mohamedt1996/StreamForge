@@ -306,8 +306,11 @@ struct SyncPullResponse: Decodable, Sendable {
     var rev: Int64
     var records: [SyncRecord]
     var more: Bool
+    /// Newest change signal, and what changed since the one this app knew (PROTOCOL.md §2). nil = older server.
+    var seen: Int64?
+    var changed: [String]
 
-    enum CodingKeys: String, CodingKey { case rev, records, more }
+    enum CodingKeys: String, CodingKey { case rev, records, more, seen, changed }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -316,6 +319,8 @@ struct SyncPullResponse: Decodable, Sendable {
         // One malformed record must not hide the rest of the page.
         records = (try? c.decodeIfPresent(LossyArray<SyncRecord>.self, forKey: .records))?.elements ?? []
         more = (try? c.decodeIfPresent(Bool.self, forKey: .more)) ?? false
+        seen = try? c.decodeIfPresent(Int64.self, forKey: .seen)
+        changed = (try? c.decodeIfPresent([String].self, forKey: .changed)) ?? []
     }
 }
 
@@ -546,9 +551,10 @@ struct SyncServerAPI: Sendable {
 
     // MARK: Sync
 
-    func pull(since: Int64, wait: Int) async throws -> SyncPullResponse {
+    func pull(since: Int64, seen: Int64, wait: Int) async throws -> SyncPullResponse {
         let query = [URLQueryItem(name: "since", value: String(since)),
                      URLQueryItem(name: "limit", value: "1000"),
+                     URLQueryItem(name: "seen", value: String(seen)),
                      URLQueryItem(name: "wait", value: String(wait))]
         let (s, d) = try await raw("GET", "api/sync", query: query, timeout: TimeInterval(wait) + 20)
         return try decode(SyncPullResponse.self, s, d)

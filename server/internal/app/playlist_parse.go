@@ -9,10 +9,13 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"net/url"
+	"os"
 	"path"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +26,8 @@ import (
 const (
 	maxPlaylistChannels = 20000
 	maxGuideProgrammes  = 500000
-	maxGuideLinks       = 5
+	maxGuideLinks       = 5  // named by one playlist
+	maxMergedGuides     = 20 // of all playlists under one label
 	maxM3ULine          = 64 << 10
 )
 
@@ -44,8 +48,9 @@ type playlistChannel struct {
 
 type parsedPlaylist struct {
 	Channels []playlistChannel
-	Guides   []string // guide links named by the playlist itself (url-tvg / x-tvg-url)
-	Skipped  int      // entries that aren't live channels StreamForge can open
+	Guides   []string                   // guide links named by the playlist itself (url-tvg / x-tvg-url)
+	Skipped  int                        // entries that aren't live channels StreamForge can open
+	guideOf  map[string]map[string]bool // guide link → the sources that name it
 }
 
 var (
@@ -268,22 +273,93 @@ func guideName(s string) string { return strings.Join(strings.Fields(strings.ToL
 // guideBuilder writes one gzipped XMLTV file holding only the programmes of a playlist's
 // channels, from one or more source guides.
 type guideBuilder struct {
-	channels  []playlistChannel
-	byID      map[string][]int // tvg-id → channel positions
-	byBase    map[string][]int // tvg-id without "@variant"
-	byName    map[string][]int
-	source    []int           // which guide a channel takes its programmes from (0 = none yet)
-	n         int             // current guide
-	claimed   map[string]bool // ids handed out by claim
-	from, to  time.Time
-	buf       bytes.Buffer
-	gz        *gzip.Writer
+	channels []playlistChannel
+	byID     map[string][]int // tvg-id → channel positions
+	byBase   map[string][]int // tvg-id without "@variant"
+	byName   map[string][]int
+	source   []int           // which guide a channel takes its programmes from (0 = none yet)
+	borrowed []bool          // that guide belongs to another source: the channel's own replaces it
+	n        int             // current guide
+	own      map[string]bool // sources the current guide belongs to, nil = all
+	claimed  map[string]bool // ids handed out by claim
+	from, to time.Time
+	// Programme texts wait in a file until finish: together they may be larger than the memory.
+	texts     *os.File
+	w         *bufio.Writer
+	size      int64
+	entries   map[string][]guideEntry
 	count     int
 	truncated bool
 }
 
-func newGuideBuilder(channels []playlistChannel, now time.Time) *guideBuilder {
+// guideEntry is a programme whose text is in guideBuilder.texts.
+type guideEntry struct {
+	start, stop int64 // unix seconds; stop 0 = the guide doesn't say
+	at          int64
+	n           int32
+	title       uint32 // hash
+}
+
+const (
+	unknownLength = 30 * 60     // of a programme without an end and with nothing after it
+	longestGuess  = 4 * 60 * 60 // of a programme without an end, up to the next one
+)
+
+// tidyGuide puts a channel's programmes in order so that no two are on at the same time: guides
+// list some twice, or let one run into the next. (The apps do the same: GuideTidy.)
+func tidyGuide(list []guideEntry) []guideEntry {
+	sort.SliceStable(list, func(i, j int) bool { return list[i].start < list[j].start })
+	out := list[:0]
+	for _, e := range list {
+		for len(out) > 0 {
+			last := &out[len(out)-1]
+			if e.start == last.start {
+				// Listed twice: the shorter one says more than, say, a block of the whole day.
+				if e.stop != 0 && (last.stop == 0 || e.stop < last.stop) {
+					*last = e
+				}
+				e.start = -1
+				break
+			}
+			if last.stop == 0 {
+				last.stop = min(e.start, last.start+longestGuess)
+				break
+			}
+			if last.stop <= e.start {
+				break
+			}
+			if e.title == last.title && e.start-last.start < (last.stop-last.start)/2 {
+				last.stop = max(last.stop, e.stop) // the same one, a little off
+				e.start = -1
+				break
+			}
+			last.stop = e.start
+			if last.stop-last.start >= 60 {
+				break
+			}
+			out = out[:len(out)-1]
+		}
+		if e.start >= 0 {
+			out = append(out, e)
+		}
+	}
+	if n := len(out); n > 0 && out[n-1].stop == 0 {
+		out[n-1].stop = out[n-1].start + unknownLength
+	}
+	return out
+}
+
+func newGuideBuilder(channels []playlistChannel, now time.Time, dir string) (*guideBuilder, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.CreateTemp(dir, "guide-*.part")
+	if err != nil {
+		return nil, err
+	}
+	_ = os.Remove(f.Name()) // gone with the last handle, also after a crash
 	b := &guideBuilder{
+		texts: f, w: bufio.NewWriterSize(f, 256<<10), entries: map[string][]guideEntry{}, borrowed: make([]bool, len(channels)),
 		channels: channels, byID: map[string][]int{}, byBase: map[string][]int{}, byName: map[string][]int{}, claimed: map[string]bool{},
 		source: make([]int, len(channels)), from: now.Add(-24 * time.Hour), to: now.Add(8 * 24 * time.Hour),
 	}
@@ -301,18 +377,23 @@ func newGuideBuilder(channels []playlistChannel, now time.Time) *guideBuilder {
 			}
 		}
 	}
-	b.gz = gzip.NewWriter(&b.buf)
-	_, _ = b.gz.Write([]byte(xml.Header + "<tv>\n"))
-	return b
+	return b, nil
+}
+
+func (b *guideBuilder) close() {
+	_ = b.texts.Close()
+	_ = os.Remove(b.texts.Name()) // where an open file can't be removed
 }
 
 // claim gives the guide channel id to the playlist channels in list that have no guide yet.
 // Unless exact, channels whose own tvg-id the guide lists are left for that entry.
 func (b *guideBuilder) claim(list []int, id string, exact bool, declared map[string]bool) {
 	for _, i := range list {
-		if b.source[i] != 0 || (!exact && declared[strings.ToLower(b.channels[i].TvgID)]) {
+		own := b.own == nil || b.own[b.channels[i].Src]
+		if (b.source[i] != 0 && !(own && b.borrowed[i])) || (!exact && declared[strings.ToLower(b.channels[i].TvgID)]) {
 			continue
 		}
+		b.borrowed[i] = !own
 		b.source[i] = b.n
 		b.channels[i].Guide = b.guideID(id)
 		b.claimed[b.guideID(id)] = true
@@ -408,8 +489,9 @@ func (b *guideBuilder) add(r io.Reader) error {
 			}
 			start, okStart := parseXMLTVTime(attr("start"))
 			stop, okStop := parseXMLTVTime(attr("stop"))
-			if !okStop {
-				stop = start.Add(30 * time.Minute)
+			if !okStop || !stop.After(start) {
+				stop = start.Add(unknownLength * time.Second)
+				okStop = false
 			}
 			if !use || !okStart || !stop.After(b.from) || !start.Before(b.to) || b.count >= maxGuideProgrammes {
 				b.truncated = b.truncated || b.count >= maxGuideProgrammes
@@ -421,6 +503,9 @@ func (b *guideBuilder) add(r io.Reader) error {
 			var p xmltvProgramme
 			if err := dec.DecodeElement(&p, &el); err != nil {
 				return err
+			}
+			if !okStop {
+				stop = time.Time{}
 			}
 			b.write(b.guideID(id), start, stop, &p)
 		default:
@@ -436,7 +521,6 @@ func (b *guideBuilder) add(r io.Reader) error {
 }
 
 func (b *guideBuilder) write(id string, start, stop time.Time, p *xmltvProgramme) {
-	const layout = "20060102150405 +0000"
 	var s bytes.Buffer
 	text := func(name, attrs, v string, max int) {
 		if v = strings.TrimSpace(v); v == "" {
@@ -454,8 +538,14 @@ func (b *guideBuilder) write(id string, start, stop time.Time, p *xmltvProgramme
 		_ = xml.EscapeText(&e, []byte(v))
 		return e.String()
 	}
-	fmt.Fprintf(&s, `<programme start="%s" stop="%s" channel="%s">`, start.Format(layout), stop.Format(layout), esc(id))
+	e := guideEntry{start: start.Unix(), at: b.size}
+	if !stop.IsZero() {
+		e.stop = stop.Unix()
+	}
 	if len(p.Titles) > 0 {
+		h := fnv.New32a()
+		_, _ = h.Write([]byte(guideName(p.Titles[0].Text)))
+		e.title = h.Sum32()
 		text("title", "", p.Titles[0].Text, 300)
 	}
 	if len(p.Subtitles) > 0 {
@@ -483,21 +573,52 @@ func (b *guideBuilder) write(id string, start, stop time.Time, p *xmltvProgramme
 		s.WriteString("<premiere/>")
 	}
 	s.WriteString("</programme>\n")
-	_, _ = b.gz.Write(s.Bytes())
+	_, _ = b.w.Write(s.Bytes()) // a failure shows in finish
+	e.n = int32(s.Len())
+	b.size += int64(s.Len())
+	b.entries[id] = append(b.entries[id], e)
 	b.count++
 }
 
 // finish returns the gzipped guide and how many channels it covers.
-func (b *guideBuilder) finish() ([]byte, int) {
-	_, _ = b.gz.Write([]byte("</tv>\n"))
-	_ = b.gz.Close()
+func (b *guideBuilder) finish() ([]byte, int, error) {
+	if err := b.w.Flush(); err != nil {
+		return nil, 0, err
+	}
+	const layout = "20060102150405 +0000"
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	_, _ = gz.Write([]byte(xml.Header + "<tv>\n"))
 	covered := 0
-	for _, s := range b.source {
-		if s > 0 {
-			covered++
+	done := map[string]bool{}
+	var text []byte
+	for i := range b.channels {
+		id := b.channels[i].Guide
+		if id == "" {
+			continue
+		}
+		covered++
+		if done[id] {
+			continue
+		}
+		done[id] = true
+		var name bytes.Buffer
+		_ = xml.EscapeText(&name, []byte(id))
+		for _, e := range tidyGuide(b.entries[id]) {
+			if cap(text) < int(e.n) {
+				text = make([]byte, e.n)
+			}
+			text = text[:e.n]
+			if _, err := b.texts.ReadAt(text, e.at); err != nil {
+				return nil, 0, err
+			}
+			fmt.Fprintf(gz, `<programme start="%s" stop="%s" channel="%s">`, time.Unix(e.start, 0).UTC().Format(layout), time.Unix(e.stop, 0).UTC().Format(layout), name.String())
+			_, _ = gz.Write(text)
 		}
 	}
-	return b.buf.Bytes(), covered
+	_, _ = gz.Write([]byte("</tv>\n"))
+	err := gz.Close()
+	return buf.Bytes(), covered, err
 }
 
 type latin1Reader struct {

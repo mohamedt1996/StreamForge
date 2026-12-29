@@ -102,8 +102,9 @@ final class XMLTVParser: NSObject, XMLParserDelegate {
                 current = nil
                 return
             }
-            let stop = attributeDict["stop"].flatMap(XMLTVDate.parse) ?? start + 1800
-            current = GuideProgramme(start: start, stop: max(stop, start + 60), title: "")
+            // 0 = the guide doesn't say; GuideTidy settles it.
+            let stop = attributeDict["stop"].flatMap(XMLTVDate.parse) ?? 0
+            current = GuideProgramme(start: start, stop: stop > start ? stop : 0, title: "")
             currentChannel = channel
             onscreen = nil
             xmltvNS = nil
@@ -229,6 +230,8 @@ final class GuideStore {
     private(set) var revision = 0
     private var listingsByKey: [String: [XCEPGListing]] = [:]
     private var serverID: UUID?
+    /// The guide changed on the sync server while it was being downloaded.
+    @ObservationIgnored private var outdated = false
     @ObservationIgnored private var cacheLoadedFor: UUID?
     /// When the last automatic download started; failed downloads aren't retried for 10 minutes.
     @ObservationIgnored private var lastAutoAttempt: Date?
@@ -377,8 +380,25 @@ final class GuideStore {
         await refresh(force: true)
     }
 
+    /// The sync server has a new guide for this playlist.
+    func changedOnServer(_ id: UUID) {
+        guard DispatcharrStore.shared.activeServer?.id == id else {
+            FileStore.remove(cacheName(id)) // downloaded when it's switched to
+            return
+        }
+        if phase.isBusy { outdated = true } else { Task { await refresh(force: true) } }
+    }
+
     /// Downloads and parses the XMLTV guide.
     func refresh(force: Bool = false) async {
+        await download(force: force)
+        if outdated, !phase.isBusy {
+            outdated = false
+            await download(force: true)
+        }
+    }
+
+    private func download(force: Bool) async {
         let store = DispatcharrStore.shared
         // REST streaming servers (no XC password) use Dispatcharr's /output/epg export instead.
         guard let server = store.activeServer, let client = store.client,
@@ -410,7 +430,7 @@ final class GuideStore {
                 }
                 guard parser.parse(fileURL: file), parser.count > 0 else { return nil }
                 var channels = parser.programmes
-                for key in channels.keys { channels[key]?.sort { $0.start < $1.start } }
+                for key in channels.keys { channels[key] = GuideTidy.tidy(channels[key] ?? []) }
                 let cache = GuideCacheFile(savedAt: Date(), serverID: serverID, days: days, channels: channels)
                 if let data = try? JSONEncoder().encode(cache) { try? data.write(to: cacheURL, options: .atomic) }
                 return GuideStore.convert(channels)
@@ -445,7 +465,7 @@ final class GuideStore {
         var out: [String: [XCEPGListing]] = [:]
         out.reserveCapacity(channels.count)
         for (key, list) in channels {
-            out[key] = list.map { $0.listing(channelKey: key) }.sorted { $0.start < $1.start }
+            out[key] = GuideTidy.tidy(list).map { $0.listing(channelKey: key) }
         }
         return out
     }

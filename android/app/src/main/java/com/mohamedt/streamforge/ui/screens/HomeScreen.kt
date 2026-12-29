@@ -137,7 +137,11 @@ fun HomeScreen(onSearch: () -> Unit, onSettings: () -> Unit) {
         }
     }
     LaunchedEffect(ServerSync.signedIn) {
-        while (true) { ServerExtras.refresh(); delay(120_000) }
+        while (true) {
+            ServerExtras.refresh()
+            // Newer sync servers say when something changed; older ones have to be asked.
+            do delay(120_000) while (ServerSync.tellsChanges)
+        }
     }
     if (isTv()) HomeTv(onSettings) else HomePhone(onSearch, onSettings)
 }

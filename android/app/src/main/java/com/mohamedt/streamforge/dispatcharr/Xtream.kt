@@ -330,7 +330,7 @@ class XtreamClient(val server: Server, private val rest: DispatcharrRest? = null
             val e = o.long("stop_timestamp") ?: return@mapNotNull null
             Programme(s * 1000, e * 1000, (o.str("title") ?: "").base64Decoded(), (o.str("description") ?: "").base64Decoded().ifEmpty { null },
                 hasArchive = o.bool("has_archive"))
-        }?.sortedBy { it.start } ?: emptyList()
+        }?.let(GuideTidy::tidy) ?: emptyList()
     }
 
     /**

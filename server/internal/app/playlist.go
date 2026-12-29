@@ -576,13 +576,24 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 	var guide []byte
 	covered := 0
 	if len(guides) > 0 {
-		b := newGuideBuilder(parsed.Channels, a.now())
+		b, err := newGuideBuilder(parsed.Channels, a.now(), filepath.Join(a.cfg.DataDir, "playlists"))
+		if err != nil {
+			a.log.Printf("playlist %s: guide: %v", id, err)
+			return
+		}
+		defer b.close()
 		for _, g := range guides {
 			host := ""
 			// A link found inside the playlist wasn't typed by the user: it may only reach a
 			// private network on the very host the playlist came from.
 			if source == "link" || hosts[strings.ToLower(linkHost(g))] {
 				host = home(g)
+			}
+			// A guide a playlist names itself is for its own channels first: another playlist under
+			// this label may use the same ids for something else. The user's own link is for all.
+			b.own = nil
+			if source == "playlist" {
+				b.own = parsed.guideOf[g]
 			}
 			err := a.download(ctx, g, host, guideTimeout, maxGuideBytes, errGuideSize, b.add)
 			if ctx.Err() != nil {
@@ -593,7 +604,10 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 			}
 		}
 		if b.count > 0 {
-			guide, covered = b.finish()
+			if guide, covered, err = b.finish(); err != nil {
+				a.log.Printf("playlist %s: guide: %v", id, err)
+				return
+			}
 		} else if guideErr == "" {
 			guideErr = "The guide has no programmes for these channels."
 		}
@@ -626,6 +640,9 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 		return
 	}
 	chans, _ := json.Marshal(parsed.Channels)
+	oldGuide, _ := a.readPlaylistFile(p, "guide")
+	newChannels, newGuide := !bytes.Equal(chans, []byte(mustJSON(old))), !bytes.Equal(guide, oldGuide)
+	oldGuide = nil
 	if err = a.writePlaylistFile(p, "guide", guide); err == nil {
 		err = a.writePlaylistFile(p, "channels", chans)
 	}
@@ -644,6 +661,12 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 		a.health("guide:"+id, guideErr == "", 2, []string{p.userID}, "The guide of "+p.label+" has a problem: "+guideErr, "The guide of "+p.label+" works again.")
 	}
 	_ = a.reconcilePlaylist(p)
+	if newChannels {
+		a.signalPlaylist(p, topicChannels)
+	}
+	if newGuide {
+		a.signalPlaylist(p, topicGuide)
+	}
 }
 
 // playlistUsers lists who has the playlist: its owner and everyone it is shared with.
@@ -995,6 +1018,7 @@ func (a *App) handleDeletePlaylist(w http.ResponseWriter, r *http.Request, p *pr
 		writeInternal(w, a, "delete playlist", err)
 		return
 	}
+	_, _ = a.db.Exec(`DELETE FROM signals WHERE topic IN (?, ?)`, topicChannels+row.id, topicGuide+row.id)
 	a.removePlaylistFiles(row.id)
 	if err := a.reconcileUsers(users); err != nil {
 		writeInternal(w, a, "delete playlist", err)

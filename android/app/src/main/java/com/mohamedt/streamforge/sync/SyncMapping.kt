@@ -19,6 +19,7 @@ import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.Progress
 import com.mohamedt.streamforge.stremio.Addon
 import com.mohamedt.streamforge.stremio.Addons
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -69,6 +70,8 @@ internal data class SyncState(
     val held: MutableMap<String, HeldRecord> = mutableMapOf(),
     /** False for state saved before managed records were tracked: pull everything again once. */
     var managedTracked: Boolean = false,
+    /** Pulled addons that couldn't be installed yet (their server was away): url → record data. */
+    val pendingAddons: MutableMap<String, JsonObject> = mutableMapOf(),
 )
 
 /** A pulled managed record kept out of the stores until the user answers the restore prompt. */
@@ -673,12 +676,13 @@ internal object SyncMapping {
     }
 
     /** Addons need their manifests fetched, so they are applied after the rest of the batch. */
-    suspend fun applyAddons(ctx: ApplyContext) {
+    suspend fun applyAddons(ctx: ApplyContext, st: SyncState) {
         if (ctx.addonOps.isEmpty()) return
         val orders = HashMap<String, Int>()
         val enabled = HashMap<String, Boolean>()
         for ((url, deleted, data) in ctx.addonOps) {
             val local = Addons.addons.firstOrNull { Addons.manifestUrl(it) == url }
+            st.pendingAddons.remove(url)
             if (deleted || data == null) {
                 local?.let { Addons.remove(it) }
                 orders.remove(url); enabled.remove(url)
@@ -686,7 +690,15 @@ internal object SyncMapping {
             }
             var installedUrl = url
             if (local == null) {
-                val installed: Addon = runCatching { Addons.install(url) }.getOrNull() ?: continue
+                val installed: Addon = try {
+                    Addons.install(url)
+                } catch (e: CancellationException) {
+                    st.pendingAddons[url] = data
+                    throw e
+                } catch (_: Exception) {
+                    st.pendingAddons[url] = data
+                    continue
+                }
                 installedUrl = Addons.manifestUrl(installed)
             }
             data.int("order")?.let { orders[installedUrl] = it }

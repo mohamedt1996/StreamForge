@@ -102,6 +102,26 @@ Device = {"id": "d_…", "name": "Living room TV", "platform": "tvos", "scopes":
 * Records the device pushed itself are included (harmless; clients compare `updatedAt`).
 * Without the `secrets` scope the `secrets` collection is filtered out.
 
+**Signals.** Things that aren't records also change: shared lists, or the channels inside a playlist. A
+client that adds `&seen=<n>` learns of them through the same request:
+`{"rev", "records", "more", "seen": 12, "changed": ["lists", "channels:<uuid>"]}`.
+* `seen` is the newest signal number; send it back next time. `changed` lists what changed after the
+  number sent, each once however often it changed. A change ends a waiting long poll.
+* Start with `seen=-1` after launch (everything is loaded fresh then): nothing is listed, only the current
+  number is returned. Keep the number while in the background, so what was missed arrives on return.
+* A number higher than the server's (restored backup) lists everything.
+
+| `changed` | Reload |
+|---|---|
+| `lists` | `GET /api/lists` (§13) |
+| `requests` | `GET /api/requests` (§13) |
+| `recordings` | `GET /api/recordings` if shown (§11): one was planned, started, ended or deleted |
+| `limits` | ask `POST /api/playing` again if something plays (§12) |
+| `channels:<uuid>` | the channels of that playlist (§7) |
+| `guide:<uuid>` | the guide of that playlist (§7) |
+
+Clients ignore topics they don't know. Without `seen` in the request the answer has neither field.
+
 ### Push
 `POST /api/sync` `{"records": [ {collection, id, data, deleted, updatedAt} ]}` (≤ 500 per call)
 → `200 {"rev": 1310, "results": [{"collection","id","status": "applied"|"stale", "rev": 1309}]}`
@@ -114,7 +134,8 @@ Device = {"id": "d_…", "name": "Living room TV", "platform": "tvos", "scopes":
    debounced ~3 s. Remove outbox entries that came back `applied` or `stale`.
 3. Pull loop while the app is in the foreground: `GET /api/sync?since=lastRev&wait=50`; apply each
    record only if its `updatedAt` > the local copy's `updatedAt` (keep a per-record `updatedAt` map
-   locally); save `lastRev`. On network errors back off 5 s → 60 s.
+   locally); save `lastRev`. On network errors back off 5 s → 60 s; start over at once when
+   the network returns or changes, or the app comes back to the foreground.
 4. **First sign-in on a device:** queue *every* local record into the outbox (so nothing on this
    device is lost), then pull from `since=0`; LWW decides each record.
 5. Applying remote records must not re-queue them in the outbox.
@@ -416,7 +437,11 @@ Links are write-only: only their host is returned.
 
 * **Guide.** `guide` when set, otherwise up to 5 links from the `#EXTM3U` line (`url-tvg`, `x-tvg-url`,
   comma separated). Programmes match channels by `tvg-id`, then `tvg-id` without `@variant`, then name.
-  From 1 day back to 8 days ahead is kept.
+  From 1 day back to 8 days ahead is kept. A guide named by one of several playlists under a label goes to
+  that playlist's channels first; others only borrow it while their own guide doesn't cover them.
+* **No overlaps.** On each channel programmes listed twice are kept once, one that runs into the next is cut
+  at its start, and one without an end lasts until the next (at most 4 hours). The apps do the same with
+  any other guide.
 * **Channel ids** derive from `tvg-id` and name, so favourites survive changed stream addresses.
 * **Fetching.** Only `http(s)`, at most 5 redirects, 64 MB per playlist and 400 MB per guide
   (decompressed). The resolved address of every connection is checked: link-local and multicast

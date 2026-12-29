@@ -69,6 +69,8 @@ object ServerExtras {
 
     var lists by mutableStateOf<List<SharedList>>(emptyList()); private set
     var requests by mutableStateOf<List<TitleRequest>>(emptyList()); private set
+    /** Goes up when a recording on the server starts, ends, is planned or deleted. */
+    var recordingsRevision by mutableStateOf(0); private set
     private var loadedAt = 0L
 
     @Serializable private data class Recordings(val recordings: List<ServerRecording> = emptyList())
@@ -108,6 +110,8 @@ object ServerExtras {
 
     fun url(r: ServerRecording): String = ServerSync.serverUrl.trimEnd('/') + r.path
 
+    internal fun recordingsChanged() { recordingsRevision++ }
+
     // MARK: Shared lists, requests
 
     /** Loads both, at most once a minute unless [force]. Quiet when the server is old or away. */
@@ -116,10 +120,18 @@ object ServerExtras {
         val now = SystemClock.elapsedRealtime()
         if (!force && loadedAt != 0L && now - loadedAt < 60_000) return
         loadedAt = now
+        reloadLists()
+        reloadRequests()
+    }
+
+    internal fun reloadLists() = quietly { lists = call("GET", "/api/lists", Lists.serializer())!!.lists }
+
+    internal fun reloadRequests() = quietly { requests = call("GET", "/api/requests?mine=1", Requests.serializer())!!.requests }
+
+    private fun quietly(load: suspend () -> Unit) {
         scope.launch {
             try {
-                lists = call("GET", "/api/lists", Lists.serializer())!!.lists
-                requests = call("GET", "/api/requests?mine=1", Requests.serializer())!!.requests
+                load()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -219,6 +231,9 @@ object WatchTime {
         flush()
         lastTick = 0; askedAt = 0
     }
+
+    /** The limits changed: ask at the next tick, if something plays. */
+    internal fun askAgain() { askedAt = 0 }
 
     fun reset() {
         answer = null; unsentMs = 0; unsentFor = null; askedAt = 0

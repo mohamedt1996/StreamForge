@@ -599,7 +599,8 @@ fun RecordingsScreen() {
     val reload: suspend () -> Unit = {
         runCatching { com.mohamedt.streamforge.sync.ServerExtras.recordings() }.onSuccess { synced = it; syncedError = null }.onFailure { syncedError = it.message }
     }
-    LaunchedEffect(ServerSync.signedIn) {
+    LaunchedEffect(ServerSync.signedIn, com.mohamedt.streamforge.sync.ServerExtras.recordingsRevision) {
+        // Also while nothing changes: the size of a running recording grows.
         while (ServerSync.signedIn) { reload(); kotlinx.coroutines.delay(15_000) }
     }
     val tv = isTv()

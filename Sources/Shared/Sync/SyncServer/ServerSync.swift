@@ -146,6 +146,11 @@ final class ServerSync {
     @ObservationIgnored private var token: String?
     @ObservationIgnored private var foreground = true
     @ObservationIgnored private var loopTask: Task<Void, Never>?
+    /// Newest change signal of the server this app knows of (PROTOCOL.md §2); -1 = none yet.
+    @ObservationIgnored private var seen: Int64 = -1
+    @ObservationIgnored private var addonsTriedAt = Date.distantPast
+    /// The server tells this app right away what changed, so nothing needs to be asked for regularly.
+    @ObservationIgnored private(set) var tellsChanges = false
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var pushTask: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -265,6 +270,7 @@ final class ServerSync {
             saveNow()
         }
         refreshManagedPrompts()
+        _ = NetworkStatus.shared // starts watching: it calls networkReturned
         Task { await refreshMe() }
         if foreground { startLoop() }
         if !outbox.isEmpty { schedulePush(delay: 1) }
@@ -317,6 +323,13 @@ final class ServerSync {
         }
         await pushNow()
         if isSignedIn, foreground { startLoop() }
+    }
+
+    /// Back online or on another network: carry on now instead of after the pause, or after a request
+    /// the old network will never answer.
+    func networkReturned() {
+        guard isSignedIn, foreground, loopTask != nil else { return }
+        startLoop()
     }
 
     private func startLoop() {
@@ -423,9 +436,12 @@ final class ServerSync {
         if wait == 0 { phase = .syncing }
         while true {
             let since = state.lastRev
-            let res = try await api.pull(since: since, wait: waitSeconds)
+            let res = try await api.pull(since: since, seen: seen, wait: waitSeconds)
             waitSeconds = 0
-            received += res.records.count
+            received += res.records.count + res.changed.count
+            if let newest = res.seen { seen = newest }
+            tellsChanges = res.seen != nil
+            defer { if !res.changed.isEmpty { changedOnServer(res.changed) } }
             if res.rev < since {
                 // The server lost its data (restored / recreated, possibly to rev 0): upload
                 // everything again. Keep the timestamps of the versions this device already has so
@@ -449,7 +465,26 @@ final class ServerSync {
             if !res.more || res.rev <= since { break }
         }
         if !outbox.isEmpty { schedulePush(delay: 1) }
+        // Addons that couldn't be installed when they arrived, every few minutes until it works.
+        if !state.pendingAddons.isEmpty, Date().timeIntervalSince(addonsTriedAt) > 300 {
+            addonsTriedAt = Date()
+            installPendingAddons()
+        }
         return received
+    }
+
+    /// What changed on the server besides the synced records (PROTOCOL.md §2).
+    private func changedOnServer(_ topics: [String]) {
+        if topics.contains("lists") { Task { await ServerExtras.shared.reloadLists() } }
+        if topics.contains("requests") { Task { await ServerExtras.shared.reloadRequests() } }
+        if topics.contains("recordings") { ServerExtras.shared.recordingsChanged() }
+        if topics.contains("limits") { WatchTime.shared.askAgain() }
+        for topic in topics {
+            let parts = topic.split(separator: ":", maxSplits: 1)
+            guard parts.count == 2, let id = UUID(uuidString: String(parts[1])) else { continue }
+            if parts[0] == "channels" { DispatcharrStore.shared.changedOnServer(id) }
+            if parts[0] == "guide" { GuideStore.shared.changedOnServer(id) }
+        }
     }
 
     private func markSynced() {
@@ -748,6 +783,8 @@ final class ServerSync {
         Keychain.set(nil, for: Self.tokenKey)
         token = nil
         isSignedIn = false
+        seen = -1
+        tellsChanges = false
         WatchParty.shared.reset()
         ServerExtras.shared.clear()
         WatchTime.shared.reset()

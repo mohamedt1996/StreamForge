@@ -167,6 +167,7 @@ func (a *App) startRecording(r recording) {
 	if _, err := a.db.Exec(`UPDATE recordings SET status = 'recording' WHERE id = ?`, r.ID); err != nil {
 		a.log.Printf("recording: %v", err)
 	}
+	a.signal(topicRecordings, r.userID)
 	a.background(func(context.Context) {
 		err := a.capture(ctx, &r)
 		cancel()
@@ -207,6 +208,7 @@ func (a *App) finishRecording(r recording, ext string, err error) {
 		_ = os.Remove(a.recordFile(r.ID))
 		return
 	}
+	a.signal(topicRecordings, r.userID)
 	if status != "done" {
 		a.tell(r.userID, "problems", a.cfg.Name, "The recording of "+r.Title+" on "+r.Channel+map[string]string{"failed": " failed: ", "partial": " isn't complete: "}[status]+text+".")
 	}
@@ -756,6 +758,7 @@ func (a *App) handleScheduleRecording(w http.ResponseWriter, r *http.Request, p 
 		writeInternal(w, a, "recording", err)
 		return
 	}
+	a.signal(topicRecordings, p.user.ID)
 	a.recordTick(a.ctx)
 	list, err := a.loadRecordings(`id = ?`, id)
 	if err != nil || len(list) != 1 {
@@ -810,6 +813,7 @@ func (a *App) handleDeleteRecording(w http.ResponseWriter, r *http.Request, p *p
 	}
 	a.stopRecording(rec.ID) // its end removes the file when it is still being written
 	_ = os.Remove(a.recordFile(rec.ID))
+	a.signal(topicRecordings, rec.userID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
