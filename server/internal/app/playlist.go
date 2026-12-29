@@ -372,11 +372,16 @@ func (j *playlistJobs) close() {
 	j.cancel()
 }
 
-func (j *playlistJobs) busy(id string) bool {
+// loading lists the playlists being downloaded. Take it before reading their rows: a download that
+// ends in between then still counts as loading, instead of passing its old row off as final.
+func (j *playlistJobs) loading() map[string]bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	_, ok := j.running[id]
-	return ok
+	out := make(map[string]bool, len(j.running))
+	for id := range j.running {
+		out[id] = true
+	}
+	return out
 }
 
 // refreshPlaylist downloads a playlist in the background. A call during a run queues one more.
@@ -592,11 +597,11 @@ type playlistView struct {
 	CreatedAt     int64  `json:"createdAt"`
 }
 
-func (a *App) playlistView(p playlistRow, dismissed map[string]dismissalRow) playlistView {
+func (a *App) playlistView(p playlistRow, loading map[string]bool, dismissed map[string]dismissalRow) playlistView {
 	v := playlistView{
 		ID: p.id, Label: p.label, Address: p.address, Source: "file", GuideSource: p.guideSource, Order: p.order,
 		Channels: p.channels, Skipped: p.skipped, GuideChannels: p.guideChannels, Error: p.err, GuideError: p.guideErr,
-		Loading: a.playlists.busy(p.id), CheckedAt: p.checkedAt, LoadedAt: p.loadedAt, CreatedAt: p.createdAt,
+		Loading: loading[p.id], CheckedAt: p.checkedAt, LoadedAt: p.loadedAt, CreatedAt: p.createdAt,
 	}
 	if l, err := a.openLinks(p); err == nil {
 		if l.URL != "" {
@@ -609,6 +614,7 @@ func (a *App) playlistView(p playlistRow, dismissed map[string]dismissalRow) pla
 }
 
 func (a *App) handleListPlaylists(w http.ResponseWriter, r *http.Request, p *principal) {
+	loading := a.playlists.loading()
 	list, err := a.loadPlaylists(`p.user_id = ?`, p.user.ID)
 	if err != nil {
 		writeInternal(w, a, "list playlists", err)
@@ -621,7 +627,7 @@ func (a *App) handleListPlaylists(w http.ResponseWriter, r *http.Request, p *pri
 	}
 	out := []playlistView{}
 	for _, x := range list {
-		out = append(out, a.playlistView(x, dismissed))
+		out = append(out, a.playlistView(x, loading, dismissed))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"playlists": out})
 }
@@ -737,13 +743,14 @@ func (a *App) handleCreatePlaylist(w http.ResponseWriter, r *http.Request, p *pr
 }
 
 func (a *App) writePlaylist(w http.ResponseWriter, id string) {
+	loading := a.playlists.loading()
 	row, err := a.loadPlaylist(id)
 	if err != nil {
 		writeInternal(w, a, "playlist", err)
 		return
 	}
 	dismissed, _ := activeDismissals(a.db, row.userID)
-	writeJSON(w, http.StatusOK, a.playlistView(row, dismissed))
+	writeJSON(w, http.StatusOK, a.playlistView(row, loading, dismissed))
 }
 
 // ownPlaylist loads the playlist in the path if it belongs to the caller.
