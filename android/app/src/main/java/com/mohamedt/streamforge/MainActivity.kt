@@ -195,6 +195,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (keyCode != android.view.KeyEvent.KEYCODE_SEARCH || event.repeatCount > 0 || Profiles.choosing) return super.onKeyDown(keyCode, event)
+        DeepLink.search = ""
+        com.mohamedt.streamforge.ui.VoiceSearch.wanted = com.mohamedt.streamforge.ui.VoiceSearch.available(this)
+        return true
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
@@ -238,6 +245,14 @@ private fun Root() {
         val key = DeepLink.resumeKey ?: return@LaunchedEffect
         DeepLink.resumeKey = null
         Library.continueWatching.firstOrNull { it.key == key }?.let { resumePlayback(context, nav, it) }
+    }
+
+    // The assistant's "search for …" and the remote's search key.
+    LaunchedEffect(DeepLink.search) {
+        val words = DeepLink.search ?: return@LaunchedEffect
+        DeepLink.search = null
+        if (tab != Tab.SEARCH || nav.stack.isNotEmpty()) select(Tab.SEARCH)
+        if (words.isNotBlank()) RemoteTv.search = words
     }
 
     // A channel opened from a reminder or a widget: tuned as soon as the lineup is there.

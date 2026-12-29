@@ -29,6 +29,7 @@
 "%lld's pin" = "PIN de %lld";
 "4-digit PIN (empty for none)" = "PIN de 4 dígitos (vacío para ninguno)";
 "4-digit pin (empty for none)" = "PIN de 4 dígitos (vacío para ninguno)";
+"A title or a channel" = "Un título o un canal";
 "API key" = "Clave API";
 "API keys" = "Claves API";
 "About" = "Acerca de";
@@ -52,6 +53,8 @@
 "All sources" = "Todas las fuentes";
 "Allow" = "Permitir";
 "Allow it only if the phone shows the same number:" = "Permítelo solo si el teléfono muestra el mismo número:";
+"Allow the microphone for StreamForge in the TV's settings, under Apps." = "Permite el micrófono para StreamForge en los ajustes de la TV, en Aplicaciones.";
+"Allow the microphone for streamforge in the tv's settings, under apps." = "Permite el micrófono para StreamForge en los ajustes de la TV, en Aplicaciones.";
 "Allowed channel groups" = "Grupos de canales permitidos";
 "An hour" = "Una hora";
 "Animation" = "Animación";
@@ -325,6 +328,7 @@
 "Nothing here yet" = "Aún no hay nada";
 "Nothing here." = "Nada por aquí.";
 "Nothing matches" = "Sin coincidencias";
+"Nothing was heard." = "No se ha oído nada.";
 "Now" = "Ahora";
 "Now choose Allow on %@" = "Ahora elige Permitir en %@";
 "Now choose Allow on %lld" = "Ahora elige Permitir en %lld";
@@ -440,6 +444,7 @@
 "Save" = "Guardar";
 "Saved movies" = "Películas guardadas";
 "Saved series" = "Series guardadas";
+"Say what you want to watch" = "Di lo que quieres ver";
 "Scary" = "De miedo";
 "Schedule" = "Programación";
 "Scheduled" = "Programado";
@@ -450,6 +455,7 @@
 "Search and pick anything on this phone and it plays on the tv." = "Busca y elige cualquier cosa en este teléfono y se reproduce en la TV.";
 "Search and play on the TV from the phone" = "Busca y reproduce en la TV desde el teléfono";
 "Search and play on the tv from the phone" = "Busca y reproduce en la TV desde el teléfono";
+"Search by voice" = "Buscar por voz";
 "Search movies" = "Buscar películas";
 "Search movies, series, channels" = "Buscar películas, series, canales";
 "Search series" = "Buscar series";
@@ -530,17 +536,20 @@
 "The TV found no source" = "La TV no encontró ninguna fuente";
 "The TV shows the page I open here" = "La TV muestra la página que abro aquí";
 "The best match follows these." = "La mejor opción sigue estas preferencias.";
+"The microphone is off" = "El micrófono está desactivado";
 "The same library on every device" = "La misma biblioteca en todos";
 "The tv can't pair right now. close what it plays, or open streamforge on it again." = "La TV no puede vincularse ahora. Cierra lo que reproduce o vuelve a abrir StreamForge en ella.";
 "The tv doesn't have %@" = "La TV no tiene %@";
 "The tv doesn't have %lld" = "La TV no tiene %lld";
 "The tv found no source" = "La TV no encontró ninguna fuente";
 "The tv shows the page i open here" = "La TV muestra la página que abro aquí";
+"This TV's voice service didn't start. Press OK on the search field and use the keyboard's microphone." = "El servicio de voz de esta TV no se inició. Pulsa OK en el campo de búsqueda y usa el micrófono del teclado.";
 "This channel isn't responding" = "Este canal no responde";
 "This device" = "Este dispositivo";
 "This list is empty." = "Esta lista está vacía.";
 "This trailer can't play inside StreamForge right now." = "Este tráiler no se puede reproducir en StreamForge ahora mismo.";
 "This trailer can't play inside streamforge right now." = "Este tráiler no se puede reproducir en StreamForge ahora mismo.";
+"This tv's voice service didn't start. press ok on the search field and use the keyboard's microphone." = "El servicio de voz de esta TV no se inició. Pulsa OK en el campo de búsqueda y usa el micrófono del teclado.";
 "This week on TMDB" = "Esta semana en TMDB";
 "This week on tmdb" = "Esta semana en TMDB";
 "Thriller" = "Suspense";
@@ -584,6 +593,7 @@
 "Version" = "Versión";
 "Version, new builds" = "Versión, nuevas versiones";
 "Video" = "Vídeo";
+"Voice search needs the internet, and it didn't answer." = "La búsqueda por voz necesita internet y no hubo respuesta.";
 "Volume" = "Volumen";
 "Volume +25%" = "Volumen +25 %";
 "Volume down" = "Bajar volumen";

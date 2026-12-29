@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.library
 
+import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -17,6 +18,9 @@ object DeepLink {
     /** Channel to tune, until the UI does it (the channel list may still be loading). */
     var channelId by mutableStateOf<Long?>(null)
 
+    /** Words to look for, from the TV's assistant; empty just opens the search page. */
+    var search by mutableStateOf<String?>(null)
+
     fun resumeUri(key: String): Uri = Uri.Builder().scheme(SCHEME).authority("resume").appendQueryParameter("key", key).build()
 
     fun resume(context: Context, key: String): Intent = open(context, resumeUri(key))
@@ -29,6 +33,10 @@ object DeepLink {
 
     /** True when the intent is one of these links. */
     fun handle(intent: Intent?): Boolean {
+        if (intent?.action == Intent.ACTION_SEARCH || intent?.action == "com.google.android.gms.actions.SEARCH_ACTION") {
+            search = intent.getStringExtra(SearchManager.QUERY).orEmpty()
+            return true
+        }
         val data = intent?.data ?: return false
         if (data.scheme != SCHEME) return false
         when (data.host) {

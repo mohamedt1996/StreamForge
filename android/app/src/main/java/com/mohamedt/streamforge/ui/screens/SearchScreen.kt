@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -72,6 +73,7 @@ import com.mohamedt.streamforge.ui.Screen
 import com.mohamedt.streamforge.ui.SfTextField
 import com.mohamedt.streamforge.ui.Shelf
 import com.mohamedt.streamforge.ui.TvRowCardOffset
+import com.mohamedt.streamforge.ui.VoiceButton
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isTv
 import kotlinx.coroutines.Dispatchers
@@ -154,8 +156,10 @@ fun SearchScreen() {
         if (tv) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter()), verticalAlignment = Alignment.CenterVertically) {
                 PageTitle("Search", Modifier.padding(end = 28.dp))
-                SfTextField(query, { query = it }, "Movies, series, channels — press OK to type or speak", Modifier.widthIn(max = 680.dp),
+                SfTextField(query, { query = it }, "Movies, series, channels — press OK to type or speak", Modifier.weight(1f, fill = false).widthIn(max = 680.dp),
                     icon = Icons.Filled.Search, imeAction = ImeAction.Search, focusRequester = fieldFocus)
+                Spacer(Modifier.width(14.dp))
+                VoiceButton { query = it }
             }
             Spacer(Modifier.height(10.dp))
         } else {

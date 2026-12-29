@@ -29,6 +29,7 @@
 "%lld's pin" = "رمز %lld";
 "4-digit PIN (empty for none)" = "رمز من 4 أرقام (اتركه فارغًا لإلغائه)";
 "4-digit pin (empty for none)" = "رمز من 4 أرقام (اتركه فارغًا لإلغائه)";
+"A title or a channel" = "عنوان أو قناة";
 "API key" = "مفتاح API";
 "API keys" = "مفاتيح API";
 "About" = "حول التطبيق";
@@ -52,6 +53,8 @@
 "All sources" = "كل المصادر";
 "Allow" = "سماح";
 "Allow it only if the phone shows the same number:" = "اسمح فقط إذا كان الهاتف يعرض الرقم نفسه:";
+"Allow the microphone for StreamForge in the TV's settings, under Apps." = "اسمح لـ StreamForge باستخدام الميكروفون من إعدادات التلفاز، ضمن التطبيقات.";
+"Allow the microphone for streamforge in the tv's settings, under apps." = "اسمح لـ StreamForge باستخدام الميكروفون من إعدادات التلفاز، ضمن التطبيقات.";
 "Allowed channel groups" = "مجموعات القنوات المسموح بها";
 "An hour" = "ساعة";
 "Animation" = "رسوم متحركة";
@@ -325,6 +328,7 @@
 "Nothing here yet" = "لا شيء هنا بعد";
 "Nothing here." = "لا شيء هنا.";
 "Nothing matches" = "لا توجد نتائج مطابقة";
+"Nothing was heard." = "لم يُسمع شيء.";
 "Now" = "الآن";
 "Now choose Allow on %@" = "اختر الآن \"سماح\" على %@";
 "Now choose Allow on %lld" = "اختر الآن \"سماح\" على %lld";
@@ -440,6 +444,7 @@
 "Save" = "حفظ";
 "Saved movies" = "أفلام محفوظة";
 "Saved series" = "مسلسلات محفوظة";
+"Say what you want to watch" = "قل ما تريد مشاهدته";
 "Scary" = "مخيف";
 "Schedule" = "الجدول";
 "Scheduled" = "مجدول";
@@ -450,6 +455,7 @@
 "Search and pick anything on this phone and it plays on the tv." = "ابحث واختر أي شيء على هذا الهاتف وسيعمل على التلفزيون.";
 "Search and play on the TV from the phone" = "ابحث وشغّل على التلفزيون من الهاتف";
 "Search and play on the tv from the phone" = "ابحث وشغّل على التلفزيون من الهاتف";
+"Search by voice" = "البحث بالصوت";
 "Search movies" = "البحث في الأفلام";
 "Search movies, series, channels" = "ابحث عن أفلام ومسلسلات وقنوات";
 "Search series" = "البحث في المسلسلات";
@@ -530,17 +536,20 @@
 "The TV found no source" = "لم يجد التلفزيون أي مصدر";
 "The TV shows the page I open here" = "يعرض التلفزيون الصفحة التي أفتحها هنا";
 "The best match follows these." = "يعتمد الاختيار الأنسب على هذه.";
+"The microphone is off" = "الميكروفون متوقف";
 "The same library on every device" = "المكتبة نفسها على كل جهاز";
 "The tv can't pair right now. close what it plays, or open streamforge on it again." = "لا يمكن للتلفزيون الاقتران الآن. أغلق ما يعمل عليه أو أعد فتح StreamForge.";
 "The tv doesn't have %@" = "لا يتوفر %@ على التلفزيون";
 "The tv doesn't have %lld" = "لا يتوفر %lld على التلفزيون";
 "The tv found no source" = "لم يجد التلفزيون أي مصدر";
 "The tv shows the page i open here" = "يعرض التلفزيون الصفحة التي أفتحها هنا";
+"This TV's voice service didn't start. Press OK on the search field and use the keyboard's microphone." = "لم تبدأ خدمة الصوت في هذا التلفاز. اضغط موافق على حقل البحث واستخدم ميكروفون لوحة المفاتيح.";
 "This channel isn't responding" = "هذه القناة لا تستجيب";
 "This device" = "هذا الجهاز";
 "This list is empty." = "هذه القائمة فارغة.";
 "This trailer can't play inside StreamForge right now." = "لا يمكن تشغيل هذا الإعلان داخل StreamForge حاليًا.";
 "This trailer can't play inside streamforge right now." = "لا يمكن تشغيل هذا الإعلان داخل StreamForge حاليًا.";
+"This tv's voice service didn't start. press ok on the search field and use the keyboard's microphone." = "لم تبدأ خدمة الصوت في هذا التلفاز. اضغط موافق على حقل البحث واستخدم ميكروفون لوحة المفاتيح.";
 "This week on TMDB" = "هذا الأسبوع على TMDB";
 "This week on tmdb" = "هذا الأسبوع على TMDB";
 "Thriller" = "إثارة";
@@ -584,6 +593,7 @@
 "Version" = "الإصدار";
 "Version, new builds" = "الإصدار والنسخ الجديدة";
 "Video" = "الفيديو";
+"Voice search needs the internet, and it didn't answer." = "يحتاج البحث بالصوت إلى الإنترنت، ولم يصل رد.";
 "Volume" = "مستوى الصوت";
 "Volume +25%" = "رفع الصوت 25%";
 "Volume down" = "خفض الصوت";
