@@ -52,6 +52,8 @@ data class SettingsValues(
     val interfaceMode: String = "auto",
     /** TV only: text size, 1 is normal. Device-local, not synced. */
     val tvTextScale: Float = 1f,
+    /** TV only: minutes without a key press until artwork fills the screen, 0 for never. Device-local, not synced. */
+    val tvArtworkMinutes: Int = 5,
 )
 
 object Settings {

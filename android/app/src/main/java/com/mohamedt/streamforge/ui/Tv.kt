@@ -395,7 +395,7 @@ fun SfDialog(
                     .background(Palette.raised)
                     .padding(start = 36.dp, end = 48.dp, top = Dims.overscanY + 8.dp, bottom = Dims.overscanY),
             ) {
-                Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) {
                     Spacer(Modifier.height(4.dp))
                     Text(subtitle, fontSize = 16.sp, color = Palette.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)

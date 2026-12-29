@@ -27,8 +27,11 @@
 "%lld titles" = "%lld títulos";
 "%lld's PIN" = "PIN de %lld";
 "%lld's pin" = "PIN de %lld";
+"10 min" = "10 min";
+"2 min" = "2 min";
 "4-digit PIN (empty for none)" = "PIN de 4 dígitos (vacío para ninguno)";
 "4-digit pin (empty for none)" = "PIN de 4 dígitos (vacío para ninguno)";
+"5 min" = "5 min";
 "A title or a channel" = "Un título o un canal";
 "API key" = "Clave API";
 "API keys" = "Claves API";
@@ -73,6 +76,8 @@
 "Approve" = "Aprobar";
 "Artwork and Trakt" = "Imágenes y Trakt";
 "Artwork and trakt" = "Imágenes y Trakt";
+"Artwork from your library with the time. OK opens the title on screen." = "Imágenes de tu biblioteca con la hora. OK abre el título en pantalla.";
+"Artwork from your library with the time. ok opens the title on screen." = "Imágenes de tu biblioteca con la hora. OK abre el título en pantalla.";
 "Audio" = "Audio";
 "Audio & Subtitles" = "Audio y subtítulos";
 "Audio & subtitles" = "Audio y subtítulos";
@@ -292,6 +297,7 @@
 "Needs %lld/s, about %@/s expected" = "Necesita %lld/s, se esperan unos %@/s";
 "Needs %lld/s, about %lld/s expected" = "Necesita %lld/s, se esperan unos %lld/s";
 "Network" = "Red";
+"Never" = "Nunca";
 "New" = "NUEVO";
 "New password" = "Nueva contraseña";
 "Next channel" = "Canal siguiente";
@@ -450,6 +456,7 @@
 "Scheduled" = "Programado";
 "Science Fiction" = "Ciencia ficción";
 "Science fiction" = "Ciencia ficción";
+"Screensaver" = "Salvapantallas";
 "Search" = "Buscar";
 "Search and pick anything on this phone and it plays on the TV." = "Busca y elige cualquier cosa en este teléfono y se reproduce en la TV.";
 "Search and pick anything on this phone and it plays on the tv." = "Busca y elige cualquier cosa en este teléfono y se reproduce en la TV.";
@@ -543,12 +550,14 @@
 "The tv doesn't have %lld" = "La TV no tiene %lld";
 "The tv found no source" = "La TV no encontró ninguna fuente";
 "The tv shows the page i open here" = "La TV muestra la página que abro aquí";
+"This TV doesn't let apps be its screensaver. The one above still works inside StreamForge." = "Esta TV no admite salvapantallas de otras apps. El de arriba sigue funcionando dentro de StreamForge.";
 "This TV's voice service didn't start. Press OK on the search field and use the keyboard's microphone." = "El servicio de voz de esta TV no se inició. Pulsa OK en el campo de búsqueda y usa el micrófono del teclado.";
 "This channel isn't responding" = "Este canal no responde";
 "This device" = "Este dispositivo";
 "This list is empty." = "Esta lista está vacía.";
 "This trailer can't play inside StreamForge right now." = "Este tráiler no se puede reproducir en StreamForge ahora mismo.";
 "This trailer can't play inside streamforge right now." = "Este tráiler no se puede reproducir en StreamForge ahora mismo.";
+"This tv doesn't let apps be its screensaver. the one above still works inside streamforge." = "Esta TV no admite salvapantallas de otras apps. El de arriba sigue funcionando dentro de StreamForge.";
 "This tv's voice service didn't start. press ok on the search field and use the keyboard's microphone." = "El servicio de voz de esta TV no se inició. Pulsa OK en el campo de búsqueda y usa el micrófono del teclado.";
 "This week on TMDB" = "Esta semana en TMDB";
 "This week on tmdb" = "Esta semana en TMDB";
@@ -587,6 +596,8 @@
 "Update" = "Actualizar";
 "Update available" = "Actualización disponible";
 "Update now" = "Actualizar ahora";
+"Use it as the TV's screensaver" = "Usarlo como salvapantallas de la TV";
+"Use it as the tv's screensaver" = "Usarlo como salvapantallas de la TV";
 "Use this phone as a remote?" = "¿Usar este teléfono como control?";
 "Username" = "Nombre de usuario";
 "Username (optional)" = "Nombre de usuario (opcional)";
@@ -613,6 +624,8 @@
 "Welcome to streamforge" = "Te damos la bienvenida a StreamForge";
 "What you pick here plays on the TV" = "Lo que elijas aquí se reproduce en la TV";
 "What you pick here plays on the tv" = "Lo que elijas aquí se reproduce en la TV";
+"When StreamForge is left open" = "Cuando StreamForge se queda abierto";
+"When streamforge is left open" = "Cuando StreamForge se queda abierto";
 "Who's watching, kids, interface" = "Quién ve, niños, interfaz";
 "Who's watching?" = "¿Quién está viendo?";
 "Wrong PIN" = "PIN incorrecto";

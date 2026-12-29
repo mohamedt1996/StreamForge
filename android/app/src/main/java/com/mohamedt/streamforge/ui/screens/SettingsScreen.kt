@@ -25,6 +25,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import com.mohamedt.streamforge.ui.display
 import com.mohamedt.streamforge.ui.isExpandedWidth
+import com.mohamedt.streamforge.BuildConfig
+import com.mohamedt.streamforge.ui.SfButton
+import androidx.compose.material.icons.filled.Tv
 import com.mohamedt.streamforge.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -291,6 +294,7 @@ private val settingsGroups = listOf(
         item { ProfilesSection() }
         item { com.mohamedt.streamforge.ui.InterfaceSetting() }
         item { TextSizeSection() }
+        item { ArtworkSection() }
     },
     SettingsGroup("Phone as TV remote", "Search and play on the TV from the phone", Icons.Filled.SettingsRemote, Color(0xFF4F6BED)) { _ -> item { com.mohamedt.streamforge.ui.RemoteSettings() } },
     SettingsGroup("Sync", "The same library on every device", Icons.Filled.Sync, Color(0xFF1E9FB4)) { _ -> item { SyncServerSection() } },
@@ -329,6 +333,18 @@ private fun TextSizeSection() {
     if (!isTv()) return
     Section("Text size", "For reading from the couch. Everything in StreamForge changes at once.") {
         Choice("Text size", listOf(1f to "Normal", 1.15f to "Large", 1.3f to "Larger"), Settings.values.tvTextScale) { v -> upd { it.copy(tvTextScale = v) } }
+    }
+}
+
+@Composable
+private fun ArtworkSection() {
+    if (!BuildConfig.TV_BUILD) return
+    val context = LocalContext.current
+    var none by remember { mutableStateOf(false) }
+    Section("Screensaver", "Artwork from your library with the time. OK opens the title on screen.") {
+        Choice("When StreamForge is left open", listOf(0 to "Never", 2 to "2 min", 5 to "5 min", 10 to "10 min"), Settings.values.tvArtworkMinutes) { v -> upd { it.copy(tvArtworkMinutes = v) } }
+        SfButton("Use it as the TV's screensaver", { none = !com.mohamedt.streamforge.ui.screens.ArtworkDream.choose(context) }, icon = Icons.Filled.Tv)
+        if (none) Text(tr("This TV doesn't let apps be its screensaver. The one above still works inside StreamForge."), color = Palette.secondary, fontSize = 16.sp)
     }
 }
 

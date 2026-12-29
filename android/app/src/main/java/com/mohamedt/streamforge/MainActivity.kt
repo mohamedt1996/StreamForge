@@ -195,6 +195,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        BuildConfig.TV_BUILD && com.mohamedt.streamforge.ui.screens.Artwork.input(event) || super.dispatchKeyEvent(event)
+
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
         if (keyCode != android.view.KeyEvent.KEYCODE_SEARCH || event.repeatCount > 0 || Profiles.choosing) return super.onKeyDown(keyCode, event)
         DeepLink.search = ""
@@ -281,6 +284,7 @@ private fun Root() {
     CompositionLocalProvider(LocalNav provides nav) {
         if (tv) {
             TvRoot(nav, tab, select)
+            if (BuildConfig.TV_BUILD) com.mohamedt.streamforge.ui.screens.Artwork.WhenIdle(nav)
         } else {
             PhoneRoot(nav, tab, rail = isMediumWidth(), select = select)
         }

@@ -27,8 +27,11 @@
 "%lld titles" = "%lld عنوان";
 "%lld's PIN" = "رمز %lld";
 "%lld's pin" = "رمز %lld";
+"10 min" = "10 دقائق";
+"2 min" = "دقيقتان";
 "4-digit PIN (empty for none)" = "رمز من 4 أرقام (اتركه فارغًا لإلغائه)";
 "4-digit pin (empty for none)" = "رمز من 4 أرقام (اتركه فارغًا لإلغائه)";
+"5 min" = "5 دقائق";
 "A title or a channel" = "عنوان أو قناة";
 "API key" = "مفتاح API";
 "API keys" = "مفاتيح API";
@@ -73,6 +76,8 @@
 "Approve" = "موافقة";
 "Artwork and Trakt" = "الصور وTrakt";
 "Artwork and trakt" = "الصور وTrakt";
+"Artwork from your library with the time. OK opens the title on screen." = "صور من مكتبتك مع الوقت. اضغط موافق لفتح العنوان المعروض.";
+"Artwork from your library with the time. ok opens the title on screen." = "صور من مكتبتك مع الوقت. اضغط موافق لفتح العنوان المعروض.";
 "Audio" = "الصوت";
 "Audio & Subtitles" = "الصوت والترجمة";
 "Audio & subtitles" = "الصوت والترجمة";
@@ -292,6 +297,7 @@
 "Needs %lld/s, about %@/s expected" = "يحتاج %lld/ث، والمتوقع نحو %@/ث";
 "Needs %lld/s, about %lld/s expected" = "يحتاج %lld/ث، والمتوقع نحو %lld/ث";
 "Network" = "الشبكة";
+"Never" = "أبدًا";
 "New" = "جديد";
 "New password" = "كلمة مرور جديدة";
 "Next channel" = "القناة التالية";
@@ -450,6 +456,7 @@
 "Scheduled" = "مجدول";
 "Science Fiction" = "خيال علمي";
 "Science fiction" = "خيال علمي";
+"Screensaver" = "شاشة التوقف";
 "Search" = "بحث";
 "Search and pick anything on this phone and it plays on the TV." = "ابحث واختر أي شيء على هذا الهاتف وسيعمل على التلفزيون.";
 "Search and pick anything on this phone and it plays on the tv." = "ابحث واختر أي شيء على هذا الهاتف وسيعمل على التلفزيون.";
@@ -543,12 +550,14 @@
 "The tv doesn't have %lld" = "لا يتوفر %lld على التلفزيون";
 "The tv found no source" = "لم يجد التلفزيون أي مصدر";
 "The tv shows the page i open here" = "يعرض التلفزيون الصفحة التي أفتحها هنا";
+"This TV doesn't let apps be its screensaver. The one above still works inside StreamForge." = "لا يسمح هذا التلفاز للتطبيقات بأن تكون شاشة التوقف. الخيار أعلاه يعمل داخل StreamForge.";
 "This TV's voice service didn't start. Press OK on the search field and use the keyboard's microphone." = "لم تبدأ خدمة الصوت في هذا التلفاز. اضغط موافق على حقل البحث واستخدم ميكروفون لوحة المفاتيح.";
 "This channel isn't responding" = "هذه القناة لا تستجيب";
 "This device" = "هذا الجهاز";
 "This list is empty." = "هذه القائمة فارغة.";
 "This trailer can't play inside StreamForge right now." = "لا يمكن تشغيل هذا الإعلان داخل StreamForge حاليًا.";
 "This trailer can't play inside streamforge right now." = "لا يمكن تشغيل هذا الإعلان داخل StreamForge حاليًا.";
+"This tv doesn't let apps be its screensaver. the one above still works inside streamforge." = "لا يسمح هذا التلفاز للتطبيقات بأن تكون شاشة التوقف. الخيار أعلاه يعمل داخل StreamForge.";
 "This tv's voice service didn't start. press ok on the search field and use the keyboard's microphone." = "لم تبدأ خدمة الصوت في هذا التلفاز. اضغط موافق على حقل البحث واستخدم ميكروفون لوحة المفاتيح.";
 "This week on TMDB" = "هذا الأسبوع على TMDB";
 "This week on tmdb" = "هذا الأسبوع على TMDB";
@@ -587,6 +596,8 @@
 "Update" = "تحديث";
 "Update available" = "يتوفر تحديث";
 "Update now" = "التحديث الآن";
+"Use it as the TV's screensaver" = "استخدامها كشاشة توقف للتلفاز";
+"Use it as the tv's screensaver" = "استخدامها كشاشة توقف للتلفاز";
 "Use this phone as a remote?" = "استخدام هذا الهاتف كجهاز تحكم؟";
 "Username" = "اسم المستخدم";
 "Username (optional)" = "اسم المستخدم (اختياري)";
@@ -613,6 +624,8 @@
 "Welcome to streamforge" = "مرحبًا بك في StreamForge";
 "What you pick here plays on the TV" = "ما تختاره هنا يعمل على التلفزيون";
 "What you pick here plays on the tv" = "ما تختاره هنا يعمل على التلفزيون";
+"When StreamForge is left open" = "عند ترك StreamForge مفتوحًا";
+"When streamforge is left open" = "عند ترك StreamForge مفتوحًا";
 "Who's watching, kids, interface" = "من يشاهد والأطفال والواجهة";
 "Who's watching?" = "من يشاهد؟";
 "Wrong PIN" = "رمز غير صحيح";
