@@ -179,6 +179,7 @@
 "Live sports now" = "Sport en direct";
 "Live tv" = "TV en direct";
 "Loading channels…" = "Chargement des chaînes…";
+"Loading trailer…" = "Chargement de la bande-annonce…";
 "Loading…" = "Chargement…";
 "Lock Settings" = "Verrouiller les réglages";
 "Lock settings" = "Verrouiller les réglages";
@@ -197,6 +198,7 @@
 "Movies" = "Films";
 "Movies, series, channels" = "Films, séries, chaînes";
 "Multiview" = "Multivue";
+"Mute trailer" = "Couper le son de la bande-annonce";
 "My Library" = "Ma bibliothèque";
 "My List" = "Ma liste";
 "My library" = "Ma bibliothèque";
@@ -266,6 +268,8 @@
 "Play on a Chromecast" = "Lire sur un Chromecast";
 "Play on a chromecast" = "Lire sur un Chromecast";
 "Play trailer" = "Lire la bande-annonce";
+"Play trailers on Home and title pages (never on mobile data)" = "Lire les bandes-annonces sur l'accueil et les fiches (jamais en données mobiles)";
+"Play trailers on home and title pages (never on mobile data)" = "Lire les bandes-annonces sur l'accueil et les fiches (jamais en données mobiles)";
 "Playback" = "Lecture";
 "Player" = "Lecteur";
 "Playing on %@" = "Lecture sur %@";
@@ -313,6 +317,7 @@
 "Remove from my list" = "Retirer de ma liste";
 "Rename" = "Renommer";
 "Replay" = "Relire";
+"Replay trailer" = "Relire la bande-annonce";
 "Reset to defaults" = "Rétablir les valeurs par défaut";
 "Restore" = "Restaurer";
 "Resume" = "Reprendre";
@@ -388,6 +393,8 @@
 "This channel isn't responding" = "Cette chaîne ne répond pas";
 "This device" = "Cet appareil";
 "This list is empty." = "Cette liste est vide.";
+"This trailer can't play inside StreamForge right now." = "Cette bande-annonce ne peut pas être lue dans StreamForge pour le moment.";
+"This trailer can't play inside streamforge right now." = "Cette bande-annonce ne peut pas être lue dans StreamForge pour le moment.";
 "This week on TMDB" = "Cette semaine sur TMDB";
 "This week on tmdb" = "Cette semaine sur TMDB";
 "Tmdb, ratings, trakt account" = "TMDB, notes, compte Trakt";
@@ -409,6 +416,7 @@
 "Turn on subtitles automatically" = "Activer les sous-titres automatiquement";
 "Tv guide" = "Guide TV";
 "Undo" = "Annuler";
+"Unmute trailer" = "Activer le son de la bande-annonce";
 "Until %@" = "Jusqu'à %@";
 "Until %lld" = "Jusqu'à %lld";
 "Unwatched" = "Non vus";

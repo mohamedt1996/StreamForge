@@ -3,11 +3,45 @@ import Nuke
 import NukeUI
 import Observation
 
+/// The app's typeface everywhere: Plus Jakarta Sans, the one Stremio uses (SIL Open Font License,
+/// Resources/Fonts). It has no Arabic letters, so those come from the system.
+///
+/// The text styles below replace SwiftUI's own inside this module: `.font(.headline)` and
+/// `.font(.caption.weight(.bold))` pick up the typeface without naming it. Sizes are the system's for
+/// each platform, and they still follow the text size setting.
 extension Font {
-    /// The app's own lettering, for titles only (Archivo, SIL Open Font License; Resources/Fonts).
-    /// It grows with the text size setting, and Arabic falls back to the system's letters.
+    static let appRegular = "PlusJakartaSans-Regular"
+    static let appBold = "PlusJakartaSans-Bold"
+
+    private static func style(_ style: Font.TextStyle, _ base: UIFont.TextStyle) -> Font {
+        let standard = UITraitCollection(preferredContentSizeCategory: .large)
+        return .custom(appRegular, size: UIFont.preferredFont(forTextStyle: base, compatibleWith: standard).pointSize, relativeTo: style)
+    }
+
+    #if os(tvOS)
+    static let largeTitle = style(.largeTitle, .title1)
+    #else
+    static let largeTitle = style(.largeTitle, .largeTitle)
+    #endif
+    static let title = style(.title, .title1)
+    static let title2 = style(.title2, .title2)
+    static let title3 = style(.title3, .title3)
+    static let headline = style(.headline, .headline).weight(.semibold)
+    static let subheadline = style(.subheadline, .subheadline)
+    static let body = style(.body, .body)
+    static let callout = style(.callout, .callout)
+    static let footnote = style(.footnote, .footnote)
+    static let caption = style(.caption, .caption1)
+    static let caption2 = style(.caption2, .caption2)
+
+    /// A fixed size, for text that has to fit a shape (initials, badges, keypads).
+    static func app(_ size: CGFloat, _ weight: Font.Weight) -> Font {
+        .custom(appRegular, fixedSize: size).weight(weight)
+    }
+
+    /// Titles.
     static func display(_ size: CGFloat, relativeTo style: Font.TextStyle = .title) -> Font {
-        .custom("Archivo-SemiBold", size: size, relativeTo: style)
+        .custom(appBold, size: size, relativeTo: style)
     }
 
     /// The same, with its own size for the couch.
@@ -16,6 +50,22 @@ extension Font {
         return display(tv, relativeTo: style)
         #else
         return display(size, relativeTo: style)
+        #endif
+    }
+}
+
+/// The parts UIKit draws for SwiftUI: page titles and the tab bar.
+@MainActor
+enum AppTypeface {
+    static func applyToBars() {
+        #if os(iOS)
+        func font(_ size: CGFloat, _ name: String, _ style: UIFont.TextStyle) -> UIFont? {
+            UIFont(name: name, size: size).map { UIFontMetrics(forTextStyle: style).scaledFont(for: $0) }
+        }
+        if let large = font(32, Font.appBold, .largeTitle) { UINavigationBar.appearance().largeTitleTextAttributes = [.font: large] }
+        if let inline = font(17, Font.appBold, .headline) { UINavigationBar.appearance().titleTextAttributes = [.font: inline] }
+        if let tab = UIFont(name: "PlusJakartaSans-SemiBold", size: 10) { UITabBarItem.appearance().setTitleTextAttributes([.font: tab], for: .normal) }
+        if let segment = UIFont(name: "PlusJakartaSans-SemiBold", size: 13) { UISegmentedControl.appearance().setTitleTextAttributes([.font: segment], for: .normal) }
         #endif
     }
 }
@@ -158,7 +208,7 @@ struct Ranked<Content: View>: View {
         if let rank {
             ZStack(alignment: .topLeading) {
                 Text("\(rank)")
-                    .font(.custom("Archivo-SemiBold", fixedSize: Theme.posterWidth * 0.92))
+                    .font(.app(Theme.posterWidth * 0.92, .heavy))
                     .tracking(Theme.posterWidth * -0.07)
                     .lineLimit(1)
                     .fixedSize()

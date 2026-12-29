@@ -299,7 +299,7 @@ struct LoadingArtworkView: View {
                                     .frame(maxWidth: min(geo.size.width * 0.6, 520), maxHeight: 140)
                             } else {
                                 Text(request.item.title)
-                                    .font(.system(size: 34, weight: .heavy))
+                                    .font(.app(34, .heavy))
                                     .multilineTextAlignment(.center)
                                     .lineLimit(3)
                             }

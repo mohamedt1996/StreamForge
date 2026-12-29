@@ -129,8 +129,10 @@ import com.mohamedt.streamforge.ui.SectionHeader
 import com.mohamedt.streamforge.ui.SfButton
 import com.mohamedt.streamforge.ui.SfDialog
 import com.mohamedt.streamforge.ui.Shelf
+import com.mohamedt.streamforge.ui.TopScrim
 import com.mohamedt.streamforge.ui.TrailerButton
 import com.mohamedt.streamforge.ui.TrailerController
+import com.mohamedt.streamforge.ui.TrailerDialog
 import com.mohamedt.streamforge.ui.TrailerPolicy
 import com.mohamedt.streamforge.ui.TrailerSurface
 import com.mohamedt.streamforge.ui.rememberTrailerController
@@ -174,12 +176,13 @@ fun DetailScreen(initial: MediaItem, autoPlay: Boolean = false) {
         derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < heroPx * 0.55f }
     }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val trailerActive = heroVisible && picker == null && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    var showTrailer by rememberSaveable { mutableStateOf(false) }
+    val trailerActive = heroVisible && picker == null && !showTrailer && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     LaunchedEffect(trailerActive) { trailer.updateActive(trailerActive) }
-    LaunchedEffect(details?.trailerKeys) {
+    LaunchedEffect(details?.trailerKeys, details?.item?.imdbId) {
         val keys = details?.trailerKeys ?: return@LaunchedEffect
         val elapsed = System.currentTimeMillis() - shownAt
-        trailer.updateKeys(keys, (TrailerPolicy.START_DELAY_MS - elapsed).coerceAtLeast(400L))
+        trailer.updateKeys(keys, details?.item?.imdbId, (TrailerPolicy.START_DELAY_MS - elapsed).coerceAtLeast(400L))
     }
 
     LaunchedEffect(initial.id) {
@@ -297,7 +300,8 @@ fun DetailScreen(initial: MediaItem, autoPlay: Boolean = false) {
         sources?.loading == true && sources?.sorted?.isEmpty() == true -> "Finding sources…"
         else -> "Play"
     }
-    val openTrailer: (() -> Unit)? = d.trailerKey?.let { key ->
+    val openTrailer: (() -> Unit)? = if (d.trailerKeys.isEmpty() && item.imdbId == null) null else ({ showTrailer = true })
+    val openYouTube: (() -> Unit)? = d.trailerKey?.let { key ->
         fun() {
             runCatching {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$key")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -327,6 +331,8 @@ fun DetailScreen(initial: MediaItem, autoPlay: Boolean = false) {
         }
     }
     downloaded?.let { d -> DownloadDialog(d) { downloaded = null } }
+
+    if (showTrailer) TrailerDialog(item.title, d.trailerKeys, item.imdbId, onYouTube = openYouTube?.let { { showTrailer = false; it() } }) { showTrailer = false }
 
     picker?.let { (ep, upcoming) ->
         SourcesDialog(item, ep, onDismiss = { picker = null }) { src ->
@@ -386,6 +392,7 @@ private fun DetailPhone(
             }
         }
     } else {
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = listState) {
             item(key = "hero") {
                 val dim by animateFloatAsState(if (trailer.revealed) 0.3f else 1f, tween(TrailerPolicy.FADE_MS), label = "hero-dim")
@@ -405,6 +412,10 @@ private fun DetailPhone(
             item(key = "actions") { PhoneActions(item, playLabel, onPlay, onTrailer, onDownload) }
             item(key = "overview") { PhoneOverview(item, maxLines = 4) }
             body()
+        }
+        val heroPx = with(LocalDensity.current) { heroHeight.toPx() }
+        val past by remember(heroPx) { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > heroPx * 0.8f } }
+        TopScrim(past, item.title)
         }
     }
 }
@@ -601,7 +612,7 @@ private fun DetailTv(
                         if (f.hasFocus && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)) {
                             scope.launch { listState.animateScrollToItem(0) }
                         }
-                    }.fillParentMaxHeight(0.8f).fillMaxWidth(0.58f)
+                    }.heightIn(min = (LocalConfiguration.current.screenHeightDp * 0.8f).dp).fillMaxWidth(0.58f)
                         .padding(start = Dims.gutter(), top = Dims.overscanY + 12.dp, bottom = 8.dp),
                     verticalArrangement = Arrangement.Bottom,
                 ) {
@@ -649,13 +660,13 @@ private fun DetailTv(
                         // Icons alone: with long texts in front, the last buttons used to be cut off.
                         SfButton(null, { Library.toggleFavorite(item) }, icon = if (Library.isFavorite(item)) Icons.Filled.Check else Icons.Filled.Add,
                             contentDescription = if (Library.isFavorite(item)) "In My List" else "My List")
+                        if (onTrailer != null) SfButton("Trailer", onTrailer, icon = Icons.Filled.Movie)
                         when (trailer.phase) {
                             TrailerController.Phase.PLAYING -> SfButton(null, { trailer.toggleMute() },
                                 icon = if (trailer.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                                 contentDescription = if (trailer.muted) "Unmute trailer" else "Mute trailer")
                             TrailerController.Phase.ENDED -> SfButton(null, { trailer.replay() }, icon = Icons.Filled.Replay, contentDescription = "Replay trailer")
-                            TrailerController.Phase.IDLE, TrailerController.Phase.LOADING, TrailerController.Phase.UNAVAILABLE ->
-                                if (onTrailer != null) SfButton(null, onTrailer, icon = Icons.Filled.Movie, contentDescription = "Trailer")
+                            TrailerController.Phase.IDLE, TrailerController.Phase.LOADING, TrailerController.Phase.UNAVAILABLE -> Unit
                         }
                         Metadata.collections[item.id]?.takeIf { it.first > 0 }?.let { (cid, cname) ->
                             SfButton(null, { nav.push(Screen.Collection(cid, cname)) }, icon = Icons.Filled.CollectionsBookmark, contentDescription = cname)

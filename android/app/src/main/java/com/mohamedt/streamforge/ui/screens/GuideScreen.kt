@@ -87,7 +87,7 @@ private class GuideMetrics(val minuteWidth: Dp, val rowHeight: Dp, val channelWi
 @Composable
 fun GuideScreen() {
     val tv = isTv()
-    val m = remember(tv) { if (tv) GuideMetrics(6.dp, 74.dp, 230.dp, 24) else GuideMetrics(4.5.dp, 66.dp, 92.dp, 24) }
+    val m = remember(tv) { if (tv) GuideMetrics(6.dp, 74.dp, 230.dp, 24) else GuideMetrics(4.5.dp, 66.dp, 104.dp, 24) }
     /** 0 = today (from now on), 1 = tomorrow, -1 = yesterday (catch-up). */
     var day by remember { mutableIntStateOf(0) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -290,7 +290,7 @@ private fun GuideRow(
         ) {
             if (tv || ch.icon != null) ChannelLogo(ch.icon, ch.name, if (tv) m.rowHeight * 0.6f else 34.dp)
             if (tv || ch.icon != null) Spacer(Modifier.width(if (tv) 10.dp else 6.dp))
-            Text(ch.name, fontSize = if (tv) 16.sp else 11.sp, lineHeight = if (tv) 20.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(ch.name, fontSize = if (tv) 16.sp else 11.sp, lineHeight = if (tv) 20.sp else 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(4.dp))
         Box(Modifier.horizontalScroll(scroll).width(m.timelineWidth).fillMaxHeight()) {

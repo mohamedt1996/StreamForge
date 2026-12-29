@@ -237,7 +237,7 @@ struct HomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(verbatim: "StreamForge").font(.custom("Archivo-SemiBold", fixedSize: 19)).accessibilityAddTraits(.isHeader)
+                Text(verbatim: "StreamForge").font(.app(20, .bold)).accessibilityAddTraits(.isHeader)
             }
             ToolbarItem(placement: .topBarLeading) {
                 Button { ProfileStore.shared.needsSelection = true } label: {
@@ -252,7 +252,7 @@ struct HomeView: View {
                             let count = TorrentEngine.shared.activeCount + DownloadManager.shared.activeCount
                             if count > 0 {
                                 Text("\(count)")
-                                    .font(.system(size: 10, weight: .bold))
+                                    .font(.app(10, .bold))
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 4).padding(.vertical, 1)
                                     .background(Theme.live, in: Capsule())
@@ -456,7 +456,7 @@ struct AiringTile: View {
 struct SportBadge: View {
     var body: some View {
         Text("SPORT")
-            .font(.system(size: 9, weight: .heavy))
+            .font(.app(9, .heavy))
             .padding(.horizontal, 5).padding(.vertical, 2)
             .background(Color.green.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
             .foregroundStyle(.black)

@@ -57,6 +57,7 @@ struct StreamForgeApp: App {
 
     init() {
         ImagePipelineSetup.configure()
+        AppTypeface.applyToBars()
     }
 
     var body: some Scene {
@@ -76,6 +77,7 @@ struct StreamForgeApp: App {
                 .environment(downloads)
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
+                .font(.body)
                 .managedSyncPrompts()
                 .onOpenURL { router.handle($0) }
                 .task { await startup() }

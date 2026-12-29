@@ -179,6 +179,7 @@
 "Live sports now" = "Deportes en directo";
 "Live tv" = "TV en directo";
 "Loading channels…" = "Cargando canales…";
+"Loading trailer…" = "Cargando tráiler…";
 "Loading…" = "Cargando…";
 "Lock Settings" = "Bloquear ajustes";
 "Lock settings" = "Bloquear ajustes";
@@ -197,6 +198,7 @@
 "Movies" = "Películas";
 "Movies, series, channels" = "Películas, series, canales";
 "Multiview" = "Multivista";
+"Mute trailer" = "Silenciar el tráiler";
 "My Library" = "Mi biblioteca";
 "My List" = "Mi lista";
 "My library" = "Mi biblioteca";
@@ -266,6 +268,8 @@
 "Play on a Chromecast" = "Reproducir en un Chromecast";
 "Play on a chromecast" = "Reproducir en un Chromecast";
 "Play trailer" = "Reproducir tráiler";
+"Play trailers on Home and title pages (never on mobile data)" = "Reproducir tráileres en Inicio y en las fichas (nunca con datos móviles)";
+"Play trailers on home and title pages (never on mobile data)" = "Reproducir tráileres en Inicio y en las fichas (nunca con datos móviles)";
 "Playback" = "Reproducción";
 "Player" = "Reproductor";
 "Playing on %@" = "Reproduciendo en %@";
@@ -313,6 +317,7 @@
 "Remove from my list" = "Quitar de mi lista";
 "Rename" = "Cambiar nombre";
 "Replay" = "Volver a ver";
+"Replay trailer" = "Volver a ver el tráiler";
 "Reset to defaults" = "Restablecer valores predeterminados";
 "Restore" = "Restaurar";
 "Resume" = "Reanudar";
@@ -388,6 +393,8 @@
 "This channel isn't responding" = "Este canal no responde";
 "This device" = "Este dispositivo";
 "This list is empty." = "Esta lista está vacía.";
+"This trailer can't play inside StreamForge right now." = "Este tráiler no se puede reproducir en StreamForge ahora mismo.";
+"This trailer can't play inside streamforge right now." = "Este tráiler no se puede reproducir en StreamForge ahora mismo.";
 "This week on TMDB" = "Esta semana en TMDB";
 "This week on tmdb" = "Esta semana en TMDB";
 "Tmdb, ratings, trakt account" = "TMDB, notas, cuenta de Trakt";
@@ -409,6 +416,7 @@
 "Turn on subtitles automatically" = "Activar subtítulos automáticamente";
 "Tv guide" = "Guía de TV";
 "Undo" = "Deshacer";
+"Unmute trailer" = "Activar el sonido del tráiler";
 "Until %@" = "Hasta las %@";
 "Until %lld" = "Hasta las %lld";
 "Unwatched" = "No vistos";

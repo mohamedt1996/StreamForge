@@ -484,7 +484,7 @@ struct CastAvatar: View {
 
     private var initialsView: some View {
         Text(Self.initials(name))
-            .font(.system(size: size * 0.34, weight: .bold, design: .rounded))
+            .font(.app(size * 0.34, .bold))
             .foregroundStyle(.white.opacity(0.75))
             .minimumScaleFactor(0.5)
             .lineLimit(1)

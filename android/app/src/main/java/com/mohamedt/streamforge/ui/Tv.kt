@@ -298,7 +298,7 @@ fun SfTextField(
                 placeholder = { Text(placeholder, fontSize = 18.sp) },
                 leadingIcon = if (icon != null) { { Icon(icon, null, modifier = Modifier.size(26.dp)) } } else null,
                 singleLine = true,
-                textStyle = TextStyle(fontSize = 20.sp, color = Color.White),
+                textStyle = TextStyle(fontFamily = AppFont, fontSize = 20.sp, color = Color.White),
                 visualTransformation = visual,
                 keyboardOptions = options,
                 keyboardActions = KeyboardActions(onAny = {

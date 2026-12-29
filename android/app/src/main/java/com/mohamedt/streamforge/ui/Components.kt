@@ -55,6 +55,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -101,12 +102,20 @@ object Palette {
 }
 
 val LocalWatchlistAction = compositionLocalOf<(MediaItem) -> Unit> { {} }
-private val typography = Typography(
-    titleLarge = TextStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp),
-    titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
-)
+/** Material's styles in the app's typeface, without Material's letter spacing. */
+private val typography = Typography().run {
+    fun TextStyle.app() = copy(fontFamily = AppFont, letterSpacing = 0.sp)
+    copy(
+        displayLarge = displayLarge.app(), displayMedium = displayMedium.app(), displaySmall = displaySmall.app(),
+        headlineLarge = headlineLarge.app(), headlineMedium = headlineMedium.app(), headlineSmall = headlineSmall.app(),
+        titleLarge = titleLarge.app().copy(fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp),
+        titleMedium = titleMedium.app().copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
+        titleSmall = titleSmall.app(),
+        bodyLarge = bodyLarge.app(), bodyMedium = bodyMedium.app(), bodySmall = bodySmall.app(),
+        labelLarge = labelLarge.app().copy(fontWeight = FontWeight.SemiBold),
+        labelMedium = labelMedium.app(), labelSmall = labelSmall.app(),
+    )
+}
 
 private val colors = darkColorScheme(
     primary = Palette.accent,
@@ -402,8 +411,8 @@ fun LandscapeCard(
 @Composable
 fun Pill(text: String, color: Color = Palette.surfaceHigh, textColor: Color = Color.White) {
     val tv = isTv()
-    Text(tr(text), fontSize = if (tv) 13.sp else 10.sp, fontWeight = FontWeight.Bold, color = textColor, maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(color).padding(horizontal = if (tv) 9.dp else 7.dp, vertical = if (tv) 4.dp else 3.dp))
+    Text(tr(text), fontSize = if (tv) 13.sp else 10.sp, lineHeight = if (tv) 16.sp else 13.sp, fontWeight = FontWeight.Bold, color = textColor, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(color).padding(horizontal = if (tv) 9.dp else 7.dp, vertical = if (tv) 3.dp else 2.dp))
 }
 
 @Composable
@@ -444,7 +453,7 @@ fun SectionHeader(title: String, subtitle: String? = null, action: (() -> Unit)?
         }
         return
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter()), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().padding(start = Dims.gutter(), end = Dims.gutter() - 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(tr(title), style = display(19.sp), modifier = Modifier.semantics { heading() })
             subtitle?.let { Text(tr(it), fontSize = 12.sp, color = Palette.secondary) }
@@ -537,10 +546,16 @@ fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, focusRe
 }
 
 @Composable
-fun EmptyState(title: String, message: String, actionTitle: String? = null, action: (() -> Unit)? = null) {
+fun EmptyState(title: String, message: String, actionTitle: String? = null, icon: ImageVector? = null, action: (() -> Unit)? = null) {
     val tv = isTv()
     val first = remember { FocusRequester() }
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        if (icon != null) {
+            Box(Modifier.size(if (tv) 88.dp else 72.dp).clip(CircleShape).background(Palette.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Palette.accent, modifier = Modifier.size(if (tv) 42.dp else 34.dp))
+            }
+            Spacer(Modifier.height(if (tv) 22.dp else 18.dp))
+        }
         Text(tr(title), style = display(if (tv) 30.sp else 22.sp), textAlign = TextAlign.Center)
         Spacer(Modifier.height(if (tv) 12.dp else 8.dp))
         Text(tr(message), fontSize = if (tv) 18.sp else 14.sp, color = Palette.secondary, textAlign = TextAlign.Center,

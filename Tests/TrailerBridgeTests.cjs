@@ -125,3 +125,35 @@ active.listeners.message({ source: {}, data: { sfTrailer: 'test-token', action: 
 assert.equal(active.video.pauses, 0, 'unrelated frames cannot send playback commands');
 console.log('IMDb backup bridge checks passed.');
 }
+
+// Android runs the same kind of script (Trailer.kt), injected once the page is there, so the video may already be playing.
+const kotlin = fs.readFileSync(path.join(__dirname, '../android/app/src/main/java/com/mohamedt/streamforge/ui/Trailer.kt'), 'utf8');
+assert.ok(kotlin.includes('mapOf("Referer" to'), 'the Android embed request must carry the app Referer');
+const page = kotlin.split('internal fun pageScript(')[1].split('"""')[1];
+function android({ active, paused }) {
+  const messages = [], listeners = {};
+  const video = {
+    muted: false, paused, readyState: paused ? 0 : 4, currentTime: 0, duration: 120, plays: 0, pauses: 0,
+    play() { this.plays++; return Promise.resolve(); }, pause() { this.pauses++; },
+    setAttribute() {}, addEventListener(name, cb) { listeners[name] = cb; },
+  };
+  const window = { SFTrailer: { post: m => messages.push(m) } };
+  const document = { documentElement: {}, querySelectorAll: () => [video], querySelector: () => null };
+  const code = page.replaceAll('$active', String(active)).replaceAll('$muted', 'true');
+  const ctx = { window, document, WeakSet, MutationObserver: class { observe() {} } };
+  vm.runInNewContext(code, ctx);
+  vm.runInNewContext(code, ctx); // injected twice (page visible, page finished): the second does nothing
+  return { messages, listeners, video, window };
+}
+const early = android({ active: true, paused: false });
+assert.deepEqual(early.messages, ['playing'], 'a video that already plays is reported');
+assert.equal(early.video.muted, true);
+early.video.currentTime = 119.5; early.listeners.timeupdate();
+assert.deepEqual(early.messages, ['playing', 'ended']);
+const waiting = android({ active: true, paused: true });
+assert.equal(waiting.video.plays, 1);
+waiting.listeners.error();
+assert.deepEqual(waiting.messages, ['failed']);
+const covered = android({ active: false, paused: false });
+assert.deepEqual(covered.messages, []);
+assert.equal(covered.video.pauses, 1);

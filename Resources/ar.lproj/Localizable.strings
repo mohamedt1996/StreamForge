@@ -179,6 +179,7 @@
 "Live sports now" = "رياضة مباشرة الآن";
 "Live tv" = "البث المباشر";
 "Loading channels…" = "جارٍ تحميل القنوات…";
+"Loading trailer…" = "جارٍ تحميل الإعلان…";
 "Loading…" = "جارٍ التحميل…";
 "Lock Settings" = "قفل الإعدادات";
 "Lock settings" = "قفل الإعدادات";
@@ -197,6 +198,7 @@
 "Movies" = "الأفلام";
 "Movies, series, channels" = "أفلام ومسلسلات وقنوات";
 "Multiview" = "العرض المتعدد";
+"Mute trailer" = "كتم صوت الإعلان";
 "My Library" = "مكتبتي";
 "My List" = "قائمتي";
 "My library" = "مكتبتي";
@@ -266,6 +268,8 @@
 "Play on a Chromecast" = "التشغيل على Chromecast";
 "Play on a chromecast" = "التشغيل على Chromecast";
 "Play trailer" = "تشغيل الإعلان";
+"Play trailers on Home and title pages (never on mobile data)" = "تشغيل الإعلانات في الرئيسية وصفحات العناوين (ليس على بيانات الجوال)";
+"Play trailers on home and title pages (never on mobile data)" = "تشغيل الإعلانات في الرئيسية وصفحات العناوين (ليس على بيانات الجوال)";
 "Playback" = "التشغيل";
 "Player" = "المشغّل";
 "Playing on %@" = "قيد التشغيل على %@";
@@ -313,6 +317,7 @@
 "Remove from my list" = "إزالة من قائمتي";
 "Rename" = "إعادة تسمية";
 "Replay" = "إعادة التشغيل";
+"Replay trailer" = "إعادة الإعلان";
 "Reset to defaults" = "استعادة الإعدادات الافتراضية";
 "Restore" = "استعادة";
 "Resume" = "استئناف";
@@ -388,6 +393,8 @@
 "This channel isn't responding" = "هذه القناة لا تستجيب";
 "This device" = "هذا الجهاز";
 "This list is empty." = "هذه القائمة فارغة.";
+"This trailer can't play inside StreamForge right now." = "لا يمكن تشغيل هذا الإعلان داخل StreamForge حاليًا.";
+"This trailer can't play inside streamforge right now." = "لا يمكن تشغيل هذا الإعلان داخل StreamForge حاليًا.";
 "This week on TMDB" = "هذا الأسبوع على TMDB";
 "This week on tmdb" = "هذا الأسبوع على TMDB";
 "Tmdb, ratings, trakt account" = "TMDB والتقييمات وحساب Trakt";
@@ -409,6 +416,7 @@
 "Turn on subtitles automatically" = "تشغيل الترجمة تلقائيًا";
 "Tv guide" = "دليل التلفاز";
 "Undo" = "تراجع";
+"Unmute trailer" = "تشغيل صوت الإعلان";
 "Until %@" = "حتى %@";
 "Until %lld" = "حتى %lld";
 "Unwatched" = "غير مشاهد";

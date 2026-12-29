@@ -1,40 +1,22 @@
 package com.mohamedt.streamforge.ui.screens
 
-import com.mohamedt.streamforge.core.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
-import com.mohamedt.streamforge.ui.Ambient
-import com.mohamedt.streamforge.ui.GlassButton
-import com.mohamedt.streamforge.ui.LocalTopInset
-import com.mohamedt.streamforge.ui.Ranked
-import com.mohamedt.streamforge.ui.TitleArt
-import com.mohamedt.streamforge.ui.display
-import com.mohamedt.streamforge.ui.fadeBottom
-import com.mohamedt.streamforge.ui.hairline
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +27,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -59,34 +46,47 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import coil3.compose.AsyncImage
 import com.mohamedt.streamforge.core.Details
 import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.core.Store
+import com.mohamedt.streamforge.core.tr
 import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
@@ -95,20 +95,21 @@ import com.mohamedt.streamforge.library.Downloads
 import com.mohamedt.streamforge.library.KidsFilter
 import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.Profiles
-import com.mohamedt.streamforge.library.forProfile
-import com.mohamedt.streamforge.metadata.Trakt
-import com.mohamedt.streamforge.ui.ProfileAvatar
 import com.mohamedt.streamforge.library.Progress
+import com.mohamedt.streamforge.library.forProfile
 import com.mohamedt.streamforge.metadata.Metadata
 import com.mohamedt.streamforge.metadata.Tmdb
+import com.mohamedt.streamforge.metadata.Trakt
 import com.mohamedt.streamforge.player.PlaybackRequest
 import com.mohamedt.streamforge.player.PlaybackSource
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.player.SourceKind
 import com.mohamedt.streamforge.stremio.Addons
+import com.mohamedt.streamforge.ui.Ambient
 import com.mohamedt.streamforge.ui.ButtonKind
 import com.mohamedt.streamforge.ui.ChannelLogo
 import com.mohamedt.streamforge.ui.Dims
+import com.mohamedt.streamforge.ui.GlassButton
 import com.mohamedt.streamforge.ui.ImdbBadge
 import com.mohamedt.streamforge.ui.InitialFocus
 import com.mohamedt.streamforge.ui.KeylineScroll
@@ -117,30 +118,44 @@ import com.mohamedt.streamforge.ui.LiveBadge
 import com.mohamedt.streamforge.ui.LocalItemFocus
 import com.mohamedt.streamforge.ui.LocalNav
 import com.mohamedt.streamforge.ui.LocalShelfKey
+import com.mohamedt.streamforge.ui.LocalTopInset
 import com.mohamedt.streamforge.ui.LocalWatchlistAction
-import com.mohamedt.streamforge.ui.ShelfPlaceholder
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.Pill
-import com.mohamedt.streamforge.ui.WatchlistCard
 import com.mohamedt.streamforge.ui.PosterCard
+import com.mohamedt.streamforge.ui.ProfileAvatar
 import com.mohamedt.streamforge.ui.ProgressLine
 import com.mohamedt.streamforge.ui.PullRefresh
+import com.mohamedt.streamforge.ui.Ranked
 import com.mohamedt.streamforge.ui.Screen
-import com.mohamedt.streamforge.ui.SfButton
 import com.mohamedt.streamforge.ui.ScrollToTop
+import com.mohamedt.streamforge.ui.SfButton
 import com.mohamedt.streamforge.ui.Shelf
+import com.mohamedt.streamforge.ui.ShelfPlaceholder
 import com.mohamedt.streamforge.ui.Tab
+import com.mohamedt.streamforge.ui.TitleArt
+import com.mohamedt.streamforge.ui.TopScrim
+import com.mohamedt.streamforge.ui.TrailerButton
+import com.mohamedt.streamforge.ui.TrailerController
+import com.mohamedt.streamforge.ui.TrailerPolicy
+import com.mohamedt.streamforge.ui.TrailerSurface
 import com.mohamedt.streamforge.ui.TvRowCardOffset
+import com.mohamedt.streamforge.ui.WatchlistCard
 import com.mohamedt.streamforge.ui.card
+import com.mohamedt.streamforge.ui.display
+import com.mohamedt.streamforge.ui.fadeBottom
+import com.mohamedt.streamforge.ui.hairline
 import com.mohamedt.streamforge.ui.isLowEnd
 import com.mohamedt.streamforge.ui.isTv
-import kotlinx.coroutines.Job
+import com.mohamedt.streamforge.ui.rememberTrailerController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
@@ -247,11 +262,13 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
     PullRefresh({ DispatcharrRepo.refreshAll(true); GuideRepo.refresh(); HomeData.refresh(force = true) }) {
     val list = rememberLazyListState()
     ScrollToTop(Tab.HOME) { list.animateScrollToItem(0) }
+    val heroEdge = with(LocalDensity.current) { 240.dp.toPx() }
+    val heroOnScreen by remember(heroEdge) { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < heroEdge } }
     heroes.getOrNull(pager.currentPage)?.let { Ambient(it.backdrop ?: it.poster, Modifier.fillMaxSize(), strength = 0.45f) }
     LazyColumn(Modifier.fillMaxSize(), state = list) {
         item(key = "top") {
             Box {
-                if (heroes.isNotEmpty()) FeaturedPager(heroes, pager, progress)
+                if (heroes.isNotEmpty()) FeaturedPager(heroes, pager, progress, onScreen = heroOnScreen)
                 Column(Modifier.padding(top = LocalTopInset.current)) {
                     Row(Modifier.fillMaxWidth().padding(start = Dims.gutter(), end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("StreamForge", style = display(22.sp), modifier = Modifier.weight(1f))
@@ -339,6 +356,7 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
         }
         item { Spacer(Modifier.height(30.dp)) }
     }
+    Box(Modifier.fillMaxSize()) { TopScrim(!heroOnScreen) }
     }
 }
 
@@ -387,25 +405,68 @@ private fun recentSeries() = DispatcharrRepo.recentSeries.take(24)
  * dissolves into the page, and moves a little slower than the text over it.
  */
 @Composable
-private fun FeaturedPager(items: List<MediaItem>, pager: PagerState, progress: Progress?) {
+private fun FeaturedPager(items: List<MediaItem>, pager: PagerState, progress: Progress?, onScreen: Boolean) {
     val nav = LocalNav.current
     val context = LocalContext.current
     val config = LocalConfiguration.current
     val wide = config.screenWidthDp >= 600
     // Phones: tall. Tablets and phones held sideways: never more than most of the window.
     val height = if (wide) (config.screenHeightDp * 0.72f).dp.coerceIn(300.dp, 520.dp) else (config.screenHeightDp * 0.66f).dp.coerceIn(420.dp, 600.dp)
+    // The page's trailer, as on iPhone: artwork first, then the muted video. Details also bring the title's logo.
+    val trailer = rememberTrailerController()
+    val rich = remember { mutableStateMapOf<String, MediaItem>() }
+    val resumed = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+    val active = onScreen && resumed
+    val shownId = items.getOrNull(pager.settledPage)?.id
+    LaunchedEffect(active) { trailer.updateActive(active) }
+    LaunchedEffect(shownId) {
+        trailer.updateKeys(emptyList())
+        val item = items.firstOrNull { it.id == shownId } ?: return@LaunchedEffect
+        val since = System.currentTimeMillis()
+        delay(250)
+        val d = runCatching { Metadata.details(item) }.getOrNull() ?: return@LaunchedEffect
+        ensureActive()
+        rich[item.id] = d.item
+        trailer.updateKeys(d.trailerKeys, d.item.imdbId, (TrailerPolicy.START_DELAY_MS - (System.currentTimeMillis() - since)).coerceAtLeast(300L))
+    }
+    // Moves on after 7 s of artwork, never while a trailer loads or plays, a finger is on it or animations are off.
+    LaunchedEffect(items.size, active) {
+        val still = android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        if (!active || items.size < 2 || still) return@LaunchedEffect
+        var idle = 0
+        var page = pager.settledPage
+        while (true) {
+            delay(500)
+            val waits = trailer.phase == TrailerController.Phase.LOADING || trailer.phase == TrailerController.Phase.PLAYING || pager.isScrollInProgress
+            if (waits || page != pager.settledPage) { idle = 0; page = pager.settledPage } else idle++
+            if (idle >= 14) {
+                idle = 0
+                // A swipe interrupts the move, not this loop.
+                try { pager.animateScrollToPage((pager.settledPage + 1) % items.size) } catch (e: CancellationException) { ensureActive() }
+            }
+        }
+    }
     Box(Modifier.fillMaxWidth().height(height)) {
         HorizontalPager(pager, key = { items.getOrNull(it)?.id ?: it }) { page ->
-            val item = items.getOrNull(page) ?: return@HorizontalPager
-            val resume = progress?.takeIf { it.item.id == item.id }
+            val plain = items.getOrNull(page) ?: return@HorizontalPager
+            val item = rich[plain.id] ?: plain
+            val resume = progress?.takeIf { it.item.id == plain.id }
+            val playing = page == pager.settledPage && trailer.revealed
+            // Phones: the whole 16:9 picture sits under the bars, on darkened artwork, clear of the title.
+            val dim by animateFloatAsState(if (playing && !wide) 0.22f else 1f, tween(TrailerPolicy.FADE_MS), label = "hero-dim")
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().clipToBounds().fadeBottom(0.5f)) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim }.clipToBounds().fadeBottom(0.5f)) {
                     AsyncImage(item.backdrop ?: item.poster, contentDescription = null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().graphicsLayer {
                             translationX = ((pager.currentPage - page) + pager.currentPageOffsetFraction) * size.width * 0.35f
                         })
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                         0f to Color.Black.copy(alpha = 0.5f), 0.26f to Color.Transparent, 0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))))
+                }
+                if (page == pager.settledPage) {
+                    TrailerSurface(trailer, if (wide) Modifier.fillMaxSize() else Modifier.padding(top = LocalTopInset.current + 100.dp).fillMaxWidth().aspectRatio(16f / 9f))
+                    if (wide) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Palette.background)))
+                    TrailerButton(trailer, Modifier.align(Alignment.BottomEnd).padding(end = Dims.gutter() + 4.dp, bottom = 178.dp))
                 }
                 Column(Modifier.align(Alignment.BottomStart).padding(start = Dims.gutter() + 4.dp, end = Dims.gutter() + 4.dp, bottom = 34.dp).widthIn(max = 520.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -608,11 +669,19 @@ private fun HomeTv(onSettings: () -> Unit) {
 
     InitialFocus(playFocus, key = featured != null)
     HeroEnricher(heroState, featured)
+    // The focused title's trailer behind the billboard, once focus has rested on it. Weak boxes keep the
+    // artwork here, so rows stay smooth; their title pages still play it.
+    val trailer = rememberTrailerController()
+    val resumed = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(resumed) { trailer.updateActive(resumed && !lowEnd) }
+    val heroKey = (heroState.focused ?: featured)?.item?.id
+    val heroDetails = heroState.enriched?.takeIf { it.first == heroKey }?.second
+    LaunchedEffect(heroKey, heroDetails) { trailer.updateKeys(heroDetails?.trailerKeys.orEmpty(), heroDetails?.item?.imdbId) }
 
     // Poster rows report plain items; channel and progress rows override this locally.
     CompositionLocalProvider(LocalItemFocus provides { item -> focus(heroOf(item)) }) {
         Box(Modifier.fillMaxSize()) {
-            HeroBackdrop(heroState, featured, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.82f).fillMaxHeight(0.84f))
+            HeroBackdrop(heroState, featured, trailer, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.82f).fillMaxHeight(0.84f))
             Column(Modifier.fillMaxSize()) {
                 Billboard(
                     heroState, featured, visible = !rowsFocused || forceButtons, playFocus = playFocus,
@@ -665,7 +734,7 @@ private fun HeroEnricher(state: HeroState, featured: Hero?) {
 }
 
 @Composable
-private fun HeroBackdrop(state: HeroState, featured: Hero?, modifier: Modifier) {
+private fun HeroBackdrop(state: HeroState, featured: Hero?, trailer: TrailerController, modifier: Modifier) {
     val backdrop = state.view(featured).backdrop
     Box(modifier) {
         Crossfade(targetState = backdrop, animationSpec = tween(if (isLowEnd()) 260 else 380), label = "home-backdrop") { url ->
@@ -675,6 +744,7 @@ private fun HeroBackdrop(state: HeroState, featured: Hero?, modifier: Modifier) 
                 Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Palette.accent.copy(alpha = 0.22f), Color.Transparent))))
             }
         }
+        TrailerSurface(trailer, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
             0f to Palette.background, 0.3f to Palette.background.copy(alpha = 0.75f), 0.65f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(

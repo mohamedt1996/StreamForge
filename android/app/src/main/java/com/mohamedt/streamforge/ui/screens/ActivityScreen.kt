@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -110,12 +112,11 @@ fun ActivityScreen() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SfTextField(magnet, { magnet = it }, "Paste a magnet link", Modifier.weight(1f).widthIn(max = 720.dp), onSubmit = playMagnet)
                 Spacer(Modifier.width(12.dp))
-                if (tv) SfButton("Play", playMagnet, kind = ButtonKind.PRIMARY, enabled = magnet.isNotBlank())
-                else TextButton(onClick = playMagnet) { Text(tr("Play")) }
+                SfButton("Play", playMagnet, kind = ButtonKind.PRIMARY, enabled = magnet.isNotBlank())
             }
         }
         if (TorrServer.torrents.isEmpty()) {
-            item { Spacer(Modifier.height(40.dp)); EmptyState("No active torrents", "Torrents you stream from addons appear here with live peer and speed stats.") }
+            item { Spacer(Modifier.height(40.dp)); EmptyState("No active torrents", "Torrents you stream from addons appear here with live peer and speed stats.", icon = Icons.Filled.CloudDownload) }
         }
         items(TorrServer.torrents, key = { it.hash }) { t -> TorrentCard(t) { scope.launch { TorrServer.remove(t.hash) } } }
     }

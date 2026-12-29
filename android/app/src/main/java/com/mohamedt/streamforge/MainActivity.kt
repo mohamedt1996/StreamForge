@@ -311,7 +311,8 @@ private fun PhoneRoot(nav: Navigator, tab: Tab, rail: Boolean, select: (Tab) -> 
             bottomBar = {
                 Column {
                 com.mohamedt.streamforge.ui.CastBar()
-                NavigationBar(containerColor = Palette.raised.copy(alpha = 0.96f), tonalElevation = 0.dp) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+                NavigationBar(containerColor = Palette.background, tonalElevation = 0.dp) {
                     val colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = Color.White,
                         selectedTextColor = Color.White,

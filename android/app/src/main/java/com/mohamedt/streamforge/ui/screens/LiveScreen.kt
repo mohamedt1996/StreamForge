@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.GridView
@@ -35,7 +37,6 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -138,7 +139,7 @@ fun LiveScreen() {
     var numberEntry by remember { mutableStateOf("") }
 
     when {
-        !DispatcharrRepo.isConfigured -> { EmptyState("No Dispatcharr server", "Sign in to your Dispatcharr server in Settings to watch live channels with the full TV guide."); return }
+        !DispatcharrRepo.isConfigured -> { EmptyState("No Dispatcharr server", "Sign in to your Dispatcharr server in Settings to watch live channels with the full TV guide.", icon = Icons.Filled.LiveTv); return }
         DispatcharrRepo.liveState is LoadState.Failed && DispatcharrRepo.channels.isEmpty() ->
             { EmptyState("Couldn't load channels", (DispatcharrRepo.liveState as LoadState.Failed).message, "Retry") { DispatcharrRepo.refreshAll(true) }; return }
         DispatcharrRepo.channels.isEmpty() && DispatcharrRepo.liveState == LoadState.Loaded ->
@@ -223,7 +224,7 @@ fun LiveScreen() {
         val channelList: @Composable () -> Unit = {
             if (list.isEmpty()) {
                 EmptyState(if (filter == LiveFilter.Favorites) "No favorites yet" else "Nothing here",
-                    if (filter == LiveFilter.Favorites) "Tap the clock next to a channel, then Add to favorites." else "No channels match.")
+                    if (filter == LiveFilter.Favorites) "Tap the clock next to a channel, then Add to favorites." else "No channels match.", icon = if (filter == LiveFilter.Favorites) Icons.Filled.Star else Icons.Filled.LiveTv)
             } else {
                 PullRefresh({ DispatcharrRepo.refreshAll(true) }) {
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Dims.gutter(), end = Dims.gutter(), top = 2.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

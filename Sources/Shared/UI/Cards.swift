@@ -163,7 +163,7 @@ struct ChannelLogo: View {
                 RemoteImage(url: url, size: CGSize(width: size, height: size), contentMode: .fit, placeholderSymbol: "tv")
                     .padding(size * 0.12)
             } else {
-                Text(initials).font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(.white.opacity(0.8))
+                Text(initials).font(.app(size * 0.32, .bold)).foregroundStyle(.white.opacity(0.8))
             }
         }
         .frame(width: size, height: size)

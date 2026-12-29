@@ -79,7 +79,7 @@ struct ReceiveSyncView: View {
             case .paired(let code, _):
                 Text("Enter this code on the other device").font(.title2.weight(.bold))
                 Text(code)
-                    .font(.system(size: 96, weight: .heavy, design: .rounded).monospacedDigit())
+                    .font(.app(96, .heavy).monospacedDigit())
                     .foregroundStyle(Theme.accentGradient)
                     .kerning(12)
             case .received(let summary):

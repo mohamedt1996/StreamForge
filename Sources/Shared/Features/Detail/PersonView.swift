@@ -95,7 +95,7 @@ struct PersonView: View {
                     ZStack {
                         Theme.accentGradient.opacity(0.35)
                         Text(CastAvatar.initials(person?.name ?? name))
-                            .font(.system(size: photoSize * 0.3, weight: .bold, design: .rounded))
+                            .font(.app(photoSize * 0.3, .bold))
                             .foregroundStyle(.white.opacity(0.8))
                     }
                 }

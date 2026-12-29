@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -201,7 +203,7 @@ fun VodScreen(kind: MediaType) {
     val state = DispatcharrRepo.vodState
 
     when {
-        !DispatcharrRepo.isConfigured -> { EmptyState("No Dispatcharr server", "Sign in to your server in Settings to browse its library. Addon catalogs are on Home and Search."); return }
+        !DispatcharrRepo.isConfigured -> { EmptyState("No Dispatcharr server", "Sign in to your server in Settings to browse its library. Addon catalogs are on Home and Search.", icon = if (kind == MediaType.SERIES) Icons.Filled.Tv else Icons.Filled.Movie); return }
         state is LoadState.Failed && all.isEmpty() -> { EmptyState("Couldn't load the library", state.message, "Retry") { DispatcharrRepo.refreshAll(true) }; return }
         all.isEmpty() -> { if (state == LoadState.Loaded) EmptyState("Nothing here yet", "Your server has no ${if (kind == MediaType.SERIES) "series" else "movies"}.") else Loading("Organizing your library…"); return }
     }

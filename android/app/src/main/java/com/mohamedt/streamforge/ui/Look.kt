@@ -1,5 +1,7 @@
 package com.mohamedt.streamforge.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +28,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,11 +58,21 @@ import coil3.size.Precision
 import com.mohamedt.streamforge.R
 import com.mohamedt.streamforge.core.tr
 
-/** The app's own lettering, for titles only (Archivo, SIL Open Font License). Arabic falls back to the system's. */
-val DisplayFont = FontFamily(Font(R.font.archivo_display, FontWeight.Bold))
+/**
+ * The app's typeface everywhere: Plus Jakarta Sans, the one Stremio uses (SIL Open Font License, licence in
+ * assets/licenses). It has no Arabic letters, so those come from the system.
+ */
+val AppFont = FontFamily(
+    Font(R.font.jakarta_regular, FontWeight.Normal),
+    Font(R.font.jakarta_medium, FontWeight.Medium),
+    Font(R.font.jakarta_semibold, FontWeight.SemiBold),
+    Font(R.font.jakarta_bold, FontWeight.Bold),
+    Font(R.font.jakarta_extrabold, FontWeight.ExtraBold),
+)
 
-fun display(size: TextUnit, lineHeight: TextUnit = size * 1.06f) =
-    TextStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = size, lineHeight = lineHeight, letterSpacing = size * -0.015f)
+/** Titles. No letter spacing anywhere: it would pull joined Arabic letters apart. */
+fun display(size: TextUnit, lineHeight: TextUnit = size * 1.15f) =
+    TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Bold, fontSize = size, lineHeight = lineHeight)
 
 /** Height of the status bar on pages whose artwork runs underneath it; 0 where the shell already leaves room. */
 val LocalTopInset = compositionLocalOf { 0.dp }
@@ -87,6 +100,22 @@ fun Ambient(url: String?, modifier: Modifier = Modifier, strength: Float = 0.5f)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                 0f to Palette.background.copy(alpha = 0.25f), 0.6f to Palette.background.copy(alpha = 0.55f), 1f to Palette.background)))
         }
+    }
+}
+
+/**
+ * Keeps the status bar (and the floating Back button, with [title]) readable once a page whose artwork
+ * runs to the top edge has been scrolled.
+ */
+@Composable
+fun BoxScope.TopScrim(visible: Boolean, title: String? = null) {
+    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(200), label = "top-scrim")
+    if (alpha == 0f) return
+    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(LocalTopInset.current + if (title != null) 76.dp else 18.dp).graphicsLayer { this.alpha = alpha }
+        .background(Brush.verticalGradient(0f to Palette.background, 0.8f to Palette.background.copy(alpha = 0.94f), 1f to Color.Transparent)),
+    ) {
+        if (title != null) Text(title, Modifier.padding(top = LocalTopInset.current).padding(start = 64.dp, end = 20.dp, top = 20.dp), style = display(17.sp),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -136,7 +165,7 @@ fun Ranked(rank: Int, content: @Composable () -> Unit) {
     Box(Modifier.width(poster + lead)) {
         Box(Modifier.height(poster * 1.5f), contentAlignment = Alignment.BottomStart) {
             Text("$rank", maxLines = 1, softWrap = false, style = TextStyle(
-                fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = (poster.value * 0.92f).sp, lineHeight = (poster.value * 0.92f).sp,
+                fontFamily = AppFont, fontWeight = FontWeight.ExtraBold, fontSize = (poster.value * 0.92f).sp, lineHeight = (poster.value * 0.92f).sp,
                 letterSpacing = (poster.value * -0.07f).sp,
                 brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.25f)))))
         }

@@ -23,7 +23,7 @@ struct ProfileAvatar: View {
         .frame(width: size, height: size)
         .overlay(alignment: .bottomTrailing) {
             if profile.isKids {
-                Text("KIDS").font(.system(size: max(8, size * 0.13), weight: .heavy))
+                Text("KIDS").font(.app(max(8, size * 0.13), .heavy))
                     .padding(.horizontal, 4).padding(.vertical, 2)
                     .background(Theme.gold, in: Capsule())
                     .foregroundStyle(.black)
@@ -186,7 +186,7 @@ struct PINPadView: View {
                 }
             }
         } label: {
-            Text(d).font(.system(size: keySize * 0.38, weight: .semibold, design: .rounded))
+            Text(d).font(.app(keySize * 0.38, .semibold))
                 .frame(width: keySize, height: keySize)
                 .background(Theme.surfaceHigh, in: Circle())
         }
