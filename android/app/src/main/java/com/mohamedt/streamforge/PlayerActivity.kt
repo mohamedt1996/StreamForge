@@ -23,10 +23,12 @@ import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.player.PlayerController
 import com.mohamedt.streamforge.player.PlayerScreen
+import com.mohamedt.streamforge.player.PlayerSession
 import com.mohamedt.streamforge.ui.StreamForgeTheme
 
 class PlayerActivity : ComponentActivity() {
     private var controller: PlayerController? = null
+    private var session: PlayerSession? = null
     private var inPip by mutableStateOf(false)
     /** Bumped on remote/keyboard input so the overlay shows its controls. */
     var interaction by mutableStateOf(0L)
@@ -45,6 +47,7 @@ class PlayerActivity : ComponentActivity() {
         }
         val c = PlayerController(this, request)
         controller = c
+        session = PlayerSession(this, c)
         val surface = SurfaceView(this)
         surface.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) = c.mpv.attach(holder.surface)
@@ -129,6 +132,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        session?.release()
+        session = null
         controller?.release()
         controller = null
         super.onDestroy()

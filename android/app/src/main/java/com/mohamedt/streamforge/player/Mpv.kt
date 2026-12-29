@@ -10,6 +10,7 @@ import dev.jdtech.mpv.MPVLib.MpvEvent
 import dev.jdtech.mpv.MPVLib.MpvFormat
 import java.io.File
 import org.json.JSONArray
+import org.json.JSONObject
 
 data class Track(val id: Int, val type: String, val title: String?, val lang: String?, val codec: String?, val selected: Boolean, val external: Boolean, val channels: Int?) {
     val label: String
@@ -91,6 +92,10 @@ class Mpv(context: Context, private val listener: MpvListener) : MPVLib.EventObs
         lib.setOptionString("force-window", "yes")
         lib.setOptionString("vo", videoOutput)
         surfaceAttached = true
+        if (videoDropped) {
+            videoDropped = false
+            lib.setPropertyString("vid", "auto")
+        }
         pendingLoad?.let { pendingLoad = null; it() }
     }
 
@@ -105,7 +110,7 @@ class Mpv(context: Context, private val listener: MpvListener) : MPVLib.EventObs
 
     fun load(url: String, start: Double? = null, headers: Map<String, String> = emptyMap(), live: Boolean = false, title: String? = null) {
         if (destroyed) return
-        if (!surfaceAttached) {
+        if (!surfaceAttached && !videoDropped) {
             pendingLoad = { load(url, start, headers, live, title) }
             return
         }
@@ -114,22 +119,74 @@ class Mpv(context: Context, private val listener: MpvListener) : MPVLib.EventObs
         lib.setPropertyString("start", start?.let { "%.2f".format(java.util.Locale.US, it) } ?: "none")
         lib.setPropertyString("force-media-title", title ?: "")
         if (live) {
-            // Timeshift: keep a rewindable buffer of the live stream.
-            val mb = maxOf(64, s.timeshiftMinutes * 6)
-            lib.setPropertyString("demuxer-max-back-bytes", "${mb}MiB")
-            lib.setPropertyString("demuxer-max-bytes", "${maxOf(64, s.cacheMb)}MiB")
+            // Timeshift: keep a rewindable buffer of the live stream, in a temporary file when there's
+            // room for one. mpv deletes it when the stream closes.
+            diskBudget = if (s.timeshiftMinutes > 0) timeshiftDiskBudget() else 0L
+            if (diskBudget > 0) {
+                lib.setPropertyString("demuxer-cache-dir", timeshiftDir.path)
+                lib.setPropertyString("cache-on-disk", "yes")
+                // With the packets on disk these only limit the index kept in memory (about 50 MB an hour).
+                lib.setPropertyString("demuxer-max-back-bytes", "64MiB")
+                lib.setPropertyString("demuxer-max-bytes", "64MiB")
+            } else {
+                useMemoryTimeshift()
+            }
             lib.setPropertyString("demuxer-seekable-cache", "yes")
             lib.setPropertyString("force-seekable", "yes")
             lib.setPropertyString("cache-pause-initial", "yes")
             lib.setPropertyString("cache-pause-wait", s.liveBufferSeconds.toString())
             lib.setPropertyString("demuxer-readahead-secs", "${s.timeshiftMinutes * 60}")
         } else {
+            diskBudget = 0L
+            lib.setPropertyString("cache-on-disk", "no")
+            lib.setPropertyString("demuxer-max-bytes", "${s.cacheMb}MiB")
             lib.setPropertyString("demuxer-max-back-bytes", "${maxOf(32, s.cacheMb / 3)}MiB")
             lib.setPropertyString("cache-pause-initial", "no")
             lib.setPropertyString("demuxer-readahead-secs", "30")
         }
         command("loadfile", url, "replace")
     }
+
+    // MARK: Live rewind buffer
+
+    private val timeshiftDir = File(context.cacheDir, "mpv-timeshift").apply { mkdirs() }
+    /** Bytes the rewind file of the current stream may take; 0 while the buffer is in memory. */
+    private var diskBudget = 0L
+
+    /** Up to 2 GB, and never more than half of what is free beyond a 512 MB reserve. */
+    private fun timeshiftDiskBudget(): Long {
+        val budget = minOf(2048L * MIB, (timeshiftDir.usableSpace - 512L * MIB) / 2)
+        return if (budget >= 256L * MIB) budget else 0L
+    }
+
+    private fun useMemoryTimeshift() {
+        val s = Settings.values
+        lib.setPropertyString("cache-on-disk", "no")
+        lib.setPropertyString("demuxer-max-back-bytes", "${if (lowEnd) 64 else maxOf(64, s.timeshiftMinutes * 6)}MiB")
+        lib.setPropertyString("demuxer-max-bytes", "${if (lowEnd) 64 else maxOf(64, s.cacheMb)}MiB")
+    }
+
+    /**
+     * mpv only ever appends to its cache file, so a channel left on for hours would fill the storage:
+     * past the budget, carry on with the (shorter) in-memory buffer. Playback isn't interrupted.
+     */
+    fun enforceDiskBudget() {
+        if (diskBudget <= 0L || destroyed) return
+        val used = runCatching { JSONObject(string("demuxer-cache-state") ?: return).optLong("file-cache-bytes") }.getOrDefault(0L)
+        if (used < diskBudget) return
+        diskBudget = 0L
+        useMemoryTimeshift()
+    }
+
+    /** Sound only, for playing while the screen is off; [attach] brings the picture back. */
+    fun dropVideo() {
+        if (destroyed || videoDropped) return
+        videoDropped = true
+        lib.setPropertyString("vid", "no")
+    }
+
+    private var videoDropped = false
+    val playsWithoutVideo: Boolean get() = videoDropped
 
     fun command(vararg args: String) { if (!destroyed) lib.command(arrayOf(*args)) }
     fun set(name: String, value: String) { if (!destroyed) lib.setPropertyString(name, value) }
@@ -203,6 +260,7 @@ class Mpv(context: Context, private val listener: MpvListener) : MPVLib.EventObs
     override fun event(eventId: Int) { main.post { listener.onEvent(eventId) } }
 
     companion object {
+        private const val MIB = 1024L * 1024L
         /** MPV_EVENT_START_FILE from mpv's client.h (stable ABI value). */
         const val EVENT_START_FILE = 6
         const val EVENT_FILE_LOADED = MpvEvent.MPV_EVENT_FILE_LOADED

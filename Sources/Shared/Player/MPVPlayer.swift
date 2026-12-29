@@ -253,6 +253,7 @@ final class MPVPlayer {
             try? FileManager.default.createDirectory(atPath: ts.directory, withIntermediateDirectories: true)
             mpv_set_property_string(mpv, "cache", "yes")
             mpv_set_property_string(mpv, "cache-on-disk", "yes")
+            diskCacheActive = true
             mpv_set_property_string(mpv, "demuxer-cache-dir", ts.directory)
             mpv_set_property_string(mpv, "demuxer-seekable-cache", "yes")
             mpv_set_property_string(mpv, "demuxer-max-bytes", "\(ts.megabytes)MiB")
@@ -260,6 +261,7 @@ final class MPVPlayer {
             mpv_set_property_string(mpv, "demuxer-readahead-secs", "\(ts.seconds)")
             mpv_set_property_string(mpv, "cache-secs", "\(ts.seconds)")
         } else {
+            diskCacheActive = false
             mpv_set_property_string(mpv, "cache-on-disk", "no")
             mpv_set_property_string(mpv, "demuxer-seekable-cache", "auto")
             mpv_set_property_string(mpv, "demuxer-max-bytes", "\(options.cacheMB)MiB")
@@ -267,6 +269,17 @@ final class MPVPlayer {
         }
         command("loadfile", url.absoluteString, "replace")
     }
+
+    /// Carries on with the normal in-memory buffer (a shorter rewind window) without interrupting playback.
+    func stopDiskCache() {
+        guard diskCacheActive else { return }
+        diskCacheActive = false
+        set("cache-on-disk", "no")
+        set("demuxer-max-bytes", "\(options.cacheMB)MiB")
+        set("demuxer-max-back-bytes", "\(max(32, options.cacheMB / 3))MiB")
+    }
+
+    private var diskCacheActive = false
 
     func command(_ args: String...) {
         guard let mpv = handle else { return }

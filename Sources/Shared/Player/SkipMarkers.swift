@@ -286,7 +286,7 @@ actor AniSkipClient {
 // MARK: - TheIntroDB
 
 /// Crowd-sourced intro / recap / credits / preview timestamps from TheIntroDB, keyed by TMDB id
-/// (plus season and episode for series). `GET https://api.theintrodb.org/v3/media` returns
+/// (plus season and episode for series). `GET https://api.theintrodb.org/v4/media` returns
 /// `{ intro: [{start_ms, end_ms}], recap: […], credits: […], preview: […] }`; a missing `start_ms`
 /// means "from the start", a missing `end_ms` means "to the end of the file".
 actor TheIntroDBClient {
@@ -328,7 +328,7 @@ actor TheIntroDBClient {
         // Durations differ by a few hundred ms between releases; bucket them for the cache.
         let cacheKey = "\(tmdbID):\(season ?? -1):\(episode ?? -1):\(durationMS / 5000)"
         if let hit = cache[cacheKey] { return hit }
-        guard var comps = URLComponents(string: "https://api.theintrodb.org/v3/media") else { return [] }
+        guard var comps = URLComponents(string: "https://api.theintrodb.org/v4/media") else { return [] }
         var items = [URLQueryItem(name: "tmdb_id", value: String(tmdbID))]
         if let season, let episode {
             items.append(URLQueryItem(name: "season", value: String(season)))

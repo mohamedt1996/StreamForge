@@ -17,16 +17,22 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -54,7 +61,12 @@ import com.mohamedt.streamforge.ui.PageTitle
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isTv
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What the TV guide's info strip shows; only the strip reads it. */
 private class GuideFocus {
@@ -71,23 +83,42 @@ private class GuideMetrics(val minuteWidth: Dp, val rowHeight: Dp, val channelWi
 @Composable
 fun GuideScreen() {
     val tv = isTv()
-    val m = remember(tv) { if (tv) GuideMetrics(6.dp, 74.dp, 230.dp, 12) else GuideMetrics(4.dp, 60.dp, 120.dp, 12) }
-    var windowStart by remember { mutableStateOf(roundedStart()) }
+    val m = remember(tv) { if (tv) GuideMetrics(6.dp, 74.dp, 230.dp, 24) else GuideMetrics(4.dp, 60.dp, 120.dp, 24) }
+    /** 0 = today (from now on), 1 = tomorrow, -1 = yesterday (catch-up). */
+    var day by remember { mutableIntStateOf(0) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var detailsFor by remember { mutableStateOf<Channel?>(null) }
     val scroll = rememberScrollState()
     val focus = remember { GuideFocus() }
     val firstLive = remember { FocusRequester() }
-    val channels = if (favoritesOnly) Library.favoriteChannels.mapNotNull { DispatcharrRepo.channel(it) }
-    else DispatcharrRepo.channels.filter { !Library.isHidden("live:${it.categoryId}") }
+    val channels by remember(favoritesOnly) {
+        derivedStateOf {
+            if (favoritesOnly) Library.favoriteChannels.mapNotNull { DispatcharrRepo.channel(it) }
+            else DispatcharrRepo.channels.filter { !Library.isHidden("live:${it.categoryId}") }
+        }
+    }
+    val windowStart = remember(day, now) { dayStart(day) }
+    val visible = rememberVisibleMinutes(scroll, m)
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val selectDay: (Int) -> Unit = { d ->
+        day = d
+        // Other days open at 18:00: prime time.
+        val x = if (d == 0) 0 else with(density) { (m.minuteWidth * (18 * 60)).roundToPx() }
+        scope.launch { scroll.scrollTo(x) }
+    }
+    val jumpToNow: () -> Unit = {
+        now = System.currentTimeMillis()
+        day = 0
+        scope.launch { scroll.animateScrollTo(0) }
+    }
 
     LaunchedEffect(Unit) {
         GuideRepo.refreshIfStale()
         while (true) {
             delay(30_000)
             now = System.currentTimeMillis()
-            windowStart = roundedStart()
         }
     }
     InitialFocus(firstLive, key = channels.isNotEmpty())
@@ -95,7 +126,8 @@ fun GuideScreen() {
     val gutter = if (tv) Dims.gutter() else 12.dp
     Column(Modifier.fillMaxSize().padding(top = if (tv) Dims.overscanY else 0.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = if (tv) 4.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            PageTitle(if (tv) "TV guide" else "TV Guide", Modifier.weight(1f))
+            PageTitle(if (tv) "TV guide" else "TV Guide", if (tv) Modifier.padding(end = 20.dp) else Modifier.weight(1f))
+            if (tv) DayChips(day, selectDay, jumpToNow, Modifier.weight(1f).padding(end = 16.dp))
             if (GuideRepo.refreshing) Text("Updating guide…  ", color = Palette.secondary, fontSize = if (tv) 16.sp else 12.sp)
             if (tv) {
                 Text(timeText(now), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary)
@@ -105,6 +137,7 @@ fun GuideScreen() {
             Spacer(Modifier.width(if (tv) 12.dp else 8.dp))
             Chip("All", !favoritesOnly) { favoritesOnly = false }
         }
+        if (!tv) DayChips(day, selectDay, jumpToNow, Modifier.fillMaxWidth().padding(horizontal = gutter).padding(bottom = 10.dp))
         if (tv) GuideInfo(focus, Modifier.padding(horizontal = gutter).height(104.dp))
 
         // Time ruler with the current time marked.
@@ -117,8 +150,9 @@ fun GuideScreen() {
                         modifier = Modifier.offset(x = m.x(windowStart, t)).padding(start = 6.dp))
                 }
                 val nx = m.x(windowStart, now)
-                Box(Modifier.offset(x = nx - 1.dp).width(2.dp).fillMaxHeight().background(Palette.accent2))
-                if (tv) {
+                val today = now in windowStart until windowStart + m.hours * 3_600_000L
+                if (today) Box(Modifier.offset(x = nx - 1.dp).width(2.dp).fillMaxHeight().background(Palette.accent2))
+                if (tv && today) {
                     Text("Now", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
                         modifier = Modifier.offset(x = nx + 4.dp).align(Alignment.BottomStart)
                             .clip(RoundedCornerShape(4.dp)).background(Palette.accent2).padding(horizontal = 6.dp, vertical = 1.dp))
@@ -127,7 +161,7 @@ fun GuideScreen() {
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = if (tv) Dims.overscanY + 24.dp else 8.dp)) {
             itemsIndexed(channels, key = { _, ch -> ch.id }) { index, ch ->
-                GuideRow(ch, channels, windowStart, now, m, gutter, scroll, focus, if (index == 0) firstLive else null) { detailsFor = ch }
+                GuideRow(ch, channels, windowStart, now, m, gutter, scroll, visible, focus, if (index == 0) firstLive else null) { detailsFor = ch }
             }
         }
     }
@@ -136,9 +170,59 @@ fun GuideScreen() {
     detailsFor?.let { ch -> ProgrammeDialog(ch) { detailsFor = null } }
 }
 
-private fun roundedStart(): Long {
-    val now = System.currentTimeMillis() - 30 * 60_000
-    return now - now % 1_800_000L
+private fun dayStart(day: Int): Long {
+    if (day == 0) {
+        val now = System.currentTimeMillis() - 30 * 60_000
+        return now - now % 1_800_000L
+    }
+    return midnight(day)
+}
+
+private fun midnight(day: Int): Long = Calendar.getInstance().apply {
+    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    add(Calendar.DAY_OF_YEAR, day)
+}.timeInMillis
+
+/**
+ * Minutes of the timeline worth composing: the visible part plus one screen on each side (so the
+ * remote always finds the next programme). Moves in half-screen steps, so rows recompose now and then
+ * while scrolling instead of building the whole day up front.
+ */
+@Composable
+private fun rememberVisibleMinutes(scroll: ScrollState, m: GuideMetrics): State<IntRange> {
+    val minutePx = with(LocalDensity.current) { m.minuteWidth.toPx() }
+    return remember(scroll, minutePx) {
+        derivedStateOf {
+            val half = scroll.viewportSize / 2
+            if (half <= 0) 0..180
+            else {
+                val step = scroll.value / half
+                ((step - 2) * half / minutePx).toInt()..((step + 5) * half / minutePx).toInt()
+            }
+        }
+    }
+}
+
+/** "Now", then every day the guide covers (yesterday too when channels have catch-up). */
+@Composable
+private fun DayChips(day: Int, onDay: (Int) -> Unit, onNow: () -> Unit, modifier: Modifier) {
+    val latest = GuideRepo.latest
+    val lineup = DispatcharrRepo.channels
+    val hasArchive = remember(lineup) { lineup.any { it.hasArchive } }
+    val last = remember(latest) { (1..14).lastOrNull { midnight(it) < latest } ?: 0 }
+    val format = remember { SimpleDateFormat("EEE d", Locale.getDefault()) }
+    LazyRow(modifier, horizontalArrangement = Arrangement.spacedBy(if (isTv()) 12.dp else 8.dp)) {
+        item(key = "now") { Chip("Now", false, onClick = onNow) }
+        items(((if (hasArchive) -1 else 0)..last).toList(), key = { it }) { d ->
+            val label = when (d) {
+                -1 -> "Yesterday"
+                0 -> "Today"
+                1 -> "Tomorrow"
+                else -> format.format(Date(midnight(d)))
+            }
+            Chip(label, d == day) { onDay(d) }
+        }
+    }
 }
 
 @Composable
@@ -179,6 +263,7 @@ private fun GuideRow(
     m: GuideMetrics,
     gutter: Dp,
     scroll: ScrollState,
+    visible: State<IntRange>,
     focus: GuideFocus,
     firstLive: FocusRequester?,
     onDetails: () -> Unit,
@@ -187,7 +272,8 @@ private fun GuideRow(
     val tv = isTv()
     LaunchedEffect(ch.id) { GuideRepo.ensure(ch) }
     val windowEnd = windowStart + m.hours * 3_600_000L
-    val programmes = GuideRepo.forChannel(ch).filter { it.end > windowStart && it.start < windowEnd }
+    val all = GuideRepo.forChannel(ch)
+    val programmes = remember(all, windowStart) { all.filter { it.end > windowStart && it.start < windowEnd } }
     Row(Modifier.fillMaxWidth().height(m.rowHeight).padding(start = gutter, top = 3.dp, bottom = 3.dp)) {
         Row(
             Modifier.width(m.channelWidth).fillMaxHeight()
@@ -205,7 +291,10 @@ private fun GuideRow(
             if (programmes.isEmpty()) {
                 Text("No guide data", fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary, modifier = Modifier.padding(10.dp))
             }
+            val shownFrom = windowStart + visible.value.first * 60_000L
+            val shownTo = windowStart + visible.value.last * 60_000L
             programmes.forEach { p ->
+                if (p.end <= shownFrom || p.start >= shownTo) return@forEach
                 val start = maxOf(p.start, windowStart)
                 val end = minOf(p.end, windowEnd)
                 val x = m.x(windowStart, start)
@@ -224,7 +313,7 @@ private fun GuideRow(
                 )
             }
             // Now-line across the row.
-            Box(Modifier.offset(x = m.x(windowStart, now) - 1.dp).width(2.dp).fillMaxHeight().background(Palette.accent2.copy(alpha = 0.9f)))
+            if (now in windowStart until windowEnd) Box(Modifier.offset(x = m.x(windowStart, now) - 1.dp).width(2.dp).fillMaxHeight().background(Palette.accent2.copy(alpha = 0.9f)))
         }
     }
 }

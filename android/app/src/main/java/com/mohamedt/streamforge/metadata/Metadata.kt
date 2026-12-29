@@ -318,11 +318,12 @@ object IntroDb {
             if (season != null && episode != null) append("&season=$season&episode=$episode")
             if (durationMs != null && durationMs > 0) append("&duration_ms=$durationMs")
         }
-        val o = runCatching { Http.json("https://api.theintrodb.org/v3/media?$q").obj() }.getOrNull() ?: return emptyList()
+        val o = runCatching { Http.json("https://api.theintrodb.org/v4/media?$q").obj() }.getOrNull() ?: return emptyList()
         return listOf("intro", "recap", "credits").flatMap { kind ->
             o.objects(kind).mapNotNull { s ->
                 val start = s.long("start_ms") ?: 0L
-                val end = s.long("end_ms") ?: return@mapNotNull null
+                // A missing end means "to the end of the file".
+                val end = s.long("end_ms") ?: durationMs?.takeIf { it > 0 } ?: return@mapNotNull null
                 if (end > start) Segment(kind, start, end) else null
             }
         }

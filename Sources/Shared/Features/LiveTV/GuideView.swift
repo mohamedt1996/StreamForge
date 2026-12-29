@@ -5,6 +5,40 @@ private struct GuideOffsetKey: PreferenceKey {
     static func reduce(value: inout CGPoint, nextValue: () -> CGPoint) { value = nextValue() }
 }
 
+/// Scroll position of the guide. Observed only by the sticky header and channel cells, so scrolling
+/// moves those without rebuilding every visible row of programmes.
+@Observable
+private final class GuideScroll {
+    private(set) var stickyX: CGFloat = 0
+    private(set) var stickyY: CGFloat = 0
+    @ObservationIgnored var contentHeight: CGFloat = 0
+    @ObservationIgnored var viewportHeight: CGFloat = 0
+
+    func update(_ origin: CGPoint) {
+        let x = max(0, -origin.x), y = max(0, -origin.y)
+        if x != stickyX { stickyX = x }
+        if y != stickyY { stickyY = y }
+    }
+
+    /// Where the viewport sits vertically (0 top, 1 bottom), to scroll sideways without moving up or down.
+    var verticalFraction: CGFloat {
+        let range = contentHeight - viewportHeight
+        return range > 0 ? min(1, stickyY / range) : 0
+    }
+}
+
+/// Keeps its content pinned while the guide scrolls. Only this modifier re-runs on scroll.
+private struct GuideSticky: ViewModifier {
+    var scroll: GuideScroll
+    var axis: Axis
+    var base: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content.offset(x: axis == .horizontal ? base + scroll.stickyX : 0,
+                       y: axis == .vertical ? base + scroll.stickyY : 0)
+    }
+}
+
 private struct GuideSelection: Identifiable {
     var channel: XCChannel
     var programme: XCEPGListing
@@ -21,7 +55,8 @@ struct GuideView: View {
     @State private var categoryID: String?
     @State private var favoritesOnly = false
     @State private var sportsOnly = false
-    @State private var offset: CGPoint = .zero
+    @State private var scroll = GuideScroll()
+    @State private var jumpToNow = 0
     @State private var selected: GuideSelection?
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var now = Date()
@@ -75,7 +110,9 @@ struct GuideView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        // Filtered once per update, not once per row.
+        let channels = self.channels
+        return VStack(spacing: 0) {
             dayPicker
             ScrollViewReader { proxy in
                 ScrollView([.horizontal, .vertical]) {
@@ -84,20 +121,31 @@ struct GuideView: View {
                         LazyVStack(alignment: .leading, spacing: 4) {
                             ForEach(channels) { channel in
                                 GuideRow(channel: channel, windowStart: windowStart, windowEnd: windowEnd, ppm: ppm, rowHeight: rowHeight,
-                                         columnWidth: columnWidth, timelineWidth: timelineWidth, stickyOffset: -offset.x,
+                                         columnWidth: columnWidth, timelineWidth: timelineWidth, scroll: scroll,
                                          list: channels) { programme in selected = GuideSelection(channel: channel, programme: programme) }
                             }
                         }
                     }
                     .overlay(alignment: .topLeading) { nowLine }
                     .background(GeometryReader { geo in
-                        Color.clear.preference(key: GuideOffsetKey.self, value: geo.frame(in: .named("guide")).origin)
+                        Color.clear
+                            .preference(key: GuideOffsetKey.self, value: geo.frame(in: .named("guide")).origin)
+                            .onAppear { scroll.contentHeight = geo.size.height }
+                            .onChange(of: geo.size.height) { _, height in scroll.contentHeight = height }
                     })
                 }
                 .coordinateSpace(name: "guide")
-                .onPreferenceChange(GuideOffsetKey.self) { offset = $0 }
+                .onPreferenceChange(GuideOffsetKey.self) { scroll.update($0) }
+                .background(GeometryReader { geo in
+                    Color.clear
+                        .onAppear { scroll.viewportHeight = geo.size.height }
+                        .onChange(of: geo.size.height) { _, height in scroll.viewportHeight = height }
+                })
                 .onAppear { scrollToNow(proxy) }
                 .onChange(of: day) { scrollToNow(proxy) }
+                .onChange(of: jumpToNow) {
+                    withAnimation { proxy.scrollTo("guide-now", anchor: UnitPoint(x: 0, y: scroll.verticalFraction)) }
+                }
             }
         }
         .screenBackground()
@@ -137,6 +185,19 @@ struct GuideView: View {
     private var dayPicker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                Button {
+                    now = Date()
+                    let today = Calendar.current.startOfDay(for: now)
+                    // Changing the day already scrolls to the current time.
+                    if day != today { day = today } else { jumpToNow += 1 }
+                } label: {
+                    Label("Now", systemImage: "clock")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(Theme.surface, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Jump to now")
                 ForEach(days, id: \.self) { d in
                     Button { day = d } label: {
                         Text(dayLabel(d))
@@ -200,7 +261,7 @@ struct GuideView: View {
         }
         .frame(height: 30)
         .background(Theme.background.opacity(0.95))
-        .offset(y: -min(0, offset.y))
+        .modifier(GuideSticky(scroll: scroll, axis: .vertical))
         .zIndex(2)
     }
 
@@ -214,6 +275,12 @@ struct GuideView: View {
                 .frame(maxHeight: .infinity)
                 .offset(x: x)
                 .allowsHitTesting(false)
+            // Scroll target for "Now": half an hour before it, clear of the sticky channel column.
+            HStack(spacing: 0) {
+                Color.clear.frame(width: max(0, x - columnWidth - 30 * ppm))
+                Color.clear.frame(width: 1).id("guide-now")
+            }
+            .allowsHitTesting(false)
         }
     }
 }
@@ -226,7 +293,7 @@ private struct GuideRow: View {
     var rowHeight: CGFloat
     var columnWidth: CGFloat
     var timelineWidth: CGFloat
-    var stickyOffset: CGFloat
+    var scroll: GuideScroll
     var list: [XCChannel]
     var onSelect: (XCEPGListing) -> Void
     @Environment(DispatcharrStore.self) private var store
@@ -280,7 +347,7 @@ private struct GuideRow: View {
                     .frame(width: 30 * 6 * ppm, height: rowHeight, alignment: .leading)
                     .padding(.leading, 10)
                     .background(Theme.surface.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-                    .offset(x: columnWidth + max(0, stickyOffset))
+                    .modifier(GuideSticky(scroll: scroll, axis: .horizontal, base: columnWidth))
             }
             // Sticky channel cell
             Button { player.playChannel(channel, in: list) } label: {
@@ -295,7 +362,7 @@ private struct GuideRow: View {
                 .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 8))
             }
             .buttonStyle(.plain)
-            .offset(x: max(0, stickyOffset))
+            .modifier(GuideSticky(scroll: scroll, axis: .horizontal))
             .zIndex(1)
         }
         .frame(width: columnWidth + timelineWidth, height: rowHeight, alignment: .topLeading)

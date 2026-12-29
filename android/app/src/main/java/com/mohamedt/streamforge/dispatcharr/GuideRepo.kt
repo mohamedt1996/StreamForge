@@ -1,6 +1,7 @@
 package com.mohamedt.streamforge.dispatcharr
 
 import android.util.Xml
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,6 +11,7 @@ import com.mohamedt.streamforge.core.Store
 import java.io.File
 import java.util.Calendar
 import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,13 +38,18 @@ object GuideRepo {
     var lastError by mutableStateOf<String?>(null); private set
     var programmeCount by mutableStateOf(0); private set
 
-    private val fallback = HashMap<Long, Pair<Long, List<Programme>>>()
+    /** End of the last programme in the downloaded guide (epoch ms), for the day picker. */
+    var latest by mutableStateOf(0L); private set
+
+    /** One state per channel, so loading a channel's programmes only redraws that channel. */
+    private val fallback = ConcurrentHashMap<Long, MutableState<Pair<Long, List<Programme>>?>>()
+    private fun fallbackState(id: Long) = fallback.getOrPut(id) { mutableStateOf(null) }
     private var refreshJob: Job? = null
     private val serializer = MapSerializer(String.serializer(), ListSerializer(Programme.serializer()))
 
     fun init() {
         scope.launch {
-            val loaded = withContext(Dispatchers.IO) { Store.load(serializer, "guide-cache.json") }
+            val loaded = withContext(Dispatchers.IO) { Store.loadLarge(serializer, "guide-cache.json") }
             if (loaded != null && programmes.isEmpty()) applyProgrammes(loaded)
         }
     }
@@ -50,6 +57,7 @@ object GuideRepo {
     private fun applyProgrammes(map: Map<String, List<Programme>>) {
         programmes = map
         programmeCount = map.values.sumOf { it.size }
+        latest = map.values.maxOfOrNull { it.lastOrNull()?.end ?: 0L } ?: 0L
     }
 
     private fun key(channel: Channel): String = channel.epgId?.takeIf { it.isNotEmpty() } ?: channel.number?.toString() ?: channel.id.toString()
@@ -57,7 +65,7 @@ object GuideRepo {
     fun forChannel(channel: Channel): List<Programme> {
         programmes[key(channel)]?.let { return it }
         programmes[channel.number?.toString() ?: ""]?.let { return it }
-        return fallback[channel.id]?.second ?: emptyList()
+        return fallbackState(channel.id).value?.second ?: emptyList()
     }
 
     fun now(channel: Channel): Programme? = forChannel(channel).firstOrNull { it.isLive }
@@ -69,13 +77,11 @@ object GuideRepo {
     /** Per-channel API fallback for channels the XMLTV export doesn't cover. */
     suspend fun ensure(channel: Channel) {
         if (programmes.containsKey(key(channel))) return
-        val cached = fallback[channel.id]
+        val cached = fallbackState(channel.id).value
         if (cached != null && System.currentTimeMillis() - cached.first < 10 * 60_000) return
         val client = DispatcharrRepo.client ?: return
         val list = runCatching { withContext(Dispatchers.IO) { client.channelGuide(channel.id) } }.getOrDefault(emptyList())
-        fallback[channel.id] = System.currentTimeMillis() to list
-        // Nudge Compose to re-read.
-        programmes = programmes.toMap()
+        fallbackState(channel.id).value = System.currentTimeMillis() to list
     }
 
     fun refreshIfStale() {
@@ -99,7 +105,7 @@ object GuideRepo {
                     applyProgrammes(parsed)
                     updatedAt = System.currentTimeMillis()
                     Store.prefs.edit().putLong("guide.updated", updatedAt).apply()
-                    withContext(Dispatchers.IO) { Store.save(serializer, parsed, "guide-cache.json") }
+                    withContext(Dispatchers.IO) { Store.saveLarge(serializer, parsed, "guide-cache.json") }
                 }
             } catch (e: Exception) {
                 lastError = e.message ?: "Couldn't download the guide"
@@ -187,9 +193,28 @@ object GuideRepo {
         matchWords.containsMatchIn(p.title) || p.categories.any { sportsWords.containsMatchIn(it) }
 
     /** Sports channels showing something that looks like a match or event right now. */
-    fun liveSports(): List<Pair<Channel, Programme>> =
-        DispatcharrRepo.channels.mapNotNull { ch ->
+    fun liveSports(): List<Pair<Channel, Programme>> {
+        // Home asks on every recomposition: matching every channel's titles is only worth doing when the
+        // guide or lineup changed, or two minutes passed. (Reading both keeps Compose subscribed.)
+        val guide = programmes
+        val lineup = DispatcharrRepo.channels
+        val t = System.currentTimeMillis()
+        sportsCache?.let { if (it.guide === guide && it.lineup === lineup && t - it.at < 120_000) return it.entries }
+        val entries = lineup.mapNotNull { ch ->
             val now = now(ch) ?: return@mapNotNull null
-            if (isEvent(now) || (isSportsChannel(ch) && now.title.isNotBlank())) ch to now else null
-        }.sortedByDescending { isEvent(it.second) }.take(40)
+            val event = isEvent(now)
+            if (event || (isSportsChannel(ch) && now.title.isNotBlank())) Triple(ch, now, event) else null
+        }.sortedByDescending { it.third }.take(40).map { it.first to it.second }
+        sportsCache = SportsCache(guide, lineup, t, entries)
+        return entries
+    }
+
+    private class SportsCache(
+        val guide: Map<String, List<Programme>>,
+        val lineup: List<Channel>,
+        val at: Long,
+        val entries: List<Pair<Channel, Programme>>,
+    )
+
+    private var sportsCache: SportsCache? = null
 }

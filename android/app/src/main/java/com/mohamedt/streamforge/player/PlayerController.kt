@@ -126,6 +126,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         throughputContext = null
     }
     private var lastSaved = 0L
+    private var ticks = 0
     private var previousChannel: Long? = null
     private var autoSkipped = HashSet<String>()
     private var numberJob: Job? = null
@@ -280,12 +281,17 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     // MARK: Controls
 
+    /** False once the player was paused because it left the screen: a finished call must not restart it. */
+    val canResumeAfterInterruption: Boolean get() = !inBackground || mpv.playsWithoutVideo
+
     fun togglePause() { setPausedByUser(!paused) }
 
     /** Pause/play on the user's behalf (controls, remote keys). */
     fun setPausedByUser(pause: Boolean) {
         userPaused = pause
         pausedForBackground = false
+        // Play pressed on the lock screen or a headset: sound only until the player is back on screen.
+        if (!pause && inBackground) mpv.dropVideo()
         // Paused time is not a stall.
         lastProgressAt = SystemClock.elapsedRealtime()
         mpv.setFlag("pause", pause)
@@ -646,6 +652,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private suspend fun tick() {
         saveProgress(force = false)
         trackHealth()
+        if (isLive && ++ticks % 10 == 0) mpv.enforceDiskBudget()
         activeSegment?.let { s ->
             if (Settings.values.autoSkip && s.kind != "credits" && autoSkipped.add("${s.kind}${s.start}")) {
                 seekTo(s.end)

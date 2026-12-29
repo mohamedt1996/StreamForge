@@ -596,6 +596,12 @@ final class PlayerModel: MPVPlayerDelegate {
 
     func refreshLiveWindow() {
         guard timeshiftActive, let state = player.node("demuxer-cache-state") as? [String: Any] else { return }
+        // mpv only ever appends to its cache file, so without this a channel left on for hours would
+        // grow far past the "Maximum disk use" setting.
+        if let used = (state["file-cache-bytes"] as? NSNumber)?.int64Value,
+           used > Int64(PlayerPreferences.shared.values.timeshiftMegabytes) * 1_048_576 {
+            player.stopDiskCache()
+        }
         let ranges = (state["seekable-ranges"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
         let starts = ranges.compactMap { $0["start"] as? Double }
         let ends = ranges.compactMap { $0["end"] as? Double }
