@@ -92,7 +92,7 @@ object ServerExtras {
     suspend fun recordings(): List<ServerRecording> = call("GET", "/api/recordings", Recordings.serializer())!!.recordings
 
     suspend fun record(serverId: String, channel: Channel, p: Programme) {
-        call("POST", "/api/recordings", null, buildJsonObject {
+        call<Unit>("POST", "/api/recordings", null, buildJsonObject {
             put("serverId", serverId)
             put("channelId", channel.id)
             put("channel", channel.name)
@@ -103,8 +103,8 @@ object ServerExtras {
         })
     }
 
-    suspend fun stop(r: ServerRecording) { call("POST", "/api/recordings/${r.id}/stop", null, buildJsonObject {}) }
-    suspend fun delete(r: ServerRecording) { call("DELETE", "/api/recordings/${r.id}", null) }
+    suspend fun stop(r: ServerRecording) { call<Unit>("POST", "/api/recordings/${r.id}/stop", null, buildJsonObject {}) }
+    suspend fun delete(r: ServerRecording) { call<Unit>("DELETE", "/api/recordings/${r.id}", null) }
 
     fun url(r: ServerRecording): String = ServerSync.serverUrl.trimEnd('/') + r.path
 
