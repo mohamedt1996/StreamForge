@@ -120,6 +120,17 @@ object Library {
         val remaining = s.favorites.filter { it.id != item.id }
         s.copy(favorites = if (saved) listOf(item) + remaining else remaining)
     }
+    /** Many titles at once, the first one on top: for imported lists. */
+    fun addTitles(items: List<MediaItem>, watched: Boolean) = update { s ->
+        if (watched) {
+            val now = System.currentTimeMillis()
+            val info = items.mapIndexed { i, item -> item.id to Progress(item.id, item, null, 0, 0, now - i) }
+            s.copy(watched = s.watched + info.map { it.first }, watchedInfo = s.watchedInfo + info, progress = s.progress - info.map { it.first }.toSet())
+        } else {
+            val ids = items.mapTo(HashSet()) { it.id }
+            s.copy(favorites = items + s.favorites.filter { it.id !in ids })
+        }
+    }
     fun toggleFavorite(item: MediaItem) = update { s ->
         s.copy(favorites = if (isFavorite(item)) s.favorites.filter { it.id != item.id } else listOf(item) + s.favorites)
     }

@@ -584,3 +584,27 @@ Move closer to the router, use a cable, or choose 720p sources.	اقترب من 
 Add or turn on an addon in Settings > Stremio Addons to find streams.	أضف إضافة أو فعّلها من الإعدادات > إضافات Stremio للعثور على مصادر.	Ajoutez ou activez un addon dans Réglages > Addons Stremio pour trouver des flux.	Añade o activa un addon en Ajustes > Addons de Stremio para encontrar fuentes.
 Set a TorrServer address in Settings > Torrent Streaming.	أدخل عنوان TorrServer في الإعدادات > بث التورنت.	Indiquez une adresse TorrServer dans Réglages > Streaming torrent.	Indica una dirección de TorrServer en Ajustes > Streaming de torrents.
 Check that your TorrServer is on, and its address in Settings > Torrent Streaming.	تأكد من أن TorrServer يعمل ومن عنوانه في الإعدادات > بث التورنت.	Vérifiez que votre TorrServer est allumé, et son adresse dans Réglages > Streaming torrent.	Comprueba que tu TorrServer está encendido y su dirección en Ajustes > Streaming de torrents.
+Import lists	استيراد القوائم	Importer des listes	Importar listas
+From Letterboxd, IMDb and Trakt	من Letterboxd وIMDb وTrakt	Depuis Letterboxd, IMDb et Trakt	Desde Letterboxd, IMDb y Trakt
+From a file	من ملف	Depuis un fichier	Desde un archivo
+Letterboxd: Settings > Data > Export your data, then choose the ZIP here. IMDb: open your watchlist or ratings on the website, press Export, then choose the CSV.	‏Letterboxd: الإعدادات > البيانات > تصدير بياناتك، ثم اختر ملف ZIP هنا. IMDb: افتح قائمة المشاهدة أو تقييماتك على الموقع، واضغط تصدير، ثم اختر ملف CSV.	Letterboxd : Settings > Data > Export your data, puis choisissez le ZIP ici. IMDb : ouvrez votre liste ou vos notes sur le site, appuyez sur Export, puis choisissez le CSV.	Letterboxd: Settings > Data > Export your data y elige aquí el ZIP. IMDb: abre tu lista o tus puntuaciones en la web, pulsa Export y elige el CSV.
+Choose files	اختر الملفات	Choisir des fichiers	Elegir archivos
+From Trakt	من Trakt	Depuis Trakt	Desde Trakt
+Files from Letterboxd and IMDb are imported on a phone or tablet. With a sync server the titles then appear here too.	تُستورد ملفات Letterboxd وIMDb من الهاتف أو الجهاز اللوحي. ومع خادم مزامنة تظهر العناوين هنا أيضًا.	Les fichiers Letterboxd et IMDb s'importent sur un téléphone ou une tablette. Avec un serveur de synchronisation, les titres apparaissent ensuite ici aussi.	Los archivos de Letterboxd e IMDb se importan en un teléfono o tableta. Con un servidor de sincronización, los títulos aparecen después también aquí.
+Show my Trakt lists	عرض قوائمي في Trakt	Afficher mes listes Trakt	Mostrar mis listas de Trakt
+Sign in to Trakt first, in Settings > Artwork and Trakt.	سجّل الدخول إلى Trakt أولًا من الإعدادات > الصور وTrakt.	Connectez-vous d'abord à Trakt, dans Réglages > Illustrations et Trakt.	Primero inicia sesión en Trakt, en Ajustes > Imágenes y Trakt.
+Sign in to Trakt first, in Settings > Trakt.	سجّل الدخول إلى Trakt أولًا من الإعدادات > Trakt.	Connectez-vous d'abord à Trakt, dans Réglages > Trakt.	Primero inicia sesión en Trakt, en Ajustes > Trakt.
+Import	استيراد	Importer	Importar
+Importing	جارٍ الاستيراد	Importation	Importando
+You can leave this page. Keep StreamForge open until it is done.	يمكنك مغادرة هذه الصفحة. أبقِ StreamForge مفتوحًا حتى ينتهي.	Vous pouvez quitter cette page. Gardez StreamForge ouvert jusqu'à la fin.	Puedes salir de esta página. Mantén StreamForge abierto hasta que termine.
+Reading the lists…	جارٍ قراءة القوائم…	Lecture des listes…	Leyendo las listas…
+%s of %s titles	%s من %s عنوانًا	%s titres sur %s	%s de %s títulos
+Imported	تم الاستيراد	Importation terminée	Importado
+%s titles added	أُضيف %s عنوانًا	%s titres ajoutés	%s títulos añadidos
+%s were already there	%s كانت موجودة بالفعل	%s y étaient déjà	%s ya estaban
+%s not found:	لم يُعثر على %s:	%s introuvables :	%s no encontrados:
+No list found in that file. Choose the ZIP from Letterboxd or a CSV from IMDb.	لم يُعثر على قائمة في هذا الملف. اختر ملف ZIP من Letterboxd أو CSV من IMDb.	Aucune liste dans ce fichier. Choisissez le ZIP de Letterboxd ou un CSV d'IMDb.	No hay ninguna lista en ese archivo. Elige el ZIP de Letterboxd o un CSV de IMDb.
+Trakt didn't answer. Try again in a minute.	لم يستجب Trakt. حاول مجددًا بعد دقيقة.	Trakt n'a pas répondu. Réessayez dans une minute.	Trakt no respondió. Inténtalo de nuevo en un minuto.
+%s couldn't be read.	تعذّرت قراءة %s.	Impossible de lire %s.	No se pudo leer %s.
+Skip list	تخطَّ القائمة	Ignorer	Omitir lista
+Watchlist	قائمة المشاهدة	À voir	Por ver

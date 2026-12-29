@@ -231,6 +231,24 @@ final class LibraryStore {
         scheduleSave()
     }
 
+    /// Many titles at once, the first one on top: for imported lists.
+    func addTitles(_ items: [MediaItem], watched isWatched: Bool) {
+        if isWatched {
+            for item in items {
+                watched.insert(item.id)
+                progress[item.id] = nil
+                watchedCanonical[item.id] = SyncKeys.fullKey(item, nil)
+            }
+        } else {
+            Self.backfillFavoriteDates(favorites, &favoriteDates)
+            let now = (Date().timeIntervalSince1970 * 1000).rounded()
+            for (i, item) in items.enumerated() { favoriteDates[item.id] = now - Double(i) }
+            let ids = Set(items.map(\.id))
+            favorites = items + favorites.filter { !ids.contains($0.id) }
+        }
+        scheduleSave()
+    }
+
     /// Favorites saved before dates were tracked get stable, ordered placeholder dates.
     static func backfillFavoriteDates(_ list: [MediaItem], _ dates: inout [String: Double]) {
         for (i, item) in list.enumerated() where dates[item.id] == nil {

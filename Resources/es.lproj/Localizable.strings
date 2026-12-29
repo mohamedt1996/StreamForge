@@ -4,6 +4,7 @@
 "%@ channels, %@ movies, %lld series" = "%@ canales, %@ películas, %lld series";
 "%@ channels, %lld movies, %@ series" = "%@ canales, %lld películas, %@ series";
 "%@ channels, %lld movies, %lld series" = "%@ canales, %lld películas, %lld series";
+"%@ couldn't be read." = "No se pudo leer %@.";
 "%@ episodes" = "%@ episodios";
 "%@ found" = "%@ encontradas";
 "%@ free" = "%@ libres";
@@ -11,6 +12,9 @@
 "%@ min left" = "Quedan %@ min";
 "%@ minutes" = "%@ minutos";
 "%@ movies" = "%@ películas";
+"%@ not found:" = "%@ no encontrados:";
+"%@ of %@ titles" = "%@ de %@ títulos";
+"%@ of %lld titles" = "%@ de %lld títulos";
 "%@ on your server" = "%@ en tu servidor";
 "%@ peers" = "%@ pares";
 "%@ said no" = "%@ dijo que no";
@@ -18,6 +22,8 @@
 "%@ seeders" = "%@ semillas";
 "%@ things need attention" = "%@ cosas necesitan atención";
 "%@ titles" = "%@ títulos";
+"%@ titles added" = "%@ títulos añadidos";
+"%@ were already there" = "%@ ya estaban";
 "%@'s PIN" = "PIN de %@";
 "%@'s pin" = "PIN de %@";
 "%lld active" = "%lld activos";
@@ -25,6 +31,7 @@
 "%lld channels, %@ movies, %lld series" = "%lld canales, %@ películas, %lld series";
 "%lld channels, %lld movies, %@ series" = "%lld canales, %lld películas, %@ series";
 "%lld channels, %lld movies, %lld series" = "%lld canales, %lld películas, %lld series";
+"%lld couldn't be read." = "No se pudo leer %lld.";
 "%lld episodes" = "%lld episodios";
 "%lld found" = "%lld encontradas";
 "%lld free" = "%lld libres";
@@ -32,6 +39,9 @@
 "%lld min left" = "Quedan %lld min";
 "%lld minutes" = "%lld minutos";
 "%lld movies" = "%lld películas";
+"%lld not found:" = "%lld no encontrados:";
+"%lld of %@ titles" = "%lld de %@ títulos";
+"%lld of %lld titles" = "%lld de %lld títulos";
 "%lld on your server" = "%lld en tu servidor";
 "%lld peers" = "%lld pares";
 "%lld said no" = "%lld dijo que no";
@@ -39,6 +49,8 @@
 "%lld seeders" = "%lld semillas";
 "%lld things need attention" = "%lld cosas necesitan atención";
 "%lld titles" = "%lld títulos";
+"%lld titles added" = "%lld títulos añadidos";
+"%lld were already there" = "%lld ya estaban";
 "%lld's PIN" = "PIN de %lld";
 "%lld's pin" = "PIN de %lld";
 "1 thing needs attention" = "1 cosa necesita atención";
@@ -167,6 +179,7 @@
 "Choose another source, one with more seeders." = "Elige otra fuente con más semillas.";
 "Choose another source. If no torrent downloads, your network or DNS may be blocking torrents." = "Elige otra fuente. Si no se descarga ningún torrent, puede que tu red o DNS los bloquee.";
 "Choose another source. if no torrent downloads, your network or dns may be blocking torrents." = "Elige otra fuente. Si no se descarga ningún torrent, puede que tu red o DNS los bloquee.";
+"Choose files" = "Elegir archivos";
 "Clear" = "Borrar";
 "Clear filters" = "Borrar filtros";
 "Close" = "Cerrar";
@@ -246,6 +259,8 @@
 "Favorites" = "Favoritos";
 "Favourite quality" = "Calidad preferida";
 "Featured" = "DESTACADO";
+"Files from Letterboxd and IMDb are imported on a phone or tablet. With a sync server the titles then appear here too." = "Los archivos de Letterboxd e IMDb se importan en un teléfono o tableta. Con un servidor de sincronización, los títulos aparecen después también aquí.";
+"Files from letterboxd and imdb are imported on a phone or tablet. with a sync server the titles then appear here too." = "Los archivos de Letterboxd e IMDb se importan en un teléfono o tableta. Con un servidor de sincronización, los títulos aparecen después también aquí.";
 "Filmography" = "Filmografía";
 "Filter" = "Filtrar";
 "Filter channels" = "Filtrar canales";
@@ -261,8 +276,13 @@
 "Forward %lld seconds" = "Avanzar %lld segundos";
 "Forward 30 seconds" = "Avanzar 30 segundos";
 "Free space" = "Espacio libre";
+"From Letterboxd, IMDb and Trakt" = "Desde Letterboxd, IMDb y Trakt";
+"From Trakt" = "Desde Trakt";
+"From a file" = "Desde un archivo";
 "From addons" = "De los complementos";
+"From letterboxd, imdb and trakt" = "Desde Letterboxd, IMDb y Trakt";
 "From the start" = "Desde el principio";
+"From trakt" = "Desde Trakt";
 "Full screen" = "Pantalla completa";
 "Funny" = "Divertido";
 "GO LIVE" = "IR AL DIRECTO";
@@ -281,6 +301,10 @@
 "Home" = "Inicio";
 "Horror" = "Terror";
 "Household" = "Hogar";
+"Import" = "Importar";
+"Import lists" = "Importar listas";
+"Imported" = "Importado";
+"Importing" = "Importando";
 "In My List" = "En mi lista";
 "In cinemas" = "En cines";
 "In my list" = "En mi lista";
@@ -322,6 +346,8 @@
 "Layout" = "Diseño";
 "Let phones control this TV" = "Permitir que los teléfonos controlen esta TV";
 "Let phones control this tv" = "Permitir que los teléfonos controlen esta TV";
+"Letterboxd: Settings > Data > Export your data, then choose the ZIP here. IMDb: open your watchlist or ratings on the website, press Export, then choose the CSV." = "Letterboxd: Settings > Data > Export your data y elige aquí el ZIP. IMDb: abre tu lista o tus puntuaciones en la web, pulsa Export y elige el CSV.";
+"Letterboxd: settings > data > export your data, then choose the zip here. imdb: open your watchlist or ratings on the website, press export, then choose the csv." = "Letterboxd: Settings > Data > Export your data y elige aquí el ZIP. IMDb: abre tu lista o tus puntuaciones en la web, pulsa Export y elige el CSV.";
 "Library" = "Biblioteca";
 "Live" = "En directo";
 "Live Sports Now" = "Deportes en directo";
@@ -404,6 +430,8 @@
 "No guide data" = "Sin datos de guía";
 "No guide data for this channel." = "No hay datos de guía para este canal.";
 "No limit" = "Sin límite";
+"No list found in that file. Choose the ZIP from Letterboxd or a CSV from IMDb." = "No hay ninguna lista en ese archivo. Elige el ZIP de Letterboxd o un CSV de IMDb.";
+"No list found in that file. choose the zip from letterboxd or a csv from imdb." = "No hay ninguna lista en ese archivo. Elige el ZIP de Letterboxd o un CSV de IMDb.";
 "No programme information" = "Sin información del programa";
 "No recordings yet" = "Aún no hay grabaciones";
 "No sources found. Add stream addons in Settings." = "No se encontraron fuentes. Añade complementos de streaming en Ajustes.";
@@ -507,6 +535,7 @@
 "Programme guide" = "Guía de programación";
 "Quality, skipping, subtitles" = "Calidad, saltos, subtítulos";
 "Rating" = "Valoración";
+"Reading the lists…" = "Leyendo las listas…";
 "Ready" = "Listo";
 "Recent" = "Recientes";
 "Recent Channels" = "Canales recientes";
@@ -588,12 +617,18 @@
 "Show %lld more that may stall" = "Mostrar %lld más que pueden cortarse";
 "Show channel numbers" = "Mostrar números de canal";
 "Show fewer" = "Mostrar menos";
+"Show my Trakt lists" = "Mostrar mis listas de Trakt";
+"Show my trakt lists" = "Mostrar mis listas de Trakt";
 "Show statistics" = "Mostrar estadísticas";
 "Sign in" = "Iniciar sesión";
 "Sign in again in Settings > Dispatcharr." = "Vuelve a iniciar sesión en Ajustes > Dispatcharr.";
 "Sign in again in Settings > Server and Live TV." = "Vuelve a iniciar sesión en Ajustes > Servidor y TV en directo.";
 "Sign in again in settings > dispatcharr." = "Vuelve a iniciar sesión en Ajustes > Dispatcharr.";
 "Sign in again in settings > server and live tv." = "Vuelve a iniciar sesión en Ajustes > Servidor y TV en directo.";
+"Sign in to Trakt first, in Settings > Artwork and Trakt." = "Primero inicia sesión en Trakt, en Ajustes > Imágenes y Trakt.";
+"Sign in to Trakt first, in Settings > Trakt." = "Primero inicia sesión en Trakt, en Ajustes > Trakt.";
+"Sign in to trakt first, in settings > artwork and trakt." = "Primero inicia sesión en Trakt, en Ajustes > Imágenes y Trakt.";
+"Sign in to trakt first, in settings > trakt." = "Primero inicia sesión en Trakt, en Ajustes > Trakt.";
 "Sign out" = "Cerrar sesión";
 "Signed in as %@" = "Sesión iniciada como %@";
 "Signed in as %lld" = "Sesión iniciada como %lld";
@@ -601,6 +636,7 @@
 "Skip interval" = "Intervalo de salto";
 "Skip intro" = "Saltar introducción";
 "Skip intros automatically" = "Saltar introducciones automáticamente";
+"Skip list" = "Omitir lista";
 "Skip recap" = "Saltar resumen";
 "Sleep timer" = "Temporizador de apagado";
 "Some titles couldn't be checked. Open this page again later." = "No se pudieron comprobar algunos títulos. Abre esta página más tarde.";
@@ -700,6 +736,8 @@
 "Trailer" = "Tráiler";
 "Trailers" = "Tráileres";
 "Trakt Watchlist" = "Lista de Trakt";
+"Trakt didn't answer. Try again in a minute." = "Trakt no respondió. Inténtalo de nuevo en un minuto.";
+"Trakt didn't answer. try again in a minute." = "Trakt no respondió. Inténtalo de nuevo en un minuto.";
 "Trakt watchlist" = "Lista de Trakt";
 "Trending Movies" = "Películas en tendencia";
 "Trending Series" = "Series en tendencia";
@@ -751,6 +789,7 @@
 "Watch on youtube" = "Ver en YouTube";
 "Watch this" = "Ver esto";
 "Watched" = "Visto";
+"Watchlist" = "Por ver";
 "Welcome to StreamForge" = "Te damos la bienvenida a StreamForge";
 "Welcome to streamforge" = "Te damos la bienvenida a StreamForge";
 "What you pick here plays on the TV" = "Lo que elijas aquí se reproduce en la TV";
@@ -767,6 +806,8 @@
 "Wrong pin" = "PIN incorrecto";
 "Year" = "Año";
 "Yes, it's the same" = "Sí, es el mismo";
+"You can leave this page. Keep StreamForge open until it is done." = "Puedes salir de esta página. Mantén StreamForge abierto hasta que termine.";
+"You can leave this page. keep streamforge open until it is done." = "Puedes salir de esta página. Mantén StreamForge abierto hasta que termine.";
 "You often watch this: %@" = "Sueles ver esto: %@";
 "You often watch this: %lld" = "Sueles ver esto: %lld";
 "Your Dispatcharr server" = "Tu servidor Dispatcharr";

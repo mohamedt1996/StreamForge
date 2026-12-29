@@ -325,6 +325,45 @@ extension TraktService {
         NewEpisodeTracker.shared.rebuild()
     }
 
+    private struct ListRecord: Decodable { var name: String; var item_count: Int?; var ids: TraktIDs }
+    private struct ListTitle: Decodable, Equatable {
+        struct Title: Decodable, Equatable { var title: String; var year: Int?; var ids: TraktIDs }
+        var movie: Title?
+        var show: Title?
+        var listed_at: String?
+        var last_watched_at: String?
+    }
+
+    /// Everything on Trakt that can be brought into the library: the watchlist, watched films and own lists.
+    func importableLists() async throws -> [FoundList] {
+        await refreshTokenIfNeeded()
+        let own = try await HTTPClient.shared.get(LossyArray<ListRecord>.self, base.appendingRawPath("users/me/lists"), headers: headers).elements
+        return [
+            FoundList(id: "trakt/watchlist", name: "Watchlist", source: "Trakt", target: .watchlist) { try await self.titles("sync/watchlist") },
+            FoundList(id: "trakt/watched", name: "Watched", source: "Trakt", target: .watched) { try await self.titles("sync/watched/movies") },
+        ] + own.compactMap { list in
+            guard let id = list.ids.trakt else { return nil }
+            return FoundList(id: "trakt/\(id)", name: list.name, source: "Trakt", count: list.item_count, target: .skip) {
+                try await self.titles("users/me/lists/\(id)/items/movie,show")
+            }
+        }
+    }
+
+    /// All pages, also of addresses that ignore the page and send everything each time.
+    private func titles(_ path: String) async throws -> [ListEntry] {
+        var all: [ListTitle] = []
+        for page in 1...50 {
+            let url = base.appendingRawPath(path).appendingQuery(["page": String(page), "limit": "250"])
+            let part = try await HTTPClient.shared.get(LossyArray<ListTitle>.self, url, headers: headers).elements
+            if part.isEmpty || part.first == all.first { break }
+            all += part
+        }
+        return all.compactMap { e in
+            guard let t = e.movie ?? e.show else { return nil }
+            return ListEntry(title: t.title, year: t.year, imdb: t.ids.imdb, tmdb: t.ids.tmdb, series: e.movie == nil, added: e.listed_at ?? e.last_watched_at)
+        }
+    }
+
     /// The raw token, for moving the Trakt sign-in to another device.
     var exportedToken: String? { Keychain.get("trakt.token") }
 

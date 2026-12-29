@@ -20,7 +20,10 @@ import com.mohamedt.streamforge.core.obj
 import com.mohamedt.streamforge.core.str
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.toItem
+import com.mohamedt.streamforge.library.FoundList
 import com.mohamedt.streamforge.library.Library
+import com.mohamedt.streamforge.library.ListEntry
+import com.mohamedt.streamforge.library.ListTarget
 import com.mohamedt.streamforge.library.Progress
 import com.mohamedt.streamforge.sync.RemoteSync
 import java.time.Instant
@@ -214,7 +217,11 @@ object Trakt {
         val ids = o.child("ids")
         val imdb = ids?.str("imdb")
         val tmdb = ids?.int("tmdb")
-        val year = o.int("year")
+        return mediaItem(type, title, o.int("year"), imdb, tmdb)
+    }
+
+    /** The title on the user's server when it is there, else for addons or TMDB; null without any id. */
+    internal fun mediaItem(type: MediaType, title: String, year: Int?, imdb: String?, tmdb: Int?): MediaItem? {
         // The copy on the user's own server, when there is one, plays straight from there.
         DispatcharrRepo.active?.id?.let { sid ->
             if (type == MediaType.MOVIE) DispatcharrRepo.matchMovie(tmdb, imdb, title, year)?.let { return it.toItem(sid) }
@@ -227,6 +234,37 @@ object Trakt {
             imdbId = imdb, tmdbId = tmdb,
             origin = if (imdb != null) Origin("stremio", addonId = "com.linvo.cinemeta", metaId = imdb) else Origin("tmdb", id = tmdb!!.toLong()),
         )
+    }
+
+    /** Everything here that can be brought into the library: the watchlist, watched films and own lists. */
+    internal suspend fun lists(): List<FoundList> {
+        freshToken()
+        fun entries(all: List<JsonObject>) = all.mapNotNull { e ->
+            val o = e.child("movie") ?: e.child("show") ?: return@mapNotNull null
+            val ids = o.child("ids")
+            ListEntry(o.str("title") ?: return@mapNotNull null, o.int("year"), ids?.str("imdb"), ids?.int("tmdb"), e.child("movie") == null,
+                e.str("listed_at") ?: e.str("last_watched_at"))
+        }
+        val own = get("users/me/lists").arr().orEmpty().mapNotNull { it.obj() }
+        val main = listOf(
+            FoundList("trakt/watchlist", "Watchlist", "Trakt", null, ListTarget.WATCHLIST) { entries(pages("sync/watchlist")) },
+            FoundList("trakt/watched", "Watched", "Trakt", null, ListTarget.WATCHED) { entries(pages("sync/watched/movies")) },
+        )
+        return main + own.mapNotNull { l ->
+            val id = l.child("ids")?.str("trakt") ?: return@mapNotNull null
+            FoundList("trakt/$id", l.str("name") ?: return@mapNotNull null, "Trakt", l.int("item_count"), ListTarget.SKIP) { entries(pages("users/me/lists/$id/items/movie,show")) }
+        }
+    }
+
+    /** All pages, also of addresses that ignore the page and send everything each time. */
+    private suspend fun pages(path: String): List<JsonObject> {
+        val out = ArrayList<JsonObject>()
+        for (page in 1..50) {
+            val part = get("$path?page=$page&limit=250").arr().orEmpty().mapNotNull { it.obj() }
+            if (part.isEmpty() || (out.isNotEmpty() && part.first() == out.first())) break
+            out += part
+        }
+        return out
     }
 
     private suspend fun loadWatchlist() {

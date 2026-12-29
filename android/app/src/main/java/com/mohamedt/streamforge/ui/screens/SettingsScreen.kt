@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Image
@@ -291,6 +292,7 @@ private val settingsGroups = listOf(
         if (Downloads.supported) item { DownloadSection(s) }
     },
     SettingsGroup("Artwork and Trakt", "TMDB, ratings, Trakt account", Icons.Filled.Image, Color(0xFF1F9D74)) { s -> item { MetadataSection(s) }; item { TraktSection() } },
+    SettingsGroup("Import lists", "From Letterboxd, IMDb and Trakt", Icons.AutoMirrored.Filled.PlaylistAdd, Color(0xFFE07A3F)) { _ -> item { com.mohamedt.streamforge.ui.ImportSection() } },
     SettingsGroup("Profiles and layout", "Who's watching, kids, interface", Icons.Filled.People, Color(0xFFD4488E)) { _ ->
         item { ProfilesSection() }
         item { com.mohamedt.streamforge.ui.InterfaceSetting() }

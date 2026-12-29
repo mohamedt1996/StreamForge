@@ -4,6 +4,7 @@
 "%@ channels, %@ movies, %lld series" = "%@ قناة، %@ فيلم، %lld مسلسل";
 "%@ channels, %lld movies, %@ series" = "%@ قناة، %lld فيلم، %@ مسلسل";
 "%@ channels, %lld movies, %lld series" = "%@ قناة، %lld فيلم، %lld مسلسل";
+"%@ couldn't be read." = "تعذّرت قراءة %@.";
 "%@ episodes" = "%@ حلقة";
 "%@ found" = "تم العثور على %@";
 "%@ free" = "%@ متاحة";
@@ -11,6 +12,9 @@
 "%@ min left" = "بقي %@ د";
 "%@ minutes" = "%@ دقيقة";
 "%@ movies" = "%@ فيلم";
+"%@ not found:" = "لم يُعثر على %@:";
+"%@ of %@ titles" = "%@ من %@ عنوانًا";
+"%@ of %lld titles" = "%@ من %lld عنوانًا";
 "%@ on your server" = "%@ على خادمك";
 "%@ peers" = "%@ أقران";
 "%@ said no" = "رفض %@ الطلب";
@@ -18,6 +22,8 @@
 "%@ seeders" = "%@ من الناشرين";
 "%@ things need attention" = "%@ أشياء تحتاج إلى انتباه";
 "%@ titles" = "%@ عنوان";
+"%@ titles added" = "أُضيف %@ عنوانًا";
+"%@ were already there" = "%@ كانت موجودة بالفعل";
 "%@'s PIN" = "رمز %@";
 "%@'s pin" = "رمز %@";
 "%lld active" = "%lld نشط";
@@ -25,6 +31,7 @@
 "%lld channels, %@ movies, %lld series" = "%lld قناة، %@ فيلم، %lld مسلسل";
 "%lld channels, %lld movies, %@ series" = "%lld قناة، %lld فيلم، %@ مسلسل";
 "%lld channels, %lld movies, %lld series" = "%lld قناة، %lld فيلم، %lld مسلسل";
+"%lld couldn't be read." = "تعذّرت قراءة %lld.";
 "%lld episodes" = "%lld حلقة";
 "%lld found" = "تم العثور على %lld";
 "%lld free" = "%lld متاحة";
@@ -32,6 +39,9 @@
 "%lld min left" = "بقي %lld د";
 "%lld minutes" = "%lld دقيقة";
 "%lld movies" = "%lld فيلم";
+"%lld not found:" = "لم يُعثر على %lld:";
+"%lld of %@ titles" = "%lld من %@ عنوانًا";
+"%lld of %lld titles" = "%lld من %lld عنوانًا";
 "%lld on your server" = "%lld على خادمك";
 "%lld peers" = "%lld أقران";
 "%lld said no" = "رفض %lld الطلب";
@@ -39,6 +49,8 @@
 "%lld seeders" = "%lld من الناشرين";
 "%lld things need attention" = "%lld أشياء تحتاج إلى انتباه";
 "%lld titles" = "%lld عنوان";
+"%lld titles added" = "أُضيف %lld عنوانًا";
+"%lld were already there" = "%lld كانت موجودة بالفعل";
 "%lld's PIN" = "رمز %lld";
 "%lld's pin" = "رمز %lld";
 "1 thing needs attention" = "شيء واحد يحتاج إلى انتباه";
@@ -167,6 +179,7 @@
 "Choose another source, one with more seeders." = "اختر مصدرًا آخر لديه عدد أكبر من المزوّدين.";
 "Choose another source. If no torrent downloads, your network or DNS may be blocking torrents." = "اختر مصدرًا آخر. إذا لم يُنزَّل أي تورنت فقد تكون شبكتك أو DNS تحظر التورنت.";
 "Choose another source. if no torrent downloads, your network or dns may be blocking torrents." = "اختر مصدرًا آخر. إذا لم يُنزَّل أي تورنت فقد تكون شبكتك أو DNS تحظر التورنت.";
+"Choose files" = "اختر الملفات";
 "Clear" = "مسح";
 "Clear filters" = "مسح عوامل التصفية";
 "Close" = "إغلاق";
@@ -246,6 +259,8 @@
 "Favorites" = "المفضلة";
 "Favourite quality" = "الجودة المفضلة";
 "Featured" = "مختارات";
+"Files from Letterboxd and IMDb are imported on a phone or tablet. With a sync server the titles then appear here too." = "تُستورد ملفات Letterboxd وIMDb من الهاتف أو الجهاز اللوحي. ومع خادم مزامنة تظهر العناوين هنا أيضًا.";
+"Files from letterboxd and imdb are imported on a phone or tablet. with a sync server the titles then appear here too." = "تُستورد ملفات Letterboxd وIMDb من الهاتف أو الجهاز اللوحي. ومع خادم مزامنة تظهر العناوين هنا أيضًا.";
 "Filmography" = "الأعمال";
 "Filter" = "تصفية";
 "Filter channels" = "تصفية القنوات";
@@ -261,8 +276,13 @@
 "Forward %lld seconds" = "تقديم %lld ثانية";
 "Forward 30 seconds" = "تقديم 30 ثانية";
 "Free space" = "المساحة الفارغة";
+"From Letterboxd, IMDb and Trakt" = "من Letterboxd وIMDb وTrakt";
+"From Trakt" = "من Trakt";
+"From a file" = "من ملف";
 "From addons" = "من الإضافات";
+"From letterboxd, imdb and trakt" = "من Letterboxd وIMDb وTrakt";
 "From the start" = "من البداية";
+"From trakt" = "من Trakt";
 "Full screen" = "ملء الشاشة";
 "Funny" = "مضحك";
 "GO LIVE" = "إلى المباشر";
@@ -281,6 +301,10 @@
 "Home" = "الرئيسية";
 "Horror" = "رعب";
 "Household" = "أفراد المنزل";
+"Import" = "استيراد";
+"Import lists" = "استيراد القوائم";
+"Imported" = "تم الاستيراد";
+"Importing" = "جارٍ الاستيراد";
 "In My List" = "في قائمتي";
 "In cinemas" = "في دور السينما";
 "In my list" = "في قائمتي";
@@ -322,6 +346,8 @@
 "Layout" = "التخطيط";
 "Let phones control this TV" = "السماح للهواتف بالتحكم بهذا التلفزيون";
 "Let phones control this tv" = "السماح للهواتف بالتحكم بهذا التلفزيون";
+"Letterboxd: Settings > Data > Export your data, then choose the ZIP here. IMDb: open your watchlist or ratings on the website, press Export, then choose the CSV." = "‏Letterboxd: الإعدادات > البيانات > تصدير بياناتك، ثم اختر ملف ZIP هنا. IMDb: افتح قائمة المشاهدة أو تقييماتك على الموقع، واضغط تصدير، ثم اختر ملف CSV.";
+"Letterboxd: settings > data > export your data, then choose the zip here. imdb: open your watchlist or ratings on the website, press export, then choose the csv." = "‏Letterboxd: الإعدادات > البيانات > تصدير بياناتك، ثم اختر ملف ZIP هنا. IMDb: افتح قائمة المشاهدة أو تقييماتك على الموقع، واضغط تصدير، ثم اختر ملف CSV.";
 "Library" = "المكتبة";
 "Live" = "مباشر";
 "Live Sports Now" = "رياضة مباشرة الآن";
@@ -404,6 +430,8 @@
 "No guide data" = "لا توجد بيانات للدليل";
 "No guide data for this channel." = "لا توجد بيانات دليل لهذه القناة.";
 "No limit" = "بلا حد";
+"No list found in that file. Choose the ZIP from Letterboxd or a CSV from IMDb." = "لم يُعثر على قائمة في هذا الملف. اختر ملف ZIP من Letterboxd أو CSV من IMDb.";
+"No list found in that file. choose the zip from letterboxd or a csv from imdb." = "لم يُعثر على قائمة في هذا الملف. اختر ملف ZIP من Letterboxd أو CSV من IMDb.";
 "No programme information" = "لا توجد معلومات عن البرنامج";
 "No recordings yet" = "لا توجد تسجيلات بعد";
 "No sources found. Add stream addons in Settings." = "لم يتم العثور على مصادر. أضف إضافات البث من الإعدادات.";
@@ -507,6 +535,7 @@
 "Programme guide" = "دليل البرامج";
 "Quality, skipping, subtitles" = "الجودة والتخطي والترجمة";
 "Rating" = "التقييم";
+"Reading the lists…" = "جارٍ قراءة القوائم…";
 "Ready" = "جاهز";
 "Recent" = "الأخيرة";
 "Recent Channels" = "القنوات الأخيرة";
@@ -588,12 +617,18 @@
 "Show %lld more that may stall" = "عرض %lld أخرى قد تتقطع";
 "Show channel numbers" = "إظهار أرقام القنوات";
 "Show fewer" = "عرض أقل";
+"Show my Trakt lists" = "عرض قوائمي في Trakt";
+"Show my trakt lists" = "عرض قوائمي في Trakt";
 "Show statistics" = "إظهار الإحصاءات";
 "Sign in" = "تسجيل الدخول";
 "Sign in again in Settings > Dispatcharr." = "سجّل الدخول مجددًا من الإعدادات > Dispatcharr.";
 "Sign in again in Settings > Server and Live TV." = "سجّل الدخول مجددًا من الإعدادات > الخادم والبث المباشر.";
 "Sign in again in settings > dispatcharr." = "سجّل الدخول مجددًا من الإعدادات > Dispatcharr.";
 "Sign in again in settings > server and live tv." = "سجّل الدخول مجددًا من الإعدادات > الخادم والبث المباشر.";
+"Sign in to Trakt first, in Settings > Artwork and Trakt." = "سجّل الدخول إلى Trakt أولًا من الإعدادات > الصور وTrakt.";
+"Sign in to Trakt first, in Settings > Trakt." = "سجّل الدخول إلى Trakt أولًا من الإعدادات > Trakt.";
+"Sign in to trakt first, in settings > artwork and trakt." = "سجّل الدخول إلى Trakt أولًا من الإعدادات > الصور وTrakt.";
+"Sign in to trakt first, in settings > trakt." = "سجّل الدخول إلى Trakt أولًا من الإعدادات > Trakt.";
 "Sign out" = "تسجيل الخروج";
 "Signed in as %@" = "تم تسجيل الدخول باسم %@";
 "Signed in as %lld" = "تم تسجيل الدخول باسم %lld";
@@ -601,6 +636,7 @@
 "Skip interval" = "مدة التخطي";
 "Skip intro" = "تخطي المقدمة";
 "Skip intros automatically" = "تخطي المقدمات تلقائيًا";
+"Skip list" = "تخطَّ القائمة";
 "Skip recap" = "تخطي الملخص";
 "Sleep timer" = "مؤقت النوم";
 "Some titles couldn't be checked. Open this page again later." = "تعذّر التحقق من بعض العناوين. افتح هذه الصفحة لاحقًا.";
@@ -700,6 +736,8 @@
 "Trailer" = "الإعلان";
 "Trailers" = "الإعلانات";
 "Trakt Watchlist" = "قائمة Trakt";
+"Trakt didn't answer. Try again in a minute." = "لم يستجب Trakt. حاول مجددًا بعد دقيقة.";
+"Trakt didn't answer. try again in a minute." = "لم يستجب Trakt. حاول مجددًا بعد دقيقة.";
 "Trakt watchlist" = "قائمة Trakt";
 "Trending Movies" = "أفلام رائجة";
 "Trending Series" = "مسلسلات رائجة";
@@ -751,6 +789,7 @@
 "Watch on youtube" = "المشاهدة على YouTube";
 "Watch this" = "شاهد هذا";
 "Watched" = "تمت المشاهدة";
+"Watchlist" = "قائمة المشاهدة";
 "Welcome to StreamForge" = "مرحبًا بك في StreamForge";
 "Welcome to streamforge" = "مرحبًا بك في StreamForge";
 "What you pick here plays on the TV" = "ما تختاره هنا يعمل على التلفزيون";
@@ -767,6 +806,8 @@
 "Wrong pin" = "رمز غير صحيح";
 "Year" = "السنة";
 "Yes, it's the same" = "نعم، إنه نفسه";
+"You can leave this page. Keep StreamForge open until it is done." = "يمكنك مغادرة هذه الصفحة. أبقِ StreamForge مفتوحًا حتى ينتهي.";
+"You can leave this page. keep streamforge open until it is done." = "يمكنك مغادرة هذه الصفحة. أبقِ StreamForge مفتوحًا حتى ينتهي.";
 "You often watch this: %@" = "تشاهد هذا كثيرًا: %@";
 "You often watch this: %lld" = "تشاهد هذا كثيرًا: %lld";
 "Your Dispatcharr server" = "خادم Dispatcharr";

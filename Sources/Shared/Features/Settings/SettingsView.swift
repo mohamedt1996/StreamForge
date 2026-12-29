@@ -28,6 +28,9 @@ struct SettingsView: View {
                 NavigationLink { TraktSettingsView() } label: {
                     row("Trakt", icon: "checkmark.seal", tint: Color(red: 0.80, green: 0.22, blue: 0.26), value: trakt.username ?? (trakt.isSignedIn ? "Signed in" : "Off"))
                 }
+                NavigationLink { ImportListsView() } label: {
+                    row("Import lists", icon: "text.badge.plus", tint: Color(red: 0.88, green: 0.48, blue: 0.25), value: nil)
+                }
             }
             Section("Playback") {
                 NavigationLink { PlayerSettingsView() } label: { row("Player", icon: "play.rectangle", tint: Color(red: 0.18, green: 0.49, blue: 0.96), value: "mpv") }
