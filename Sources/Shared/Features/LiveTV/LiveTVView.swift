@@ -421,7 +421,7 @@ struct ChannelProgrammeSheet: View {
                             Label(on ? "Reminder Set" : "Remind Me", systemImage: on ? "bell.fill" : "bell")
                         }
                     }
-                    if !past, store.restClient() != nil {
+                    if !past, store.canRecord {
                         Button { record(p) } label: { Label("Record", systemImage: "record.circle") }
                             .tint(Theme.live)
                     }
@@ -434,10 +434,9 @@ struct ChannelProgrammeSheet: View {
     }
 
     private func record(_ p: XCEPGListing) {
-        guard let rest = store.restClient() else { return }
         Task {
             do {
-                try await rest.scheduleRecording(channelID: channel.id, programme: p)
+                try await store.scheduleRecording(channel: channel, programme: p)
                 message = "“\(p.title)” is scheduled to record on your server."
             } catch {
                 message = error.localizedDescription

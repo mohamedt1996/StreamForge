@@ -106,6 +106,13 @@ struct HomeView: View {
                         posterButton(item)
                     }
                 }
+                if !ProfileStore.shared.isKidsMode {
+                    ForEach(ServerExtras.shared.lists) { list in
+                        Shelf(title: list.name, subtitle: "Shared list", items: list.items.map(\.item.mediaItem)) { item in
+                            posterButton(item)
+                        }
+                    }
+                }
                 Shelf(title: "Your Trakt Watchlist", items: trakt.watchlist) { item in
                     posterButton(item)
                 }
@@ -130,9 +137,16 @@ struct HomeView: View {
             await store.refreshAll(force: true)
             await model.load(force: true)
             await trakt.refreshUpNext(force: true)
+            await ServerExtras.shared.refresh(force: true)
             await GuideStore.shared.refreshIfStale()
         }
         .task(id: ProfileStore.shared.activeProfileID) { await model.load() }
+        .task(id: ServerSync.shared.isSignedIn) {
+            while !Task.isCancelled {
+                await ServerExtras.shared.refresh()
+                try? await Task.sleep(for: .seconds(120))
+            }
+        }
         #if os(iOS)
         .navigationTitle("StreamForge")
         .toolbar {

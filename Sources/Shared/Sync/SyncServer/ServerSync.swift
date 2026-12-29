@@ -225,6 +225,12 @@ final class ServerSync {
         return try await api.watch(method, path, rev: rev, wait: wait, body: body)
     }
 
+    /// For `ServerExtras` and `WatchTime`.
+    func extraRequest(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data? = nil) async throws -> Data {
+        guard isSignedIn, let api = api() else { throw SyncServerError.transport("Sign in to your sync server first") }
+        return try await api.extra(method, path, query: query, body: body)
+    }
+
     func leaveWatch(_ code: String) async { try? await api()?.leaveWatch(code) }
 
     static func nowMs() -> Int64 { Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
@@ -743,6 +749,8 @@ final class ServerSync {
         token = nil
         isSignedIn = false
         WatchParty.shared.reset()
+        ServerExtras.shared.clear()
+        WatchTime.shared.reset()
         state = State()
         outbox = [:]
         FileStore.remove(Self.stateFile)

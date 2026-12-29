@@ -109,6 +109,18 @@ struct PlayerScreen: View {
                 .zIndex(10)
             }
             #endif
+            if let reason = model.limitText { limitOverlay(reason).zIndex(12) }
+        }
+        .onChange(of: model.limitText != nil) { _, limited in
+            guard limited else { return }
+            panel = nil
+            showNumberPad = false
+            #if os(iOS)
+            if airPlayHandoff != nil {
+                airPlayHandoff = nil
+                model.resumeAfterHandoff(at: nil, play: false)
+            }
+            #endif
         }
         .animation(.easeInOut(duration: 0.2), value: controlsVisible)
         .animation(.easeInOut(duration: 0.25), value: panel)

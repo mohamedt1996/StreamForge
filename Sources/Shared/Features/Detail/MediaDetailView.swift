@@ -79,6 +79,7 @@ struct MediaDetailView: View {
     @State private var expandedOverview = false
     @State private var trailer = TrailerController()
     @State private var showTrailer = false
+    @State private var showShare = false
     @State private var heroVisible = true
     @State private var pageVisible = false
     @State private var appearedAt = Date()
@@ -136,6 +137,7 @@ struct MediaDetailView: View {
         .sheet(isPresented: $showTrailer) {
             TrailerPreviewSheet(title: item.title, sources: model.details.trailerSources)
         }
+        .sheet(isPresented: $showShare) { ShareTitleSheet(item: item) }
         .sheet(item: $sourceSheet) { ctx in
             SourcesSheet(context: ctx)
         }
@@ -376,6 +378,9 @@ struct MediaDetailView: View {
                             Label(library.isWatched(item) ? "Watched" : "Mark watched", systemImage: "checkmark.circle")
                         }
                     }
+                    if canShare {
+                        Button { showShare = true } label: { Label("Lists", systemImage: "person.2") }
+                    }
                 }.buttonStyle(.bordered).controlSize(.large).font(.subheadline.weight(.semibold))
             }
         }.padding(.horizontal, Theme.gutter)
@@ -418,9 +423,18 @@ struct MediaDetailView: View {
                 }
                 .buttonStyle(.bordered)
             }
+            if canShare {
+                Button { showShare = true } label: { Image(systemName: "person.2").font(.headline).padding(.vertical, 6) }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel("Shared lists and requests")
+            }
         }
         .padding(.horizontal, Theme.gutter)
         #endif
+    }
+
+    private var canShare: Bool {
+        ServerSync.shared.isSignedIn && !ProfileStore.shared.isKidsMode && (item.type == .movie || item.type == .series)
     }
 
     private var actionMaxWidth: CGFloat? {

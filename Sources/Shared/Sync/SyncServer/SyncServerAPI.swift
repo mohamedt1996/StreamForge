@@ -574,5 +574,16 @@ struct SyncServerAPI: Sendable {
         }
     }
 
+    /// For `ServerExtras`: a call newer than the first sync servers.
+    func extra(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> Data {
+        let (s, d) = try await raw(method, path, query: query, body: body)
+        do {
+            try ensureOK(s, d)
+        } catch SyncServerError.status(404, let message) where message == "no such endpoint" {
+            throw SyncServerError.transport("Update your sync server to use this")
+        }
+        return d
+    }
+
     func leaveWatch(_ code: String) async throws { _ = try await raw("DELETE", "api/watch/\(code)") }
 }

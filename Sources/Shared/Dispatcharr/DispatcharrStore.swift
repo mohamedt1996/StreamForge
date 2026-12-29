@@ -221,6 +221,15 @@ final class DispatcharrStore {
         if let id = activeID ?? servers.first?.id, servers.contains(where: { $0.id == id }) { activate(id) }
     }
 
+    var canRecord: Bool { restClient() != nil || (activeServer != nil && ServerSync.shared.isSignedIn) }
+
+    /// Dispatcharr records when it can; playlists and XC-only sign-ins are recorded by the sync server.
+    func scheduleRecording(channel: XCChannel, programme: XCEPGListing) async throws {
+        if let rest = restClient() { return try await rest.scheduleRecording(channelID: channel.id, programme: programme) }
+        guard let server = activeServer else { return }
+        try await ServerExtras.shared.record(serverID: server.id, channel: channel, programme: programme)
+    }
+
     /// REST client for DVR, /me and channel profiles: needs an API key or the web password.
     func restClient() -> DispatcharrREST? {
         guard let server = activeServer, server.hasRESTAccess else { return nil }

@@ -73,6 +73,15 @@ final class PlayerCoordinator {
         current = PlaybackRequest(item: item, source: source, startPosition: resume)
     }
 
+    func playRecording(_ recording: ServerRecording) {
+        guard let url = ServerExtras.shared.url(recording) else { return }
+        let item = MediaItem(id: "syncrec:\(recording.id)", type: .other, title: recording.title, origin: .tmdb(id: 0))
+        let source = PlaybackSource(id: "syncrec:\(recording.id)", kind: .direct(url, headers: [:]), title: recording.title, provider: "Sync server")
+        // One that is still being made plays from its start.
+        let resume = recording.isPending ? nil : LibraryStore.shared.progress(for: item)?.position
+        current = PlaybackRequest(item: item, source: source, startPosition: resume)
+    }
+
     func playMagnet(_ magnet: String) {
         guard let t = TorrentSource.parse(magnet: magnet) else { return }
         let item = MediaItem(id: "torrent:\(t.infoHash)", type: .other, title: t.title ?? "Torrent", origin: .tmdb(id: 0))
@@ -146,6 +155,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     private(set) var hasStarted = false
     private(set) var statusText: String?
     private(set) var errorText: String?
+    /// Why this profile may not watch now (limits set on the sync server), or nil.
+    private(set) var limitText: String?
     private(set) var ended = false
     private(set) var isFindingAlternative = false
     @ObservationIgnored private var alternativeTask: Task<Void, Never>?
@@ -363,6 +374,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     func stop() {
         WatchParty.shared.detach(self)
+        WatchTime.shared.close()
         alternativeTask?.cancel()
         isFindingAlternative = false
         loadGeneration += 1
@@ -1283,6 +1295,10 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         trackHealth()
         commitSeekChain()
         WatchParty.shared.tick(self)
+        // Playing on through AirPlay counts too.
+        let limit = WatchTime.shared.tick(watching, running: handoffActive || (partyReady && !isPaused))
+        if limit != limitText { limitText = limit }
+        if limit != nil, !isPaused { applyPause(true) }
         if timeshiftActive { refreshLiveWindow() }
         if showStats { refreshStats() }
         if let hash = resolvedTorrentHash {
@@ -1295,6 +1311,23 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         sampleThroughput()
         if isLive, let p = currentProgramme, p.end < Date(), let id = request.channelID {
             await refreshProgramme(id)
+        }
+    }
+
+    private var watching: WatchTime.Playing {
+        let item = request.item
+        let id = item.imdbID ?? item.tmdbID.map { "tmdb:\($0)" } ?? item.id
+        if isLive {
+            return .init(kind: "live", key: "live:\(request.channelID ?? 0)", title: item.title, detail: currentProgramme?.title ?? "")
+        }
+        if let catchup = request.catchup {
+            return .init(kind: "live", key: "catchup:\(request.channelID ?? 0):\(Int(catchup.start.timeIntervalSince1970))", title: catchup.title, detail: item.title)
+        }
+        switch item.type {
+        case .series:
+            return .init(kind: "series", key: "series:\(id):\(request.episode?.code ?? "")", title: item.title, detail: request.displaySubtitle ?? "")
+        case .movie: return .init(kind: "movie", key: "movie:\(id)", title: item.title)
+        default: return .init(kind: "other", key: item.id, title: item.title)
         }
     }
 
