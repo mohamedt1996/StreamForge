@@ -96,6 +96,7 @@ import com.mohamedt.streamforge.player.PlaybackRequest
 import com.mohamedt.streamforge.player.PlaybackSource
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.player.SourceKind
+import com.mohamedt.streamforge.remote.RemoteTv
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.torrent.TorrentSource
 import com.mohamedt.streamforge.ui.Dims
@@ -134,12 +135,18 @@ class MainActivity : ComponentActivity() {
     private var localNetworkWasGranted = false
     override fun onResume() {
         super.onResume()
+        RemoteTv.shown(this)
         val granted = android.os.Build.VERSION.SDK_INT < 37 ||
             checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (granted && !localNetworkWasGranted) {
             com.mohamedt.streamforge.dispatcharr.DispatcharrRepo.refreshAll(force = true)
         }
         localNetworkWasGranted = granted
+    }
+
+    override fun onPause() {
+        RemoteTv.hidden(this)
+        super.onPause()
     }
 
     private val localNetworkPermission = registerForActivityResult(
@@ -182,6 +189,8 @@ class MainActivity : ComponentActivity() {
                 // "Set up by your server" questions from the sync server (admin-managed items).
                 com.mohamedt.streamforge.sync.ManagedSyncPrompts()
                 com.mohamedt.streamforge.ui.UpdatePrompt()
+                com.mohamedt.streamforge.ui.RemoteRequest()
+                com.mohamedt.streamforge.ui.RemoteSheet()
             }
         }
     }
@@ -252,6 +261,8 @@ private fun Root() {
     }
     LaunchedEffect(profile, DispatcharrRepo.vodState) { com.mohamedt.streamforge.metadata.Trakt.refresh() }
 
+    if (tv) com.mohamedt.streamforge.ui.RemoteFollower(nav, tab, select) else com.mohamedt.streamforge.ui.RemoteLeader(nav, tab)
+
     CompositionLocalProvider(LocalNav provides nav) {
         if (tv) {
             TvRoot(nav, tab, select)
@@ -300,6 +311,7 @@ private fun PhoneRoot(nav: Navigator, tab: Tab, rail: Boolean, select: (Tab) -> 
             ) {
                 Column {
                     Box(Modifier.weight(1f)) { TouchFrame(nav) { ScreenContent(nav, tab, select) } }
+                    com.mohamedt.streamforge.ui.RemoteBar()
                     com.mohamedt.streamforge.ui.CastBar()
                 }
             }
@@ -310,7 +322,8 @@ private fun PhoneRoot(nav: Navigator, tab: Tab, rail: Boolean, select: (Tab) -> 
             containerColor = Palette.background,
             bottomBar = {
                 Column {
-                com.mohamedt.streamforge.ui.CastBar()
+                com.mohamedt.streamforge.ui.RemoteBar()
+                    com.mohamedt.streamforge.ui.CastBar()
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
                 NavigationBar(containerColor = Palette.background, tonalElevation = 0.dp) {
                     val colors = NavigationBarItemDefaults.colors(

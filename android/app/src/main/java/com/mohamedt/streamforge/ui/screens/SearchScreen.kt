@@ -50,6 +50,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import com.mohamedt.streamforge.ui.Chip
 import com.mohamedt.streamforge.library.Profiles
+import com.mohamedt.streamforge.remote.RemotePhone
+import com.mohamedt.streamforge.remote.RemoteTv
 import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.dispatcharr.Channel
@@ -107,6 +109,9 @@ fun SearchScreen() {
     val fieldFocus = remember { FocusRequester() }
     val columns = if (tv || isWide()) 4 else 2
 
+    // Typed on the phone that controls this TV; or for the TV this phone controls.
+    LaunchedEffect(RemoteTv.search) { RemoteTv.search?.let { query = it; RemoteTv.search = null } }
+    LaunchedEffect(query) { RemotePhone.query = query }
     LaunchedEffect(query) {
         val q = query.trim()
         // Reset the spinner too: a cancelled previous search leaves `searching` true.

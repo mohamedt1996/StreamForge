@@ -26,6 +26,7 @@ import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.player.PlayerController
 import com.mohamedt.streamforge.player.PlayerScreen
 import com.mohamedt.streamforge.player.PlayerSession
+import com.mohamedt.streamforge.remote.RemoteTv
 import com.mohamedt.streamforge.ui.DeviceInput
 import com.mohamedt.streamforge.ui.StreamForgeTheme
 
@@ -50,6 +51,7 @@ class PlayerActivity : ComponentActivity() {
         }
         val c = PlayerController(this, request)
         controller = c
+        RemoteTv.player = c
         session = PlayerSession(this, c)
         val surface = SurfaceView(this)
         surface.holder.addCallback(object : SurfaceHolder.Callback {
@@ -70,6 +72,7 @@ class PlayerActivity : ComponentActivity() {
             StreamForgeTheme {
                 com.mohamedt.streamforge.ui.LeftToRight { PlayerScreen(c, surface, inPip, interaction, onClose = { finish() }, onPip = { enterPip() }) }
                 com.mohamedt.streamforge.ui.ReminderBanner()
+                com.mohamedt.streamforge.ui.RemoteRequest()
             }
         }
     }
@@ -126,6 +129,16 @@ class PlayerActivity : ComponentActivity() {
         controller?.open(request)
     }
 
+    override fun onResume() {
+        super.onResume()
+        RemoteTv.shown(this)
+    }
+
+    override fun onPause() {
+        RemoteTv.hidden(this)
+        super.onPause()
+    }
+
     override fun onStart() {
         super.onStart()
         // Back from Home / another app: reload whatever died meanwhile (stays paused if it was paused).
@@ -147,6 +160,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onDestroy() {
         session?.release()
         session = null
+        if (RemoteTv.player === controller) RemoteTv.player = null
         controller?.release()
         controller = null
         super.onDestroy()

@@ -58,11 +58,13 @@ object Player {
             }
             return
         }
+        if (com.mohamedt.streamforge.remote.RemotePhone.takes(request)) return
         pending = request
         context.startActivity(Intent(context, PlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     fun playChannel(context: Context, channel: Channel, list: List<Channel>) {
+        if (com.mohamedt.streamforge.remote.RemotePhone.takes(channel)) return
         val server = DispatcharrRepo.active ?: return
         val client = DispatcharrRepo.client ?: return
         val url = client.liveUrl(channel.id) ?: return
@@ -73,6 +75,7 @@ object Player {
     }
 
     fun playCatchup(context: Context, channel: Channel, p: Programme) {
+        if (com.mohamedt.streamforge.remote.RemotePhone.takes(channel, p)) return
         val server = DispatcharrRepo.active ?: return
         val client = DispatcharrRepo.client ?: return
         val url = client.catchupUrl(channel.id, p.start, p.end) ?: return

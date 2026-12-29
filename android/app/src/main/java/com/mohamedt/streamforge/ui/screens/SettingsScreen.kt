@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -290,6 +291,7 @@ private val settingsGroups = listOf(
         item { ProfilesSection() }
         item { com.mohamedt.streamforge.ui.InterfaceSetting() }
     },
+    SettingsGroup("Phone as TV remote", "Search and play on the TV from the phone", Icons.Filled.SettingsRemote, Color(0xFF4F6BED)) { _ -> item { com.mohamedt.streamforge.ui.RemoteSettings() } },
     SettingsGroup("Sync", "The same library on every device", Icons.Filled.Sync, Color(0xFF1E9FB4)) { _ -> item { SyncServerSection() } },
     SettingsGroup("About and updates", "Version, new builds", Icons.Filled.Info, Color(0xFF6B7080)) { s -> item { AboutSection(s) } },
 )

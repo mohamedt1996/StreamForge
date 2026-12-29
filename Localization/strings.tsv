@@ -390,3 +390,44 @@ Show %s hidden	عرض %s مخفية	Afficher %s masquées	Mostrar %s ocultas
 Play from the start	التشغيل من البداية	Lire depuis le début	Reproducir desde el principio
 Hide this source	إخفاء هذا المصدر	Masquer cette source	Ocultar esta fuente
 Change source	تغيير المصدر	Changer de source	Cambiar de fuente
+TV remote	جهاز تحكم التلفزيون	Télécommande TV	Control de la TV
+Remote	جهاز التحكم	Télécommande	Control
+Phone as TV remote	الهاتف كجهاز تحكم للتلفزيون	Téléphone comme télécommande	Teléfono como control de la TV
+Search and play on the TV from the phone	ابحث وشغّل على التلفزيون من الهاتف	Chercher et lire sur la TV depuis le téléphone	Busca y reproduce en la TV desde el teléfono
+Use this phone as a remote?	استخدام هذا الهاتف كجهاز تحكم؟	Utiliser ce téléphone comme télécommande ?	¿Usar este teléfono como control?
+Allow	سماح	Autoriser	Permitir
+Don't allow	عدم السماح	Ne pas autoriser	No permitir
+Allow it only if the phone shows the same number:	اسمح فقط إذا كان الهاتف يعرض الرقم نفسه:	N'autorisez que si le téléphone affiche le même numéro :	Permítelo solo si el teléfono muestra el mismo número:
+It can then open pages, search and play on this TV. You can remove it in Settings.	سيمكنه فتح الصفحات والبحث والتشغيل على هذا التلفزيون. يمكنك إزالته من الإعدادات.	Il pourra ouvrir des pages, chercher et lire sur cette TV. Vous pouvez le retirer dans les Réglages.	Podrá abrir páginas, buscar y reproducir en esta TV. Puedes quitarlo en Ajustes.
+What you pick here plays on the TV	ما تختاره هنا يعمل على التلفزيون	Ce que vous choisissez ici passe sur la TV	Lo que elijas aquí se reproduce en la TV
+Control your TV from here	تحكّم بالتلفزيون من هنا	Contrôlez votre TV d'ici	Controla tu TV desde aquí
+Search and pick anything on this phone and it plays on the TV.	ابحث واختر أي شيء على هذا الهاتف وسيعمل على التلفزيون.	Cherchez et choisissez sur ce téléphone, la TV le lit.	Busca y elige cualquier cosa en este teléfono y se reproduce en la TV.
+Tap to pair	انقر للاقتران	Touchez pour associer	Toca para vincular
+Looking for TVs…	جارٍ البحث عن أجهزة التلفزيون…	Recherche de TV…	Buscando televisores…
+Open StreamForge on the TV. Both need to be on the same Wi-Fi.	افتح StreamForge على التلفزيون. يجب أن يكونا على شبكة Wi-Fi نفسها.	Ouvrez StreamForge sur la TV. Les deux doivent être sur le même Wi-Fi.	Abre StreamForge en la TV. Ambos deben estar en la misma Wi-Fi.
+Does the TV show this number?	هل يعرض التلفزيون هذا الرقم؟	La TV affiche-t-elle ce numéro ?	¿La TV muestra este número?
+Yes, it's the same	نعم، إنه نفسه	Oui, c'est le même	Sí, es el mismo
+Now choose Allow on %s	اختر الآن "سماح" على %s	Choisissez maintenant Autoriser sur %s	Ahora elige Permitir en %s
+Open on the TV	افتح على التلفزيون	Ouvrir sur la TV	Abrir en la TV
+The TV shows the page I open here	يعرض التلفزيون الصفحة التي أفتحها هنا	La TV affiche la page que j'ouvre ici	La TV muestra la página que abro aquí
+Disconnect	قطع الاتصال	Déconnecter	Desconectar
+Volume down	خفض الصوت	Baisser le volume	Bajar volumen
+Volume up	رفع الصوت	Monter le volume	Subir volumen
+From the start	من البداية	Depuis le début	Desde el principio
+Apple TV moves its selection only with its own remote. Pick on this phone instead: the TV opens it.	لا يتحرك التحديد في Apple TV إلا بجهاز التحكم الخاص به. اختر من هذا الهاتف وسيفتحه التلفزيون.	L'Apple TV ne déplace sa sélection qu'avec sa propre télécommande. Choisissez sur ce téléphone : la TV l'ouvre.	El Apple TV solo mueve su selección con su propio control. Elige en este teléfono y la TV lo abre.
+Let phones control this TV	السماح للهواتف بالتحكم بهذا التلفزيون	Autoriser les téléphones à contrôler cette TV	Permitir que los teléfonos controlen esta TV
+On the phone, open StreamForge and tap the remote on Home. Both need to be on the same Wi-Fi.	على الهاتف، افتح StreamForge وانقر على جهاز التحكم في الرئيسية. يجب أن يكونا على شبكة Wi-Fi نفسها.	Sur le téléphone, ouvrez StreamForge et touchez la télécommande sur l'accueil. Les deux doivent être sur le même Wi-Fi.	En el teléfono, abre StreamForge y toca el control en Inicio. Ambos deben estar en la misma Wi-Fi.
+Open StreamForge on the TV, then connect. What you pick on this phone plays there.	افتح StreamForge على التلفزيون ثم اتصل. ما تختاره على هذا الهاتف يعمل هناك.	Ouvrez StreamForge sur la TV, puis connectez-vous. Ce que vous choisissez sur ce téléphone y est lu.	Abre StreamForge en la TV y conéctate. Lo que elijas en este teléfono se reproduce allí.
+Open the remote	فتح جهاز التحكم	Ouvrir la télécommande	Abrir el control
+Connect to a TV	الاتصال بتلفزيون	Se connecter à une TV	Conectar a una TV
+Paired	مقترن	Associé	Vinculado
+Connected	متصل	Connecté	Conectado
+Couldn't connect to %s	تعذّر الاتصال بـ %s	Connexion à %s impossible	No se pudo conectar a %s
+%s said no	رفض %s الطلب	%s a refusé	%s dijo que no
+The TV is busy. Open StreamForge on it again and retry.	التلفزيون مشغول. أعد فتح StreamForge عليه وحاول مجددًا.	La TV est occupée. Rouvrez StreamForge dessus et réessayez.	La TV está ocupada. Vuelve a abrir StreamForge en ella e inténtalo de nuevo.
+Couldn't look for TVs on this network	تعذّر البحث عن أجهزة التلفزيون على هذه الشبكة	Impossible de chercher des TV sur ce réseau	No se pudieron buscar televisores en esta red
+Choose a profile on the TV first	اختر ملفًا شخصيًا على التلفزيون أولًا	Choisissez d'abord un profil sur la TV	Primero elige un perfil en la TV
+Not available in the kids profile on the TV	غير متاح في ملف الأطفال على التلفزيون	Indisponible dans le profil enfant de la TV	No disponible en el perfil infantil de la TV
+The TV doesn't have %s	لا يتوفر %s على التلفزيون	La TV n'a pas %s	La TV no tiene %s
+Finding sources on the TV…	جارٍ البحث عن مصادر على التلفزيون…	Recherche de sources sur la TV…	Buscando fuentes en la TV…
+The TV found no source	لم يجد التلفزيون أي مصدر	La TV n'a trouvé aucune source	La TV no encontró ninguna fuente

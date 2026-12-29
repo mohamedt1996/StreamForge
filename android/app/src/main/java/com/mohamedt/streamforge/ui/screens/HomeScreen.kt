@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -273,6 +274,7 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
                     Row(Modifier.fillMaxWidth().padding(start = Dims.gutter(), end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("StreamForge", style = display(22.sp), modifier = Modifier.weight(1f))
                         GlassButton(Icons.Filled.Search, "Search", onSearch)
+                        GlassButton(Icons.Filled.SettingsRemote, "TV remote", { com.mohamedt.streamforge.remote.RemotePhone.open = true })
                         GlassButton(Icons.Filled.Settings, "Settings", onSettings)
                         if (Profiles.all.size > 1) {
                             Box(Modifier.padding(start = 4.dp, end = 4.dp).card({ Profiles.choosing = true }, shape = CircleShape)) { ProfileAvatar(Profiles.active, 40.dp) }

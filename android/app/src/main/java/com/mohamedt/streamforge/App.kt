@@ -34,6 +34,8 @@ class App : Application(), SingletonImageLoader.Factory {
         DispatcharrRepo.init()
         // After the stores: diffs their data against the last sync and pulls while the app is in the foreground.
         ServerSync.init()
+        com.mohamedt.streamforge.remote.RemoteTv.init(this)
+        com.mohamedt.streamforge.remote.RemotePhone.init(this)
         if (BuildConfig.TV_BUILD) com.mohamedt.streamforge.library.WatchNext.start(this, scope)
         com.mohamedt.streamforge.library.Reminders.start(this, scope)
         if (!BuildConfig.TV_BUILD) com.mohamedt.streamforge.library.Widgets.start(this, scope)

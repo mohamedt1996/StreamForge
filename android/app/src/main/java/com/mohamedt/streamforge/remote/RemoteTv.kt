@@ -1,0 +1,353 @@
+package com.mohamedt.streamforge.remote
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Context
+import android.media.AudioManager
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.os.Build
+import android.view.KeyEvent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.mohamedt.streamforge.MainActivity
+import com.mohamedt.streamforge.PlayerActivity
+import com.mohamedt.streamforge.core.MediaItem
+import com.mohamedt.streamforge.core.MediaType
+import com.mohamedt.streamforge.core.Store
+import com.mohamedt.streamforge.core.bool
+import com.mohamedt.streamforge.core.dbl
+import com.mohamedt.streamforge.core.long
+import com.mohamedt.streamforge.core.str
+import com.mohamedt.streamforge.core.tr
+import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
+import com.mohamedt.streamforge.dispatcharr.Programme
+import com.mohamedt.streamforge.library.KidsFilter
+import com.mohamedt.streamforge.library.Profiles
+import com.mohamedt.streamforge.player.PlaybackRequest
+import com.mohamedt.streamforge.player.Player
+import com.mohamedt.streamforge.player.PlayerController
+import com.mohamedt.streamforge.player.SourcesModel
+import com.mohamedt.streamforge.ui.DeviceInput
+import com.mohamedt.streamforge.ui.Screen
+import com.mohamedt.streamforge.ui.Tab
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** Android TV: listens for paired phones while the app is open and does what they say (docs/REMOTE.md). */
+object RemoteTv {
+    const val SERVICE = "_sfremote._tcp"
+    private const val PORT = 47180
+
+    /** A phone wants to pair: the same number is on its screen. */
+    class Request internal constructor(val name: String, val code: String, private val answer: (Boolean) -> Unit) {
+        fun allow() = answer(true)
+        fun deny() = answer(false)
+    }
+
+    private class Phone(val id: String, val name: String, val link: RemoteLink)
+
+    var request by mutableStateOf<Request?>(null); private set
+    /** Where the phone wants the app to be, until the UI goes there. */
+    var place by mutableStateOf<RemotePlace?>(null)
+    /** Text for the search page, until it takes it. */
+    var search by mutableStateOf<String?>(null)
+    /** Names of the phones connected now. */
+    var connected by mutableStateOf<List<String>>(emptyList()); private set
+    var paired by mutableStateOf<List<Pair<String, String>>>(emptyList()); private set
+    var enabled by mutableStateOf(true); private set
+
+    /** What the shell shows, for the phone's screen. */
+    internal var tab = Tab.HOME
+    internal var title: String? = null
+    internal var player: PlayerController? = null
+    internal var activity: Activity? = null
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val phones = CopyOnWriteArrayList<Phone>()
+    private val pairs = RemotePairs("remote.phones")
+    private val keys = Executors.newSingleThreadExecutor { Thread(it, "remote-keys").apply { isDaemon = true } }
+    private lateinit var app: Context
+    private var server: ServerSocket? = null
+    private var registration: NsdManager.RegistrationListener? = null
+    private var pusher: Job? = null
+    private var starting: Job? = null
+    private var refusals = 0
+
+    fun init(context: Context) {
+        app = context.applicationContext
+        if (!DeviceInput.isTv(app)) return
+        enabled = Store.prefs.getBoolean("remote.enabled", true)
+        paired = pairs.all().map { it.id to it.name }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = start()
+            override fun onStop(owner: LifecycleOwner) = stop()
+        })
+    }
+
+    fun enable(on: Boolean) {
+        enabled = on
+        Store.prefs.edit().putBoolean("remote.enabled", on).apply()
+        if (on) start() else stop()
+    }
+
+    fun forget(id: String) {
+        pairs.remove(id)
+        paired = pairs.all().map { it.id to it.name }
+        phones.filter { it.id == id }.forEach { it.link.finish(buildJsonObject { put("t", "bye") }) }
+    }
+
+    val deviceName: String
+        get() = android.provider.Settings.Global.getString(app.contentResolver, android.provider.Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: Build.MODEL
+
+    private fun me() = RemoteSelf(RemotePairs.myId(), deviceName)
+
+    // MARK: Listening
+
+    private fun start() {
+        if (!enabled || server != null) return
+        refusals = 0
+        val socket = runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(PORT)) } }.getOrNull()
+            ?: runCatching { ServerSocket(0) }.getOrNull() ?: return
+        server = socket
+        thread(name = "remote-listen", isDaemon = true) {
+            val busy = java.util.concurrent.Semaphore(8)
+            while (!socket.isClosed) {
+                val s = runCatching { socket.accept() }.getOrNull() ?: break
+                if (!busy.tryAcquire()) { runCatching { s.close() }; continue }
+                thread(name = "remote-phone", isDaemon = true) { try { serve(s) } finally { busy.release() } }
+            }
+        }
+        val info = NsdServiceInfo().apply {
+            serviceName = deviceName.take(60)
+            serviceType = SERVICE
+            port = socket.localPort
+            setAttribute("id", RemotePairs.myId())
+            setAttribute("v", "1")
+        }
+        val listener = object : NsdManager.RegistrationListener {
+            override fun onServiceRegistered(info: NsdServiceInfo) = Unit
+            override fun onRegistrationFailed(info: NsdServiceInfo, code: Int) = Unit
+            override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
+            override fun onUnregistrationFailed(info: NsdServiceInfo, code: Int) = Unit
+        }
+        if (runCatching { nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener) }.isSuccess) registration = listener
+        pusher = scope.launch { pushStates() }
+    }
+
+    private val nsd get() = app.getSystemService(Context.NSD_SERVICE) as NsdManager
+
+    private fun stop() {
+        registration?.let { runCatching { nsd.unregisterService(it) } }
+        registration = null
+        runCatching { server?.close() }
+        server = null
+        pusher?.cancel()
+        phones.forEach { it.link.finish(buildJsonObject { put("t", "bye") }) }
+        request = null
+    }
+
+    /** One phone, from hello to goodbye. Runs on its own thread. */
+    private fun serve(socket: Socket) {
+        val link = runCatching { RemoteLink(socket) }.getOrNull() ?: return
+        try {
+            val first = link.read()
+            when (first.str("t")) {
+                "pair" -> pair(link, first)
+                "hello" -> {
+                    val known = pairs.find(first.str("id"))
+                    if (known == null) { link.finish(buildJsonObject { put("t", "unknown") }); return }
+                    link.tvHello(me(), first, known.key)
+                    val phone = Phone(known.id, known.name, link)
+                    // The same phone again: its old connection died without a goodbye.
+                    phones.filter { it.id == phone.id }.forEach { it.link.close() }
+                    phones.add(phone)
+                    listPhones()
+                    scope.launch { link.send(RemoteWire.state(state())) }
+                    try {
+                        while (true) {
+                            val message = link.read()
+                            if (message.str("t") == "ping") link.send(buildJsonObject { put("t", "pong") })
+                            else scope.launch { runCatching { handle(message, phone) } }
+                        }
+                    } finally {
+                        phones.remove(phone)
+                        listPhones()
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        } finally {
+            if (link.isClosed.not() && phones.none { it.link === link }) link.finish(buildJsonObject { put("t", "bye") })
+        }
+    }
+
+    private fun listPhones() { scope.launch { connected = phones.map { it.name }.distinct() } }
+
+    private fun pair(link: RemoteLink, first: JsonObject) {
+        // Somebody on the network keeps asking: enough until the app is opened again.
+        if (refusals >= 3 || request != null) { link.finish(buildJsonObject { put("t", "busy") }); return }
+        val pairing = link.tvPair(me(), first)
+        val ask = Request(pairing.otherName, pairing.code) { yes ->
+            request = null
+            if (yes) {
+                pairs.save(pairing.otherId, pairing.otherName, pairing.key)
+                paired = pairs.all().map { it.id to it.name }
+            } else refusals++
+            link.finish(buildJsonObject { put("t", if (yes) "allowed" else "denied") })
+        }
+        scope.launch { if (request == null) request = ask else link.close() }
+        // Until it was answered here, or the phone gave up.
+        link.waitLonger(120_000)
+        try { link.read() } catch (_: Exception) {
+        } finally {
+            link.close()
+            scope.launch { if (request === ask) request = null }
+        }
+    }
+
+    // MARK: Telling the phone
+
+    private suspend fun pushStates() {
+        var last: JsonObject? = null
+        while (scope.isActive) {
+            delay(500)
+            if (phones.isEmpty()) { last = null; continue }
+            val now = RemoteWire.state(state())
+            if (now != last) { phones.forEach { it.link.send(now) }; last = now }
+        }
+    }
+
+    private fun note(phone: Phone, text: String) = phone.link.send(buildJsonObject { put("t", "note"); put("text", text) })
+
+    internal fun state(): RemoteState = RemoteState(tab, title, arrows = true, kids = Profiles.kidsMode, player = player?.let { c ->
+        RemotePlaying(
+            title = c.title, subtitle = c.subtitle, poster = c.request.item.poster ?: c.request.item.backdrop,
+            item = c.request.item.takeIf { it.type == MediaType.MOVIE || it.type == MediaType.SERIES },
+            live = c.isLive, paused = c.paused, buffering = c.buffering,
+            // Whole seconds: the phone counts on by itself between them.
+            position = (c.positionMs / 1000).toDouble(), duration = (c.durationMs / 1000).toDouble(),
+            next = c.isLive || c.nextEpisode != null, skip = c.activeSegment?.label,
+            audio = c.audioTracks.map { RemoteTrack(it.id, it.label, it.selected) },
+            subtitles = c.subtitleTracks.map { RemoteTrack(it.id, it.label, it.selected) },
+        )
+    })
+
+    // MARK: Doing what the phone says
+
+    private suspend fun handle(m: JsonObject, phone: Phone) {
+        if (Profiles.choosing) return note(phone, tr("Choose a profile on the TV first"))
+        when (m.str("t")) {
+            "place" -> {
+                val front = m.bool("front")
+                if (player != null && !front) return
+                val p = RemoteWire.place(m) ?: return
+                (p.screen as? Screen.Detail)?.let { if (!allowed(it.item)) return note(phone, tr("Not available in the kids profile on the TV")) }
+                if (front) closePlayer()
+                starting?.cancel()
+                p.query?.let { search = it }
+                place = p.copy(query = null)
+            }
+            "play" -> RemoteWire.play(m)?.let { play(it, phone) }
+            "channel" -> m.long("id")?.let { id ->
+                val ch = DispatcharrRepo.channel(id) ?: return note(phone, tr("The TV doesn't have %s", m.str("name") ?: ""))
+                starting?.cancel()
+                Player.playChannel(front(), ch, DispatcharrRepo.channels)
+            }
+            "catchup" -> m.long("id")?.let { id ->
+                val ch = DispatcharrRepo.channel(id) ?: return note(phone, tr("The TV doesn't have %s", m.str("name") ?: ""))
+                starting?.cancel()
+                Player.playCatchup(front(), ch, Programme(m.long("start") ?: return, m.long("end") ?: return, m.str("title") ?: ch.name))
+            }
+            "do" -> act(m.str("what") ?: return, m.dbl("value"))
+        }
+    }
+
+    private fun front(): Context = activity ?: app
+
+    private fun allowed(item: MediaItem): Boolean = !Profiles.kidsMode || when (item.origin.kind) {
+        // The kids profile's own library was filtered already.
+        "xc-movie" -> DispatcharrRepo.movieItems.any { it.id == item.id }
+        "xc-series" -> DispatcharrRepo.seriesItems.any { it.id == item.id }
+        else -> item.type != MediaType.OTHER && KidsFilter.allows(item)
+    }
+
+    private fun play(p: RemoteWire.Play, phone: Phone) {
+        if (!allowed(p.item)) return note(phone, tr("Not available in the kids profile on the TV"))
+        starting?.cancel()
+        if (p.source != null) {
+            Player.play(front(), PlaybackRequest(p.item, p.episode, p.source, p.startMs, p.upcoming))
+            return
+        }
+        // Playing from a file on the phone: the TV looks for its own copy.
+        closePlayer()
+        place = RemotePlace(if (p.item.type == MediaType.SERIES) Tab.SERIES else Tab.MOVIES, Screen.Detail(p.item))
+        note(phone, tr("Finding sources on the TV…"))
+        starting = scope.launch {
+            val sources = SourcesModel(p.item, p.episode)
+            withContext(Dispatchers.Main) { sources.load() }
+            val best = sources.sorted.firstOrNull() ?: return@launch note(phone, tr("The TV found no source"))
+            Player.play(front(), PlaybackRequest(p.item, p.episode, best, p.startMs, p.upcoming))
+        }
+    }
+
+    private fun closePlayer() { (activity as? PlayerActivity)?.finish() }
+
+    private fun act(what: String, value: Double?) {
+        val c = player
+        when (what) {
+            "toggle" -> c?.togglePause()
+            "play" -> c?.setPausedByUser(false)
+            "pause" -> c?.setPausedByUser(true)
+            "seek" -> value?.let { c?.seekTo((it * 1000).toLong()) }
+            "seekBy" -> value?.let { c?.seekBy((it * 1000).toLong()) }
+            "next" -> c?.let { if (it.isLive) it.zap(1) else it.playNextEpisode() }
+            "previous" -> c?.let { if (it.isLive) it.zap(-1) else it.seekTo(0) }
+            "stop" -> closePlayer()
+            "audio" -> c?.audioTracks?.firstOrNull { it.id == value?.toInt() }?.let(c::selectAudio)
+            "subtitle" -> c?.selectSubtitle(c.subtitleTracks.firstOrNull { it.id == value?.toInt() })
+            "skip" -> c?.skipSegment()
+            "volumeBy" -> (app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                if ((value ?: 0.0) < 0) AudioManager.ADJUST_LOWER else AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+            "home" -> { closePlayer(); place = RemotePlace(Tab.HOME) }
+            else -> KEYS[what]?.let(::press)
+        }
+    }
+
+    private val KEYS = mapOf("up" to KeyEvent.KEYCODE_DPAD_UP, "down" to KeyEvent.KEYCODE_DPAD_DOWN, "left" to KeyEvent.KEYCODE_DPAD_LEFT,
+        "right" to KeyEvent.KEYCODE_DPAD_RIGHT, "ok" to KeyEvent.KEYCODE_DPAD_CENTER, "back" to KeyEvent.KEYCODE_BACK)
+
+    /** As if the key came from the TV's own remote; Android lets an app do this only for its own windows. */
+    private fun press(key: Int) {
+        val a = activity ?: return
+        keys.execute {
+            if (runCatching { Instrumentation().sendKeyDownUpSync(key) }.isFailure) a.runOnUiThread {
+                // The keyboard is on top, for instance.
+                a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
+                a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
+            }
+        }
+    }
+
+    internal fun shown(a: Activity) { activity = a }
+    internal fun hidden(a: Activity) { if (activity === a) activity = null }
+}
