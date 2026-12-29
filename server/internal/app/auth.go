@@ -39,12 +39,12 @@ func (a *App) lookupToken(tokenHash string) (*principal, error) {
 	var disabled int
 	err := a.db.QueryRow(`
 		SELECT d.id, d.user_id, d.name, d.platform, d.scopes, d.token_hash, d.created_at, d.last_seen_at, d.last_ip,
-		       u.id, u.username, u.role, u.disabled, u.created_at
+		       u.id, u.username, u.role, u.disabled, u.created_at, u.expires_at
 		FROM devices d JOIN users u ON u.id = d.user_id
 		WHERE d.token_hash = ?`, tokenHash).Scan(
 		&p.device.ID, &p.device.userID, &p.device.Name, &p.device.Platform, &scopes, &storedHash,
 		&p.device.CreatedAt, &p.device.LastSeenAt, &p.device.LastIP,
-		&p.user.ID, &p.user.Username, &p.user.Role, &disabled, &p.user.CreatedAt)
+		&p.user.ID, &p.user.Username, &p.user.Role, &disabled, &p.user.CreatedAt, &p.user.ExpiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errUnauthorized
 	}
@@ -56,7 +56,7 @@ func (a *App) lookupToken(tokenHash string) (*principal, error) {
 		return nil, errUnauthorized
 	}
 	p.user.Disabled = disabled != 0
-	if p.user.Disabled {
+	if p.user.Disabled || (p.user.ExpiresAt > 0 && p.user.ExpiresAt <= a.nowMs()) {
 		return nil, errUnauthorized
 	}
 	p.device.Scopes = splitScopes(scopes)
@@ -196,6 +196,7 @@ func (a *App) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 type credentialsRequest struct {
 	Username string      `json:"username"`
 	Password string      `json:"password"`
+	Code     string      `json:"code"` // two-step sign-in
 	Device   deviceInput `json:"device"`
 }
 
@@ -270,7 +271,7 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, hash, err := a.userByName(uname)
-	ok := false
+	ok, needCode := false, false
 	switch {
 	case errors.Is(err, errNotFound) || uname == "":
 		// Spend the same time as a real check so usernames can't be probed by timing.
@@ -279,13 +280,28 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, a, "login lookup", err)
 		return
 	default:
-		ok = bcrypt.CompareHashAndPassword(hash, []byte(req.Password)) == nil
+		if ok, needCode, err = a.checkPassword(u.ID, hash, req.Password, req.Code); err != nil {
+			writeInternal(w, a, "login check", err)
+			return
+		}
+	}
+	if needCode {
+		// Counted like a wrong password, or codes could be tried without end.
+		a.loginLimiter.hit(key)
+		a.ipLimiter.hit(ip)
+		a.audit(u.ID, uname, "", "login.code", "right password, missing or wrong code", ip)
+		writeErr(w, http.StatusUnauthorized, "code_required", "Two-step sign-in is on. Type your password and, right after it, the 6-digit code from your authenticator app.")
+		return
 	}
 	if !ok {
 		a.loginLimiter.hit(key)
 		a.ipLimiter.hit(ip)
 		a.audit(u.ID, uname, "", "login.failed", "wrong username or password", ip)
 		writeErr(w, http.StatusUnauthorized, "invalid_credentials", "wrong username or password")
+		return
+	}
+	if u.ExpiresAt > 0 && u.ExpiresAt <= a.nowMs() {
+		writeErr(w, http.StatusForbidden, "account_expired", "this guest account has ended")
 		return
 	}
 	if u.Disabled {

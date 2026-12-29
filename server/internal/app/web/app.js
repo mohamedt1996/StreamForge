@@ -222,19 +222,56 @@
     const err = h("div", { class: "form-error" });
     const u = h("input", { class: "input", autocomplete: "username", required: true, autofocus: true });
     const p = h("input", { class: "input", type: "password", autocomplete: "current-password", required: true });
+    const c = h("input", { class: "input", autocomplete: "one-time-code", maxlength: "20", placeholder: "123456 or a recovery code" });
+    const codeRow = h("label", { class: "field", hidden: true }, h("span", null, "Code from your authenticator app"), c);
     const btn = h("button", { class: "btn primary block", type: "submit" }, "Sign in");
     const form = h("form", { onsubmit: (e) => { e.preventDefault(); submit(); } },
       h("label", { class: "field" }, h("span", null, "Username"), u),
       h("label", { class: "field" }, h("span", null, "Password"), p),
-      err, btn);
+      codeRow, err, btn);
     const submit = busy(btn, async () => {
       err.textContent = "";
       try {
-        const r = await api("POST", "/api/auth/login", { username: u.value.trim(), password: p.value, device: { name: browserName(), platform: "web" } });
+        const r = await api("POST", "/api/auth/login", { username: u.value.trim(), password: p.value, code: c.value.trim(), device: { name: browserName(), platform: "web" } });
         await signIn(r.token);
-      } catch (e) { err.textContent = e.message; p.select(); }
+      } catch (e) {
+        if (e.code === "code_required") {
+          if (!codeRow.hidden) err.textContent = "That code isn't right, or it was already used.";
+          codeRow.hidden = false; c.value = ""; c.focus();
+        } else { err.textContent = e.message; p.select(); }
+      }
     });
     return authCard("Sign in", "Manage devices, pair a TV and control access.", form);
+  }
+
+  // Opened from an invite link: #/invite?t=… (after the #, so it stays out of server logs).
+  function viewInvite() {
+    const token = qparam("t");
+    const box = h("div", null, authCard("Invitation", "Checking your invite…", null));
+    const leave = () => { location.hash = "#/"; render(); };
+    api("GET", "/api/invite/" + enc(token)).then((inv) => {
+      const err = h("div", { class: "form-error" });
+      const u = h("input", { class: "input", autocomplete: "username", required: true });
+      const p1 = h("input", { class: "input", type: "password", autocomplete: "new-password", required: true, minlength: 8 });
+      const p2 = h("input", { class: "input", type: "password", autocomplete: "new-password", required: true, minlength: 8 });
+      const btn = h("button", { class: "btn primary block", type: "submit" }, "Create account");
+      const submit = busy(btn, async () => {
+        err.textContent = "";
+        if (p1.value !== p2.value) { err.textContent = "Passwords don't match."; return; }
+        try {
+          const r = await api("POST", "/api/invite/" + enc(token), { username: u.value.trim(), password: p1.value, device: { name: browserName(), platform: "web" } });
+          location.hash = "#/account";
+          await signIn(r.token);
+          toast("Welcome! Your account is ready.", "ok");
+        } catch (e) { err.textContent = e.message; }
+      });
+      box.replaceChildren(authCard("Create your account", "You're invited to " + inv.server + "." + (inv.guestUntil ? " This guest account works until " + fullDate(inv.guestUntil) + "." : ""),
+        h("form", { onsubmit: (e) => { e.preventDefault(); submit(); } },
+          h("label", { class: "field" }, h("span", null, "Username"), u),
+          h("label", { class: "field" }, h("span", null, "Password"), p1),
+          h("label", { class: "field" }, h("span", null, "Confirm password"), p2), err, btn)));
+    }).catch((e) => box.replaceChildren(authCard("Invitation", e.message, h("button", { class: "btn block", type: "button", onclick: leave }, "Go to sign in"))));
+    return box;
   }
 
   function browserName() {
@@ -612,6 +649,13 @@
         }
         patch(user, { disabled: !user.disabled }, user.username + (user.disabled ? " enabled." : " disabled."));
       } }, user.disabled ? "Enable" : "Disable");
+      const guestBtn = user.role === "admin" ? null : h("button", { class: "btn sm", type: "button", onclick: async () => {
+        const v = await guestDialog(user);
+        if (v !== undefined) patch(user, { expiresAt: v }, v ? user.username + " has access until " + fullDate(v) + "." : user.username + "'s account no longer ends.");
+      } }, "Guest date");
+      const stepBtn = h("button", { class: "btn sm", type: "button", onclick: async () => {
+        if (await confirmDialog("Turn off two-step sign-in for " + user.username + "?", "Use this when they lost their phone and recovery codes. They can turn it on again.", "Turn off", true)) patch(user, { resetTwoStep: true }, "Two-step sign-in is off for " + user.username + ".");
+      } }, "Reset two-step");
       const delBtn = h("button", { class: "btn sm danger", type: "button", disabled: self, onclick: async () => {
         const typed = await promptDialog("Delete " + user.username + "?", "This permanently deletes the account, all its devices and all its synced data. Type the username to confirm.", { label: "Username", ok: "Delete forever" });
         if (typed == null) return;
@@ -622,19 +666,81 @@
       return h("tr", null,
         h("td", null, h("a", { class: "user-link", href: "#/user?id=" + encodeURIComponent(user.id) }, h("b", null, user.username)), self ? h("span", { class: "badge accent" }, " you") : null),
         h("td", null, roleSel),
-        h("td", null, user.disabled ? h("span", { class: "badge danger" }, "Disabled") : h("span", { class: "badge ok" }, "Active")),
+        h("td", null, user.disabled ? h("span", { class: "badge danger" }, "Disabled") : h("span", { class: "badge ok" }, "Active"), user.expiresAt ? h("div", { class: "muted small" }, (user.disabled ? "ended " : "until ") + new Date(user.expiresAt).toLocaleDateString()) : null),
         h("td", { class: "muted" }, timeEl(user.createdAt)),
         h("td", { class: "actions" },
           h("a", { class: "btn sm", href: "#/user?id=" + encodeURIComponent(user.id) }, "Manage"),
           h("a", { class: "btn sm ghost", href: "#/devices?user=" + encodeURIComponent(user.id) }, "Devices"),
-          resetBtn, disBtn, delBtn));
+          resetBtn, guestBtn, stepBtn, disBtn, delBtn));
     }
     load();
     return h("div", null,
       pageHead("Users", "Each user has their own completely separate library, progress and settings."),
       h("div", { class: "card" }, h("h2", null, "Add a user"), h("p", { class: "sub" }, "They sign in from the app with this username and password. Default settings and addons for all users are applied automatically."), form),
+      invitesCard(),
       h("div", { class: "card" }, h("div", { class: "table-wrap" },
         h("table", null, h("thead", null, h("tr", null, h("th", null, "User"), h("th", null, "Role"), h("th", null, "Status"), h("th", null, "Created"), h("th", null, ""))), tbody))));
+  }
+
+  // End of the chosen day, in this browser's time zone.
+  function endOfDay(v) { return v ? new Date(v + "T23:59:59").getTime() : 0; }
+  function dateInput(ms) {
+    const d = ms ? new Date(ms) : null, z = (n) => String(n).padStart(2, "0"), t = new Date();
+    return h("input", { class: "input", type: "date", min: t.getFullYear() + "-" + z(t.getMonth() + 1) + "-" + z(t.getDate()), value: d ? d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) : "" });
+  }
+  function guestDialog(user) {
+    return showDialog((close) => {
+      const d = dateInput(user.expiresAt);
+      return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); close(endOfDay(d.value)); } },
+        h("h3", null, "Guest access for " + user.username), h("p", null, "The account is disabled and signed out everywhere after this day. Its data is kept. Leave it empty for no end."),
+        h("label", { class: "field" }, h("span", null, "Last day"), d),
+        h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel"), h("button", { type: "submit", class: "btn primary" }, "Save")));
+    });
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast("Copied.", "ok"); } catch { toast("Select the text and copy it yourself."); }
+  }
+
+  function invitesCard() {
+    const list = h("div", null), result = h("div", null), picks = h("div", null), err = h("div", { class: "form-error" });
+    const note = h("input", { class: "input", maxlength: "100", placeholder: "e.g. Sara", autocomplete: "off" });
+    const days = h("select", { class: "input" }, [1, 7, 30].map((n) => h("option", { value: String(n) }, plural(n, "day"))));
+    days.value = "7";
+    const until = dateInput(0);
+    let pickers = null, lists = [];
+    const btn = h("button", { class: "btn primary", type: "submit" }, "Create invite link");
+    const submit = busy(btn, async () => {
+      err.textContent = "";
+      try {
+        const inv = await api("POST", "/api/admin/invites", { note: note.value.trim(), days: Number(days.value), guestUntil: endOfDay(until.value),
+          dispatcharr: pickers ? pickers.servers() : [], addons: pickers ? pickers.addons() : [], playlists: lists.filter((x) => x.el.checked).map((x) => x.id) });
+        const link = location.origin + "/#/invite?t=" + inv.token;
+        result.replaceChildren(h("p", null, "Send this link. It works once and isn't shown again."),
+          h("div", { class: "row" }, h("input", { class: "input mono", readonly: true, value: link, "aria-label": "Invite link", onclick: (e) => e.target.select() }), h("button", { class: "btn", type: "button", onclick: () => copyText(link) }, "Copy")));
+        note.value = until.value = ""; if (pickers) pickers.reset(); lists.forEach((x) => { x.el.checked = false; });
+        load();
+      } catch (e) { err.textContent = e.message; }
+    });
+    Promise.all([api("GET", "/api/admin/dispatcharr"), api("GET", "/api/admin/addons"), api("GET", "/api/playlists")]).then(([ds, lib, pl]) => {
+      pickers = newUserPickers(ds.servers, lib.addons);
+      lists = pl.playlists.map((p) => ({ id: p.id, label: p.label, el: h("input", { type: "checkbox", class: "chk" }) }));
+      picks.replaceChildren(pickers.el, lists.length ? h("div", null, h("h4", null, "Share your playlists"), lists.map((x) => h("label", { class: "inline-check" }, x.el, x.label))) : "");
+    }).catch(() => {});
+    async function load() {
+      try {
+        const r = await api("GET", "/api/admin/invites");
+        list.replaceChildren(...r.invites.map((i) => {
+          const st = i.usedAt ? "used by " + i.usedBy : i.expiresAt < Date.now() ? "expired" : "open until " + new Date(i.expiresAt).toLocaleDateString();
+          const del = h("button", { class: "btn sm", type: "button", onclick: async () => { try { await api("DELETE", "/api/admin/invites/" + enc(i.id)); } catch (e) { toast(e.message, "error"); } load(); } }, i.usedAt || i.expiresAt < Date.now() ? "Remove" : "Withdraw");
+          return h("div", { class: "row invite-row" }, h("span", null, h("b", null, i.note || "Invite"), " ", h("span", { class: "muted small" }, st)), del);
+        }));
+      } catch { /* the rest of the page still works */ }
+    }
+    load();
+    return h("div", { class: "card" }, h("h2", null, "Invite someone"), h("p", { class: "sub" }, "They open the link and choose their own username and password."),
+      h("form", { onsubmit: (e) => { e.preventDefault(); submit(); } },
+        h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Note for you"), note), h("label", { class: "field" }, h("span", null, "Link works for"), days),
+          h("label", { class: "field" }, h("span", null, "Guest until (optional)"), until), btn), picks, err), result, list);
   }
 
   // ---------- managed configuration: shared helpers ----------
@@ -1546,12 +1652,58 @@
       h("div", { class: "card" },
         h("h2", null, "Connect the app"),
         h("p", { class: "sub" }, "In StreamForge’s sync settings on iPhone, iPad or Android, enter the server URL above, then your username and password. On a TV, choose to pair with a code and approve it on the Pair a TV page.")),
-      h("div", { class: "card" }, h("h2", null, "Change password"), h("p", { class: "sub" }, "Devices that are already signed in stay signed in."), form));
+      h("div", { class: "card" }, h("h2", null, "Change password"), h("p", { class: "sub" }, "Devices that are already signed in stay signed in."), form),
+      twoStepCard());
+  }
+
+  function twoStepCard() {
+    const box = h("div", null, "Loading…");
+    const ask = (title, text) => promptDialog(title, text, { label: "Your password", type: "password", autocomplete: "current-password", ok: "Continue" });
+    const act = (label, cls, fn) => { const b = h("button", { class: "btn " + cls, type: "button" }, label); b.addEventListener("click", busy(b, async () => { try { await fn(); } catch (e) { toast(e.message, "error"); } })); return b; };
+    async function load() {
+      try {
+        const s = await api("GET", "/api/me/twostep");
+        if (s.enabled) {
+          box.replaceChildren(h("p", null, h("span", { class: "badge ok" }, "On"), " " + plural(s.recoveryLeft, "recovery code") + " left."),
+            h("p", { class: "sub" }, "In the StreamForge app, type your password and, right after it, the 6-digit code. Or pair the device with a code on the Pair a TV page."),
+            act("Turn off", "danger", async () => {
+              const pw = await ask("Turn off two-step sign-in", "Only your password will be needed to sign in.");
+              if (pw) { await api("POST", "/api/me/twostep/disable", { password: pw }); toast("Two-step sign-in is off."); load(); }
+            }));
+        } else {
+          box.replaceChildren(act("Turn on", "primary", async () => {
+            const pw = await ask("Turn on two-step sign-in", "You need an authenticator app, such as Passwords on iPhone or Google Authenticator.");
+            if (pw) setup(await api("POST", "/api/me/twostep", { password: pw }));
+          }));
+        }
+      } catch (e) { box.replaceChildren(e.message); }
+    }
+    function setup(s) {
+      const code = h("input", { class: "input", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "7", required: true, placeholder: "123456" });
+      const err = h("div", { class: "form-error" });
+      const btn = h("button", { class: "btn primary", type: "submit" }, "Turn on");
+      const submit = busy(btn, async () => {
+        err.textContent = "";
+        try {
+          const r = await api("POST", "/api/me/twostep/enable", { code: code.value });
+          const text = r.recoveryCodes.join("\n");
+          box.replaceChildren(h("p", null, h("b", null, "Save these recovery codes now.")), h("p", { class: "sub" }, "Each one signs you in once if you lose your phone. They aren't shown again."),
+            h("pre", { class: "mono codes" }, text), h("div", { class: "btns" }, act("Copy", "", () => copyText(text)), act("I saved them", "primary", load)));
+        } catch (e) { err.textContent = e.message; }
+      });
+      box.replaceChildren(h("form", { onsubmit: (e) => { e.preventDefault(); submit(); } },
+        h("p", null, "1. On your phone, ", h("a", { href: s.link }, "open this in your authenticator app"), ", or add the key by hand:"),
+        h("p", { class: "mono codes" }, s.secret.match(/.{1,4}/g).join(" ")),
+        h("label", { class: "field" }, h("span", null, "2. Type the 6-digit code it shows"), code), err, btn));
+    }
+    load();
+    return h("div", { class: "card" }, h("h2", null, "Two-step sign-in"), h("p", { class: "sub" }, "Asks for a code from your phone when someone signs in with your password."), box);
   }
 
   // ---------- render ----------
   function render() {
     if (state.setup && state.setup.needsSetup) { $app.replaceChildren(viewSetup()); document.title = "Set up · StreamForge Sync"; return; }
+    if (location.hash.startsWith("#/invite")) { $app.replaceChildren(viewInvite()); document.title = "Invitation · StreamForge Sync"; return; }
     if (!state.token || !state.me) { $app.replaceChildren(viewSignIn()); document.title = "Sign in · StreamForge Sync"; return; }
     const route = currentRoute();
     $app.replaceChildren(shell(route, route.view()));
@@ -1560,7 +1712,7 @@
     if (auto) auto.focus();
   }
 
-  window.addEventListener("hashchange", () => { if (state.me) render(); });
+  window.addEventListener("hashchange", () => { if (state.me || location.hash.startsWith("#/invite")) render(); });
 
   async function boot() {
     try {

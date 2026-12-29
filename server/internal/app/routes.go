@@ -39,6 +39,17 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/me", a.authed(a.handleMe))
 	mux.HandleFunc("POST /api/me/password", a.authed(a.handleChangePassword))
 
+	// Two-step sign-in and invites (PROTOCOL.md §8)
+	mux.HandleFunc("GET /api/me/twostep", a.authed(a.handleTwoStepStatus))
+	mux.HandleFunc("POST /api/me/twostep", a.authed(a.handleTwoStepStart))
+	mux.HandleFunc("POST /api/me/twostep/enable", a.authed(a.handleTwoStepEnable))
+	mux.HandleFunc("POST /api/me/twostep/disable", a.authed(a.handleTwoStepDisable))
+	mux.HandleFunc("GET /api/invite/{token}", a.handleGetInvite)
+	mux.HandleFunc("POST /api/invite/{token}", a.handleAcceptInvite)
+	mux.HandleFunc("GET /api/admin/invites", a.adminOnly(a.handleListInvites))
+	mux.HandleFunc("POST /api/admin/invites", a.adminOnly(a.handleCreateInvite))
+	mux.HandleFunc("DELETE /api/admin/invites/{id}", a.adminOnly(a.handleDeleteInvite))
+
 	// Devices
 	mux.HandleFunc("GET /api/devices", a.authed(a.handleListDevices))
 	mux.HandleFunc("PATCH /api/devices/{id}", a.authed(a.handlePatchDevice))

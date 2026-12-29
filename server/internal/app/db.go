@@ -124,6 +124,10 @@ func openDB(path string) (*sql.DB, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := migrateAccounts(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate database: %w", err)
+	}
 	if err := migratePlaylists(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate database: %w", err)
@@ -245,16 +249,17 @@ type User struct {
 	Role      string `json:"role"`
 	Disabled  bool   `json:"disabled"`
 	CreatedAt int64  `json:"createdAt"`
+	ExpiresAt int64  `json:"expiresAt,omitempty"` // guest accounts end then
 }
 
 var errNotFound = errors.New("not found")
 
-const userCols = `id, username, role, disabled, created_at`
+const userCols = `id, username, role, disabled, created_at, expires_at`
 
 func scanUser(s interface{ Scan(...any) error }) (User, error) {
 	var u User
 	var disabled int
-	err := s.Scan(&u.ID, &u.Username, &u.Role, &disabled, &u.CreatedAt)
+	err := s.Scan(&u.ID, &u.Username, &u.Role, &disabled, &u.CreatedAt, &u.ExpiresAt)
 	u.Disabled = disabled != 0
 	if errors.Is(err, sql.ErrNoRows) {
 		return u, errNotFound
@@ -276,8 +281,8 @@ func (a *App) userByName(name string) (User, []byte, error) {
 	var hash string
 	var u User
 	var disabled int
-	err := a.db.QueryRow(`SELECT id, username, role, disabled, created_at, pass_hash FROM users WHERE username = ?`, name).
-		Scan(&u.ID, &u.Username, &u.Role, &disabled, &u.CreatedAt, &hash)
+	err := a.db.QueryRow(`SELECT id, username, role, disabled, created_at, expires_at, pass_hash FROM users WHERE username = ?`, name).
+		Scan(&u.ID, &u.Username, &u.Role, &disabled, &u.CreatedAt, &u.ExpiresAt, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return u, nil, errNotFound
 	}

@@ -201,12 +201,17 @@ func (a *App) janitor() {
 	defer a.wg.Done()
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
+	minute := time.NewTicker(time.Minute)
+	defer minute.Stop()
+	a.expireUsers()
 	a.cleanup()
 	a.scheduledBackup()
 	for {
 		select {
 		case <-a.stop:
 			return
+		case <-minute.C:
+			a.expireUsers()
 		case <-t.C:
 			a.cleanup()
 			a.scheduledBackup()

@@ -222,6 +222,9 @@ func (a *App) handlePatchUser(w http.ResponseWriter, r *http.Request, p *princip
 		Password *string `json:"password"`
 		Role     *string `json:"role"`
 		Disabled *bool   `json:"disabled"`
+		// ExpiresAt makes a member a guest until then; 0 makes the account permanent.
+		ExpiresAt    *int64 `json:"expiresAt"`
+		ResetTwoStep bool   `json:"resetTwoStep"`
 	}
 	if !decodeJSON(w, r, maxSmallBody, &req) {
 		return
@@ -242,6 +245,23 @@ func (a *App) handlePatchUser(w http.ResponseWriter, r *http.Request, p *princip
 			writeErr(w, http.StatusBadRequest, "invalid_password", msg)
 			return
 		}
+	}
+	expires := u.ExpiresAt
+	if req.ExpiresAt != nil {
+		if expires = *req.ExpiresAt; expires != 0 && expires <= a.nowMs() {
+			writeErr(w, http.StatusBadRequest, "invalid_date", "choose a date in the future")
+			return
+		}
+	}
+	if newRole == "admin" && expires != 0 {
+		if req.ExpiresAt != nil && expires != 0 {
+			writeErr(w, http.StatusBadRequest, "invalid_date", "an admin can't be a guest")
+			return
+		}
+		expires = 0
+	}
+	if u.Disabled && !newDisabled && expires <= a.nowMs() {
+		expires = 0 // enabling an ended guest again makes the account permanent
 	}
 	if u.ID == p.user.ID && newDisabled && !u.Disabled {
 		writeErr(w, http.StatusBadRequest, "cannot_disable_self", "you can't disable your own account")
@@ -266,6 +286,21 @@ func (a *App) handlePatchUser(w http.ResponseWriter, r *http.Request, p *princip
 			return
 		}
 		a.audit(p.user.ID, p.user.Username, p.device.ID, "password.reset", "reset password of "+u.Username, p.ip)
+	}
+	if expires != u.ExpiresAt {
+		if _, err := a.db.Exec(`UPDATE users SET expires_at = ? WHERE id = ?`, expires, u.ID); err != nil {
+			writeInternal(w, a, "guest date", err)
+			return
+		}
+		u.ExpiresAt = expires
+		a.audit(p.user.ID, p.user.Username, p.device.ID, "user.guest", "changed how long "+u.Username+" has access", p.ip)
+	}
+	if req.ResetTwoStep {
+		if _, err := a.db.Exec(`DELETE FROM two_step WHERE user_id = ?`, u.ID); err != nil {
+			writeInternal(w, a, "reset two-step", err)
+			return
+		}
+		a.audit(p.user.ID, p.user.Username, p.device.ID, "twostep.reset", "turned off two-step sign-in of "+u.Username, p.ip)
 	}
 	if newRole != u.Role || newDisabled != u.Disabled {
 		dis := 0
