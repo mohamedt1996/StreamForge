@@ -341,3 +341,32 @@ Backup and provider-test endpoints additionally require the device's `secrets` s
 Connection tests do not follow redirects or expose raw upstream responses. A successful
 probe verifies authentication from the server; it does not prove device connectivity
 or that every stream plays. Existing addon refresh tests manifest connectivity.
+
+---
+
+## 6. Watch together
+
+Two or more signed-in devices, of the same or of different users, watch the same movie or episode in
+step. The server only relays *what* is playing and *where*; every device plays its own source.
+Rooms are kept in memory, so a restart ends them. All calls need a device token, no scope.
+
+* `POST /api/watch` `{"item": Item, "positionMs": 61000, "paused": false}` → `201 Room`. The caller
+  is in the room; `code` (`"K7Q-4MX"`) is what the others type. A device is in one room at a time.
+* `GET /api/watch/{code}?rev=<rev>&wait=<0..55>` → `200 Room`. Joins the room when the caller isn't in
+  it. With `wait` it answers as soon as `rev` changes. It is also the sign of life: a device that
+  sends nothing for 90 s is out.
+* `POST /api/watch/{code}` `{"positionMs", "paused", "item"?}` → `200 Room`. Anyone may play, pause,
+  seek or move on to another title.
+* `DELETE /api/watch/{code}` → `204`, leaves. A room without anyone in it ends after 15 minutes.
+
+`404` = wrong code or ended; 10 wrong codes in 15 minutes give `429`. At most 20 devices per room (`409`).
+
+```
+Item = {"type": "movie" | "series", "title": "…", "year": 2008, "imdbId": "tt…", "tmdbId": 1396,
+        "season": 1, "episode": 2, "episodeTitle": "…"}      // imdbId or tmdbId is required
+Room = {"code": "K7Q-4MX", "rev": 7, "stateRev": 4, "item": Item, "positionMs": 75000, "paused": true,
+        "by": "sam", "byYou": false, "members": [{"name": "mo", "you": true}, {"name": "sam"}]}
+```
+`positionMs` is where the room is at the moment of the answer, so no clocks are compared.
+`stateRev` changes only with the item, position or pause state; `rev` also when someone joins or leaves.
+Clients follow a new `stateRev`, and seek when they are more than 3 s off while playing.

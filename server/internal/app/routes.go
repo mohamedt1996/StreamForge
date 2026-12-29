@@ -54,6 +54,12 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/sync", a.authed(a.handlePull))
 	mux.HandleFunc("POST /api/sync", a.authed(a.handlePush))
 
+	// Watch together (PROTOCOL.md §6)
+	mux.HandleFunc("POST /api/watch", a.authed(a.handleWatchCreate))
+	mux.HandleFunc("GET /api/watch/{code}", a.authed(a.handleWatchGet))
+	mux.HandleFunc("POST /api/watch/{code}", a.authed(a.handleWatchUpdate))
+	mux.HandleFunc("DELETE /api/watch/{code}", a.authed(a.handleWatchLeave))
+
 	// Web admin helpers (extensions)
 	mux.HandleFunc("GET /api/stats", a.authed(a.handleStats))
 	mux.HandleFunc("GET /api/audit", a.authed(a.handleAudit))

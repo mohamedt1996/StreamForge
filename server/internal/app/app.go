@@ -60,12 +60,14 @@ type App struct {
 
 	hub   *hub
 	pairs *pairStore
+	watch *watchStore
 
 	loginLimiter *limiter // per IP+username failures
 	ipLimiter    *limiter // per IP failures (username spraying)
 	pairLimiter  *limiter // pair/start per IP
 	codeLimiter  *limiter // wrong pairing codes per user
 	pwLimiter    *limiter // wrong current password per user
+	watchLimiter *limiter // wrong watch-together codes per user
 
 	backupMu sync.Mutex
 	setupMu  sync.Mutex
@@ -124,11 +126,13 @@ func New(cfg Config) (*App, error) {
 		httpClient:   cfg.HTTPClient,
 		hub:          newHub(),
 		pairs:        newPairStore(),
+		watch:        newWatchStore(),
 		loginLimiter: newLimiter(10, 15*time.Minute, cfg.Now),
 		ipLimiter:    newLimiter(50, 15*time.Minute, cfg.Now),
 		pairLimiter:  newLimiter(30, 15*time.Minute, cfg.Now),
 		codeLimiter:  newLimiter(10, 15*time.Minute, cfg.Now),
 		pwLimiter:    newLimiter(10, 15*time.Minute, cfg.Now),
+		watchLimiter: newLimiter(10, 15*time.Minute, cfg.Now),
 		stop:         make(chan struct{}),
 	}
 	a.dummyHash, _ = bcrypt.GenerateFromPassword([]byte("streamforge-timing-equaliser"), cfg.BcryptCost)
@@ -214,7 +218,8 @@ func (a *App) cleanup() {
 		a.log.Printf("cleanup audit: %v", err)
 	}
 	a.pairs.cleanup(now)
-	for _, l := range []*limiter{a.loginLimiter, a.ipLimiter, a.pairLimiter, a.codeLimiter, a.pwLimiter} {
+	a.watch.cleanup(now)
+	for _, l := range []*limiter{a.loginLimiter, a.ipLimiter, a.pairLimiter, a.codeLimiter, a.pwLimiter, a.watchLimiter} {
 		l.cleanup()
 	}
 }
