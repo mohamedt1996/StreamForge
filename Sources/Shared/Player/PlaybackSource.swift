@@ -119,7 +119,7 @@ final class SourcesModel {
         if settings.excludeCam { list = list.filter { !$0.tags.contains("CAM") } }
         list = list.filter { $0.resolution <= settings.maxStreamResolution || $0.resolution == 0 }
         switch settings.streamSort {
-        case .quality: return list.sorted { $0.score > $1.score }
+        case .quality: return SourceChoices.shared.rank(list, item: item, episode: episode)
         case .size: return list.sorted { ($0.sizeBytes ?? 0) > ($1.sizeBytes ?? 0) }
         case .seeders: return list.sorted { ($0.seeders ?? -1) > ($1.seeders ?? -1) }
         case .fastest:

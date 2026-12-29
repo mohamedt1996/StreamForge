@@ -537,7 +537,8 @@ struct MediaDetailView: View {
 
     private func inlineSources(_ sources: SourcesModel) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            let found = sources.sorted
+            let hidden = SourceChoices.shared.hidden(item, nil)
+            let found = SourceRules.group(sources.sorted).filter { !hidden.contains($0.source.signature) }
             SectionHeader(title: "Sources",
                           subtitle: found.isEmpty ? nil : String(format: "%lld found".localizedUI, found.count),
                           action: found.count > 5 ? { sourceSheet = SourceSheetContext(item: item, episode: nil, upcoming: []) } : nil)
@@ -547,8 +548,10 @@ struct MediaDetailView: View {
             }
             VStack(spacing: 8) {
                 if found.isEmpty && sources.isLoading { SourcePlaceholders(count: 3) }
-                ForEach(found.prefix(5)) { s in
-                    SourceRow(source: s, estimate: sources.estimate(s), best: s.id == found.first?.id) { player.play(PlaybackRequest(item: item, source: s)) }
+                ForEach(found.prefix(5)) { g in
+                    SourceRow(source: g.source, estimate: sources.estimate(g.source), best: g.id == found.first?.id, addons: g.addons) {
+                        player.play(PlaybackRequest(item: item, source: g.source))
+                    }
                 }
             }
             .padding(.horizontal, Theme.gutter)

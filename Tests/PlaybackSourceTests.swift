@@ -26,6 +26,34 @@ final class PlaybackSourceTests: XCTestCase {
         XCTAssertNil(source("Comet", detail: "👤 3 💾 1 GB").siteLabel)
     }
 
+    func testSourceRules() {
+        let gb: Int64 = 1_073_741_824
+        func torrent(_ hash: String, _ resolution: Int, _ size: Int64, seeders: Int = 50, addon: String = "Torrentio", title: String = "Film.2020") -> PlaybackSource {
+            PlaybackSource(id: addon + hash, kind: .torrent(TorrentSource(infoHash: hash, addonName: addon)), title: title, provider: addon,
+                           resolution: resolution, sizeBytes: size, seeders: seeders)
+        }
+        let uhd = torrent("a", 2160, 60 * gb), hd = torrent("b", 1080, 8 * gb), small = torrent("c", 720, 2 * gb)
+        func first(_ p: SourcePreferences = .init(), last: LastSource? = nil, series: LastSource? = nil) -> PlaybackSource? {
+            SourceRules.rank([uhd, hd, small], p, last: last, lastOfSeries: series).first
+        }
+        XCTAssertEqual(first(), uhd)
+        XCTAssertEqual(first(.init(quality: 1080)), hd)
+        XCTAssertEqual(first(.init(maxSizeGB: 5)), small)
+        XCTAssertEqual(first(last: LastSource(signature: "t:c", addon: "Torrentio", resolution: 720)), small)
+        XCTAssertEqual(first(series: LastSource(signature: "t:old", addon: "Torrentio", resolution: 1080)), hd)
+
+        let rows = SourceRules.group([uhd, hd, torrent("A", 2160, 60 * gb, addon: "Comet"), torrent("f", 1080, gb, seeders: 1)])
+        XCTAssertEqual(rows.map(\.addons), [["Torrentio", "Comet"], ["Torrentio"], ["Torrentio"]])
+        XCTAssertEqual(SourceRules.shelve(rows) { $0 == uhd }.good.map(\.source), [hd])
+        XCTAssertEqual(SourceRules.shelve(rows) { _ in true }.good.count, 3)
+
+        let named = torrent("g", 2160, gb, title: "The.French.Dispatch.2021.2160p.BluRay.REMUX.TrueHD.7.1.x265.ITA.ENG")
+        XCTAssertEqual(named.languages, ["it", "en"])
+        XCTAssertEqual(named.soundLabel, "TrueHD 7.1")
+        XCTAssertEqual(named.originLabel, "Blu-ray REMUX")
+        XCTAssertFalse(hd.speaks("fr"))
+    }
+
     func testOversizedSizeDoesNotTrap() {
         XCTAssertNil(StreamTextParser.parse(String(repeating: "9", count: 100) + " GB").size)
     }

@@ -166,6 +166,7 @@ extension PlayerScreen {
         HStack(spacing: 20) {
             toolbarButton("speaker.wave.2", "Audio") { panel = .audio }
             toolbarButton("captions.bubble", "Subtitles") { panel = .subtitles }
+            if model.canTryAnotherSource { toolbarButton("square.stack.3d.up", "Sources") { openSources() } }
             toolbarButton("ellipsis", "More") { panel = .settings }
         }
         #else
@@ -186,6 +187,7 @@ extension PlayerScreen {
                 }
                 toolbarButton("speaker.wave.2", "Audio") { panel = .audio }
                 toolbarButton("captions.bubble", "Subtitles") { panel = .subtitles }
+                if model.canTryAnotherSource { toolbarButton("square.stack.3d.up", "Sources") { openSources() } }
                 if model.chapters.count > 1 {
                     toolbarButton("list.number", "Chapters") { panel = .chapters }
                 }

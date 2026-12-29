@@ -40,3 +40,74 @@ extension PlaybackSource {
     /// Every tag that isn't already shown with the resolution.
     var extraTags: [String] { tags.filter { !["DV", "HDR10+", "HDR", "CAM"].contains($0) } }
 }
+
+// MARK: Details in words
+
+extension PlaybackSource {
+    /// Languages that can be chosen as a preference.
+    static let languageChoices = ["en", "ar", "fr", "es", "de", "it", "pt", "hi", "tr", "ru", "ja", "ko"]
+
+    private static let languageOfFlag = ["GB": "en", "US": "en", "FR": "fr", "ES": "es", "MX": "es", "SA": "ar", "EG": "ar", "AE": "ar", "DE": "de", "IT": "it",
+                                         "PT": "pt", "BR": "pt", "IN": "hi", "RU": "ru", "JP": "ja", "KR": "ko", "TR": "tr", "PL": "pl", "NL": "nl", "CN": "zh", "TW": "zh"]
+    private static let languageOfWord = ["english": "en", "eng": "en", "french": "fr", "truefrench": "fr", "vff": "fr", "vf": "fr", "spanish": "es", "castellano": "es",
+                                         "latino": "es", "arabic": "ar", "german": "de", "italian": "it", "ita": "it", "portuguese": "pt", "dublado": "pt", "hindi": "hi",
+                                         "russian": "ru", "rus": "ru", "japanese": "ja", "korean": "ko", "turkish": "tr", "polish": "pl", "dutch": "nl", "chinese": "zh"]
+
+    private func contains(_ pattern: String, in text: String) -> Range<String.Index>? {
+        text.range(of: pattern, options: [.regularExpression, .caseInsensitive])
+    }
+
+    private var releaseText: String { (filename.map { $0 + " " } ?? "") + title }
+
+    private func firstMatch(_ table: [(String, String)]) -> String? {
+        let text = releaseText
+        return table.first { contains($0.0, in: text) != nil }?.1
+    }
+
+    /// Language codes the source says it has; empty when it says nothing.
+    var languages: [String] {
+        var found: [String] = []
+        for flag in flags {
+            let country = String(String.UnicodeScalarView(flag.unicodeScalars.compactMap { Unicode.Scalar($0.value - 0x1F1E6 + 65) }))
+            if let code = Self.languageOfFlag[country] { found.append(code) }
+        }
+        // Words count after the year or quality only, so "The French Dispatch" isn't French.
+        let release = filename ?? title
+        if let start = contains(#"\b(?:19|20)\d\d\b|\b\d{3,4}p\b"#, in: release) {
+            for word in release[start.upperBound...].split(whereSeparator: { !$0.isLetter }) {
+                if let code = Self.languageOfWord[word.lowercased()] { found.append(code) }
+            }
+        }
+        var seen = Set<String>()
+        return found.filter { seen.insert($0).inserted }
+    }
+
+    /// Releases that name no language are nearly always in English.
+    func speaks(_ code: String) -> Bool {
+        let known = languages
+        return known.isEmpty ? code == "en" : known.contains(code)
+    }
+
+    /// Sound format and channels, as far as the release name tells.
+    var soundLabel: String? {
+        let format = firstMatch([("truehd", "TrueHD"), (#"dts[-. ]?hd|dts[-. ]?x"#, "DTS-HD"), (#"\bdts\b"#, "DTS"), (#"ddp|dd\+|e-?ac-?3"#, "Dolby Digital+"),
+                                 (#"\bdd\d|\bac-?3\b"#, "Dolby Digital"), (#"\baac"#, "AAC"), (#"\bflac"#, "FLAC"), (#"\bopus\b"#, "Opus")])
+        let text = releaseText
+        let channels = contains(#"(?<!\d)(?:[257]\.1|2\.0)(?!\d)"#, in: text).map { String(text[$0]) }
+        let parts = [format, tags.contains("Atmos") ? "Atmos" : nil, channels].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
+    /// Where the release was made from.
+    var originLabel: String? {
+        firstMatch([("remux", "Blu-ray REMUX"), ("blu-?ray|bdrip|brrip", "Blu-ray"), ("web-?dl", "WEB-DL"), ("web-?rip", "WEBRip"), (#"\bweb\b"#, "WEB"),
+                    ("hdtv", "HDTV"), ("dvd", "DVD"), (#"camrip|hdcam|telesync|\bcam\b"#, "CAM")])
+    }
+
+    /// Video compression.
+    var codecLabel: String? {
+        if tags.contains("HEVC") { return "HEVC" }
+        if tags.contains("AV1") { return "AV1" }
+        return firstMatch([(#"[xh]\.?264|avc"#, "H.264")])
+    }
+}

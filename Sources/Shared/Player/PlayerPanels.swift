@@ -4,6 +4,23 @@ import SwiftUI
 extension PlayerScreen {
     @ViewBuilder
     func panelView(_ panel: PlayerPanel) -> some View {
+        if panel == .sources { sourcePanel } else { sidePanel(panel) }
+    }
+
+    /// The source menu over the running player; the film goes on until another source is picked.
+    private var sourcePanel: some View {
+        let request = model.request
+        return SourcesSheet(context: SourceSheetContext(item: request.item, episode: request.episode, upcoming: request.upcoming),
+                            playing: request.source, onPick: { model.changeSource(to: $0) }, onClose: { self.panel = nil })
+    }
+
+    func openSources() {
+        // Nothing behind the menu may take the remote's focus.
+        controlsVisible = false
+        panel = .sources
+    }
+
+    private func sidePanel(_ panel: PlayerPanel) -> some View {
         GeometryReader { geometry in
         HStack {
             Spacer(minLength: 0)
@@ -24,6 +41,7 @@ extension PlayerScreen {
                         case .channels: channelPanel
                         case .chapters: chapterPanel
                         case .report: reportPanel
+                        case .sources: EmptyView()
                         }
                     }
                     .padding(.horizontal, 10)
@@ -53,6 +71,7 @@ extension PlayerScreen {
         case .channels: return "Channels"
         case .chapters: return "Chapters"
         case .report: return "Playback report"
+        case .sources: return "Sources"
         }
     }
 
@@ -240,6 +259,7 @@ extension PlayerScreen {
         }
         sectionLabel("Help")
         if model.canTryAnotherSource {
+            optionRow("Change source", selected: false) { openSources() }
             optionRow(model.isFindingAlternative ? "Finding another source…" : "Try another source", selected: false) {
                 model.tryAnotherSource()
             }.disabled(model.isFindingAlternative)

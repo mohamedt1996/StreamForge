@@ -36,6 +36,7 @@ extension PlayerScreen {
                 Button("Close") { close() }.buttonStyle(.bordered)
                 Button("Try Again") { model.retry() }.buttonStyle(.borderedProminent).tint(Theme.accent)
                 if model.canTryAnotherSource {
+                    Button("Change source") { openSources() }.buttonStyle(.bordered)
                     Button(model.isFindingAlternative ? "Finding source…" : "Try another source") { model.tryAnotherSource() }
                         .buttonStyle(.bordered).disabled(model.isFindingAlternative)
                 }

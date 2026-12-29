@@ -841,6 +841,7 @@ struct PlayerSettingsView: View {
                     Text("4K").tag(2160); Text("1080p").tag(1080); Text("720p").tag(720)
                 }
                 Toggle("Hide CAM / telesync releases", isOn: $settings.values.excludeCam)
+                SourcePreferencePickers()
             }
             ConnectionSpeedSection()
             #if os(iOS)

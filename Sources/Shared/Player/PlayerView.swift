@@ -8,7 +8,7 @@ struct MPVSurface: UIViewRepresentable {
 }
 
 enum PlayerPanel: Identifiable {
-    case audio, subtitles, settings, channels, chapters, report
+    case audio, subtitles, settings, channels, chapters, report, sources
     var id: Self { self }
 }
 

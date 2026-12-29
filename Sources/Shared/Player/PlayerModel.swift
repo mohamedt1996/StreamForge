@@ -864,6 +864,17 @@ final class PlayerModel: MPVPlayerDelegate {
         !isLive && request.catchup == nil && (request.item.type == .movie || request.item.type == .series)
     }
 
+    /// Plays the same title from the source the viewer picked, from the same moment.
+    func changeSource(to source: PlaybackSource) {
+        guard canTryAnotherSource else { return }
+        let resumeAt = hasStarted ? max(0, position - 2) : request.startPosition
+        saveProgress(force: true)
+        var next = request
+        next.source = source
+        next.startPosition = resumeAt
+        load(next)
+    }
+
     /// Explicit fallback after retries fail; never repeatedly cycles through failed sources.
     func tryAnotherSource() {
         guard canTryAnotherSource, !isFindingAlternative else { return }
@@ -1145,6 +1156,7 @@ final class PlayerModel: MPVPlayerDelegate {
         hasStarted = true
         isBuffering = false
         statusText = nil
+        if canTryAnotherSource { SourceChoices.shared.played(request.source, item: request.item, episode: request.episode) }
         scrobble(.start)
         updateNowPlaying()
     }
