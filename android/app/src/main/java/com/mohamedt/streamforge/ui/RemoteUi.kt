@@ -114,6 +114,7 @@ private val Screen.pageTitle: String
         is Screen.Category -> title
         Screen.Guide -> tr("TV Guide")
         Screen.Recordings -> tr("Recordings")
+        Screen.Pick -> tr("Pick something for me")
     }
 
 /** A phone wants to control this TV. */
@@ -145,7 +146,7 @@ fun RemoteLeader(nav: Navigator, tab: Tab) {
     val idle = RemotePhone.state.player == null
     LaunchedEffect(tab, top, query, idle, RemotePhone.active, RemotePhone.follow) {
         // The phone's own downloads and settings are its own business.
-        if (!RemotePhone.active || !RemotePhone.follow || !idle || (top == null && (tab == Tab.SETTINGS || tab == Tab.ACTIVITY))) return@LaunchedEffect
+        if (!RemotePhone.active || !RemotePhone.follow || !idle || top == Screen.Pick || (top == null && (tab == Tab.SETTINGS || tab == Tab.ACTIVITY))) return@LaunchedEffect
         delay(if (query != null) 600 else 250)
         RemotePhone.show(RemotePlace(tab, top, query))
     }

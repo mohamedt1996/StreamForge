@@ -24,6 +24,8 @@ sealed interface Screen {
     data class Category(val kind: MediaType, val categoryId: String, val title: String) : Screen
     data object Guide : Screen
     data object Recordings : Screen
+    /** "Pick something for me". */
+    data object Pick : Screen
 }
 
 /** A tiny back stack: tabs at the root, pushed screens on top. */

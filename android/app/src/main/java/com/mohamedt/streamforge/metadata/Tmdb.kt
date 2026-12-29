@@ -79,6 +79,16 @@ object Tmdb {
     suspend fun trending(type: MediaType): List<MediaItem> =
         get(if (type == MediaType.SERIES) "trending/tv/week" else "trending/movie/week").objects("results").mapNotNull { summary(it, type) }
 
+    /** Well-rated titles of some genres ("35|18"), for "Pick something for me". */
+    suspend fun discover(type: MediaType, genres: String, maxMinutes: Int?, page: Int): List<MediaItem> {
+        val series = type == MediaType.SERIES
+        return get(if (series) "discover/tv" else "discover/movie", mapOf(
+            "sort_by" to "popularity.desc", "include_adult" to "false", "vote_count.gte" to "200", "vote_average.gte" to "6.3",
+            "with_genres" to genres.ifEmpty { null }, "with_runtime.lte" to maxMinutes?.toString(), "with_runtime.gte" to maxMinutes?.let { if (series) "10" else "40" },
+            "page" to page.toString(),
+        )).objects("results").mapNotNull { summary(it, type) }
+    }
+
     suspend fun search(query: String): List<MediaItem> =
         get("search/multi", mapOf("query" to query, "include_adult" to "false")).objects("results")
             .filter { it.str("media_type") == "movie" || it.str("media_type") == "tv" }.mapNotNull { summary(it, MediaType.MOVIE) }

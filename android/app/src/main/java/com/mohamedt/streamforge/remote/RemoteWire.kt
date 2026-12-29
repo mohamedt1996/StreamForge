@@ -184,6 +184,8 @@ internal object RemoteWire {
         }
         Screen.Guide -> buildJsonObject { put("kind", "guide") }
         Screen.Recordings -> buildJsonObject { put("kind", "recordings") }
+        // Each device would pick something else.
+        Screen.Pick -> null
     }
 
     fun tab(name: String?): Tab? = Tab.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }

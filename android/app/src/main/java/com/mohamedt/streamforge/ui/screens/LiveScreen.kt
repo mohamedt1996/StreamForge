@@ -99,6 +99,7 @@ import com.mohamedt.streamforge.ui.SfListRow
 import com.mohamedt.streamforge.ui.SfTextField
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isTv
+import com.mohamedt.streamforge.ui.withText
 import com.mohamedt.streamforge.ui.isWide
 import java.text.DateFormat
 import java.util.Date
@@ -284,7 +285,7 @@ private fun LiveTv(
         },
     ) {
         Column(Modifier.fillMaxSize().padding(top = Dims.overscanY)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter()).height(66.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter()).height(66.dp.withText()), verticalAlignment = Alignment.CenterVertically) {
                 PageTitle("Live TV", Modifier.weight(1f))
                 SfTextField(query, onQuery, "Filter channels", Modifier.width(300.dp), icon = Icons.Filled.Search)
                 Spacer(Modifier.width(14.dp))
@@ -344,7 +345,7 @@ private fun TvChannelRow(ch: Channel, list: List<Channel>, requester: FocusReque
     LaunchedEffect(ch.id) { GuideRepo.ensure(ch) }
     val shape = RoundedCornerShape(18.dp)
     Column(
-        Modifier.fillMaxWidth().height(94.dp)
+        Modifier.fillMaxWidth().height(94.dp.withText())
             .card({ Player.playChannel(context, ch, list) }, onSchedule, shape, focusScale = 1.02f, glow = false,
                 focusKey = "ch/${ch.id}", focusRequester = requester, onFocus = { if (it) onFocused() })
             .background(Palette.surface).hairline(shape),

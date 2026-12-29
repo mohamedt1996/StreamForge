@@ -176,6 +176,10 @@ object Library {
                 .sortedByDescending { it.updatedAt }.filter { seen.add(it.item.id) }.take(20)
         }
 
+    /** Every title with something finished, newest first. */
+    val watchedItems: List<MediaItem>
+        get() = snap.watchedInfo.values.sortedByDescending { it.updatedAt }.distinctBy { it.item.id }.map { it.item }
+
     /** The most recently finished episode of a series (null when none is recorded). */
     fun lastWatchedEpisode(item: MediaItem): Progress? =
         snap.watchedInfo.values.filter { it.item.id == item.id && it.episode != null }.maxByOrNull { it.updatedAt }

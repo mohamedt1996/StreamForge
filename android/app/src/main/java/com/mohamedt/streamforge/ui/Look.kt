@@ -48,6 +48,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -84,6 +86,16 @@ fun Modifier.hairline(shape: Shape) = border(1.dp, Color.White.copy(alpha = 0.09
 fun Modifier.fadeBottom(from: Float = 0.55f) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
     drawContent()
     drawRect(Brush.verticalGradient(from to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+}
+
+/** The same towards the side where the text stands. */
+@Composable
+fun Modifier.fadeStart(to: Float = 0.6f): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; if (rtl) scaleX = -1f }.drawWithContent {
+        drawContent()
+        drawRect(Brush.horizontalGradient(0f to Color.Transparent, to to Color.Black), blendMode = BlendMode.DstIn)
+    }
 }
 
 /**

@@ -190,6 +190,7 @@ struct HomeView: View {
                 if !store.isConfigured && addons.addons.count <= 2 {
                     welcomeCard
                 }
+                PickBanner { router.push(.pick) }
                 continueWatching
                 upNext
                 liveSports

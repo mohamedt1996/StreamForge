@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,6 +36,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
@@ -148,6 +151,7 @@ import com.mohamedt.streamforge.ui.fadeBottom
 import com.mohamedt.streamforge.ui.hairline
 import com.mohamedt.streamforge.ui.isLowEnd
 import com.mohamedt.streamforge.ui.isTv
+import com.mohamedt.streamforge.ui.withText
 import com.mohamedt.streamforge.ui.rememberTrailerController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -167,7 +171,7 @@ import kotlinx.serialization.builtins.serializer
  * Home rows fetched from TMDB and addons. Kept on disk too, so Home opens full, and each row is
  * replaced on its own when it arrives: one slow or broken addon doesn't hold up or empty the others.
  */
-private object HomeData {
+internal object HomeData {
     private const val FILE = "home-rows.json"
     private const val MAX_AGE = 30 * 60_000L
     private const val MOVIES = "trending-movies"
@@ -320,6 +324,7 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
                 }
             }
         }
+        item { PickBanner { nav.push(Screen.Pick) } }
         item { Shelf("Continue Watching", Library.continueWatching.filter { !it.finished }, key = { it.key }) { p -> ContinueCard(p) } }
         item { Shelf("Up Next", Library.upNext, key = { it.key }) { p -> UpNextCard(p) } }
         item { Shelf("Next on Trakt", traktUpNext(), key = { it.key }) { p -> UpNextCard(p, next = true) } }
@@ -359,6 +364,23 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
         item { Spacer(Modifier.height(30.dp)) }
     }
     Box(Modifier.fillMaxSize()) { TopScrim(!heroOnScreen) }
+    }
+}
+
+@Composable
+private fun PickBanner(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(Modifier.padding(horizontal = Dims.gutter(), vertical = 6.dp).widthIn(max = 520.dp).fillMaxWidth().card(onClick, shape = shape)
+        .background(Palette.surface).hairline(shape).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).clip(CircleShape).background(Palette.gradient), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(tr("Pick something for me"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("By mood and by how much time you have"), fontSize = 13.sp, color = Palette.secondary, maxLines = 2)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Palette.secondary)
     }
 }
 
@@ -518,7 +540,7 @@ private data class Hero(
 
 private fun runtimeText(minutes: Int): String = if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
 
-private fun itemMeta(i: MediaItem, hideRating: Boolean = false): List<String> = listOfNotNull(
+internal fun itemMeta(i: MediaItem, hideRating: Boolean = false): List<String> = listOfNotNull(
     i.year?.toString(),
     i.rating?.takeIf { it > 0 && !hideRating }?.let { "★ %.1f".format(it) },
     i.runtimeMinutes?.takeIf { it > 0 }?.let { runtimeText(it) },
@@ -781,7 +803,7 @@ private fun Billboard(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Row(Modifier.height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(28.dp.withText()), verticalAlignment = Alignment.CenterVertically) {
             if (hero?.channel != null) {
                 LiveBadge()
                 Spacer(Modifier.width(10.dp))
@@ -796,7 +818,7 @@ private fun Billboard(
             }
             Text(v.meta.joinToString("  ·  "), fontSize = 17.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Box(Modifier.height(58.dp)) {
+        Box(Modifier.height(58.dp.withText())) {
             val text = when {
                 hero == null -> WELCOME
                 hero.note != null && v.overview != null -> "${hero.note}. ${v.overview}"
@@ -829,6 +851,7 @@ private fun Billboard(
                     else -> SfButton("Open Settings", onSettings, icon = Icons.Filled.Settings, kind = ButtonKind.PRIMARY,
                         focusRequester = playFocus, onFocus = onButtonFocus)
                 }
+                if (hero != null) SfButton(null, { nav.push(Screen.Pick) }, icon = Icons.Filled.AutoAwesome, contentDescription = "Pick something for me", onFocus = onButtonFocus)
             }
         }
     }
@@ -885,7 +908,7 @@ fun ChannelTile(ch: Channel, now: Programme?, onFocused: (() -> Unit)? = null, o
                 focusKey = shelf?.let { "$it/ch${ch.id}" }, onFocus = { f -> if (f) onFocused?.invoke() })
             .background(if (tv) Palette.surfaceHigh else Palette.surface).hairline(shape),
     ) {
-        Column(Modifier.height(if (tv) 112.dp else 106.dp).padding(if (tv) 16.dp else 14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.height(if (tv) 112.dp.withText() else 106.dp).padding(if (tv) 16.dp else 14.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ChannelLogo(ch.icon, ch.name, if (tv) 34.dp else 32.dp)
                 Spacer(Modifier.width(10.dp))

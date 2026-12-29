@@ -65,6 +65,7 @@ import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.display
 import com.mohamedt.streamforge.ui.isTv
+import com.mohamedt.streamforge.ui.withText
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -144,7 +145,7 @@ fun GuideScreen() {
             }
         }
         if (!tv) DayChips(day, selectDay, jumpToNow, Modifier.fillMaxWidth().padding(horizontal = gutter).padding(bottom = 10.dp))
-        if (tv) GuideInfo(focus, Modifier.padding(horizontal = gutter).height(104.dp))
+        if (tv) GuideInfo(focus, Modifier.padding(horizontal = gutter).height(104.dp.withText()))
 
         // Time ruler with the current time marked.
         Row(Modifier.fillMaxWidth().padding(top = if (tv) 6.dp else 0.dp)) {

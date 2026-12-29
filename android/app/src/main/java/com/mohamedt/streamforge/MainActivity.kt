@@ -343,7 +343,7 @@ private fun PhoneRoot(nav: Navigator, tab: Tab, rail: Boolean, select: (Tab) -> 
         ) { padding ->
             // Home and title pages draw their artwork under the status bar; the others start below it.
             val top = nav.stack.lastOrNull()
-            val immersive = top is Screen.Detail || (top == null && tab == Tab.HOME)
+            val immersive = top is Screen.Detail || top == Screen.Pick || (top == null && tab == Tab.HOME)
             val inset = padding.calculateTopPadding()
             Box(Modifier.fillMaxSize().background(Palette.background).padding(top = if (immersive) 0.dp else inset, bottom = padding.calculateBottomPadding())) {
                 CompositionLocalProvider(LocalTopInset provides if (immersive) inset else 0.dp) { TouchFrame(nav) { ScreenContent(nav, tab, select) } }
@@ -369,7 +369,7 @@ private fun TouchFrame(nav: Navigator, content: @Composable () -> Unit) {
     val top = nav.stack.lastOrNull()
     when {
         top == null -> content()
-        top is Screen.Detail -> Box(Modifier.fillMaxSize()) {
+        top is Screen.Detail || top == Screen.Pick -> Box(Modifier.fillMaxSize()) {
             content()
             BackButton(floating = true, modifier = Modifier.align(Alignment.TopStart).padding(top = LocalTopInset.current).padding(8.dp)) { nav.pop() }
         }
@@ -427,6 +427,7 @@ private fun ScreenContent(nav: Navigator, tab: Tab, select: (Tab) -> Unit) {
                         is Screen.Category -> CategoryScreen(top.kind, top.categoryId, top.title)
                         Screen.Guide -> com.mohamedt.streamforge.ui.LeftToRight { GuideScreen() }
                         Screen.Recordings -> RecordingsScreen()
+                        Screen.Pick -> com.mohamedt.streamforge.ui.screens.PickScreen()
                     }
                 }
             }

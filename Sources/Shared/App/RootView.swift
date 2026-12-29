@@ -137,6 +137,7 @@ struct RouteView: View {
         case .person(let id, let name): PersonView(personID: id, name: name)
         case .collection(let id, let name): CollectionView(collectionID: id, name: name)
         case .upNext: UpNextListView()
+        case .pick: PickView()
         }
     }
 }

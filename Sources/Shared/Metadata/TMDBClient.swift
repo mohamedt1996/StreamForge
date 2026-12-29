@@ -366,6 +366,18 @@ struct TMDBClient {
         try await request(Page<Summary>.self, path, ["page": String(page)]).results.elements.map { $0.mediaItem(defaultType: type) }
     }
 
+    /// Well-rated titles of some genres ("35|18"), for "Pick something for me".
+    func discover(_ type: MediaType, genres: String, maxMinutes: Int?, page: Int) async throws -> [MediaItem] {
+        let series = type == .series
+        var query: [String: String?] = ["sort_by": "popularity.desc", "include_adult": "false", "vote_count.gte": "200", "vote_average.gte": "6.3", "page": String(page)]
+        if !genres.isEmpty { query["with_genres"] = genres }
+        if let maxMinutes {
+            query["with_runtime.lte"] = String(maxMinutes)
+            query["with_runtime.gte"] = series ? "10" : "40"
+        }
+        return try await request(Page<Summary>.self, series ? "discover/tv" : "discover/movie", query).results.elements.map { $0.mediaItem(defaultType: type) }
+    }
+
     func search(_ query: String) async throws -> [MediaItem] {
         try await request(Page<Summary>.self, "search/multi", ["query": query, "include_adult": "false"])
             .results.elements.filter { $0.mediaType == "movie" || $0.mediaType == "tv" }

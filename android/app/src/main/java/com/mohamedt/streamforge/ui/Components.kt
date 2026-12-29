@@ -145,6 +145,10 @@ fun TvText(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDensity provides density, content = content)
 }
 
+/** A fixed height that holds text, grown with the text size so nothing is cut off. */
+@Composable
+fun Dp.withText(): Dp = this * LocalDensity.current.fontScale.coerceAtLeast(1f)
+
 @Composable
 fun StreamForgeTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -351,7 +355,7 @@ fun PosterCard(item: MediaItem, onClick: () -> Unit, onLongClick: (() -> Unit)? 
         if (tv) {
             // 10-foot: only the focused card names itself; the space is reserved so rows don't jump.
             Spacer(Modifier.height(10.dp))
-            Column(Modifier.height(42.dp).alpha(if (focused) 1f else 0f)) {
+            Column(Modifier.height(42.dp.withText()).alpha(if (focused) 1f else 0f)) {
                 Text(item.title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(meta, fontSize = 14.sp, lineHeight = 19.sp, color = Palette.secondary, maxLines = 1)
             }
@@ -408,7 +412,7 @@ fun LandscapeCard(
         }
         if (tv) {
             Spacer(Modifier.height(10.dp))
-            Column(Modifier.height(44.dp).alpha(if (focused) 1f else 0f)) {
+            Column(Modifier.height(44.dp.withText()).alpha(if (focused) 1f else 0f)) {
                 Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 subtitle?.let { Text(it, fontSize = 14.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }

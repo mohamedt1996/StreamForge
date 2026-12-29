@@ -195,6 +195,8 @@ enum Route: Hashable {
     case person(id: Int, name: String)
     case collection(id: Int, name: String)
     case upNext
+    /// "Pick something for me".
+    case pick
 }
 
 @MainActor

@@ -195,7 +195,7 @@ enum RemoteWire {
         case .channels(let id, let title): screen("channels", ["id": .string(id), "name": .string(title)])
         case .guide: screen("guide", [:])
         case .recordings: screen("recordings", [:])
-        case .tmdbList, .library, .settings, .torrents, .upNext: return nil
+        case .tmdbList, .library, .settings, .torrents, .upNext, .pick: return nil
         }
         return o
     }
