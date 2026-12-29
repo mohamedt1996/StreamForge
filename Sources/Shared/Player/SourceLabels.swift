@@ -3,7 +3,6 @@ import Foundation
 /// What the source menu shows, taken from the free-form text addons send.
 extension PlaybackSource {
     private static let noise = #"(?i)\[[^\]]*\]|⚡\x{FE0F}?|\b(?:2160p?|1440p?|1080p?|720p?|576p?|480p?|360p?|4k|uhd|hdr10\+|hdr10|hdr|dv|dolby vision|bdremux|remux|cam|sd)\b|[|+]"#
-    private static let site = #"(?:⚙\x{FE0F}?|🔗|🌐)\s*([^\n·👤💾\x{1F1E6}-\x{1F1FF}]+)"#
 
     /// The addon or server a source comes from, without the quality some addons put in their name ("Torrentio 4k HDR").
     var addonLabel: String {
@@ -17,10 +16,21 @@ extension PlaybackSource {
 
     /// The torrent site behind the addon, when it says so.
     var siteLabel: String? {
-        guard let detail, let match = detail.range(of: Self.site, options: .regularExpression) else { return nil }
-        let marks = CharacterSet(charactersIn: "⚙\u{FE0F}🔗🌐").union(.whitespaces)
-        let name = String(detail[match]).trimmingCharacters(in: marks)
-        return name.isEmpty || name.caseInsensitiveCompare(addonLabel) == .orderedSame ? nil : name
+        guard let detail, let name = Self.site(in: detail) else { return nil }
+        return name.caseInsensitiveCompare(addonLabel) == .orderedSame ? nil : name
+    }
+
+    /// The text after a site mark. Read one code point at a time: the earlier version with a pattern came back empty in the Apple TV tests.
+    static func site(in text: String) -> String? {
+        let marks: Set<Unicode.Scalar> = ["⚙", "🔗", "🌐"], ends: Set<Unicode.Scalar> = ["\n", "·", "👤", "💾"]
+        var rest = text.unicodeScalars[...]
+        while let mark = rest.firstIndex(where: { marks.contains($0) }) {
+            rest = rest[rest.index(after: mark)...].drop { $0 == "\u{FE0F}" || $0.properties.isWhitespace }
+            let name = rest.prefix { !ends.contains($0) && !marks.contains($0) && !(0x1F1E6...0x1F1FF).contains($0.value) }
+            let trimmed = String(String.UnicodeScalarView(name)).trimmingCharacters(in: .whitespaces)
+            if !trimmed.isEmpty { return trimmed }
+        }
+        return nil
     }
 
     /// Flags of the languages the addon lists.
