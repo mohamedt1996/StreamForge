@@ -69,6 +69,9 @@ type App struct {
 	pwLimiter    *limiter // wrong current password per user
 	watchLimiter *limiter // wrong watch-together codes per user
 
+	playlistLimiter *limiter // playlist changes per user (each one downloads)
+	playlists       *playlistJobs
+
 	backupMu sync.Mutex
 	setupMu  sync.Mutex
 	handler  http.Handler
@@ -134,6 +137,9 @@ func New(cfg Config) (*App, error) {
 		pwLimiter:    newLimiter(10, 15*time.Minute, cfg.Now),
 		watchLimiter: newLimiter(10, 15*time.Minute, cfg.Now),
 		stop:         make(chan struct{}),
+
+		playlistLimiter: newLimiter(40, 15*time.Minute, cfg.Now),
+		playlists:       newPlaylistJobs(),
 	}
 	a.dummyHash, _ = bcrypt.GenerateFromPassword([]byte("streamforge-timing-equaliser"), cfg.BcryptCost)
 	if err := a.bootstrap(); err != nil {
@@ -141,8 +147,9 @@ func New(cfg Config) (*App, error) {
 		return nil, err
 	}
 	a.handler = a.routes()
-	a.wg.Add(1)
+	a.wg.Add(2)
 	go a.janitor()
+	go a.playlistLoop()
 	return a, nil
 }
 
@@ -151,7 +158,7 @@ func (a *App) Handler() http.Handler { return a.handler }
 
 // Close stops background work and closes the database.
 func (a *App) Close() error {
-	a.stopOnce.Do(func() { close(a.stop) })
+	a.stopOnce.Do(func() { close(a.stop); a.playlists.close() })
 	a.wg.Wait()
 	return a.db.Close()
 }
@@ -219,7 +226,7 @@ func (a *App) cleanup() {
 	}
 	a.pairs.cleanup(now)
 	a.watch.cleanup(now)
-	for _, l := range []*limiter{a.loginLimiter, a.ipLimiter, a.pairLimiter, a.codeLimiter, a.pwLimiter, a.watchLimiter} {
+	for _, l := range []*limiter{a.loginLimiter, a.ipLimiter, a.pairLimiter, a.codeLimiter, a.pwLimiter, a.watchLimiter, a.playlistLimiter} {
 		l.cleanup()
 	}
 }

@@ -15,12 +15,17 @@ struct LiveTVView: View {
     var body: some View {
         Group {
             if !store.isConfigured {
-                EmptyStateView(icon: "dot.radiowaves.left.and.right", title: "No Dispatcharr server",
-                               message: "Add your Dispatcharr server to watch live channels with the full TV guide.",
+                EmptyStateView(icon: "dot.radiowaves.left.and.right", title: "No channels yet",
+                               message: "Add your Dispatcharr server here, or a playlist on your StreamForge Sync server, to watch live channels with the full TV guide.",
                                actionTitle: "Add Server") { router.push(.settings) }
             } else if case .failed(let msg) = store.liveState, store.channels.isEmpty {
-                EmptyStateView(icon: "wifi.exclamationmark", title: "Couldn't load channels", message: msg, actionTitle: "Retry") {
-                    Task { await store.refreshAll(force: true) }
+                VStack {
+                    #if os(tvOS)
+                    sourceMenu
+                    #endif
+                    EmptyStateView(icon: "wifi.exclamationmark", title: "Couldn't load channels", message: msg, actionTitle: "Retry") {
+                        Task { await store.refreshAll(force: true) }
+                    }
                 }
             } else if store.channels.isEmpty {
                 LoadingView(text: "Loading channels…")
@@ -36,6 +41,7 @@ struct LiveTVView: View {
         }
         #if os(iOS)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) { sourceMenu }
             ToolbarItem(placement: .primaryAction) {
                 Button { router.push(.guide) } label: { Label("Guide", systemImage: "calendar.day.timeline.left") }
             }
@@ -46,6 +52,8 @@ struct LiveTVView: View {
         }
         #endif
         .sheet(item: $programmeChannel) { ChannelProgrammeSheet(channel: $0) }
+        // Categories belong to one server or playlist.
+        .onChange(of: store.activeServer?.id) { if case .category = filter { filter = .all } }
         .onAppear {
             if filter == .all, !library.favoriteChannelIDs.isEmpty { filter = .favorites }
         }
@@ -64,6 +72,7 @@ struct LiveTVView: View {
                     }
                     .font(.callout.weight(.semibold))
                     .padding(.bottom, 10)
+                    sourceMenu
                     filterButtons(vertical: true)
                 }
                 .padding(.vertical, 20)
@@ -97,6 +106,24 @@ struct LiveTVView: View {
             .searchable(text: $query, prompt: "Filter channels")
         }
         #endif
+    }
+
+    /// Which server or playlist (by its label) the channels come from. Only shown when there is a choice.
+    @ViewBuilder
+    private var sourceMenu: some View {
+        if store.servers.count > 1, let active = store.activeServer {
+            Menu {
+                ForEach(store.servers) { server in
+                    Button {
+                        if server.id != active.id { store.activate(server.id) }
+                    } label: {
+                        if server.id == active.id { Label(server.name, systemImage: "checkmark") } else { Text(server.name) }
+                    }
+                }
+            } label: {
+                Label(active.name, systemImage: "antenna.radiowaves.left.and.right").labelStyle(.titleAndIcon).lineLimit(1)
+            }
+        }
     }
 
     @ViewBuilder

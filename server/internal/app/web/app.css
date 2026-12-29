@@ -101,6 +101,7 @@ select.input { appearance: none; padding-right: 34px; background-image: linear-g
 .form-error { color: var(--danger); font-size: 13px; min-height: 18px; margin: 4px 0 10px; }
 .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
 .row > .field { flex: 1 1 180px; margin-bottom: 0; }
+form > .row + .field { margin-top: 14px; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;

@@ -48,7 +48,7 @@ final class LiveRecorder {
         guard hasSpace else { notice = Self.lowSpace; return }
         let r = Recording(id: UUID().uuidString, title: title, channel: channel.name, icon: channel.icon,
                           origin: .dispatcharrChannel(serverID: server.id, channelID: channel.id), startedAt: Date())
-        FileManager.default.createFile(atPath: r.file.path, contents: nil)
+        _ = FileManager.default.createFile(atPath: r.file.path, contents: nil)
         FileStore.save(r, Self.stateFile)
         active = r
         self.url = url

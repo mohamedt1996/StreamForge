@@ -1,7 +1,7 @@
 # StreamForge Sync
 
 A small self-hosted server that keeps watch progress, watched state, favourites, addons, Dispatcharr
-servers, profiles, settings and (optionally) secrets in step across StreamForge on iPhone, iPad,
+servers, your own M3U playlists, profiles, settings and (optionally) secrets in step across StreamForge on iPhone, iPad,
 Apple TV and Android — with user accounts and per-device access control.
 
 * Single static Go binary (or a ~10 MB distroless Docker image), SQLite in one data directory.
@@ -167,6 +167,28 @@ Managed items are **locked** on members' devices: if a device removes or changes
 refuses the change and sends the managed version back, so it reappears on the next sync. Removing
 an assignment removes it from the user's devices. Admins' own devices may change managed items of
 their own account. Details and the API: [PROTOCOL.md §5](PROTOCOL.md#5-admin-managed-configuration).
+
+## Add your own M3U playlists
+
+Everyone with an account can add playlists on the **Playlists** page:
+
+* **Label** — the name the playlist gets in StreamForge. Its channels, groups and guide appear in
+  *Live TV* on all of your devices; with more than one server or playlist, switch between them by
+  label at the top of Live TV.
+* **M3U link** (or a file). No playlists come with the server; only add ones you may use.
+* **Guide link** (XMLTV, `.gz` works) — optional. When the playlist names its own guide
+  (`url-tvg` / `x-tvg-url`), that one is used; a link you enter wins over it.
+* **This server's address** — what your devices use to reach the server.
+
+The server checks playlist and guide every 6 hours and keeps the last good copy when a source is down.
+Streams are not relayed: each device connects to the channel's own address, so a channel has to be
+reachable and permitted where the device is. Films and episodes in a playlist are left out, and
+channels that need special request headers or DRM won't play.
+
+Links may contain sign-ins, so they and the downloaded channel lists are stored encrypted, never shown
+again, and only devices with the **Secrets** scope can use a playlist. Members' links can only reach
+public addresses; an admin's own links may also point to their home network.
+Details: [PROTOCOL.md §7](PROTOCOL.md#7-playlists).
 
 ## Security notes
 

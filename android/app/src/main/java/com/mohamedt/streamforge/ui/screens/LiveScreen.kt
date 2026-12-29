@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -116,10 +117,18 @@ fun LiveScreen() {
     var programmeFor by remember { mutableStateOf<Channel?>(null) }
     var numberEntry by remember { mutableStateOf("") }
 
+    // Categories belong to one server or playlist.
+    LaunchedEffect(DispatcharrRepo.activeId) { if (filter is LiveFilter.Category) filter = LiveFilter.All }
+
     when {
-        !DispatcharrRepo.isConfigured -> { EmptyState("No Dispatcharr server", "Sign in to your Dispatcharr server in Settings to watch live channels with the full TV guide."); return }
-        DispatcharrRepo.liveState is LoadState.Failed && DispatcharrRepo.channels.isEmpty() ->
-            { EmptyState("Couldn't load channels", (DispatcharrRepo.liveState as LoadState.Failed).message, "Retry") { DispatcharrRepo.refreshAll(true) }; return }
+        !DispatcharrRepo.isConfigured -> { EmptyState("No channels yet", "Sign in to your Dispatcharr server in Settings, or add a playlist on your StreamForge Sync server, to watch live channels with the full TV guide."); return }
+        DispatcharrRepo.liveState is LoadState.Failed && DispatcharrRepo.channels.isEmpty() -> {
+            Column(Modifier.fillMaxSize()) {
+                Row(Modifier.padding(horizontal = if (tv) Dims.gutter() else 12.dp, vertical = 8.dp)) { SourceButton() }
+                EmptyState("Couldn't load channels", (DispatcharrRepo.liveState as LoadState.Failed).message, "Retry") { DispatcharrRepo.refreshAll(true) }
+            }
+            return
+        }
         DispatcharrRepo.channels.isEmpty() -> { Loading("Loading channels…"); return }
     }
 
@@ -187,6 +196,7 @@ fun LiveScreen() {
                     leadingIcon = { Icon(Icons.Filled.Search, null) })
                 Spacer(Modifier.width(8.dp))
                 HeaderAction(Icons.Filled.CalendarMonth, "Guide", showLabel = wide) { nav.push(Screen.Guide) }
+                if (DispatcharrRepo.servers.size > 1 && wide) { Spacer(Modifier.width(8.dp)); SourceButton() }
                 if (DispatcharrRepo.restClient() != null || LiveRecorder.recordings.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
                     HeaderAction(Icons.Filled.FiberManualRecord, "Recordings", showLabel = wide) { nav.push(Screen.Recordings) }
@@ -213,11 +223,39 @@ fun LiveScreen() {
                 Column(Modifier.weight(1f)) { header(); channelList() }
             }
         } else {
-            Column(Modifier.fillMaxSize()) { header(); filters(false); channelList() }
+            Column(Modifier.fillMaxSize()) {
+                header()
+                if (DispatcharrRepo.servers.size > 1) Row(Modifier.padding(horizontal = 12.dp)) { SourceButton() }
+                filters(false)
+                channelList()
+            }
         }
     }
 
     programmeFor?.let { ch -> ProgrammeDialog(ch) { programmeFor = null } }
+}
+
+/** Which server or playlist (by its label) the channels come from. Only shown when there is a choice. */
+@Composable
+private fun SourceButton() {
+    val servers = DispatcharrRepo.servers
+    val active = DispatcharrRepo.active ?: return
+    if (servers.size < 2) return
+    var open by remember { mutableStateOf(false) }
+    if (isTv()) SfButton(active.name, { open = true }, icon = Icons.Filled.LiveTv)
+    else HeaderAction(Icons.Filled.LiveTv, active.name, showLabel = true) { open = true }
+    if (!open) return
+    val first = remember { FocusRequester() }
+    SfDialog("Watch channels from", { open = false }) {
+        LazyColumn {
+            items(servers, key = { it.id }) { server ->
+                val current = server.id == active.id
+                SfListRow(server.name, { open = false; if (!current) DispatcharrRepo.activate(server.id) },
+                    selected = current, focusRequester = if (current) first else null)
+            }
+        }
+        InitialFocus(first, always = true)
+    }
 }
 
 // MARK: TV
@@ -260,6 +298,7 @@ private fun LiveTv(
                 PageTitle("Live TV", Modifier.weight(1f))
                 SfTextField(query, onQuery, "Filter channels", Modifier.width(300.dp), icon = Icons.Filled.Search)
                 Spacer(Modifier.width(14.dp))
+                if (DispatcharrRepo.servers.size > 1) { SourceButton(); Spacer(Modifier.width(14.dp)) }
                 SfButton("Guide", { nav.push(Screen.Guide) }, icon = Icons.Filled.CalendarMonth)
                 if (DispatcharrRepo.restClient() != null || LiveRecorder.recordings.isNotEmpty()) {
                     Spacer(Modifier.width(14.dp))

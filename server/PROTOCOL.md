@@ -370,3 +370,48 @@ Room = {"code": "K7Q-4MX", "rev": 7, "stateRev": 4, "item": Item, "positionMs": 
 `positionMs` is where the room is at the moment of the answer, so no clocks are compared.
 `stateRev` changes only with the item, position or pause state; `rev` also when someone joins or leaves.
 Clients follow a new `stateRev`, and seek when they are more than 3 s off while playing.
+
+---
+
+## 7. Playlists
+
+A user's own M3U playlists. The server downloads playlist and guide and offers the live channels
+through the Xtream Codes calls the apps already use, so clients need no new code: a playlist with at
+least one channel is a managed `servers/<uuid>` record (§5) named after its label, `authMode` `xc`, with
+`url` `<address>/playlists/<uuid>`, plus `secrets/server:<uuid>`. Dismissing it in an app works like any
+managed server; the next `PATCH` of the playlist brings it back.
+
+### Managing (owner only)
+Changes need the `write` and `secrets` scopes and are limited to 40 per 15 minutes per user, 20 playlists each.
+
+* `GET /api/playlists` → `{"playlists": [Playlist]}`
+* `POST /api/playlists` `{"label", "url" | "content", "guide"?, "address", "order"?}` → `Playlist`; loading
+  goes on in the background (`loading`).
+* `PATCH /api/playlists/{id}` any of the same fields → `Playlist`. Empty `url`/`content` keep what is
+  saved; `guide: ""` clears the entered guide link.
+* `POST /api/playlists/{id}/refresh` → `Playlist`
+* `DELETE /api/playlists/{id}` → `204` (tombstones the records)
+
+```
+Playlist = {"id", "label", "address", "source": "<host of the link>"|"file", "guideLink": "<host>"|"",
+            "guideSource": "link"|"playlist"|"", "order", "channels", "skipped", "guideChannels",
+            "error", "guideError", "loading", "removed", "checkedAt", "loadedAt", "createdAt"}
+```
+Links are write-only: only their host is returned.
+
+* **Guide.** `guide` when set, otherwise up to 5 links from the `#EXTM3U` line (`url-tvg`, `x-tvg-url`,
+  comma separated). Programmes match channels by `tvg-id`, then `tvg-id` without `@variant`, then name.
+  From 1 day back to 8 days ahead is kept.
+* **Channel ids** derive from `tvg-id` and name, so favourites survive changed stream addresses.
+* **Fetching.** Only `http(s)`, at most 5 redirects, 64 MB per playlist and 400 MB per guide
+  (decompressed). The resolved address of every connection is checked: link-local and multicast
+  addresses are never allowed; private and loopback ones only for an admin's playlist, and only on the
+  host that was typed (not one it redirects to, or a guide link found inside the playlist on another host).
+
+### Used by the apps
+`username` / `password` as in the synced records; a wrong password answers `401`.
+
+* `GET /playlists/{id}/player_api.php` — sign-in, `get_live_categories`, `get_live_streams`; film and
+  series lists are empty.
+* `GET /playlists/{id}/xmltv.php` — the guide, only for channels of this playlist.
+* `GET /playlists/{id}/live/{username}/{password}/{streamId}` — `302` to the channel's own address.

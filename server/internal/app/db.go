@@ -100,6 +100,30 @@ func openDB(path string) (*sql.DB, error) {
 		db.Close()
 		return nil, err
 	}
+	// M3U playlists (PROTOCOL.md §7). links and secret are encrypted like the secrets collection.
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS playlists (
+ id            TEXT PRIMARY KEY,
+ user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ label         TEXT NOT NULL,
+ address       TEXT NOT NULL,
+ links         TEXT NOT NULL,
+ secret        TEXT NOT NULL,
+ sort_order    INTEGER NOT NULL DEFAULT 0,
+ version       INTEGER NOT NULL DEFAULT 1,
+ channels      INTEGER NOT NULL DEFAULT 0,
+ skipped       INTEGER NOT NULL DEFAULT 0,
+ guide_channels INTEGER NOT NULL DEFAULT 0,
+ guide_source  TEXT NOT NULL DEFAULT '',
+ error         TEXT NOT NULL DEFAULT '',
+ guide_error   TEXT NOT NULL DEFAULT '',
+ checked_at    INTEGER NOT NULL DEFAULT 0,
+ loaded_at     INTEGER NOT NULL DEFAULT 0,
+ created_at    INTEGER NOT NULL,
+ updated_at    INTEGER NOT NULL
+)`); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return db, nil
 }
 

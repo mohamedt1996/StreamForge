@@ -9,6 +9,7 @@ A media hub for **iPhone, iPad, Apple TV, Android phones/tablets and Android TV*
 - **mpv player** (libmpv via MPVKit): Metal/MoltenVK rendering, VideoToolbox hardware decoding, HDR10/HLG/Dolby Vision, ASS subtitles, chapters, audio/subtitle delay, stats overlay.
 - **Trakt**: device sign-in, scrobbling, watchlist.
 - **Jellyfin and Plex**: sign in to your own servers in Settings; their titles show on Home and their files are offered as sources on every details page.
+- **Your own playlists**: add an M3U link or file with a label on your sync server; its channels and guide appear in Live TV on every device.
 - **Watch together**: share play, pause and seeking with others on your sync server; join with a code, everyone plays their own source.
 - **Record live TV to the device** (iPhone, iPad, Android) while the app is open, **two subtitles at once**, and **automatic switching** to another source when one fails.
 - **Control D DNS** (optional): enter your resolver ID in Settings and the app, including the video player, uses it on any network.

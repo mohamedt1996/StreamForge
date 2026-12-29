@@ -268,6 +268,7 @@ object DispatcharrRepo {
         RemoteSync.changed()
         Store.file(cacheName(server.id)).delete()
         DispatcharrUuids.remove(server.id)
+        GuideRepo.forget(server.id)
         if (activeId == server.id) activate(servers.firstOrNull()?.id)
     }
 
@@ -277,6 +278,7 @@ object DispatcharrRepo {
         rest = null
         credentialsSyncedFor = null
         clear()
+        GuideRepo.serverChanged()
         loadDiskCache()
         refreshAll(force = true)
     }

@@ -10,6 +10,7 @@ import com.mohamedt.streamforge.core.Store
 import java.io.File
 import java.util.Calendar
 import java.util.TimeZone
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,7 +32,7 @@ object GuideRepo {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     var programmes by mutableStateOf<Map<String, List<Programme>>>(emptyMap()); private set
-    var updatedAt by mutableStateOf(Store.prefs.getLong("guide.updated", 0L)); private set
+    var updatedAt by mutableStateOf(0L); private set
     var refreshing by mutableStateOf(false); private set
     var lastError by mutableStateOf<String?>(null); private set
     var programmeCount by mutableStateOf(0); private set
@@ -40,11 +41,38 @@ object GuideRepo {
     private var refreshJob: Job? = null
     private val serializer = MapSerializer(String.serializer(), ListSerializer(Programme.serializer()))
 
+    // Each server (or playlist) has its own guide: channel ids and numbers mean something else on another one.
+    private fun cacheName(server: String) = "guide-cache-$server.json"
+    private fun updatedKey(server: String) = "guide.updated.$server"
+
     fun init() {
+        Store.file("guide-cache.json").delete() // older versions: all servers shared one file
+        loadCache()
+    }
+
+    private fun loadCache() {
+        val server = DispatcharrRepo.active?.id ?: return
+        updatedAt = Store.prefs.getLong(updatedKey(server), 0L)
         scope.launch {
-            val loaded = withContext(Dispatchers.IO) { Store.load(serializer, "guide-cache.json") }
-            if (loaded != null && programmes.isEmpty()) applyProgrammes(loaded)
+            val loaded = withContext(Dispatchers.IO) { Store.load(serializer, cacheName(server)) }
+            if (loaded != null && programmes.isEmpty() && DispatcharrRepo.active?.id == server) applyProgrammes(loaded)
         }
+    }
+
+    /** The active server changed: drop its guide and show the new one's (refreshAll downloads it when it's old). */
+    internal fun serverChanged() {
+        refreshJob?.cancel()
+        refreshJob = null
+        fallback.clear()
+        applyProgrammes(emptyMap())
+        updatedAt = 0L
+        lastError = null
+        loadCache()
+    }
+
+    internal fun forget(server: String) {
+        Store.file(cacheName(server)).delete()
+        Store.prefs.edit().remove(updatedKey(server)).apply()
     }
 
     private fun applyProgrammes(map: Map<String, List<Programme>>) {
@@ -73,6 +101,7 @@ object GuideRepo {
         if (cached != null && System.currentTimeMillis() - cached.first < 10 * 60_000) return
         val client = DispatcharrRepo.client ?: return
         val list = runCatching { withContext(Dispatchers.IO) { client.channelGuide(channel.id) } }.getOrDefault(emptyList())
+        if (DispatcharrRepo.active?.id != client.server.id) return
         fallback[channel.id] = System.currentTimeMillis() to list
         // Nudge Compose to re-read.
         programmes = programmes.toMap()
@@ -91,20 +120,23 @@ object GuideRepo {
             try {
                 val prevDays = DispatcharrRepo.channels.maxOfOrNull { it.archiveDays }?.coerceIn(0, 7) ?: 1
                 val url = client.xmltvUrl(Settings.values.guideDays, maxOf(1, prevDays))
-                val file = Store.cacheFile("guide.xml")
+                val file = Store.cacheFile("guide-${client.server.id}.xml")
                 Http.download(url, file)
                 val parsed = withContext(Dispatchers.Default) { parse(file, prevDays) }
                 file.delete()
-                if (parsed.isNotEmpty()) {
+                if (parsed.isNotEmpty() && DispatcharrRepo.active?.id == client.server.id) {
                     applyProgrammes(parsed)
                     updatedAt = System.currentTimeMillis()
-                    Store.prefs.edit().putLong("guide.updated", updatedAt).apply()
-                    withContext(Dispatchers.IO) { Store.save(serializer, parsed, "guide-cache.json") }
+                    Store.prefs.edit().putLong(updatedKey(client.server.id), updatedAt).apply()
+                    withContext(Dispatchers.IO) { Store.save(serializer, parsed, cacheName(client.server.id)) }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastError = e.message ?: "Couldn't download the guide"
             } finally {
-                refreshing = false
+                // A job cancelled by a server switch must not end the new server's spinner.
+                if (refreshJob == null || refreshJob === coroutineContext[Job]) refreshing = false
             }
         }
     }

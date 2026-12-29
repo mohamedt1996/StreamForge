@@ -60,6 +60,17 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/watch/{code}", a.authed(a.handleWatchUpdate))
 	mux.HandleFunc("DELETE /api/watch/{code}", a.authed(a.handleWatchLeave))
 
+	// The user's own M3U playlists (PROTOCOL.md §7)
+	mux.HandleFunc("GET /api/playlists", a.authed(a.handleListPlaylists))
+	mux.HandleFunc("POST /api/playlists", a.authed(a.handleCreatePlaylist))
+	mux.HandleFunc("PATCH /api/playlists/{id}", a.authed(a.handlePatchPlaylist))
+	mux.HandleFunc("DELETE /api/playlists/{id}", a.authed(a.handleDeletePlaylist))
+	mux.HandleFunc("POST /api/playlists/{id}/refresh", a.authed(a.handleRefreshPlaylist))
+	// What the apps talk to: the Xtream Codes subset they use for live TV.
+	mux.HandleFunc("GET /playlists/{id}/player_api.php", a.handlePlaylistAPI)
+	mux.HandleFunc("GET /playlists/{id}/xmltv.php", a.handlePlaylistGuide)
+	mux.HandleFunc("GET /playlists/{id}/live/{user}/{password}/{channel}", a.handlePlaylistLive)
+
 	// Web admin helpers (extensions)
 	mux.HandleFunc("GET /api/stats", a.authed(a.handleStats))
 	mux.HandleFunc("GET /api/audit", a.authed(a.handleAudit))

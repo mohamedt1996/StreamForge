@@ -43,6 +43,7 @@
     users: "M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM22 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8",
     activity: "M22 12h-4l-3 8L9 4l-3 8H2",
     dispatcharr: "M3 4h18v6H3zM3 14h18v6H3zM7 7h.01M7 17h.01M11 7h6M11 17h6",
+    playlists: "M4 6h11M4 12h11M4 18h7M17 14v6l5-3z",
     addons: "M9 3h6v3.5a1.5 1.5 0 0 0 3 0V6h3v6h-.5a1.5 1.5 0 0 0 0 3h.5v6h-6v-.5a1.5 1.5 0 0 0-3 0v.5H6v-6h-.5a1.5 1.5 0 0 1 0-3H6V6h3z",
     defaults: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4",
     account: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM4 21a8 8 0 0 1 16 0",
@@ -249,6 +250,7 @@
     { id: "backups", label: "Backups", view: viewBackups, admin: true },
     { id: "devices", label: "Devices", view: viewDevices },
     { id: "pair", label: "Pair a TV", view: viewPair },
+    { id: "playlists", label: "Playlists", view: viewPlaylists },
     { id: "users", label: "Users", view: viewUsers, admin: true },
     { id: "user", label: "User", view: viewUser, admin: true, hidden: true, parent: "users" },
     { id: "dispatcharr", label: "Dispatcharr", view: viewDispatcharr, admin: true },
@@ -912,6 +914,94 @@
     return h("div", null,
       pageHead("Dispatcharr", "Connections you manage for your users. Each assigned user gets the server (and, on devices with the Secrets scope, their own credentials) and can't remove it."),
       h("div", { class: "card" }, h("h2", null, "Add a connection"), h("p", { class: "sub" }, "The URL your users' devices use to reach Dispatcharr."), form),
+      list);
+  }
+
+  // ---------- Playlists (the user's own) ----------
+  function viewPlaylists() {
+    const list = h("div", null, loadingCard());
+    const field = (label, el, hint, cls) => h("label", { class: "field " + (cls || "") }, h("span", null, label), el, hint ? h("small", { class: "muted" }, hint) : null);
+    const text = (placeholder, extra) => h("input", Object.assign({ class: "input", placeholder, autocomplete: "off", spellcheck: "false" }, extra));
+
+    // Add and edit share one form; in edit mode empty links keep what is saved.
+    function playlistForm(p, done) {
+      const label = text("e.g. Free channels", { required: true, maxlength: "60", value: p ? p.label : "" });
+      const url = text(p ? "saved, leave empty to keep it" : "https://…/playlist.m3u", { inputmode: "url", type: "url" });
+      const file = h("input", { class: "input", type: "file", accept: ".m3u,.m3u8,.txt,audio/x-mpegurl,application/x-mpegurl,application/vnd.apple.mpegurl" });
+      const guide = text(p && p.guideLink ? "saved (" + p.guideLink + "), leave empty to keep it" : "found in the playlist when it names one", { inputmode: "url", type: "url" });
+      const dropGuide = p && p.guideLink ? h("input", { type: "checkbox", class: "chk" }) : null;
+      const address = text("https://sync.example.com", { required: true, inputmode: "url", type: "url", value: p ? p.address : location.origin });
+      const err = h("div", { class: "form-error", role: "alert" });
+      const btn = h("button", { class: "btn primary", type: "submit" }, p ? "Save" : "Add playlist");
+      const submit = busy(btn, async () => {
+        err.textContent = "";
+        const body = { label: label.value.trim(), address: address.value.trim() };
+        try {
+          if (url.value.trim()) body.url = url.value.trim();
+          else if (file.files[0]) {
+            if (file.files[0].size > 6 * 1048576) throw new Error("That file is over 6 MB. Use a link instead.");
+            body.content = await file.files[0].text();
+          } else if (!p) throw new Error("Enter the playlist's link or choose a file.");
+          if (guide.value.trim()) body.guide = guide.value.trim();
+          else if (dropGuide && dropGuide.checked) body.guide = "";
+          if (/^https?:\/\/(localhost|127\.|\[::1\])/i.test(body.address)) throw new Error("Your phones and TVs can't open " + body.address + ". Enter this server's address on your network or on the internet.");
+          await api(p ? "PATCH" : "POST", "/api/playlists" + (p ? "/" + enc(p.id) : ""), body);
+          if (!p) { label.value = url.value = guide.value = ""; file.value = ""; }
+          done();
+        } catch (e) { err.textContent = e.message; }
+      });
+      return h("form", { class: p ? "dlg" : null, onsubmit: (e) => { e.preventDefault(); submit(); } },
+        p ? h("h3", null, "Edit " + p.label) : null,
+        field("Label", label, "The name shown in StreamForge."),
+        h("div", { class: "row" }, field("M3U link", url, null, "grow2"), field("or an M3U file", file)),
+        field("Guide link, XMLTV (optional)", guide),
+        dropGuide ? h("label", { class: "inline-check" }, dropGuide, "Forget the saved guide link and use the playlist's own") : null,
+        field("This server's address", address, "Your phones and TVs must be able to open it. Change it if you use a different address away from home."),
+        err,
+        h("div", { class: "btns" }, p ? h("button", { class: "btn ghost", type: "button", onclick: () => done() }, "Cancel") : null, btn));
+    }
+
+    let timer = null;
+    async function load() {
+      clearTimeout(timer);
+      try {
+        const r = await api("GET", "/api/playlists");
+        list.replaceChildren(...(r.playlists.length ? r.playlists.map(card) : [messageCard("No playlists yet. Add your first one above.")]));
+        if (r.playlists.some((p) => p.loading)) timer = setTimeout(() => { if (list.isConnected) load(); }, 2000);
+      } catch (e) { list.replaceChildren(messageCard(e.message)); }
+    }
+
+    function card(p) {
+      const base = "/api/playlists/" + enc(p.id);
+      const act = (label, cls, fn) => { const b = h("button", { class: "btn sm " + cls, type: "button" }, label); b.addEventListener("click", busy(b, async () => { try { await fn(); } catch (e) { toast(e.message, "error"); } })); return b; };
+      let guide = "No guide: the playlist doesn't name one. Add a guide link to get programmes.";
+      if (p.guideSource) guide = "Guide for " + num(p.guideChannels) + " of " + plural(p.channels, "channel") + (p.guideSource === "playlist" ? ", found in the playlist" : ", from your guide link") + ".";
+      return h("div", { class: "card" },
+        h("div", { class: "card-head" },
+          h("div", { class: "card-title" }, h("div", { class: "device-icon" }, icon("playlists")),
+            h("div", null, h("h2", null, p.label), h("div", { class: "muted small" }, p.source === "file" ? "From a file" : "From " + p.source))),
+          h("div", { class: "btns" },
+            act("Refresh", "", async () => { await api("POST", base + "/refresh", {}); load(); }),
+            act("Edit", "", async () => { await showDialog((close) => playlistForm(p, () => close(true))); load(); }),
+            act("Delete", "danger", async () => {
+              if (!await confirmDialog("Delete " + p.label + "?", "Its channels disappear from your devices on the next sync.", "Delete", true)) return;
+              await api("DELETE", base); toast(p.label + " deleted.", "ok"); load();
+            }))),
+        p.loading ? h("p", { role: "status" }, "Loading channels and guide…") : null,
+        p.channels ? h("p", null, plural(p.channels, "channel"), ". ", guide) : null,
+        p.skipped ? h("p", { class: "muted small" }, plural(p.skipped, "entry").replace("entrys", "entries") + " left out (films, episodes or addresses StreamForge can't open).") : null,
+        p.error ? h("p", { class: "form-error" }, p.error, p.channels ? " Your devices keep the channels loaded before." : "") : null,
+        p.guideError ? h("p", { class: "form-error" }, "Guide: " + p.guideError) : null,
+        p.removed ? h("p", null, "You removed this playlist in an app. ", act("Show it again", "", async () => { await api("PATCH", base, {}); load(); })) : null,
+        p.loadedAt ? h("p", { class: "muted small" }, "Loaded ", timeEl(p.loadedAt), ". Checked again every 6 hours.") : null);
+    }
+
+    load();
+    return h("div", null,
+      pageHead("Playlists", "Your own M3U playlists. Their channels and guide appear on all your devices, in Live TV, under the label you choose."),
+      h("div", { class: "card" }, h("h2", null, "Add a playlist"),
+        h("p", { class: "sub" }, "Only add playlists you have the right to use. Links are stored encrypted and aren't shown again."),
+        playlistForm(null, () => { toast("Playlist added.", "ok"); load(); })),
       list);
   }
 

@@ -256,6 +256,10 @@ func (a *App) desiredManaged(q queryer, userID string) (desired map[string][]byt
 		desired[recKey(secretsCollection, "server:"+r.id)] = sb
 	}
 
+	if err := a.desiredPlaylists(q, userID, desired, keep); err != nil {
+		return nil, nil, err
+	}
+
 	rows, err = q.Query(`SELECT transport_url, name, manifest_name, sort_order FROM addon_library l
 		WHERE l.all_users = 1 OR EXISTS (SELECT 1 FROM addon_assignments x WHERE x.addon_id = l.id AND x.user_id = ?)`, userID)
 	if err != nil {
