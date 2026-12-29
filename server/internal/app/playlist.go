@@ -560,6 +560,7 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 	}
 	if err != nil {
 		_, _ = a.db.Exec(`UPDATE playlists SET error = ?, checked_at = ? WHERE id = ? AND version = ?`, playlistError(err, "Couldn't read the playlist."), a.nowMs(), id, p.version)
+		a.health("playlist:"+id, false, 2, []string{p.userID}, "The playlist "+p.label+" stopped loading: "+playlistError(err, "Couldn't read the playlist.")+" Your devices keep the channels loaded before.", "")
 		return
 	}
 
@@ -637,6 +638,10 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 		WHERE id = ? AND version = ?`, len(parsed.Channels), parsed.Skipped, covered, source, sourceErr, guideErr, now, now, id, p.version); err != nil {
 		a.log.Printf("playlist %s: %v", id, err)
 		return
+	}
+	a.health("playlist:"+id, sourceErr == "", 2, []string{p.userID}, "Part of the playlist "+p.label+" stopped loading. "+sourceErr, "The playlist "+p.label+" loads again.")
+	if source != "" {
+		a.health("guide:"+id, guideErr == "", 2, []string{p.userID}, "The guide of "+p.label+" has a problem: "+guideErr, "The guide of "+p.label+" works again.")
 	}
 	_ = a.reconcilePlaylist(p)
 }

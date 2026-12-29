@@ -7,13 +7,18 @@
   const $dialog = document.getElementById("dialog");
 
   const state = {
-    token: sessionGet(TOKEN_KEY),
+    token: sessionGet(TOKEN_KEY) || localGet(TOKEN_KEY),
     me: null,       // {user, device, server}
     setup: null,    // {needsSetup, openSignup, name, version}
   };
 
   function sessionGet(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
   function sessionSet(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* ignore */ } }
+
+  // "Stay signed in" keeps the token in localStorage; otherwise it ends with the tab.
+  function localGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+  function localSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* ignore */ } }
+  const installed = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 
   // ---------- DOM helper (never uses innerHTML for data) ----------
   function h(tag, attrs, ...children) {
@@ -47,6 +52,7 @@
     addons: "M9 3h6v3.5a1.5 1.5 0 0 0 3 0V6h3v6h-.5a1.5 1.5 0 0 0 0 3h.5v6h-6v-.5a1.5 1.5 0 0 0-3 0v.5H6v-6h-.5a1.5 1.5 0 0 1 0-3H6V6h3z",
     defaults: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4",
     account: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM4 21a8 8 0 0 1 16 0",
+    messages: "M4 5h16v11H9l-5 4z",
     logout: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3",
     ios: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
     ipados: "M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
@@ -167,13 +173,13 @@
   // ---------- auth flows ----------
   function signedOut(msg) {
     state.token = null; state.me = null;
-    sessionSet(TOKEN_KEY, null);
+    sessionSet(TOKEN_KEY, null); localSet(TOKEN_KEY, null);
     if (msg) toast(msg);
     render();
   }
-  async function signIn(token) {
+  async function signIn(token, stay) {
     state.token = token;
-    sessionSet(TOKEN_KEY, token);
+    if (stay) localSet(TOKEN_KEY, token); else sessionSet(TOKEN_KEY, token);
     if (state.setup) state.setup.needsSetup = false;
     state.me = await api("GET", "/api/me");
     if (!location.hash || location.hash === "#/") location.hash = "#/overview";
@@ -215,7 +221,8 @@
         toast("Welcome! Your server is ready.", "ok");
       } catch (e) { err.textContent = e.message; }
     });
-    return authCard("Set up your server", "Create the first account. It will be the administrator.", form);
+    return authCard("Set up your server", "Create the first account. It will be the administrator.", h("div", null, form,
+      h("button", { class: "btn ghost block", type: "button", onclick: async () => { if (await restoreDialog("/api/setup/restore", false)) waitForRestart(); } }, "Restore a backup instead")));
   }
 
   function viewSignIn() {
@@ -223,17 +230,18 @@
     const u = h("input", { class: "input", autocomplete: "username", required: true, autofocus: true });
     const p = h("input", { class: "input", type: "password", autocomplete: "current-password", required: true });
     const c = h("input", { class: "input", autocomplete: "one-time-code", maxlength: "20", placeholder: "123456 or a recovery code" });
+    const stay = h("input", { type: "checkbox", class: "chk", checked: installed });
     const codeRow = h("label", { class: "field", hidden: true }, h("span", null, "Code from your authenticator app"), c);
     const btn = h("button", { class: "btn primary block", type: "submit" }, "Sign in");
     const form = h("form", { onsubmit: (e) => { e.preventDefault(); submit(); } },
       h("label", { class: "field" }, h("span", null, "Username"), u),
       h("label", { class: "field" }, h("span", null, "Password"), p),
-      codeRow, err, btn);
+      codeRow, h("label", { class: "inline-check" }, stay, "Stay signed in on this device"), err, btn);
     const submit = busy(btn, async () => {
       err.textContent = "";
       try {
         const r = await api("POST", "/api/auth/login", { username: u.value.trim(), password: p.value, code: c.value.trim(), device: { name: browserName(), platform: "web" } });
-        await signIn(r.token);
+        await signIn(r.token, stay.checked);
       } catch (e) {
         if (e.code === "code_required") {
           if (!codeRow.hidden) err.textContent = "That code isn't right, or it was already used.";
@@ -289,6 +297,7 @@
     { id: "pair", label: "Pair a TV", view: viewPair },
     { id: "playlists", label: "Playlists", view: viewPlaylists },
     { id: "channels", label: "Channels", view: viewChannels, hidden: true, parent: "playlists" },
+    { id: "messages", label: "Messages", view: viewMessages },
     { id: "users", label: "Users", view: viewUsers, admin: true },
     { id: "user", label: "User", view: viewUser, admin: true, hidden: true, parent: "users" },
     { id: "dispatcharr", label: "Dispatcharr", view: viewDispatcharr, admin: true },
@@ -332,7 +341,7 @@
     const root = h("div", null, pageHead("Overview", "What's synced for your account on " + state.me.server.name + "."));
     const body = h("div", null, h("div", { class: "card" }, h("div", { class: "empty" }, "Loading…")));
     root.append(body);
-    if (state.me.user.role === "admin") root.prepend(operationsPanel());
+    if (state.me.user.role === "admin") { root.prepend(operationsPanel()); root.prepend(updateCard()); }
     (async () => {
       try {
         const [s, d] = await Promise.all([api("GET", "/api/stats"), api("GET", "/api/devices")]);
@@ -365,6 +374,17 @@
     return h("div", { class: "stat" }, h("div", { class: "label" }, label), h("div", { class: "value" }, value), h("div", { class: "hint" }, hint));
   }
 
+  function updateCard() {
+    const box = h("div", null);
+    if (state.me.user.role === "admin") api("GET", "/api/admin/update").then((u) => {
+      if (!u.available) return;
+      box.replaceChildren(h("div", { class: "card" }, h("h2", null, "Version " + u.version + " is out"), h("p", { class: "sub" }, "This server runs " + u.current + ". With Docker Compose, update it with:"),
+        h("pre", { class: "mono codes" }, "docker compose pull && docker compose up -d"),
+        u.changes.length ? h("details", null, h("summary", null, "What changed"), h("ul", null, u.changes.map((c) => h("li", null, c)))) : null,
+        h("p", null, h("a", { href: u.url, target: "_blank", rel: "noopener noreferrer" }, "Release page"))));
+    }).catch(() => {});
+    return box;
+  }
   function operationsPanel() {
     const panel = h("div", { class: "card" }, h("h2", null, "Server health"), h("p", null, "Checking…"));
     api("GET", "/api/admin/operations").then(s => panel.replaceChildren(
@@ -431,17 +451,167 @@
     return h("div", null, pageHead("Backups", "Database and matching encryption key. The newest seven snapshots are retained."),
       h("div", { class: "card" }, h("div", { class: "btns" }, create, h("label", null, daily, " Daily backups")), status,
         h("p", { class: "sub" }, "Backups contain credentials and sign-in tokens. Store downloaded archives privately. Keep a copy outside this server.")),
-      list, h("div", { class: "card" }, h("h2", null, "Restore a backup"),
-        h("ol", null,
-          h("li", null, "Download the chosen ZIP and keep a separate copy of your current data directory."),
-          h("li", null, "Stop StreamForge Sync. Never replace an open database."),
-          h("li", null, "Extract streamforge.db and secret.key together into a new, empty private data directory. Do not copy old -wal or -shm files."),
-          h("li", null, "Point STREAMFORGE_DATA (or the Docker /data volume) at that directory and start the server with the same or a newer version."),
-          h("li", null, "Verify /healthz, sign in, and check users and provider connections. Clients will reconcile on their next sync.")),
-        h("p", { class: "sub" }, "Restoring also restores tokens and permissions from that snapshot. Revoke any devices that should no longer have access.")));
+      list, offsiteCard(),
+      h("div", { class: "card" }, h("h2", null, "Restore a backup"),
+        h("p", { class: "sub" }, "Everything on this server goes back to how it was in the backup, also accounts, passwords and signed-in devices. Current data is saved as a backup first. The server restarts by itself."),
+        h("button", { class: "btn danger", type: "button", onclick: async () => { if (await restoreDialog("/api/admin/restore", true)) waitForRestart(); } }, "Restore from a file")));
   }
 
   // ---------- Devices ----------
+  function b64json(v) { return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(v)))); }
+
+  // Uploads a backup. Resolves to true once the server accepted it and is restarting.
+  function restoreDialog(path, needPassword) {
+    return showDialog((close) => {
+      const file = h("input", { class: "input", type: "file", required: true, accept: ".zip,.sfbackup" });
+      const phrase = h("input", { class: "input", type: "password", autocomplete: "off", placeholder: "only for .sfbackup files" });
+      const pw = needPassword ? h("input", { class: "input", type: "password", autocomplete: "current-password", required: true }) : null;
+      const err = h("div", { class: "form-error", role: "alert" });
+      const btn = h("button", { class: "btn " + (needPassword ? "danger" : "primary"), type: "submit" }, "Restore");
+      const submit = busy(btn, async () => {
+        err.textContent = ""; btn.textContent = "Uploading and checking…";
+        try {
+          const headers = { "Content-Type": "application/octet-stream", "X-Restore": b64json({ password: pw ? pw.value : "", passphrase: phrase.value }) };
+          if (state.token) headers.Authorization = "Bearer " + state.token;
+          const res = await fetch(path, { method: "POST", headers, body: file.files[0], credentials: "omit", cache: "no-store" }).catch(() => { throw new Error("Can't reach the server."); });
+          if (!res.ok) throw new Error(((await res.json().catch(() => null)) || {}).error || "The restore failed.");
+          close(true);
+        } catch (e) { err.textContent = e.message; btn.textContent = "Restore"; }
+      });
+      return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); submit(); } },
+        h("h3", null, "Restore a backup"),
+        h("label", { class: "field" }, h("span", null, "Backup file"), file),
+        h("label", { class: "field" }, h("span", null, "Passphrase"), phrase),
+        pw ? h("label", { class: "field" }, h("span", null, "Your password"), pw) : null, err,
+        h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel"), btn));
+    });
+  }
+  async function waitForRestart() {
+    toast("Backup accepted. The server is restarting…");
+    for (let i = 0; i < 60; i++) {
+      await new Promise((ok) => setTimeout(ok, 1500));
+      try { if ((await fetch("/healthz", { cache: "no-store" })).ok) break; } catch { /* still restarting */ }
+    }
+    sessionSet(TOKEN_KEY, null); localSet(TOKEN_KEY, null); location.reload();
+  }
+
+  function offsiteCard() {
+    const box = h("div", null, "Loading…");
+    let timer = null;
+    async function load() {
+      clearTimeout(timer);
+      try {
+        const o = await api("GET", "/api/admin/backups/offsite");
+        if (o.on) {
+          const off = h("button", { class: "btn danger", type: "button", onclick: async () => {
+            if (!await confirmDialog("Stop copying backups?", "Copies that are already there stay.", "Stop", true)) return;
+            try { await api("PUT", "/api/admin/backups/offsite", { off: true }); } catch (e) { toast(e.message, "error"); }
+            load();
+          } }, "Stop");
+          box.replaceChildren(h("p", null, "Every new backup is copied to ", h("span", { class: "mono" }, o.url), "."),
+            o.copying ? h("p", { role: "status" }, "Copying…") : null,
+            o.error ? h("p", { class: "form-error" }, "Last copy failed: " + o.error + ". It's tried again every 10 minutes.") : null,
+            o.lastAt ? h("p", { class: "muted small" }, "Last copy ", timeEl(o.lastAt), ", " + plural(o.copies, "copy").replace("copys", "copies") + " kept.") : null,
+            h("div", { class: "btns" }, h("button", { class: "btn", type: "button", onclick: () => edit(o) }, "Change"), off));
+          if (o.copying) timer = setTimeout(() => { if (box.isConnected) load(); }, 2000);
+        } else box.replaceChildren(h("button", { class: "btn primary", type: "button", onclick: () => edit(o) }, "Set up"));
+      } catch (e) { box.replaceChildren(e.message); }
+    }
+    async function edit(o) {
+      const ok = await showDialog((close) => {
+        const kind = h("select", { class: "input" }, h("option", { value: "webdav" }, "WebDAV (Nextcloud, NAS…)"), h("option", { value: "s3" }, "S3 (Backblaze B2, Cloudflare R2, MinIO…)"));
+        kind.value = o.kind || "webdav";
+        const inp = (type, value, extra) => h("input", Object.assign({ class: "input", type, value: value || "", autocomplete: "off", spellcheck: "false" }, extra));
+        const url = inp("url", o.url, { required: true }), user = inp("text", o.user), pw = inp("password", "", { autocomplete: "new-password", placeholder: o.on ? "saved, leave empty to keep it" : "" });
+        const region = inp("text", o.region), phrase = inp("password", "", { autocomplete: "new-password", minlength: 10, required: !o.on, placeholder: o.on ? "saved, leave empty to keep it" : "at least 10 characters" });
+        const userL = h("span"), pwL = h("span"), regionRow = h("label", { class: "field" }, h("span", null, "Region"), region);
+        const sync = () => { const s3 = kind.value === "s3"; userL.textContent = s3 ? "Access key" : "Username"; pwL.textContent = s3 ? "Secret key" : "Password"; url.placeholder = s3 ? "https://server/bucket/folder" : "https://server/path/to/folder"; region.placeholder = "us-east-1"; regionRow.hidden = !s3; };
+        kind.addEventListener("change", sync); sync();
+        const err = h("div", { class: "form-error", role: "alert" }), btn = h("button", { class: "btn primary", type: "submit" }, "Test and save");
+        const submit = busy(btn, async () => {
+          err.textContent = "";
+          try { await api("PUT", "/api/admin/backups/offsite", { kind: kind.value, url: url.value.trim(), user: user.value.trim(), password: pw.value, region: region.value.trim(), passphrase: phrase.value }); close(true); }
+          catch (e) { err.textContent = e.message; }
+        });
+        return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); submit(); } }, h("h3", null, "Copy backups to another place"),
+          h("label", { class: "field" }, h("span", null, "Type"), kind), h("label", { class: "field" }, h("span", null, "Address of an existing folder"), url),
+          h("label", { class: "field" }, userL, user), h("label", { class: "field" }, pwL, pw), regionRow,
+          h("label", { class: "field" }, h("span", null, "Passphrase"), phrase),
+          h("p", { class: "sub" }, "Copies are encrypted with the passphrase. Keep it somewhere else: without it a copy can't be restored."), err,
+          h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel"), btn));
+      });
+      if (ok) { toast("Saved. The newest backup is being copied.", "ok"); load(); }
+    }
+    load();
+    return h("div", { class: "card" }, h("h2", null, "Copies in another place"), h("p", { class: "sub" }, "If this server's disk dies, its backups go with it. Turn on daily backups above and each one is copied; the newest seven stay."), box);
+  }
+
+  // ---------- messages ----------
+  function viewMessages() {
+    const mine = h("div", null, loadingCard()), server = h("div", null);
+    const act = (label, cls, fn) => { const b = h("button", { class: "btn " + cls, type: "button" }, label); b.addEventListener("click", busy(b, async () => { try { await fn(); } catch (e) { toast(e.message, "error"); } })); return b; };
+    const isAdmin = state.me.user.role === "admin";
+    async function load() {
+      try {
+        const m = await api("GET", "/api/me/notify");
+        const check = (key, label) => { const c = h("input", { type: "checkbox", class: "chk", checked: m[key] }); c.addEventListener("change", async () => { try { await api("PUT", "/api/me/notify", { [key]: c.checked }); } catch (e) { c.checked = !c.checked; toast(e.message, "error"); } }); return h("div", null, h("label", { class: "inline-check" }, c, label)); };
+        const none = !m.telegramBot && !m.emailAvailable;
+        mine.replaceChildren(
+          h("div", { class: "card" }, h("h2", null, "Where to reach you"),
+            none ? h("p", { class: "sub" }, isAdmin ? "First set up Telegram or email for this server below." : "The admin hasn't set up Telegram or email on this server yet.") : null,
+            m.telegramBot || m.telegramOn ? h("div", { class: "row invite-row" }, h("span", null, h("b", null, "Telegram "), h("span", { class: "muted small" }, m.telegramOn ? "connected" + (m.telegram ? " as " + m.telegram : "") : "not connected")),
+              m.telegramOn ? act("Disconnect", "sm", async () => { await api("PUT", "/api/me/notify", { removeTelegram: true }); load(); }) : act("Connect", "sm primary", connectTelegram)) : null,
+            m.emailAvailable || m.email ? h("div", { class: "row invite-row" }, h("span", null, h("b", null, "Email "), h("span", { class: "muted small" }, m.email || "not connected")),
+              m.email ? act("Remove", "sm", async () => { await api("PUT", "/api/me/notify", { removeEmail: true }); load(); }) : act("Connect", "sm primary", connectEmail)) : null,
+            m.telegramOn || m.email ? act("Send a test", "", async () => { await api("POST", "/api/me/notify/test", {}); toast("Test sent.", "ok"); }) : null),
+          h("div", { class: "card" }, h("h2", null, "Tell me about"),
+            check("episodes", "New episodes of series on my watchlist or watched in the last 60 days"),
+            check("requests", isAdmin ? "Requests from users, and answers to mine" : "Answers to my requests"),
+            check("problems", isAdmin ? "Problems: playlists, guides, Dispatcharr, backups, and new server versions" : "Problems with my playlists")));
+      } catch (e) { mine.replaceChildren(messageCard(e.message)); }
+    }
+    async function connectTelegram() {
+      const { link } = await api("POST", "/api/me/notify/telegram", {});
+      await showDialog((close) => {
+        const err = h("div", { class: "form-error", role: "alert" }), btn = h("button", { class: "btn primary", type: "button" }, "Done");
+        btn.addEventListener("click", busy(btn, async () => { err.textContent = ""; try { await api("POST", "/api/me/notify/telegram", { confirm: true }); toast("Telegram connected.", "ok"); close(true); } catch (e) { err.textContent = e.message; } }));
+        return h("div", { class: "dlg" }, h("h3", null, "Connect Telegram"), h("p", null, "1. ", h("a", { href: link, target: "_blank", rel: "noopener noreferrer" }, "Open the bot in Telegram"), " and press Start."), h("p", null, "2. Come back and press Done."), err,
+          h("div", { class: "btns" }, h("button", { class: "btn ghost", type: "button", onclick: () => close(undefined) }, "Cancel"), btn));
+      });
+      load();
+    }
+    async function connectEmail() {
+      const email = await promptDialog("Connect email", "We send a code to this address.", { label: "Email address", type: "email", autocomplete: "email", ok: "Send code" });
+      if (!email) return;
+      await api("POST", "/api/me/notify/email", { email });
+      const code = await promptDialog("Connect email", "Type the code from the message.", { label: "Code", autocomplete: "one-time-code", ok: "Confirm" });
+      if (!code) return;
+      await api("POST", "/api/me/notify/email", { code }); toast("Email connected.", "ok"); load();
+    }
+    async function loadServer() {
+      const s = await api("GET", "/api/admin/notify");
+      const token = h("input", { class: "input", type: "password", autocomplete: "off", placeholder: s.telegramBot ? "saved" : "123456:ABC…" });
+      const inp = (value, extra) => h("input", Object.assign({ class: "input", value: value || "", autocomplete: "off", spellcheck: "false" }, extra));
+      const host = inp(s.smtpHost, { placeholder: "smtp.example.com" }), port = inp(s.smtpPort ? String(s.smtpPort) : "587", { type: "number", min: "1", max: "65535" });
+      const user = inp(s.smtpUser), pw = inp("", { type: "password", autocomplete: "new-password", placeholder: s.smtpPasswordSet ? "saved, leave empty to keep it" : "" }), from = inp(s.smtpFrom, { placeholder: "you@example.com" });
+      const save = async (body, msg) => { await api("PUT", "/api/admin/notify", body); toast(msg, "ok"); loadServer(); load(); };
+      server.replaceChildren(
+        h("div", { class: "card" }, h("h2", null, "Telegram for this server"), h("p", { class: "sub" }, "In Telegram, write to @BotFather, send /newbot, and paste the token it gives you."),
+          s.telegramBot ? h("p", null, "Bot: @" + s.telegramBot) : null,
+          h("label", { class: "field" }, h("span", null, "Bot token"), token),
+          h("div", { class: "btns" }, s.telegramBot ? act("Turn off", "danger", () => save({ telegramToken: "" }, "Telegram is off.")) : null, act("Save", "primary", async () => { if (token.value.trim()) await save({ telegramToken: token.value.trim() }, "Telegram is ready."); }))),
+        h("div", { class: "card" }, h("h2", null, "Email for this server"), h("p", { class: "sub" }, "The outgoing mail server of your provider. Many need an app password."),
+          h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Mail server"), host), h("label", { class: "field" }, h("span", null, "Port"), port)),
+          h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Username"), user), h("label", { class: "field" }, h("span", null, "Password"), pw)),
+          h("label", { class: "field" }, h("span", null, "Sender address"), from),
+          h("div", { class: "btns" }, s.smtpHost ? act("Turn off", "danger", () => save({ smtpHost: "" }, "Email is off.")) : null,
+            act("Save", "primary", () => save({ smtpHost: host.value.trim(), smtpPort: Number(port.value), smtpUser: user.value.trim(), smtpPassword: pw.value, smtpFrom: from.value.trim() }, "Email is ready. Connect your address above to test it.")))));
+    }
+    load();
+    if (isAdmin) loadServer().catch((e) => server.replaceChildren(messageCard(e.message)));
+    return h("div", null, pageHead("Messages", "Get a message on Telegram or by email when something needs you."), mine, server);
+  }
+
   function viewDevices() {
     const isAdmin = state.me.user.role === "admin";
     let targetUser = new URLSearchParams(location.hash.split("?")[1] || "").get("user") || "";
@@ -1723,7 +1893,7 @@
     }
     if (!state.setup.needsSetup && state.token) {
       try { state.me = await api("GET", "/api/me"); }
-      catch { state.token = null; sessionSet(TOKEN_KEY, null); }
+      catch { state.token = null; sessionSet(TOKEN_KEY, null); localSet(TOKEN_KEY, null); }
     }
     render();
   }

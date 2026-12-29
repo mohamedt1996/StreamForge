@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -50,16 +51,19 @@ func main() {
 		TrustProxy:    envBool("STREAMFORGE_TRUST_PROXY"),
 		Logger:        logger,
 	}
+	cfg.NoUpdateCheck = envBool("STREAMFORGE_NO_UPDATE_CHECK")
 	a, err := app.New(cfg)
 	if err != nil {
 		logger.Fatalf("startup failed: %v", err)
 	}
+	var current atomic.Pointer[app.App]
+	current.Store(a)
 
 	// Cancelled on shutdown so held long polls end promptly.
 	baseCtx, cancelBase := context.WithCancel(context.Background())
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           a.Handler(),
+		Handler:           http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { current.Load().Handler().ServeHTTP(w, r) }),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      75 * time.Second, // long polls hold up to 55 s
@@ -77,13 +81,28 @@ func main() {
 
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
-	select {
-	case err := <-errc:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			logger.Fatalf("server: %v", err)
+	for running := true; running; {
+		select {
+		case err := <-errc:
+			if err != nil && !errors.Is(err, http.ErrServerClosed) {
+				logger.Fatalf("server: %v", err)
+			}
+			running = false
+		case s := <-sig:
+			logger.Printf("received %s, shutting down", s)
+			running = false
+		case <-a.Restart():
+			// A backup is being restored: New puts it in place before opening the database.
+			time.Sleep(500 * time.Millisecond) // lets the answer to the upload get out
+			if err := a.Close(); err != nil {
+				logger.Printf("close: %v", err)
+			}
+			if a, err = app.New(cfg); err != nil {
+				logger.Fatalf("startup after restoring a backup failed: %v", err)
+			}
+			current.Store(a)
+			logger.Printf("backup restored")
 		}
-	case s := <-sig:
-		logger.Printf("received %s, shutting down", s)
 	}
 	cancelBase()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

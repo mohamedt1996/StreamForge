@@ -50,6 +50,20 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/admin/invites", a.adminOnly(a.handleCreateInvite))
 	mux.HandleFunc("DELETE /api/admin/invites/{id}", a.adminOnly(a.handleDeleteInvite))
 
+	// Messages, backup copies, restore, update notice (PROTOCOL.md §9, §10)
+	mux.HandleFunc("GET /api/me/notify", a.authed(a.handleNotifyMe))
+	mux.HandleFunc("PUT /api/me/notify", a.authed(a.handleSetNotifyMe))
+	mux.HandleFunc("POST /api/me/notify/telegram", a.authed(a.handleNotifyTelegram))
+	mux.HandleFunc("POST /api/me/notify/email", a.authed(a.handleNotifyEmail))
+	mux.HandleFunc("POST /api/me/notify/test", a.authed(a.handleNotifyTest))
+	mux.HandleFunc("GET /api/admin/notify", a.adminOnly(a.handleNotifyServer))
+	mux.HandleFunc("PUT /api/admin/notify", a.adminOnly(a.handleSetNotifyServer))
+	mux.HandleFunc("GET /api/admin/backups/offsite", a.adminOnly(a.handleOffsite))
+	mux.HandleFunc("PUT /api/admin/backups/offsite", a.adminOnly(a.handleSetOffsite))
+	mux.HandleFunc("POST /api/admin/restore", a.adminOnly(a.handleRestore))
+	mux.HandleFunc("POST /api/setup/restore", a.handleSetupRestore)
+	mux.HandleFunc("GET /api/admin/update", a.adminOnly(a.handleUpdate))
+
 	// Devices
 	mux.HandleFunc("GET /api/devices", a.authed(a.handleListDevices))
 	mux.HandleFunc("PATCH /api/devices/{id}", a.authed(a.handlePatchDevice))
@@ -129,9 +143,12 @@ func (a *App) routes() http.Handler {
 		setPageHeaders(w)
 		http.ServeFileFS(w, r, static, "index.html")
 	})
-	for _, f := range []string{"app.js", "app.css", "icon.svg"} {
+	for _, f := range []string{"app.js", "app.css", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable.png", "manifest.webmanifest"} {
 		mux.HandleFunc("GET /"+f, func(w http.ResponseWriter, r *http.Request) {
 			setPageHeaders(w)
+			if strings.HasSuffix(f, ".webmanifest") {
+				w.Header().Set("Content-Type", "application/manifest+json")
+			}
 			fileServer.ServeHTTP(w, r)
 		})
 	}
@@ -140,7 +157,7 @@ func (a *App) routes() http.Handler {
 }
 
 const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
-	"connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+	"connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; manifest-src 'self'; frame-ancestors 'none'"
 
 func setPageHeaders(w http.ResponseWriter) {
 	h := w.Header()

@@ -425,3 +425,4 @@ th.center, td.center { text-align: center; }
 
 .invite-row { justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--line-2); }
 .codes { font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; user-select: all; }
+.chk { flex: none; }

@@ -2,6 +2,7 @@
 package app
 
 import (
+	"context"
 	"crypto/cipher"
 	"database/sql"
 	"errors"
@@ -26,6 +27,8 @@ type Config struct {
 	AdminPassword string
 	OpenSignup    bool // allow anyone to create an account
 	TrustProxy    bool // use X-Forwarded-For for the client IP
+
+	NoUpdateCheck bool // don't ask GitHub for new versions
 
 	// BcryptCost overrides the bcrypt cost (tests use bcrypt.MinCost). 0 = default.
 	BcryptCost int
@@ -72,6 +75,17 @@ type App struct {
 	playlistLimiter *limiter // playlist changes per user (each one downloads)
 	playlists       *playlistJobs
 
+	ctx    context.Context // ends when the server stops
+	cancel context.CancelFunc
+
+	notify    *notifyState
+	releases  string // GitHub API of the repository (tests)
+	update    updateInfo
+	updateMu  sync.Mutex
+	offsiteMu sync.Mutex
+	restoreMu sync.Mutex
+	restart   chan struct{}
+
 	backupMu sync.Mutex
 	setupMu  sync.Mutex
 	handler  http.Handler
@@ -109,6 +123,9 @@ func New(cfg Config) (*App, error) {
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
 	}
+	if err := applyRestore(cfg.DataDir); err != nil {
+		return nil, fmt.Errorf("restore backup: %w", err)
+	}
 	key, err := loadOrCreateKey(filepath.Join(cfg.DataDir, "secret.key"), cfg.Logger)
 	if err != nil {
 		return nil, err
@@ -140,7 +157,12 @@ func New(cfg Config) (*App, error) {
 
 		playlistLimiter: newLimiter(40, 15*time.Minute, cfg.Now),
 		playlists:       newPlaylistJobs(),
+
+		notify:   &notifyState{telegram: map[string]notifyPending{}, email: map[string]notifyPending{}, telegramAPI: "https://api.telegram.org", metaAPI: "https://v3-cinemeta.strem.io"},
+		releases: releasesAPI,
+		restart:  make(chan struct{}, 1),
 	}
+	a.ctx, a.cancel = context.WithCancel(context.Background())
 	a.dummyHash, _ = bcrypt.GenerateFromPassword([]byte("streamforge-timing-equaliser"), cfg.BcryptCost)
 	if err := a.bootstrap(); err != nil {
 		db.Close()
@@ -150,6 +172,14 @@ func New(cfg Config) (*App, error) {
 	a.wg.Add(2)
 	go a.janitor()
 	go a.playlistLoop()
+	// The first runs come late enough that a restart loop doesn't hammer anyone.
+	a.every(20*time.Second, 20*time.Second, a.sendOutbox)
+	a.every(time.Minute, 5*time.Minute, a.checkProviders)
+	a.every(2*time.Minute, 3*time.Hour, a.checkEpisodes)
+	a.every(time.Minute, 10*time.Minute, a.copyBackups)
+	if !cfg.NoUpdateCheck && newerVersion("999.0.0", cfg.Version) {
+		a.every(30*time.Second, 12*time.Hour, a.checkUpdate)
+	}
 	return a, nil
 }
 
@@ -158,7 +188,7 @@ func (a *App) Handler() http.Handler { return a.handler }
 
 // Close stops background work and closes the database.
 func (a *App) Close() error {
-	a.stopOnce.Do(func() { close(a.stop); a.playlists.close() })
+	a.stopOnce.Do(func() { close(a.stop); a.cancel(); a.playlists.close() })
 	a.wg.Wait()
 	return a.db.Close()
 }
