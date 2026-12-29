@@ -302,7 +302,7 @@ fun ProgressLine(fraction: Float, modifier: Modifier = Modifier, height: Dp = 3.
 }
 
 @Composable
-fun PosterCard(item: MediaItem, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
+fun PosterCard(item: MediaItem, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, showWatched: Boolean = true) {
     val tv = isTv()
     val width = Dims.poster()
     var focused by remember { mutableStateOf(false) }
@@ -323,7 +323,7 @@ fun PosterCard(item: MediaItem, onClick: () -> Unit, onLongClick: (() -> Unit)? 
             Box(Modifier.fillMaxSize().hairline(shape))
             val p = Library.progress(item)
             if (p != null && p.fraction > 0.02f) ProgressLine(p.fraction, Modifier.align(Alignment.BottomCenter).padding(6.dp), if (tv) 4.dp else 3.dp)
-            if (Library.isWatched(item)) {
+            if (showWatched && Library.isWatched(item)) {
                 Icon(Icons.Filled.CheckCircle, null, tint = Palette.accent, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
         }

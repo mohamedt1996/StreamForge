@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -104,6 +105,7 @@ import com.mohamedt.streamforge.ui.ChannelLogo
 import com.mohamedt.streamforge.ui.LiveBadge
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.ProgressLine
+import com.mohamedt.streamforge.ui.display
 import com.mohamedt.streamforge.ui.SfButton
 import com.mohamedt.streamforge.ui.SfListRow
 import com.mohamedt.streamforge.ui.card
@@ -505,7 +507,7 @@ private fun Controls(c: PlayerController, onClose: () -> Unit, onPip: () -> Unit
                 if (c.isLive) c.currentChannel?.let { ChannelLogo(it.icon, it.name, 44.dp); Spacer(Modifier.width(10.dp)) }
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(c.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(c.title, style = display(18.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         if (c.isLive) { Spacer(Modifier.width(8.dp)); LiveBadge() }
                     }
                     c.subtitle?.let { Text(it, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -545,11 +547,16 @@ private fun Controls(c: PlayerController, onClose: () -> Unit, onPip: () -> Unit
                 } else {
                     var scrub by remember { mutableStateOf<Float?>(null) }
                     val total = c.durationMs.coerceAtLeast(1).toFloat()
+                    val sliderColors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Palette.accent, inactiveTrackColor = Color.White.copy(alpha = 0.25f))
+                    @OptIn(ExperimentalMaterial3Api::class)
                     Slider(
                         value = scrub ?: (c.positionMs / total).coerceIn(0f, 1f),
                         onValueChange = { scrub = it },
                         onValueChangeFinished = { scrub?.let { c.seekTo((it * total).toLong()) }; scrub = null },
-                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Palette.accent, inactiveTrackColor = Color.White.copy(alpha = 0.25f)),
+                        colors = sliderColors,
+                        // A round handle on a thin line; it grows while it is dragged.
+                        thumb = { Box(Modifier.size(if (scrub != null) 22.dp else 16.dp).clip(CircleShape).background(Color.White)) },
+                        track = { SliderDefaults.Track(it, Modifier.height(5.dp), colors = sliderColors, thumbTrackGapSize = 0.dp, drawStopIndicator = null) },
                     )
                     Row {
                         Text(((scrub?.let { (it * total).toLong() }) ?: c.positionMs).clockText(), fontSize = 12.sp)
@@ -597,7 +604,7 @@ private fun TvControls(
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(c.title, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(c.title, style = display(30.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (live) { Spacer(Modifier.width(12.dp)); LiveBadge() }
                 }
                 c.subtitle?.let { Text(it, fontSize = 19.sp, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }

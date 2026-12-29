@@ -26,6 +26,7 @@
 "API key" = "مفتاح API";
 "API keys" = "مفاتيح API";
 "About" = "حول التطبيق";
+"About and updates" = "حول التطبيق والتحديثات";
 "Account" = "الحساب";
 "Activity" = "النشاط";
 "Add Server" = "إضافة خادم";
@@ -46,6 +47,8 @@
 "Api key" = "مفتاح API";
 "Api keys" = "مفاتيح API";
 "Approve" = "موافقة";
+"Artwork and Trakt" = "الصور وTrakt";
+"Artwork and trakt" = "الصور وTrakt";
 "Audio" = "الصوت";
 "Audio & Subtitles" = "الصوت والترجمة";
 "Audio & subtitles" = "الصوت والترجمة";
@@ -102,6 +105,7 @@
 "Devices" = "الأجهزة";
 "Dialogue boost" = "تعزيز الحوار";
 "Discover" = "اكتشف";
+"Dispatcharr, channels, guide" = "Dispatcharr والقنوات والدليل";
 "Display" = "العرض";
 "Done" = "تم";
 "Download" = "تنزيل";
@@ -116,6 +120,7 @@
 "End of this film" = "نهاية هذا الفيلم";
 "End of this programme" = "نهاية هذا البرنامج";
 "Engine" = "المحرك";
+"Engine, cache, start times" = "المحرك والتخزين المؤقت ووقت البدء";
 "Enter channel number" = "أدخل رقم القناة";
 "Explore addon catalogs" = "استكشف كتالوجات الإضافات";
 "FEATURED" = "مختارات";
@@ -275,8 +280,10 @@
 "Profile PIN" = "رمز الملف الشخصي";
 "Profile pin" = "رمز الملف الشخصي";
 "Profiles" = "الملفات الشخصية";
+"Profiles and layout" = "الملفات الشخصية والواجهة";
 "Programme Guide" = "دليل البرامج";
 "Programme guide" = "دليل البرامج";
+"Quality, skipping, subtitles" = "الجودة والتخطي والترجمة";
 "Rating" = "التقييم";
 "Recent" = "الأخيرة";
 "Recent Channels" = "القنوات الأخيرة";
@@ -325,6 +332,8 @@
 "Send" = "إرسال";
 "Series" = "المسلسلات";
 "Server" = "الخادم";
+"Server and Live TV" = "الخادم والبث المباشر";
+"Server and live tv" = "الخادم والبث المباشر";
 "Settings" = "الإعدادات";
 "Shelves" = "رفوف";
 "Show channel numbers" = "إظهار أرقام القنوات";
@@ -358,6 +367,7 @@
 "Stop" = "إيقاف";
 "Stop casting" = "إيقاف الإرسال";
 "Stremio addons" = "إضافات Stremio";
+"Stremio catalogs and streams" = "كتالوجات وبث Stremio";
 "Style" = "النمط";
 "Subtitle size" = "حجم الترجمة";
 "Subtitle style" = "نمط الترجمة";
@@ -368,19 +378,23 @@
 "Sync" = "المزامنة";
 "Sync now" = "المزامنة الآن";
 "Sync server" = "خادم المزامنة";
+"TMDB, ratings, Trakt account" = "TMDB والتقييمات وحساب Trakt";
 "TV guide" = "دليل التلفاز";
 "Tap the clock next to a channel, then Add to favorites." = "اضغط على الساعة بجانب القناة، ثم إضافة إلى المفضلة.";
 "Tap the clock next to a channel, then add to favorites." = "اضغط على الساعة بجانب القناة، ثم إضافة إلى المفضلة.";
 "Tell me about new versions" = "أخبرني بالإصدارات الجديدة";
 "Text colour" = "لون النص";
+"The same library on every device" = "المكتبة نفسها على كل جهاز";
 "This channel isn't responding" = "هذه القناة لا تستجيب";
 "This device" = "هذا الجهاز";
 "This list is empty." = "هذه القائمة فارغة.";
 "This week on TMDB" = "هذا الأسبوع على TMDB";
 "This week on tmdb" = "هذا الأسبوع على TMDB";
+"Tmdb, ratings, trakt account" = "TMDB والتقييمات وحساب Trakt";
 "Top Rated" = "الأعلى تقييمًا";
 "Top rated" = "الأعلى تقييمًا";
 "Torrent streaming" = "بث التورنت";
+"Torrents and downloads" = "التورنت والتنزيلات";
 "Trailer" = "الإعلان";
 "Trailers" = "الإعلانات";
 "Trakt Watchlist" = "قائمة Trakt";
@@ -408,6 +422,7 @@
 "Username" = "اسم المستخدم";
 "Username (optional)" = "اسم المستخدم (اختياري)";
 "Version" = "الإصدار";
+"Version, new builds" = "الإصدار والنسخ الجديدة";
 "Video" = "الفيديو";
 "Volume" = "مستوى الصوت";
 "Volume +25%" = "رفع الصوت 25%";
@@ -423,6 +438,7 @@
 "Watched" = "تمت المشاهدة";
 "Welcome to StreamForge" = "مرحبًا بك في StreamForge";
 "Welcome to streamforge" = "مرحبًا بك في StreamForge";
+"Who's watching, kids, interface" = "من يشاهد والأطفال والواجهة";
 "Who's watching?" = "من يشاهد؟";
 "Wrong PIN" = "رمز غير صحيح";
 "Wrong pin" = "رمز غير صحيح";

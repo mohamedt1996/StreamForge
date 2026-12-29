@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -23,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +63,7 @@ import com.mohamedt.streamforge.ui.LiveBadge
 import com.mohamedt.streamforge.ui.PageTitle
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.card
+import com.mohamedt.streamforge.ui.display
 import com.mohamedt.streamforge.ui.isTv
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -84,7 +87,7 @@ private class GuideMetrics(val minuteWidth: Dp, val rowHeight: Dp, val channelWi
 @Composable
 fun GuideScreen() {
     val tv = isTv()
-    val m = remember(tv) { if (tv) GuideMetrics(6.dp, 74.dp, 230.dp, 24) else GuideMetrics(4.dp, 60.dp, 120.dp, 24) }
+    val m = remember(tv) { if (tv) GuideMetrics(6.dp, 74.dp, 230.dp, 24) else GuideMetrics(4.5.dp, 66.dp, 92.dp, 24) }
     /** 0 = today (from now on), 1 = tomorrow, -1 = yesterday (catch-up). */
     var day by remember { mutableIntStateOf(0) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -124,19 +127,21 @@ fun GuideScreen() {
     }
     InitialFocus(firstLive, key = channels.isNotEmpty())
 
-    val gutter = if (tv) Dims.gutter() else 12.dp
+    val gutter = Dims.gutter()
     Column(Modifier.fillMaxSize().padding(top = if (tv) Dims.overscanY else 0.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = if (tv) 4.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            PageTitle(if (tv) "TV guide" else "TV Guide", if (tv) Modifier.padding(end = 20.dp) else Modifier.weight(1f))
+            PageTitle("TV Guide", if (tv) Modifier.padding(end = 20.dp) else Modifier.weight(1f))
             if (tv) DayChips(day, selectDay, jumpToNow, Modifier.weight(1f).padding(end = 16.dp))
-            if (GuideRepo.refreshing) Text("Updating guide…  ", color = Palette.secondary, fontSize = if (tv) 16.sp else 12.sp)
+            if (tv && GuideRepo.refreshing) CircularProgressIndicator(Modifier.padding(end = 14.dp).size(20.dp), color = Palette.secondary, strokeWidth = 2.dp)
             if (tv) {
                 Text(timeText(now), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary)
                 Spacer(Modifier.width(20.dp))
             }
-            Chip("Favorites", favoritesOnly) { favoritesOnly = true }
-            Spacer(Modifier.width(if (tv) 12.dp else 8.dp))
-            Chip("All", !favoritesOnly) { favoritesOnly = false }
+            Chip("Favorites", favoritesOnly) { favoritesOnly = !favoritesOnly || tv }
+            if (tv) {
+                Spacer(Modifier.width(12.dp))
+                Chip("All", !favoritesOnly) { favoritesOnly = false }
+            }
         }
         if (!tv) DayChips(day, selectDay, jumpToNow, Modifier.fillMaxWidth().padding(horizontal = gutter).padding(bottom = 10.dp))
         if (tv) GuideInfo(focus, Modifier.padding(horizontal = gutter).height(104.dp))
@@ -247,7 +252,7 @@ private fun GuideInfoBody(ch: Channel, p: Programme) {
                 LiveBadge()
                 Spacer(Modifier.width(10.dp))
             }
-            Text(p.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(p.title, style = display(24.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text("${ch.name}   ${timeText(p.start)} – ${timeText(p.end)}" + (p.subtitle?.let { "   $it" } ?: ""),
             fontSize = 16.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -278,14 +283,14 @@ private fun GuideRow(
     Row(Modifier.fillMaxWidth().height(m.rowHeight).padding(start = gutter, top = 3.dp, bottom = 3.dp)) {
         Row(
             Modifier.width(m.channelWidth).fillMaxHeight()
-                .card({ Player.playChannel(context, ch, list) }, onDetails, RoundedCornerShape(10.dp), focusScale = if (tv) 1.03f else null, glow = false,
+                .card({ Player.playChannel(context, ch, list) }, onDetails, RoundedCornerShape(12.dp), focusScale = if (tv) 1.03f else null, glow = false,
                     focusKey = "gch/${ch.id}")
                 .background(Palette.surfaceHigh).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ChannelLogo(ch.icon, ch.name, m.rowHeight * 0.6f)
-            Spacer(Modifier.width(8.dp))
-            Text(ch.name, fontSize = if (tv) 16.sp else 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (tv || ch.icon != null) ChannelLogo(ch.icon, ch.name, if (tv) m.rowHeight * 0.6f else 34.dp)
+            if (tv || ch.icon != null) Spacer(Modifier.width(if (tv) 10.dp else 6.dp))
+            Text(ch.name, fontSize = if (tv) 16.sp else 11.sp, lineHeight = if (tv) 20.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(4.dp))
         Box(Modifier.horizontalScroll(scroll).width(m.timelineWidth).fillMaxHeight()) {
@@ -314,7 +319,7 @@ private fun GuideRow(
                 )
             }
             // Now-line across the row.
-            if (now in windowStart until windowEnd) Box(Modifier.offset(x = m.x(windowStart, now) - 1.dp).width(2.dp).fillMaxHeight().background(Palette.accent2.copy(alpha = 0.9f)))
+            if (now in windowStart until windowEnd) Box(Modifier.offset(x = m.x(windowStart, now) - 1.dp).width(2.dp).fillMaxHeight().background(Palette.accent2.copy(alpha = 0.55f)))
         }
     }
 }
@@ -336,7 +341,7 @@ private fun ProgrammeCell(
     val past = p.end <= now
     val bg = when {
         focused && tv -> Color.White
-        live -> Palette.accent.copy(alpha = 0.38f)
+        live -> Palette.accent.copy(alpha = 0.34f)
         past -> Palette.surface
         else -> Palette.surfaceHigh
     }
@@ -347,16 +352,16 @@ private fun ProgrammeCell(
     }
     Column(
         modifier
-            .card(onClick, onLongClick, RoundedCornerShape(8.dp), focusScale = 1f, border = !tv, glow = false,
+            .card(onClick, onLongClick, RoundedCornerShape(12.dp), focusScale = 1f, border = !tv, glow = false,
                 focusKey = focusKey, focusRequester = requester, onFocus = { f -> focused = f; if (f) onFocused() })
             .background(bg)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(p.title, fontSize = if (tv) 16.sp else 12.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("${timeText(p.start)} – ${timeText(p.end)}", fontSize = if (tv) 13.sp else 10.sp,
+        Text(p.title, fontSize = if (tv) 16.sp else 14.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("${timeText(p.start)} – ${timeText(p.end)}", fontSize = if (tv) 13.sp else 12.sp,
             color = if (focused && tv) Palette.onFocus.copy(alpha = 0.7f) else Palette.secondary, maxLines = 1)
-        if (live && tv) {
+        if (live) {
             Spacer(Modifier.height(4.dp))
             Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.2f))) {
                 Box(Modifier.fillMaxWidth(p.progress).height(3.dp).background(if (focused) Palette.accent else Color.White))

@@ -26,6 +26,7 @@
 "API key" = "Clave API";
 "API keys" = "Claves API";
 "About" = "Acerca de";
+"About and updates" = "Acerca de y novedades";
 "Account" = "Cuenta";
 "Activity" = "Actividad";
 "Add Server" = "Añadir servidor";
@@ -46,6 +47,8 @@
 "Api key" = "Clave API";
 "Api keys" = "Claves API";
 "Approve" = "Aprobar";
+"Artwork and Trakt" = "Imágenes y Trakt";
+"Artwork and trakt" = "Imágenes y Trakt";
 "Audio" = "Audio";
 "Audio & Subtitles" = "Audio y subtítulos";
 "Audio & subtitles" = "Audio y subtítulos";
@@ -102,6 +105,7 @@
 "Devices" = "Dispositivos";
 "Dialogue boost" = "Realzar los diálogos";
 "Discover" = "Descubrir";
+"Dispatcharr, channels, guide" = "Dispatcharr, canales, guía";
 "Display" = "Pantalla";
 "Done" = "Listo";
 "Download" = "Descargar";
@@ -116,6 +120,7 @@
 "End of this film" = "Final de esta película";
 "End of this programme" = "Final de este programa";
 "Engine" = "Motor";
+"Engine, cache, start times" = "Motor, caché, inicio";
 "Enter channel number" = "Introduce el número de canal";
 "Explore addon catalogs" = "Explorar catálogos de complementos";
 "FEATURED" = "DESTACADO";
@@ -275,8 +280,10 @@
 "Profile PIN" = "PIN del perfil";
 "Profile pin" = "PIN del perfil";
 "Profiles" = "Perfiles";
+"Profiles and layout" = "Perfiles e interfaz";
 "Programme Guide" = "Guía de programación";
 "Programme guide" = "Guía de programación";
+"Quality, skipping, subtitles" = "Calidad, saltos, subtítulos";
 "Rating" = "Valoración";
 "Recent" = "Recientes";
 "Recent Channels" = "Canales recientes";
@@ -325,6 +332,8 @@
 "Send" = "Enviar";
 "Series" = "Series";
 "Server" = "Servidor";
+"Server and Live TV" = "Servidor y TV en directo";
+"Server and live tv" = "Servidor y TV en directo";
 "Settings" = "Ajustes";
 "Shelves" = "Estantes";
 "Show channel numbers" = "Mostrar números de canal";
@@ -358,6 +367,7 @@
 "Stop" = "Detener";
 "Stop casting" = "Dejar de enviar";
 "Stremio addons" = "Complementos de Stremio";
+"Stremio catalogs and streams" = "Catálogos y fuentes de Stremio";
 "Style" = "Estilo";
 "Subtitle size" = "Tamaño de los subtítulos";
 "Subtitle style" = "Estilo de los subtítulos";
@@ -368,19 +378,23 @@
 "Sync" = "Sincronización";
 "Sync now" = "Sincronizar ahora";
 "Sync server" = "Servidor de sincronización";
+"TMDB, ratings, Trakt account" = "TMDB, notas, cuenta de Trakt";
 "TV guide" = "Guía de TV";
 "Tap the clock next to a channel, then Add to favorites." = "Toca el reloj junto a un canal y luego Añadir a favoritos.";
 "Tap the clock next to a channel, then add to favorites." = "Toca el reloj junto a un canal y luego Añadir a favoritos.";
 "Tell me about new versions" = "Avisarme de nuevas versiones";
 "Text colour" = "Color del texto";
+"The same library on every device" = "La misma biblioteca en todos";
 "This channel isn't responding" = "Este canal no responde";
 "This device" = "Este dispositivo";
 "This list is empty." = "Esta lista está vacía.";
 "This week on TMDB" = "Esta semana en TMDB";
 "This week on tmdb" = "Esta semana en TMDB";
+"Tmdb, ratings, trakt account" = "TMDB, notas, cuenta de Trakt";
 "Top Rated" = "Mejor valoradas";
 "Top rated" = "Mejor valoradas";
 "Torrent streaming" = "Streaming por torrent";
+"Torrents and downloads" = "Torrents y descargas";
 "Trailer" = "Tráiler";
 "Trailers" = "Tráileres";
 "Trakt Watchlist" = "Lista de Trakt";
@@ -408,6 +422,7 @@
 "Username" = "Nombre de usuario";
 "Username (optional)" = "Nombre de usuario (opcional)";
 "Version" = "Versión";
+"Version, new builds" = "Versión, nuevas versiones";
 "Video" = "Vídeo";
 "Volume" = "Volumen";
 "Volume +25%" = "Volumen +25 %";
@@ -423,6 +438,7 @@
 "Watched" = "Visto";
 "Welcome to StreamForge" = "Te damos la bienvenida a StreamForge";
 "Welcome to streamforge" = "Te damos la bienvenida a StreamForge";
+"Who's watching, kids, interface" = "Quién ve, niños, interfaz";
 "Who's watching?" = "¿Quién está viendo?";
 "Wrong PIN" = "PIN incorrecto";
 "Wrong pin" = "PIN incorrecto";

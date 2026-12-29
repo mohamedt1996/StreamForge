@@ -1,5 +1,16 @@
 package com.mohamedt.streamforge.ui.screens
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Brush
+import com.mohamedt.streamforge.ui.display
+import com.mohamedt.streamforge.ui.hairline
+import com.mohamedt.streamforge.ui.isWide
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
@@ -56,7 +67,6 @@ import com.mohamedt.streamforge.ui.PageTitle
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.PosterCard
 import com.mohamedt.streamforge.ui.Screen
-import com.mohamedt.streamforge.ui.SfListRow
 import com.mohamedt.streamforge.ui.SfTextField
 import com.mohamedt.streamforge.ui.Shelf
 import com.mohamedt.streamforge.ui.TvRowCardOffset
@@ -95,6 +105,7 @@ fun SearchScreen() {
     var recent by remember { mutableStateOf(SearchMemory.recent()) }
     var searching by remember { mutableStateOf(false) }
     val fieldFocus = remember { FocusRequester() }
+    val columns = if (tv || isWide()) 4 else 2
 
     LaunchedEffect(query) {
         val q = query.trim()
@@ -143,7 +154,8 @@ fun SearchScreen() {
             }
             Spacer(Modifier.height(10.dp))
         } else {
-            SfTextField(query, { query = it }, tr("Movies, series, channels"), Modifier.padding(Dims.gutter()), icon = Icons.Filled.Search,
+            PageTitle("Search", Modifier.padding(start = Dims.gutter(), top = 14.dp, bottom = 10.dp))
+            SfTextField(query, { query = it }, tr("Movies, series, channels"), Modifier.padding(horizontal = Dims.gutter()).padding(bottom = 8.dp), icon = Icons.Filled.Search,
                 imeAction = ImeAction.Search, focusRequester = fieldFocus)
         }
         KeylineScroll(TvRowCardOffset, enabled = tv) {
@@ -171,27 +183,37 @@ fun SearchScreen() {
                 }
                 if (query.trim().length < 2) {
                     item(key = "explore") {
-                        Text(tr("Explore addon catalogs"), color = if (tv) Color.White else Palette.secondary, fontSize = if (tv) 22.sp else 14.sp,
-                            fontWeight = if (tv) FontWeight.SemiBold else FontWeight.Normal,
-                            modifier = Modifier.padding(horizontal = Dims.gutter(), vertical = if (tv) 12.dp else 16.dp))
+                        Text(tr("Explore addon catalogs"), style = display(if (tv) 20.sp else 19.sp),
+                            modifier = Modifier.padding(horizontal = Dims.gutter(), vertical = if (tv) 12.dp else 14.dp))
                     }
-                    Addons.catalogs.forEachIndexed { i, entry ->
-                        item(key = "c-$i-${entry.addon.id}-${entry.catalog.type}-${entry.catalog.id}") {
-                            if (tv) {
-                                SfListRow(entry.title, { nav.push(Screen.Catalog(entry)) },
-                                    Modifier.padding(horizontal = Dims.gutter() - 18.dp, vertical = 2.dp).widthIn(max = 760.dp), detail = entry.addon.name)
-                            } else {
-                                Column(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = 4.dp)
-                                    .card({ nav.push(Screen.Catalog(entry)) }, shape = RoundedCornerShape(12.dp))
-                                    .background(Palette.surface).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                    Text(entry.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(entry.addon.name, fontSize = 12.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
+                    itemsIndexed(Addons.catalogs.chunked(columns), key = { i, _ -> "c-$i" }) { i, row ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = if (tv) 8.dp else 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) {
+                            row.forEachIndexed { j, entry -> CatalogTile(entry, i * columns + j, Modifier.weight(1f)) { nav.push(Screen.Catalog(entry)) } }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+private val tileColors = listOf(0xFF6C3FD1, 0xFFB5394B, 0xFF1D6FA8, 0xFF1C7F5F, 0xFFB0641B, 0xFFA33A7C).map { Color(it) }
+
+/** A catalog as a coloured tile, its kind drawn large in the corner. */
+@Composable
+private fun CatalogTile(entry: Addons.CatalogEntry, index: Int, modifier: Modifier, onClick: () -> Unit) {
+    val tv = isTv()
+    val shape = RoundedCornerShape(16.dp)
+    val color = tileColors[index % tileColors.size]
+    Box(modifier.height(if (tv) 112.dp else 96.dp).card(onClick, shape = shape, focusKey = "catalog/$index")
+        .background(Brush.linearGradient(listOf(color, color.copy(red = color.red * 0.55f, green = color.green * 0.55f, blue = color.blue * 0.55f)))).hairline(shape)) {
+        Icon(if (entry.catalog.type == "series") Icons.Filled.Tv else Icons.Filled.Movie, null, tint = Color.White.copy(alpha = 0.16f),
+            modifier = Modifier.align(Alignment.BottomEnd).offset(x = 14.dp, y = 16.dp).size(86.dp))
+        Column(Modifier.padding(14.dp)) {
+            Text(entry.title, fontSize = if (tv) 17.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(entry.addon.name, fontSize = if (tv) 14.sp else 12.sp, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

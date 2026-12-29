@@ -270,7 +270,7 @@ struct GuideView: View {
         if now >= windowStart && now < windowEnd {
             let x = columnWidth + CGFloat(now.timeIntervalSince(windowStart) / 60) * ppm
             Rectangle()
-                .fill(Theme.live)
+                .fill(Theme.accent.opacity(0.7))
                 .frame(width: 2)
                 .frame(maxHeight: .infinity)
                 .offset(x: x)
@@ -315,17 +315,19 @@ private struct GuideRow: View {
                         HStack(spacing: 4) {
                             if p.isSports { SportBadge() }
                             if reminded { Image(systemName: "bell.fill").font(.caption2).foregroundStyle(Theme.gold) }
-                            Text(p.title).font(.footnote.weight(.semibold)).lineLimit(1)
+                            Text(p.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                         }
-                        Text(p.timeRangeText).font(.caption2).foregroundStyle(Theme.secondaryText).lineLimit(1)
+                        Text(p.timeRangeText).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1)
                     }
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 12)
                     .frame(width: w, height: rowHeight, alignment: .leading)
                     .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(p.isLive ? AnyShapeStyle(Theme.accent.opacity(0.35))
-                                  : (p.end < Date() ? AnyShapeStyle(Theme.surface.opacity(0.5)) : AnyShapeStyle(Theme.surface)))
+                                  : (p.end < Date() ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(Theme.surfaceHigh)))
                     )
+                    .overlay(alignment: .bottom) { if p.isLive { AiringLine(fraction: p.progress) } }
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
@@ -359,7 +361,7 @@ private struct GuideRow: View {
                 .padding(.horizontal, 8)
                 .frame(width: columnWidth - 4, height: rowHeight)
                 .background(Theme.background.opacity(0.97))
-                .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 8))
+                .background(Theme.surfaceHigh, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.plain)
             .modifier(GuideSticky(scroll: scroll, axis: .horizontal))
@@ -402,7 +404,7 @@ struct ProgrammeDetailSheet: View {
                 if programme.isLiveBroadcast { Pill(text: "LIVE BROADCAST", color: Theme.live.opacity(0.5)) }
                 ForEach(programme.categories.prefix(3), id: \.self) { Pill(text: $0) }
             }
-            Text(programme.title).font(.title2.weight(.bold))
+            Text(programme.title).font(.display(26, tv: 48))
             let sub = [programme.episodeNumber, programme.subtitle].compactMap { $0 }.joined(separator: " · ")
             if !sub.isEmpty {
                 Text(sub).font(.headline).foregroundStyle(Theme.secondaryText)

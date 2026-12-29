@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import com.mohamedt.streamforge.ui.KeylineScroll
 import com.mohamedt.streamforge.ui.LocalShelfKey
 import com.mohamedt.streamforge.ui.PageTitle
+import com.mohamedt.streamforge.ui.SearchField
+import com.mohamedt.streamforge.ui.display
 import com.mohamedt.streamforge.ui.SfTextField
 import com.mohamedt.streamforge.ui.TvRowCardOffset
 import androidx.compose.material3.OutlinedTextField
@@ -131,7 +133,8 @@ private fun FilterBar(kind: MediaType, filter: VodFilter, grid: Boolean?, onGrid
                     Modifier.widthIn(max = 520.dp), icon = Icons.Filled.Search)
             }
         } else {
-            SfTextField(filter.query, { onChange(filter.copy(query = it)) }, tr(if (kind == MediaType.SERIES) "Search series" else "Search movies"),
+            if (title != null) PageTitle(title, Modifier.padding(start = inset, top = if (padded) 14.dp else 0.dp, bottom = 10.dp))
+            SearchField(filter.query, { onChange(filter.copy(query = it)) }, if (kind == MediaType.SERIES) "Search series" else "Search movies",
                 Modifier.padding(horizontal = inset))
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = inset, vertical = if (tv) 14.dp else 8.dp),
@@ -153,7 +156,7 @@ private fun ResultCount(kind: MediaType, count: Int, ready: Boolean, filter: Vod
         !ready -> Text(tr("Loading…"), fontSize = if (tv) 16.sp else 12.sp, color = Palette.secondary)
         count > 0 -> Text("$count ${if (kind == MediaType.SERIES) "series" else "movies"}", fontSize = if (tv) 16.sp else 12.sp, color = Palette.secondary)
         else -> Column(Modifier.padding(vertical = if (tv) 28.dp else 24.dp)) {
-            Text(tr("Nothing matches"), fontSize = if (tv) 24.sp else 18.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Nothing matches"), style = display(if (tv) 24.sp else 19.sp))
             Text(tr("Try another title or fewer filters."), fontSize = if (tv) 18.sp else 14.sp, color = Palette.secondary,
                 modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
             if (filter.active) Chip("Clear filters", false) { onChange(VodFilter(sort = filter.sort)) }
@@ -215,7 +218,7 @@ fun VodScreen(kind: MediaType) {
         }
         PosterGrid(results) {
             Column {
-                FilterBar(kind, filter, grid, { grid = it }, title = if (isTv()) (if (kind == MediaType.SERIES) "Series" else "Movies") else null, padded = false) { filter = it }
+                FilterBar(kind, filter, grid, { grid = it }, title = if (kind == MediaType.SERIES) "Series" else "Movies", padded = false) { filter = it }
                 ResultCount(kind, results.size, ready, filter) { filter = it }
             }
         }
@@ -231,7 +234,7 @@ fun VodScreen(kind: MediaType) {
     if (!tv) ScrollToTop(if (kind == MediaType.SERIES) Tab.SERIES else Tab.MOVIES) { list.animateScrollToItem(0) }
     KeylineScroll(TvRowCardOffset, enabled = tv) {
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = if (tv) Dims.overscanY else 0.dp, bottom = if (tv) 120.dp else 0.dp)) {
-        item { FilterBar(kind, filter, grid, { grid = it }, title = if (tv) (if (kind == MediaType.SERIES) "Series" else "Movies") else null) { filter = it } }
+        item { FilterBar(kind, filter, grid, { grid = it }, title = if (kind == MediaType.SERIES) "Series" else "Movies") { filter = it } }
         item {
             val cont = Library.continueWatching.filter { it.item.type == kind && it.item.origin.kind.startsWith("xc") }
             Shelf("Continue Watching", cont.filter { !it.finished }, key = { it.key }) { ContinueCard(it) }

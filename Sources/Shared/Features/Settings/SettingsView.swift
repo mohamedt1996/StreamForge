@@ -11,43 +11,43 @@ struct SettingsView: View {
         List {
             Section("Sources") {
                 NavigationLink { DispatcharrSettingsView() } label: {
-                    row("Dispatcharr", icon: "server.rack", value: store.activeServer?.name ?? "Not connected")
+                    row("Dispatcharr", icon: "server.rack", tint: Color(red: 0.88, green: 0.28, blue: 0.30), value: store.activeServer?.name ?? "Not connected")
                 }
                 NavigationLink { AddonsSettingsView() } label: {
-                    row("Stremio Addons", icon: "puzzlepiece.extension", value: "\(addons.enabled.count) enabled")
+                    row("Stremio Addons", icon: "puzzlepiece.extension", tint: Color(red: 0.55, green: 0.36, blue: 0.96), value: "\(addons.enabled.count) enabled")
                 }
                 NavigationLink { TorrentSettingsView() } label: {
-                    row("Torrent Streaming", icon: "arrow.down.circle", value: torrents.mode.label)
+                    row("Torrent Streaming", icon: "arrow.down.circle", tint: Color(red: 0.86, green: 0.54, blue: 0.12), value: torrents.mode.label)
                 }
             }
             Section("Metadata") {
                 NavigationLink { MetadataSettingsView() } label: {
-                    row("Metadata Sources", icon: "photo.on.rectangle.angled",
+                    row("Metadata Sources", icon: "photo.on.rectangle.angled", tint: Color(red: 0.12, green: 0.62, blue: 0.45),
                         value: settings.values.metadataPriority.map(\.label).joined(separator: " → "))
                 }
                 NavigationLink { TraktSettingsView() } label: {
-                    row("Trakt", icon: "checkmark.seal", value: trakt.username ?? (trakt.isSignedIn ? "Signed in" : "Off"))
+                    row("Trakt", icon: "checkmark.seal", tint: Color(red: 0.80, green: 0.22, blue: 0.26), value: trakt.username ?? (trakt.isSignedIn ? "Signed in" : "Off"))
                 }
             }
             Section("Playback") {
-                NavigationLink { PlayerSettingsView() } label: { row("Player", icon: "play.rectangle", value: "mpv") }
+                NavigationLink { PlayerSettingsView() } label: { row("Player", icon: "play.rectangle", tint: Color(red: 0.18, green: 0.49, blue: 0.96), value: "mpv") }
                 NavigationLink { PlayerAdvancedSettingsView() } label: {
-                    row("Player Appearance & Audio", icon: "slider.horizontal.3", value: nil)
+                    row("Player Appearance & Audio", icon: "slider.horizontal.3", tint: Color(red: 0.36, green: 0.40, blue: 0.85), value: nil)
                 }
-                NavigationLink { LiveSettingsView() } label: { row("Live TV & Library", icon: "dot.radiowaves.left.and.right", value: nil) }
+                NavigationLink { LiveSettingsView() } label: { row("Live TV & Library", icon: "dot.radiowaves.left.and.right", tint: Color(red: 0.83, green: 0.27, blue: 0.56), value: nil) }
             }
             Section("Sync Server") {
                 NavigationLink { ServerSyncView() } label: {
-                    row("StreamForge Server", icon: "arrow.triangle.2.circlepath.circle",
+                    row("StreamForge Server", icon: "arrow.triangle.2.circlepath.circle", tint: Color(red: 0.12, green: 0.62, blue: 0.71),
                         value: ServerSync.shared.isSignedIn ? (ServerSync.shared.username ?? "Signed in") : "Off")
                 }
             }
             Section("Household") {
                 NavigationLink { ProfilesSettingsView() } label: {
-                    row("Profiles", icon: "person.2", value: ProfileStore.shared.activeProfile.name)
+                    row("Profiles", icon: "person.2", tint: Color(red: 0.83, green: 0.27, blue: 0.56), value: ProfileStore.shared.activeProfile.name)
                 }
                 NavigationLink { SyncSettingsView() } label: {
-                    row("Sync & Backup", icon: "arrow.triangle.2.circlepath", value: nil)
+                    row("Sync & Backup", icon: "arrow.triangle.2.circlepath", tint: Color(red: 0.42, green: 0.44, blue: 0.50), value: nil)
                 }
                 if ProfileStore.shared.isKidsMode && ProfileStore.shared.settingsUnlocked {
                     Button { ProfileStore.shared.lockSettings() } label: { Label("Lock Settings", systemImage: "lock") }
@@ -70,12 +70,27 @@ struct SettingsView: View {
         .navigationTitle("Settings")
     }
 
-    private func row(_ title: String, icon: String, value: String?) -> some View {
-        HStack {
-            Label(title, systemImage: icon)
-            Spacer()
+    private func row(_ title: String, icon: String, tint: Color, value: String?) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: tile * 0.46, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: tile, height: tile)
+                .background(tint.gradient, in: RoundedRectangle(cornerRadius: tile * 0.28, style: .continuous))
+                .accessibilityHidden(true)
+            Text(title.localizedUI)
+            Spacer(minLength: 8)
             if let value { Text(value).foregroundStyle(Theme.secondaryText).lineLimit(1) }
         }
+        .padding(.vertical, 3)
+    }
+
+    private var tile: CGFloat {
+        #if os(tvOS)
+        return 52
+        #else
+        return 34
+        #endif
     }
 }
 

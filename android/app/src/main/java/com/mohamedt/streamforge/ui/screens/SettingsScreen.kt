@@ -1,5 +1,29 @@
 package com.mohamedt.streamforge.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import com.mohamedt.streamforge.ui.display
+import com.mohamedt.streamforge.ui.isExpandedWidth
 import com.mohamedt.streamforge.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -85,9 +109,9 @@ internal fun Section(title: String, footer: String? = null, content: @Composable
     val tv = isTv()
     Column(Modifier.fillMaxWidth().widthIn(max = 900.dp).padding(vertical = if (tv) 14.dp else 8.dp)) {
         if (tv) {
-            Text(tr(title), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp))
+            Text(tr(title), style = display(20.sp), modifier = Modifier.padding(bottom = 10.dp))
         } else {
-            Text(tr(title).uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Palette.secondary, modifier = Modifier.padding(bottom = 6.dp))
+            Text(tr(title), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.secondary, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (tv) 18.dp else 14.dp)).background(Palette.surface).padding(if (tv) 20.dp else 14.dp),
             verticalArrangement = Arrangement.spacedBy(if (tv) 14.dp else 10.dp)) {
@@ -207,111 +231,198 @@ fun SettingsScreen() {
         }
         return
     }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = if (tv) PaddingValues(start = Dims.gutter(), end = Dims.gutter(), top = Dims.overscanY, bottom = Dims.overscanY + 40.dp)
-        else PaddingValues(Dims.gutter()),
-    ) {
-        item { PageTitle("Settings") }
-        item { com.mohamedt.streamforge.ui.InterfaceSetting() }
-        item { ProfilesSection() }
-        item { SyncServerSection() }
-        item { DispatcharrSection() }
-        item { AddonsSection() }
-        item {
-            Section("Torrent streaming", if (TorrServer.embeddedAvailable) "“On this device” runs TorrServer inside the app. “Remote” uses a TorrServer on your network or seedbox." else "This build has no on-device engine; use a TorrServer on your network.") {
-                if (TorrServer.embeddedAvailable) Toggle("Use the on-device engine", s.torrentEmbedded) { v -> upd { it.copy(torrentEmbedded = v) } }
-                if (!TorrServer.embedded) {
-                    var url by remember { mutableStateOf(s.remoteTorrServer) }
-                    var user by remember { mutableStateOf(s.torrServerUser) }
-                    var pass by remember { mutableStateOf(Settings.torrServerPassword) }
-                    Field("TorrServer address, e.g. http://192.168.1.10:8090", url) { url = it; upd { v -> v.copy(remoteTorrServer = it) } }
-                    Field("Username (optional)", user) { user = it; upd { v -> v.copy(torrServerUser = it) } }
-                    Field("Password (optional)", pass, secret = true) { pass = it; Settings.torrServerPassword = it }
-                } else {
-                    Choice("RAM cache", listOf(128 to "128 MB", 256 to "256 MB", 512 to "512 MB", 1024 to "1 GB"), s.torrCacheMb) { v -> upd { it.copy(torrCacheMb = v) } }
-                }
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    if (tv || isExpandedWidth()) {
+        // Room for both: the groups on the left, the chosen one on the right.
+        val group = settingsGroups.firstOrNull { it.title == open } ?: settingsGroups.first()
+        Row(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.width(if (tv) 360.dp else 340.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp),
+                contentPadding = PaddingValues(start = if (tv) Dims.gutter() - 12.dp else 12.dp, end = 12.dp, top = if (tv) Dims.overscanY else 16.dp, bottom = 40.dp)) {
+                item { PageTitle("Settings", Modifier.padding(start = 12.dp, bottom = 14.dp)) }
+                items(settingsGroups, key = { it.title }) { g -> GroupRow(g, selected = g == group) { open = g.title } }
+            }
+            // A new list for each group, so it starts at its top.
+            key(group.title) {
+                LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(start = 20.dp, end = Dims.gutter(),
+                    top = if (tv) Dims.overscanY else 16.dp, bottom = Dims.overscanY + 40.dp)) { group.content(this, s) }
             }
         }
-        item {
-            Section("Metadata", "A free TMDB key (themoviedb.org) adds artwork, cast, trailers, trending, collections and person pages. " +
-                "A free OMDb key (omdbapi.com) adds IMDb, Rotten Tomatoes and Metacritic scores." +
-                (if (Settings.hasBuiltInKeys) " This build has its own keys: leave a field empty to use them, or enter yours to override." else "")) {
-                var key by remember { mutableStateOf(Settings.tmdbKey) }
-                Field("TMDB API key or read token", key, secret = true) { key = it; Settings.tmdbKey = it }
-                var omdbKey by remember { mutableStateOf(Settings.omdbKey) }
-                Field("OMDb API key", omdbKey, secret = true) { omdbKey = it; Settings.omdbKey = it }
-                Field("Language (ISO code)", s.metadataLanguage) { v -> upd { it.copy(metadataLanguage = v) } }
-                Toggle("Hide adult content", s.hideAdult) { v -> upd { it.copy(hideAdult = v) }; DispatcharrRepo.reapplyFilters() }
-            }
-        }
-        item { TraktSection() }
-        item {
-            Section("Player") {
-                Choice("Decoding", listOf("mediacodec" to "Hardware", "mediacodec-copy" to "Hardware (compatible)", "no" to "Software"), s.hwdec) { v -> upd { it.copy(hwdec = v) } }
-                if (isTv()) Toggle("Match frame rate (the screen may go black for a moment when a film starts)", s.matchFrameRate) { v -> upd { it.copy(matchFrameRate = v) } }
-                Choice("Skip interval", listOf(5 to "5s", 10 to "10s", 15 to "15s", 30 to "30s"), s.seekStep) { v -> upd { it.copy(seekStep = v) } }
-                Toggle("Autoplay next episode", s.autoplayNext) { v -> upd { it.copy(autoplayNext = v) } }
-                Toggle("Show “Skip Intro” (TheIntroDB, chapters, your markers)", s.skipIntros) { v -> upd { it.copy(skipIntros = v) } }
-                Toggle("Skip intros automatically", s.autoSkip) { v -> upd { it.copy(autoSkip = v) } }
-                Toggle("Night mode (compress loud scenes)", s.nightMode) { v -> upd { it.copy(nightMode = v) } }
-                Choice("Live rewind buffer", listOf(0 to "Off", 15 to "15 min", 30 to "30 min", 60 to "60 min"), s.timeshiftMinutes) { v -> upd { it.copy(timeshiftMinutes = v) } }
-                Choice("Maximum quality", listOf(2160 to "4K", 1080 to "1080p", 720 to "720p"), s.maxResolution) { v -> upd { it.copy(maxResolution = v) } }
-                Toggle("Hide CAM / telesync releases", s.excludeCam) { v -> upd { it.copy(excludeCam = v) } }
-                Toggle("Play trailers on detail pages (never on mobile data)", s.trailerAutoplay) { v -> upd { it.copy(trailerAutoplay = v) } }
-                Field("Preferred audio language", s.audioLanguage) { v -> upd { it.copy(audioLanguage = v) } }
-                Field("Preferred subtitle language", s.subtitleLanguage) { v -> upd { it.copy(subtitleLanguage = v) } }
-                Toggle("Turn on subtitles automatically", s.autoSubtitles) { v -> upd { it.copy(autoSubtitles = v) } }
-                Field("Custom User-Agent (optional)", s.userAgent) { v -> upd { it.copy(userAgent = v) } }
-            }
-        }
-        if (Downloads.supported) item {
-            Section("Downloads", "Downloaded films and episodes are listed under Activity.") {
-                Toggle("Download on Wi-Fi only", s.downloadWifiOnly) { v -> upd { it.copy(downloadWifiOnly = v) } }
-            }
-        }
-        item { SpeedSection() }
-        item {
-            Section("Subtitle style") {
-                Choice("Size", listOf(0.8f to "Small", 1.0f to "Normal", 1.25f to "Large", 1.5f to "Huge"), s.subtitleScale) { v -> upd { it.copy(subtitleScale = v) } }
-                Choice("Colour", listOf("#FFFFFFFF" to "White", "#FFFFE45C" to "Yellow", "#FF7CF0FF" to "Cyan", "#FFB7FF8A" to "Green"), s.subtitleColor) { v -> upd { it.copy(subtitleColor = v) } }
-                Toggle("Background box", s.subtitleBackground) { v -> upd { it.copy(subtitleBackground = v) } }
-                Toggle("Bold", s.subtitleBold) { v -> upd { it.copy(subtitleBold = v) } }
-                Choice("Position", listOf(100 to "Bottom", 92 to "Raised", 80 to "Higher"), s.subtitlePosition) { v -> upd { it.copy(subtitlePosition = v) } }
-            }
-        }
-        item {
-            Section("Live TV") {
-                Toggle("Show channel numbers", s.showChannelNumbers) { v -> upd { it.copy(showChannelNumbers = v) } }
-                Choice("Guide days", listOf(1 to "1 day", 3 to "3 days", 7 to "7 days"), s.guideDays) { v -> upd { it.copy(guideDays = v) } }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (GuideRepo.updatedAt > 0) "Guide: ${GuideRepo.programmeCount} programmes, updated ${timeText(GuideRepo.updatedAt)}" else "Guide not downloaded yet",
-                        Modifier.weight(1f), fontSize = if (isTv()) 16.sp else 13.sp, color = Palette.secondary)
-                    ActionText(onClick = { GuideRepo.refresh() }) { Text(if (GuideRepo.refreshing) "Updating…" else "Refresh guide") }
-                }
-                GuideRepo.lastError?.let { Text(it, color = Palette.live, fontSize = if (isTv()) 15.sp else 12.sp) }
-            }
-        }
-        item {
-            Section("About") {
-                Text("StreamForge for Android · ${com.mohamedt.streamforge.BuildConfig.VERSION_NAME}")
-                val context = LocalContext.current
-                val update = Updates.available
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(updateStatus() ?: update?.let { "Build ${it.build} is available." } ?: "Updates come from GitHub.",
-                        Modifier.weight(1f), fontSize = if (isTv()) 16.sp else 13.sp, color = Palette.secondary)
-                    if (!Updates.busy) {
-                        if (update != null) ActionText(onClick = { Updates.install(context) }) { Text(tr("Update now")) }
-                        else ActionText(onClick = { Updates.check() }) { Text(tr("Check for updates")) }
+        return
+    }
+    val group = settingsGroups.firstOrNull { it.title == open }
+    BackHandler(enabled = group != null) { open = null }
+    key(group?.title) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Dims.gutter(), end = Dims.gutter(), top = 12.dp, bottom = 40.dp)) {
+            if (group == null) {
+                item { PageTitle("Settings", Modifier.padding(bottom = 14.dp)) }
+                item {
+                    Column(Modifier.clip(RoundedCornerShape(18.dp)).background(Palette.surface).padding(6.dp)) {
+                        settingsGroups.forEach { g -> GroupRow(g, selected = false) { open = g.title } }
                     }
                 }
-                Toggle("Tell me about new versions", s.updateAlerts) { v -> upd { it.copy(updateAlerts = v) } }
-                Text("Player: libmpv · Torrents: TorrServer", color = Palette.secondary, fontSize = if (isTv()) 16.sp else 13.sp)
-                Text("StreamForge plays content from servers and addons you configure. It doesn't host or provide any content.", color = Palette.secondary, fontSize = if (isTv()) 15.sp else 12.sp)
+            } else {
+                item {
+                    Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { open = null }, Modifier.offset(x = (-12).dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) }
+                        Text(tr(group.title), style = display(24.sp))
+                    }
+                }
+                group.content(this, s)
             }
         }
-        item { Spacer(Modifier.height(40.dp)) }
     }
+}
+
+/** A page of settings. [hint] says what is in it. */
+private class SettingsGroup(val title: String, val hint: String, val icon: ImageVector, val color: Color, val content: LazyListScope.(SettingsValues) -> Unit)
+
+private val settingsGroups = listOf(
+    SettingsGroup("Server and Live TV", "Dispatcharr, channels, guide", Icons.Filled.LiveTv, Color(0xFFE0474C)) { s -> item { DispatcharrSection() }; item { LiveTvSection(s) } },
+    SettingsGroup("Addons", "Stremio catalogs and streams", Icons.Filled.Extension, Color(0xFF8C5CF5)) { _ -> item { AddonsSection() } },
+    SettingsGroup("Playback", "Quality, skipping, subtitles", Icons.Filled.PlayArrow, Color(0xFF2F7DF6)) { s -> item { PlayerSection(s) }; item { SubtitleSection(s) } },
+    SettingsGroup("Torrents and downloads", "Engine, cache, start times", Icons.Filled.Bolt, Color(0xFFDB8A1E)) { s ->
+        item { TorrentSection(s) }
+        item { SpeedSection() }
+        if (Downloads.supported) item { DownloadSection(s) }
+    },
+    SettingsGroup("Artwork and Trakt", "TMDB, ratings, Trakt account", Icons.Filled.Image, Color(0xFF1F9D74)) { s -> item { MetadataSection(s) }; item { TraktSection() } },
+    SettingsGroup("Profiles and layout", "Who's watching, kids, interface", Icons.Filled.People, Color(0xFFD4488E)) { _ ->
+        item { ProfilesSection() }
+        item { com.mohamedt.streamforge.ui.InterfaceSetting() }
+    },
+    SettingsGroup("Sync", "The same library on every device", Icons.Filled.Sync, Color(0xFF1E9FB4)) { _ -> item { SyncServerSection() } },
+    SettingsGroup("About and updates", "Version, new builds", Icons.Filled.Info, Color(0xFF6B7080)) { s -> item { AboutSection(s) } },
+)
+
+@Composable
+private fun GroupRow(g: SettingsGroup, selected: Boolean, onClick: () -> Unit) {
+    val tv = isTv()
+    var focused by remember { mutableStateOf(false) }
+    val lit = focused && tv
+    Row(
+        Modifier.fillMaxWidth().card(onClick, shape = RoundedCornerShape(14.dp), focusScale = if (tv) 1.02f else 1f, border = !tv, glow = false,
+            focusKey = "settings/${g.title}", onFocus = { focused = it })
+            .background(if (lit) Color.White else if (selected) Palette.surfaceHigh else Color.Transparent)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(g.color), contentAlignment = Alignment.Center) {
+            Icon(g.icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(tr(g.title), fontSize = if (tv) 18.sp else 16.sp, fontWeight = FontWeight.SemiBold, color = if (lit) Palette.onFocus else Color.White,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tr(g.hint), fontSize = if (tv) 14.sp else 13.sp, color = if (lit) Palette.onFocus.copy(alpha = 0.7f) else Palette.secondary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (!tv && !selected) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Palette.tertiary)
+    }
+}
+
+@Composable
+private fun TorrentSection(s: SettingsValues) {
+    Section("Torrent streaming", if (TorrServer.embeddedAvailable) "“On this device” runs TorrServer inside the app. “Remote” uses a TorrServer on your network or seedbox." else "This build has no on-device engine; use a TorrServer on your network.") {
+        if (TorrServer.embeddedAvailable) Toggle("Use the on-device engine", s.torrentEmbedded) { v -> upd { it.copy(torrentEmbedded = v) } }
+        if (!TorrServer.embedded) {
+            var url by remember { mutableStateOf(s.remoteTorrServer) }
+            var user by remember { mutableStateOf(s.torrServerUser) }
+            var pass by remember { mutableStateOf(Settings.torrServerPassword) }
+            Field("TorrServer address, e.g. http://192.168.1.10:8090", url) { url = it; upd { v -> v.copy(remoteTorrServer = it) } }
+            Field("Username (optional)", user) { user = it; upd { v -> v.copy(torrServerUser = it) } }
+            Field("Password (optional)", pass, secret = true) { pass = it; Settings.torrServerPassword = it }
+        } else {
+            Choice("RAM cache", listOf(128 to "128 MB", 256 to "256 MB", 512 to "512 MB", 1024 to "1 GB"), s.torrCacheMb) { v -> upd { it.copy(torrCacheMb = v) } }
+        }
+    }
+}
+
+@Composable
+private fun MetadataSection(s: SettingsValues) {
+    Section("Metadata", "A free TMDB key (themoviedb.org) adds artwork, cast, trailers, trending, collections and person pages. " +
+        "A free OMDb key (omdbapi.com) adds IMDb, Rotten Tomatoes and Metacritic scores." +
+        (if (Settings.hasBuiltInKeys) " This build has its own keys: leave a field empty to use them, or enter yours to override." else "")) {
+        var key by remember { mutableStateOf(Settings.tmdbKey) }
+        Field("TMDB API key or read token", key, secret = true) { key = it; Settings.tmdbKey = it }
+        var omdbKey by remember { mutableStateOf(Settings.omdbKey) }
+        Field("OMDb API key", omdbKey, secret = true) { omdbKey = it; Settings.omdbKey = it }
+        Field("Language (ISO code)", s.metadataLanguage) { v -> upd { it.copy(metadataLanguage = v) } }
+        Toggle("Hide adult content", s.hideAdult) { v -> upd { it.copy(hideAdult = v) }; DispatcharrRepo.reapplyFilters() }
+    }
+}
+
+@Composable
+private fun PlayerSection(s: SettingsValues) {
+    Section("Player") {
+        Choice("Decoding", listOf("mediacodec" to "Hardware", "mediacodec-copy" to "Hardware (compatible)", "no" to "Software"), s.hwdec) { v -> upd { it.copy(hwdec = v) } }
+        if (isTv()) Toggle("Match frame rate (the screen may go black for a moment when a film starts)", s.matchFrameRate) { v -> upd { it.copy(matchFrameRate = v) } }
+        Choice("Skip interval", listOf(5 to "5s", 10 to "10s", 15 to "15s", 30 to "30s"), s.seekStep) { v -> upd { it.copy(seekStep = v) } }
+        Toggle("Autoplay next episode", s.autoplayNext) { v -> upd { it.copy(autoplayNext = v) } }
+        Toggle("Show “Skip Intro” (TheIntroDB, chapters, your markers)", s.skipIntros) { v -> upd { it.copy(skipIntros = v) } }
+        Toggle("Skip intros automatically", s.autoSkip) { v -> upd { it.copy(autoSkip = v) } }
+        Toggle("Night mode (compress loud scenes)", s.nightMode) { v -> upd { it.copy(nightMode = v) } }
+        Choice("Live rewind buffer", listOf(0 to "Off", 15 to "15 min", 30 to "30 min", 60 to "60 min"), s.timeshiftMinutes) { v -> upd { it.copy(timeshiftMinutes = v) } }
+        Choice("Maximum quality", listOf(2160 to "4K", 1080 to "1080p", 720 to "720p"), s.maxResolution) { v -> upd { it.copy(maxResolution = v) } }
+        Toggle("Hide CAM / telesync releases", s.excludeCam) { v -> upd { it.copy(excludeCam = v) } }
+        Toggle("Play trailers on detail pages (never on mobile data)", s.trailerAutoplay) { v -> upd { it.copy(trailerAutoplay = v) } }
+        Field("Preferred audio language", s.audioLanguage) { v -> upd { it.copy(audioLanguage = v) } }
+        Field("Preferred subtitle language", s.subtitleLanguage) { v -> upd { it.copy(subtitleLanguage = v) } }
+        Toggle("Turn on subtitles automatically", s.autoSubtitles) { v -> upd { it.copy(autoSubtitles = v) } }
+        Field("Custom User-Agent (optional)", s.userAgent) { v -> upd { it.copy(userAgent = v) } }
+    }
+}
+
+@Composable
+private fun SubtitleSection(s: SettingsValues) {
+    Section("Subtitle style") {
+        Choice("Size", listOf(0.8f to "Small", 1.0f to "Normal", 1.25f to "Large", 1.5f to "Huge"), s.subtitleScale) { v -> upd { it.copy(subtitleScale = v) } }
+        Choice("Colour", listOf("#FFFFFFFF" to "White", "#FFFFE45C" to "Yellow", "#FF7CF0FF" to "Cyan", "#FFB7FF8A" to "Green"), s.subtitleColor) { v -> upd { it.copy(subtitleColor = v) } }
+        Toggle("Background box", s.subtitleBackground) { v -> upd { it.copy(subtitleBackground = v) } }
+        Toggle("Bold", s.subtitleBold) { v -> upd { it.copy(subtitleBold = v) } }
+        Choice("Position", listOf(100 to "Bottom", 92 to "Raised", 80 to "Higher"), s.subtitlePosition) { v -> upd { it.copy(subtitlePosition = v) } }
+    }
+}
+
+@Composable
+private fun LiveTvSection(s: SettingsValues) {
+    Section("Live TV") {
+        Toggle("Show channel numbers", s.showChannelNumbers) { v -> upd { it.copy(showChannelNumbers = v) } }
+        Choice("Guide days", listOf(1 to "1 day", 3 to "3 days", 7 to "7 days"), s.guideDays) { v -> upd { it.copy(guideDays = v) } }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (GuideRepo.updatedAt > 0) "Guide: ${GuideRepo.programmeCount} programmes, updated ${timeText(GuideRepo.updatedAt)}" else "Guide not downloaded yet",
+                Modifier.weight(1f), fontSize = if (isTv()) 16.sp else 13.sp, color = Palette.secondary)
+            ActionText(onClick = { GuideRepo.refresh() }) { Text(if (GuideRepo.refreshing) "Updating…" else "Refresh guide") }
+        }
+        GuideRepo.lastError?.let { Text(it, color = Palette.live, fontSize = if (isTv()) 15.sp else 12.sp) }
+    }
+}
+
+@Composable
+private fun AboutSection(s: SettingsValues) {
+    Section("About") {
+        Text("StreamForge for Android · ${com.mohamedt.streamforge.BuildConfig.VERSION_NAME}")
+        val context = LocalContext.current
+        val update = Updates.available
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(updateStatus() ?: update?.let { "Build ${it.build} is available." } ?: "Updates come from GitHub.",
+                Modifier.weight(1f), fontSize = if (isTv()) 16.sp else 13.sp, color = Palette.secondary)
+            if (!Updates.busy) {
+                if (update != null) ActionText(onClick = { Updates.install(context) }) { Text(tr("Update now")) }
+                else ActionText(onClick = { Updates.check() }) { Text(tr("Check for updates")) }
+            }
+        }
+        Toggle("Tell me about new versions", s.updateAlerts) { v -> upd { it.copy(updateAlerts = v) } }
+        Text("Player: libmpv · Torrents: TorrServer", color = Palette.secondary, fontSize = if (isTv()) 16.sp else 13.sp)
+        Text("StreamForge plays content from servers and addons you configure. It doesn't host or provide any content.", color = Palette.secondary, fontSize = if (isTv()) 15.sp else 12.sp)
+    }
+}
+
+@Composable
+private fun DownloadSection(s: SettingsValues) {
+    Section("Downloads", "Downloaded films and episodes are listed under Activity.") {
+        Toggle("Download on Wi-Fi only", s.downloadWifiOnly) { v -> upd { it.copy(downloadWifiOnly = v) } }
+    }
+
 }
 
 @Composable

@@ -44,7 +44,7 @@ extension PlayerScreen {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
                     Text(model.isLive ? (model.currentChannel?.name ?? model.title) : model.title)
-                        .font(.headline).lineLimit(1)
+                        .font(.display(18, tv: 36, relativeTo: .headline)).lineLimit(1)
                     if model.isLive { LiveBadge() }
                     if model.isHDR { Pill(text: "HDR", color: Theme.gold.opacity(0.85), foreground: .black) }
                 }

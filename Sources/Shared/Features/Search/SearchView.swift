@@ -184,26 +184,15 @@ struct SearchView: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Explore Addon Catalogs")
             LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth), spacing: 10)], spacing: 10) {
-                ForEach(addons.catalogs) { entry in
+                ForEach(Array(addons.catalogs.enumerated()), id: \.element.id) { index, entry in
                     let typeName = entry.catalog.type == "movie" ? "Movies" : entry.catalog.type == "series" ? "Series" : entry.catalog.type.capitalized
                     let title = "\(entry.catalog.name ?? entry.catalog.id) \(typeName)"
                     Button {
                         router.push(.addonCatalog(addonID: entry.addon.id, type: entry.catalog.type, catalogID: entry.catalog.id, title: title))
                     } label: {
-                        HStack(spacing: 10) {
-                            RemoteImage(url: entry.addon.logoURL, contentMode: .fit, placeholderSymbol: "puzzlepiece.extension")
-                                .frame(width: 34, height: 34)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                Text(entry.addon.manifest.name).font(.caption2).foregroundStyle(Theme.secondaryText).lineLimit(1)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .padding(10)
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        CatalogTile(title: title, addon: entry.addon.manifest.name, symbol: entry.catalog.type == "series" ? "tv" : "film", index: index)
                     }
-                    .buttonStyle(.plain)
+                    .cardButtonStyle()
                 }
             }
             .padding(.horizontal, Theme.gutter)
@@ -212,9 +201,51 @@ struct SearchView: View {
 
     private var tileWidth: CGFloat {
         #if os(tvOS)
-        return 420
+        return 380
         #else
-        return 220
+        return 150
+        #endif
+    }
+}
+
+/// A catalog as a coloured tile, its kind drawn large in the corner.
+private struct CatalogTile: View {
+    var title: String
+    var addon: String
+    var symbol: String
+    var index: Int
+
+    private static let colors: [Color] = [
+        Color(red: 0.42, green: 0.25, blue: 0.82), Color(red: 0.71, green: 0.22, blue: 0.29), Color(red: 0.11, green: 0.44, blue: 0.66),
+        Color(red: 0.11, green: 0.50, blue: 0.37), Color(red: 0.69, green: 0.39, blue: 0.11), Color(red: 0.64, green: 0.23, blue: 0.49),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+            Text(addon).font(.caption).foregroundStyle(.white.opacity(0.78)).lineLimit(1)
+        }
+        .foregroundStyle(.white)
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
+        .background(alignment: .bottomTrailing) {
+            Image(systemName: symbol).font(.system(size: height * 0.72, weight: .bold)).foregroundStyle(.white.opacity(0.16))
+                .offset(x: height * 0.14, y: height * 0.16)
+                .accessibilityHidden(true)
+        }
+        .background {
+            let color = Self.colors[index % Self.colors.count]
+            color.overlay(LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .hairline(16)
+    }
+
+    private var height: CGFloat {
+        #if os(tvOS)
+        return 170
+        #else
+        return 96
         #endif
     }
 }

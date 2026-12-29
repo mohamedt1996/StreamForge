@@ -9,6 +9,15 @@ extension Font {
     static func display(_ size: CGFloat, relativeTo style: Font.TextStyle = .title) -> Font {
         .custom("Archivo-SemiBold", size: size, relativeTo: style)
     }
+
+    /// The same, with its own size for the couch.
+    static func display(_ size: CGFloat, tv: CGFloat, relativeTo style: Font.TextStyle = .title) -> Font {
+        #if os(tvOS)
+        return display(tv, relativeTo: style)
+        #else
+        return display(size, relativeTo: style)
+        #endif
+    }
 }
 
 extension Theme {
