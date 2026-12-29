@@ -847,6 +847,13 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
                             item { Option("Channels", false) { onPanel(Panel.CHANNELS) } }
                             item { Option("Previous channel", false) { c.lastChannel(); onClose() } }
                         }
+                        if (c.isLive) item {
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            Option("Add to multiview", false) {
+                                com.mohamedt.streamforge.MultiviewActivity.open(context, channels.filter { it.id == c.request.channelId })
+                                (context as? android.app.Activity)?.finish()
+                            }
+                        }
                         if (!tv && !c.isLive && c.nextEpisode != null) {
                             item { Option("Next episode", false) { c.playNextEpisode(); onClose() } }
                         }

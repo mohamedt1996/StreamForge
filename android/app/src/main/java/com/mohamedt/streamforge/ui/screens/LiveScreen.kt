@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mohamedt.streamforge.MultiviewActivity
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
@@ -194,6 +196,8 @@ fun LiveScreen() {
                     leadingIcon = { Icon(Icons.Filled.Search, null) })
                 Spacer(Modifier.width(8.dp))
                 HeaderAction(Icons.Filled.CalendarMonth, "Guide", showLabel = wide) { nav.push(Screen.Guide) }
+                Spacer(Modifier.width(8.dp))
+                HeaderAction(Icons.Filled.GridView, "Multiview", showLabel = wide) { MultiviewActivity.open(context) }
                 if (DispatcharrRepo.restClient() != null) {
                     Spacer(Modifier.width(8.dp))
                     HeaderAction(Icons.Filled.FiberManualRecord, "Recordings", showLabel = wide) { nav.push(Screen.Recordings) }
@@ -242,6 +246,7 @@ private fun LiveTv(
     onSchedule: (Channel) -> Unit,
 ) {
     val nav = LocalNav.current
+    val context = LocalContext.current
     val focus = remember { LiveFocus() }
     val firstChannel = remember { FocusRequester() }
     InitialFocus(firstChannel, key = list.isNotEmpty())
@@ -268,6 +273,8 @@ private fun LiveTv(
                 SfTextField(query, onQuery, "Filter channels", Modifier.width(300.dp), icon = Icons.Filled.Search)
                 Spacer(Modifier.width(14.dp))
                 SfButton("Guide", { nav.push(Screen.Guide) }, icon = Icons.Filled.CalendarMonth)
+                Spacer(Modifier.width(14.dp))
+                SfButton(null, { MultiviewActivity.open(context) }, icon = Icons.Filled.GridView, contentDescription = "Multiview")
                 if (DispatcharrRepo.restClient() != null) {
                     Spacer(Modifier.width(14.dp))
                     SfButton("Recordings", { nav.push(Screen.Recordings) }, icon = Icons.Filled.FiberManualRecord)

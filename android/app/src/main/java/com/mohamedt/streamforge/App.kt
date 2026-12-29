@@ -36,15 +36,17 @@ class App : Application(), SingletonImageLoader.Factory {
         ServerSync.init()
         if (BuildConfig.TV_BUILD) com.mohamedt.streamforge.library.WatchNext.start(this, scope)
         com.mohamedt.streamforge.library.Reminders.start(this, scope)
-        scope.launch {
-            delay(2000)
-            TorrServer.startEmbeddedIfNeeded()
-        }
+        if (!BuildConfig.TV_BUILD) com.mohamedt.streamforge.library.Widgets.start(this, scope)
         // Back from another app: drop HTTP connections that died meanwhile and check the torrent engine,
         // so starting anything after returning never reuses a stale socket or a dead engine.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
-                scope.launch { runCatching { TorrServer.returnedToForeground() } }
+                scope.launch {
+                    runCatching { TorrServer.returnedToForeground() }
+                    // Here rather than at launch: Android also wakes the app for widgets and reminders.
+                    delay(2000)
+                    TorrServer.startEmbeddedIfNeeded()
+                }
             }
 
             override fun onStop(owner: LifecycleOwner) {

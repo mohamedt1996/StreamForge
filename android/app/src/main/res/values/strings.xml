@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">StreamForge</string>
+    <string name="widget_continue">Continue Watching</string>
+    <string name="widget_continue_about">Pick up films and episodes where you stopped.</string>
+    <string name="widget_channels">On now</string>
+    <string name="widget_channels_about">What your favourite channels are showing.</string>
 </resources>

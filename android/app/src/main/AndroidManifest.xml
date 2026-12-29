@@ -71,6 +71,13 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation"
             android:theme="@style/Theme.StreamForge.Player" />
 
+        <activity
+            android:name=".MultiviewActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation"
+            android:theme="@style/Theme.StreamForge.Player" />
+
         <service
             android:name=".player.PlaybackService"
             android:exported="false"

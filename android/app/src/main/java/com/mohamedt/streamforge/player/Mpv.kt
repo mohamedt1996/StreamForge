@@ -27,8 +27,11 @@ interface MpvListener {
     fun onEvent(id: Int)
 }
 
-/** Thin wrapper over libmpv (dev.jdtech.mpv) with the options StreamForge uses everywhere. */
-class Mpv(context: Context, private val listener: MpvListener) : MPVLib.EventObserver {
+/**
+ * Thin wrapper over libmpv (dev.jdtech.mpv) with the options StreamForge uses everywhere.
+ * [tile]: one of several small players on screen (multiview), with little memory and no rewind.
+ */
+class Mpv(context: Context, private val listener: MpvListener, private val tile: Boolean = false) : MPVLib.EventObserver {
     private val lib: MPVLib = MPVLib.create(context) ?: throw IllegalStateException("libmpv failed to start")
     private val main = Handler(Looper.getMainLooper())
     var destroyed = false
@@ -61,7 +64,9 @@ class Mpv(context: Context, private val listener: MpvListener) : MPVLib.EventObs
             "sub-scale-with-window" to "yes", "sub-use-margins" to "no",
         )
         for ((k, v) in opts) lib.setOptionString(k, v)
-        if (lowEnd) {
+        // Several software decoders at once would overwhelm any device.
+        if (tile && s.hwdec == "no") lib.setOptionString("hwdec", "mediacodec")
+        if (lowEnd || tile) {
             for ((k, v) in listOf(
                 "scale" to "bilinear", "cscale" to "bilinear", "dscale" to "bilinear",
                 "dither-depth" to "no", "correct-downscaling" to "no", "linear-downscaling" to "no",
@@ -118,7 +123,10 @@ class Mpv(context: Context, private val listener: MpvListener) : MPVLib.EventObs
         lib.setPropertyString("http-header-fields", headers.entries.joinToString(",") { "${it.key}: ${it.value}" })
         lib.setPropertyString("start", start?.let { "%.2f".format(java.util.Locale.US, it) } ?: "none")
         lib.setPropertyString("force-media-title", title ?: "")
-        if (live) {
+        if (tile) {
+            for ((k, v) in listOf("cache-on-disk" to "no", "demuxer-max-bytes" to "24MiB", "demuxer-max-back-bytes" to "1MiB",
+                "demuxer-readahead-secs" to "10", "cache-pause-initial" to "yes", "cache-pause-wait" to s.liveBufferSeconds.toString())) lib.setPropertyString(k, v)
+        } else if (live) {
             // Timeshift: keep a rewindable buffer of the live stream, in a temporary file when there's
             // room for one. mpv deletes it when the stream closes.
             diskBudget = if (s.timeshiftMinutes > 0) timeshiftDiskBudget() else 0L
