@@ -68,7 +68,7 @@ class PlayerActivity : ComponentActivity() {
                 if (matchable) c.videoFps()?.let { FrameRate.apply(this@PlayerActivity, it) } else if (c.isLive) FrameRate.reset(this@PlayerActivity)
             }
             StreamForgeTheme {
-                PlayerScreen(c, surface, inPip, interaction, onClose = { finish() }, onPip = { enterPip() })
+                com.mohamedt.streamforge.ui.LeftToRight { PlayerScreen(c, surface, inPip, interaction, onClose = { finish() }, onPip = { enterPip() }) }
                 com.mohamedt.streamforge.ui.ReminderBanner()
             }
         }

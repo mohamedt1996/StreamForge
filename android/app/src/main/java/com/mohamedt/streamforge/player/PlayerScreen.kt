@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.player
 
+import com.mohamedt.streamforge.core.tr
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -353,7 +354,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
             Column(Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = if (tv) 640.dp else 480.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xE0101020))
                 .padding(if (tv) 32.dp else 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Can't play this", fontSize = if (tv) 28.sp else 20.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Can't play this"), fontSize = if (tv) 28.sp else 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text(err, color = Palette.secondary, fontSize = if (tv) 18.sp else 14.sp, textAlign = TextAlign.Center)
                 if (tv) {
@@ -365,9 +366,9 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                     }
                 } else {
                     Row {
-                        TextButton(onClick = onClose) { Text("Close") }
-                        TextButton(onClick = { c.retry() }, modifier = Modifier.focusRequester(errorFocus)) { Text("Try again") }
-                        if (c.isLive) TextButton(onClick = { c.zap(1) }) { Text("Next channel") }
+                        TextButton(onClick = onClose) { Text(tr("Close")) }
+                        TextButton(onClick = { c.retry() }, modifier = Modifier.focusRequester(errorFocus)) { Text(tr("Try again")) }
+                        if (c.isLive) TextButton(onClick = { c.zap(1) }) { Text(tr("Next channel")) }
                     }
                 }
             }
@@ -407,7 +408,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                             Icon(Icons.Filled.SkipNext, null)
                             Spacer(Modifier.width(8.dp))
                             Column {
-                                Text("Up next in ${(c.durationMs - c.positionMs) / 1000}s", fontSize = if (tv) 14.sp else 11.sp, color = Palette.secondary)
+                                Text(tr("Up next in %ss", (c.durationMs - c.positionMs) / 1000), fontSize = if (tv) 14.sp else 11.sp, color = Palette.secondary)
                                 Text("${n.code} · ${n.title}", fontWeight = FontWeight.SemiBold, maxLines = 1, fontSize = if (tv) 18.sp else 14.sp)
                             }
                         }
@@ -508,7 +509,7 @@ private fun Controls(c: PlayerController, onClose: () -> Unit, onPip: () -> Unit
                         if (c.isLive) { Spacer(Modifier.width(8.dp)); LiveBadge() }
                     }
                     c.subtitle?.let { Text(it, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    if (c.isLive) c.nextProgramme?.let { Text("Next · ${timeText(it.start)} ${it.title}", fontSize = 12.sp, color = Palette.secondary, maxLines = 1) }
+                    if (c.isLive) c.nextProgramme?.let { Text(tr("Next · %s %s", timeText(it.start), it.title), fontSize = 12.sp, color = Palette.secondary, maxLines = 1) }
                 }
                 if (Cast.supported && !c.isLive) CtrlButton(Icons.Filled.Cast, "Play on a Chromecast", { c.choosingCast = true }, 48.dp)
                 CtrlButton(Icons.Filled.PictureInPictureAlt, "Picture in picture", onPip, 48.dp)
@@ -537,7 +538,7 @@ private fun Controls(c: PlayerController, onClose: () -> Unit, onPip: () -> Unit
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                             Text("−${c.behindLiveMs.clockText()} behind live", fontSize = 12.sp, color = Palette.gold)
                             Spacer(Modifier.width(10.dp))
-                            Text("GO LIVE", fontWeight = FontWeight.Bold, color = Palette.live,
+                            Text(tr("GO LIVE"), fontWeight = FontWeight.Bold, color = Palette.live,
                                 modifier = Modifier.card({ c.goLive() }, shape = RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 10.dp))
                         }
                     }
@@ -757,7 +758,7 @@ private fun CtrlButton(icon: ImageVector, label: String, onClick: () -> Unit, si
             .background(if (filled) Color.White.copy(alpha = 0.18f) else Color.Transparent),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, Modifier.size(size * 0.58f), tint = Color.White)
+        Icon(icon, tr(label), Modifier.size(size * 0.58f), tint = Color.White)
     }
 }
 
@@ -806,13 +807,13 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
             .padding(horizontal = if (tv) 28.dp else 16.dp, vertical = if (tv) 27.dp else 16.dp)
             .pointerInput(Unit) { detectTapGestures { } }
             .focusGroup()) {
-            Text(when (panel) { Panel.AUDIO -> "Audio"; Panel.SUBTITLES -> "Subtitles"; Panel.CHANNELS -> "Channels"; Panel.SETTINGS -> "Playback" },
+            Text(tr(when (panel) { Panel.AUDIO -> "Audio"; Panel.SUBTITLES -> "Subtitles"; Panel.CHANNELS -> "Channels"; Panel.SETTINGS -> "Playback" }),
                 fontSize = if (tv) 26.sp else 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
             LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(if (tv) 4.dp else 0.dp)) {
                 when (panel) {
                     Panel.AUDIO -> {
-                        if (c.audioTracks.isEmpty()) item { Text("No audio tracks", color = Palette.secondary, fontSize = if (tv) 17.sp else 13.sp) }
+                        if (c.audioTracks.isEmpty()) item { Text(tr("No audio tracks"), color = Palette.secondary, fontSize = if (tv) 17.sp else 13.sp) }
                         itemsIndexed(c.audioTracks) { i, t ->
                             Option(t.label, t.selected, if (i == 0) Modifier.focusRequester(first) else Modifier) { c.selectAudio(t) }
                         }
@@ -820,7 +821,7 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
                     Panel.SUBTITLES -> {
                         item { Option("Off", c.subtitleTracks.none { it.selected }, Modifier.focusRequester(first)) { c.selectSubtitle(null) } }
                         items(c.subtitleTracks) { t -> Option(t.label, t.selected) { c.selectSubtitle(t) } }
-                        if (c.addonSubtitles.isNotEmpty()) item { Text("From addons", fontSize = if (tv) 16.sp else 11.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
+                        if (c.addonSubtitles.isNotEmpty()) item { Text(tr("From addons"), fontSize = if (tv) 16.sp else 11.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
                         items(c.addonSubtitles.take(60)) { s ->
                             Option(java.util.Locale.forLanguageTag(s.lang).displayLanguage.ifEmpty { s.lang }, false) { c.loadAddonSubtitle(s) }
                         }
@@ -866,7 +867,7 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
                         item { Option("Night mode", c.nightMode, Modifier.focusRequester(first)) { c.toggleNightMode() } }
                         item { Option("Volume +25%", false) { c.changeVolume(25) } }
                         item { Option("Volume −25%", false) { c.changeVolume(-25) } }
-                        item { Text("Sleep timer", fontSize = if (tv) 16.sp else 11.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
+                        item { Text(tr("Sleep timer"), fontSize = if (tv) 16.sp else 11.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
                         if (c.sleepAt != null || c.sleepAtEnd) {
                             item { Option(c.sleepAt?.let { "Turn off (stops at ${timeText(it)})" } ?: "Turn off (stops at the end)", true) { c.cancelSleep() } }
                         }
@@ -878,10 +879,10 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
                             item { Option("Mark intro end here", false) { c.markIntro(false) } }
                         }
                         c.chapters.takeIf { it.size > 1 }?.let { chs ->
-                            item { Text("Chapters", fontSize = if (tv) 16.sp else 11.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
+                            item { Text(tr("Chapters"), fontSize = if (tv) 16.sp else 11.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
                             items(chs) { ch -> Option("${ch.title} · ${(ch.time * 1000).toLong().clockText()}", false) { c.seekTo((ch.time * 1000).toLong()) } }
                         }
-                        item { Text("Source: ${c.request.source.provider}", fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
+                        item { Text(tr("Source: %s", c.request.source.provider), fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
                     }
                 }
             }
@@ -891,7 +892,7 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
 
 @Composable
 private fun Option(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    SfListRow(text, onClick, modifier, selected = selected)
+    SfListRow(tr(text), onClick, modifier, selected = selected)
 }
 
 /** Stremio-style start screen: the artwork drifts and zooms slowly behind the title while the stream connects. */
@@ -934,7 +935,7 @@ private fun LoadingArtwork(c: PlayerController) {
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(10.dp))
-            Text(c.status ?: "Starting…", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+            Text(tr(c.status ?: "Starting…"), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
         }
     }
 }

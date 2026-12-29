@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui
 
+import com.mohamedt.streamforge.core.tr
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -163,6 +164,11 @@ fun StreamForgeTheme(content: @Composable () -> Unit) {
         }
     }
 }
+
+/** Players and the guide's time axis run left to right in every language, like the buttons of a real remote. */
+@Composable
+fun LeftToRight(content: @Composable () -> Unit) =
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr, content = content)
 
 /** True when the remote-driven 10-foot interface is active (see [DeviceInput]). */
 @Composable
@@ -385,7 +391,7 @@ fun LandscapeCard(
 @Composable
 fun Pill(text: String, color: Color = Palette.surfaceHigh, textColor: Color = Color.White) {
     val tv = isTv()
-    Text(text, fontSize = if (tv) 13.sp else 10.sp, fontWeight = FontWeight.Bold, color = textColor, maxLines = 1,
+    Text(tr(text), fontSize = if (tv) 13.sp else 10.sp, fontWeight = FontWeight.Bold, color = textColor, maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(color).padding(horizontal = if (tv) 9.dp else 7.dp, vertical = if (tv) 4.dp else 3.dp))
 }
 
@@ -419,21 +425,21 @@ fun SectionHeader(title: String, subtitle: String? = null, action: (() -> Unit)?
     if (isTv()) {
         // One fixed-height line, so the vertical keyline of each row is predictable.
         Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = Dims.gutter()), verticalAlignment = Alignment.Bottom) {
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(tr(title), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             subtitle?.let {
                 Spacer(Modifier.width(14.dp))
-                Text(it, fontSize = 15.sp, color = Palette.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 2.dp))
+                Text(tr(it), fontSize = 15.sp, color = Palette.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 2.dp))
             }
         }
         return
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter()), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            subtitle?.let { Text(it, fontSize = 12.sp, color = Palette.secondary) }
+            Text(tr(title), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            subtitle?.let { Text(tr(it), fontSize = 12.sp, color = Palette.secondary) }
         }
         if (action != null) {
-            Text("See all", color = Palette.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+            Text(tr("See all"), color = Palette.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                 modifier = Modifier.card(action, shape = RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 10.dp))
         }
     }
@@ -486,7 +492,7 @@ private fun SeeAllTile(onClick: () -> Unit) {
         ) {
             Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = if (focused) Palette.onFocus else Color.White, modifier = Modifier.size(34.dp))
             Spacer(Modifier.height(10.dp))
-            Text("See all", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = if (focused) Palette.onFocus else Color.White)
+            Text(tr("See all"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = if (focused) Palette.onFocus else Color.White)
         }
     }
 }
@@ -511,7 +517,7 @@ fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, focusRe
         selected -> Palette.gradient
         else -> SolidColor(if (tv) Palette.surfaceHigh else Palette.surface)
     }
-    Text(text, fontSize = if (tv) 17.sp else 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
+    Text(tr(text), fontSize = if (tv) 17.sp else 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
         color = if (focused && tv) Palette.onFocus else Color.White,
         modifier = modifier.card(onClick, shape = RoundedCornerShape(24.dp), focusScale = if (tv) 1.06f else null, border = !tv,
             glow = false, focusRequester = focusRequester, onFocus = { focused = it })
@@ -524,9 +530,9 @@ fun EmptyState(title: String, message: String, actionTitle: String? = null, acti
     val tv = isTv()
     val first = remember { FocusRequester() }
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(title, fontSize = if (tv) 30.sp else 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(tr(title), fontSize = if (tv) 30.sp else 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(if (tv) 12.dp else 8.dp))
-        Text(message, fontSize = if (tv) 18.sp else 14.sp, color = Palette.secondary, textAlign = TextAlign.Center,
+        Text(tr(message), fontSize = if (tv) 18.sp else 14.sp, color = Palette.secondary, textAlign = TextAlign.Center,
             modifier = Modifier.width(if (tv) 620.dp else 520.dp))
         if (actionTitle != null && action != null) {
             Spacer(Modifier.height(if (tv) 24.dp else 16.dp))
@@ -541,14 +547,14 @@ fun Loading(text: String = "Loading…") {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         CircularProgressIndicator(color = Color.White)
         Spacer(Modifier.height(12.dp))
-        Text(text, color = Palette.secondary, fontSize = if (isTv()) 18.sp else 14.sp)
+        Text(tr(text), color = Palette.secondary, fontSize = if (isTv()) 18.sp else 14.sp)
     }
 }
 
 /** Big page title used by TV screens (and modestly on phones). */
 @Composable
 fun PageTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, fontSize = if (isTv()) 32.sp else 26.sp, fontWeight = FontWeight.Bold, modifier = modifier)
+    Text(tr(text), fontSize = if (isTv()) 32.sp else 26.sp, fontWeight = FontWeight.Bold, modifier = modifier)
 }
 
 /** Pull-to-refresh for touch lists: shows the indicator briefly while [onRefresh] reloads in the background. */

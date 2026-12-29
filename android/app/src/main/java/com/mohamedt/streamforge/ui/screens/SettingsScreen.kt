@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui.screens
 
+import com.mohamedt.streamforge.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -84,15 +85,15 @@ internal fun Section(title: String, footer: String? = null, content: @Composable
     val tv = isTv()
     Column(Modifier.fillMaxWidth().widthIn(max = 900.dp).padding(vertical = if (tv) 14.dp else 8.dp)) {
         if (tv) {
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp))
+            Text(tr(title), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp))
         } else {
-            Text(title.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Palette.secondary, modifier = Modifier.padding(bottom = 6.dp))
+            Text(tr(title).uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Palette.secondary, modifier = Modifier.padding(bottom = 6.dp))
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (tv) 18.dp else 14.dp)).background(Palette.surface).padding(if (tv) 20.dp else 14.dp),
             verticalArrangement = Arrangement.spacedBy(if (tv) 14.dp else 10.dp)) {
             ProvideTextStyle(TextStyle(fontSize = if (tv) 18.sp else 16.sp)) { content() }
         }
-        footer?.let { Text(it, fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary, modifier = Modifier.padding(top = 8.dp)) }
+        footer?.let { Text(tr(it), fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary, modifier = Modifier.padding(top = 8.dp)) }
     }
 }
 
@@ -100,7 +101,7 @@ internal fun Section(title: String, footer: String? = null, content: @Composable
 internal fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     if (!isTv()) {
         Row(Modifier.fillMaxWidth().card({ onChange(!value) }).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f))
+            Text(tr(label), Modifier.weight(1f))
             Switch(checked = value, onCheckedChange = onChange)
         }
         return
@@ -114,7 +115,7 @@ internal fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) 
             .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.weight(1f), fontSize = 18.sp, color = if (focused) Palette.onFocus else Color.White)
+        Text(tr(label), Modifier.weight(1f), fontSize = 18.sp, color = if (focused) Palette.onFocus else Color.White)
         Switch(checked = value, onCheckedChange = null)
     }
 }
@@ -123,7 +124,7 @@ internal fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) 
 internal fun <T> Choice(label: String, options: List<Pair<T, String>>, value: T, onChange: (T) -> Unit) {
     val tv = isTv()
     Column {
-        Text(label)
+        Text(tr(label))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = if (tv) 10.dp else 6.dp, bottom = if (tv) 4.dp else 0.dp),
             horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
             options.forEach { (v, name) -> Chip(name, v == value) { onChange(v) } }
@@ -300,8 +301,8 @@ fun SettingsScreen() {
                     Text(updateStatus() ?: update?.let { "Build ${it.build} is available." } ?: "Updates come from GitHub.",
                         Modifier.weight(1f), fontSize = if (isTv()) 16.sp else 13.sp, color = Palette.secondary)
                     if (!Updates.busy) {
-                        if (update != null) ActionText(onClick = { Updates.install(context) }) { Text("Update now") }
-                        else ActionText(onClick = { Updates.check() }) { Text("Check for updates") }
+                        if (update != null) ActionText(onClick = { Updates.install(context) }) { Text(tr("Update now")) }
+                        else ActionText(onClick = { Updates.check() }) { Text(tr("Check for updates")) }
                     }
                 }
                 Toggle("Tell me about new versions", s.updateAlerts) { v -> upd { it.copy(updateAlerts = v) } }
@@ -340,14 +341,14 @@ private fun DispatcharrSection() {
                     // Servers the sync-server admin set up ask first ("Set up by your server").
                     managedRemoval = ServerSync.managedRemoval("servers", server.id.lowercase(), server.name) { DispatcharrRepo.remove(server) }
                     if (managedRemoval == null) DispatcharrRepo.remove(server)
-                }) { Text("Remove", color = Palette.live) }
+                }) { Text(tr("Remove"), color = Palette.live) }
             }
         }
         if (DispatcharrRepo.isConfigured) {
             Text("${DispatcharrRepo.channels.size} channels · ${DispatcharrRepo.movieItems.size} movies · ${DispatcharrRepo.seriesItems.size} series",
                 fontSize = if (isTv()) 16.sp else 13.sp, color = Palette.secondary)
             Row {
-                ActionText(onClick = { DispatcharrRepo.refreshAll(true) }) { Text("Refresh library") }
+                ActionText(onClick = { DispatcharrRepo.refreshAll(true) }) { Text(tr("Refresh library")) }
                 ActionText(onClick = { adding = !adding }) { Text(if (adding) "Cancel" else "Add server") }
             }
         }
@@ -391,7 +392,7 @@ private fun AddonsSection() {
             Spacer(Modifier.width(12.dp))
             ActionText(onClick = {
                 scope.launch { message = runCatching { Addons.install(url) }.fold({ url = ""; "Installed ${it.name}" }, { it.message ?: "Couldn't install" }) }
-            }) { Text("Install") }
+            }) { Text(tr("Install")) }
         }
         message?.let { Text(it, color = Palette.accent, fontSize = if (isTv()) 16.sp else 13.sp) }
         Addons.addons.forEach { a ->
@@ -527,7 +528,7 @@ private fun SyncSignIn() {
                         Text("Get a new code")
                     }
                 }
-                ActionText(onClick = { ServerSync.cancelPairing() }) { Text("Cancel") }
+                ActionText(onClick = { ServerSync.cancelPairing() }) { Text(tr("Cancel")) }
             }
         } else {
             Field("Server address, e.g. http://192.168.1.10:8484", url) { url = it }
@@ -567,7 +568,7 @@ private fun SyncSignedIn() {
     }
 
     Section("Sync server", SYNC_FOOTER) {
-        Text("Signed in as ${ServerSync.username}" + if (ServerSync.userRole == "admin") " (admin)" else "", fontWeight = FontWeight.Bold)
+        Text(tr("Signed in as %s", ServerSync.username) + if (ServerSync.userRole == "admin") " (admin)" else "", fontWeight = FontWeight.Bold)
         Text("${ServerSync.serverName.ifEmpty { ServerSync.serverUrl }} · this device: ${ServerSync.deviceName}", fontSize = if (isTv()) 15.sp else 12.sp, color = Palette.secondary)
         Text("Status: ${ServerSync.status}", fontSize = if (isTv()) 16.sp else 13.sp)
         Text("Last sync: " + if (ServerSync.lastSyncAt > 0) dateTimeText(ServerSync.lastSyncAt) else "never", fontSize = if (isTv()) 16.sp else 13.sp, color = Palette.secondary)
@@ -575,11 +576,11 @@ private fun SyncSignedIn() {
             Text("This device doesn't send or receive passwords and API keys (no secrets access).", fontSize = if (isTv()) 15.sp else 12.sp, color = Palette.secondary)
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ActionPrimary(onClick = { ServerSync.syncNow() }, colors = ButtonDefaults.buttonColors(containerColor = Palette.accent)) { Text("Sync now") }
-            ActionText(onClick = { toggle(SyncPanel.DEVICES) }) { Text("Devices") }
+            ActionPrimary(onClick = { ServerSync.syncNow() }, colors = ButtonDefaults.buttonColors(containerColor = Palette.accent)) { Text(tr("Sync now")) }
+            ActionText(onClick = { toggle(SyncPanel.DEVICES) }) { Text(tr("Devices")) }
             ActionText(onClick = { toggle(SyncPanel.APPROVE) }) { Text("Approve a TV code") }
-            ActionText(onClick = { toggle(SyncPanel.PASSWORD) }) { Text("Change password") }
-            ActionText(onClick = { scope.launch { ServerSync.signOut() } }) { Text("Sign out", color = Palette.live) }
+            ActionText(onClick = { toggle(SyncPanel.PASSWORD) }) { Text(tr("Change password")) }
+            ActionText(onClick = { scope.launch { ServerSync.signOut() } }) { Text(tr("Sign out"), color = Palette.live) }
         }
         if (ServerSync.dismissedItems.isNotEmpty()) {
             Text("Removed from this account", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
@@ -591,7 +592,7 @@ private fun SyncSignedIn() {
                         Text(item.name)
                         Text(managedKindLabel(item.collection), fontSize = if (isTv()) 15.sp else 12.sp, color = Palette.secondary)
                     }
-                    ActionText(onClick = { ServerSync.restoreDismissed(item) }) { Text("Restore") }
+                    ActionText(onClick = { ServerSync.restoreDismissed(item) }) { Text(tr("Restore")) }
                 }
             }
         }
@@ -630,12 +631,12 @@ private fun SyncDevicesPanel() {
                 Row {
                     ActionText(onClick = {
                         scope.launch { error = runCatching { ServerSync.renameDevice(d.id, newName) }.fold({ editing = null; null }, { it.message }) }
-                    }) { Text("Save") }
-                    ActionText(onClick = { editing = null }) { Text("Cancel") }
+                    }) { Text(tr("Save")) }
+                    ActionText(onClick = { editing = null }) { Text(tr("Cancel")) }
                 }
             } else {
                 Row {
-                    ActionText(onClick = { editing = d.id; newName = d.name; confirmRevoke = null }) { Text("Rename") }
+                    ActionText(onClick = { editing = d.id; newName = d.name; confirmRevoke = null }) { Text(tr("Rename")) }
                     ActionText(onClick = {
                         if (confirmRevoke != d.id) {
                             confirmRevoke = d.id

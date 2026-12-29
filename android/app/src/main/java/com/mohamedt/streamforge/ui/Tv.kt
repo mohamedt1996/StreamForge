@@ -1,5 +1,7 @@
 package com.mohamedt.streamforge.ui
 
+import com.mohamedt.streamforge.core.tr
+import com.mohamedt.streamforge.core.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -222,9 +224,9 @@ fun SfButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        if (icon != null) Icon(icon, contentDescription ?: text, tint = fg, modifier = Modifier.size(if (tv) 24.dp else 20.dp))
+        if (icon != null) Icon(icon, (contentDescription ?: text)?.let { tr(it) }, tint = fg, modifier = Modifier.size(if (tv) 24.dp else 20.dp))
         if (icon != null && text != null) Spacer(Modifier.width(if (tv) 10.dp else 8.dp))
-        if (text != null) Text(text, color = fg, fontSize = if (tv) 18.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        if (text != null) Text(tr(text), color = fg, fontSize = if (tv) 18.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -254,8 +256,8 @@ fun SfTextField(
     if (!tv) {
         OutlinedTextField(
             value, onValueChange, modifier.fillMaxWidth(),
-            label = if (label != null) { { Text(label) } } else null,
-            placeholder = if (label == null) { { Text(placeholder) } } else null,
+            label = if (label != null) { { Text(tr(label)) } } else null,
+            placeholder = if (label == null) { { Text(tr(placeholder)) } } else null,
             leadingIcon = if (icon != null) { { Icon(icon, null) } } else null,
             singleLine = true,
             visualTransformation = visual,
@@ -281,7 +283,7 @@ fun SfTextField(
         editing = false
     }
     Column(modifier.fillMaxWidth()) {
-        if (label != null) Text(label, fontSize = 15.sp, color = Palette.secondary, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        if (label != null) Text(tr(label), fontSize = 15.sp, color = Palette.secondary, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
         if (editing) {
             OutlinedTextField(
                 value, onValueChange,
@@ -368,7 +370,7 @@ fun SfDialog(
         } else null
         AlertDialog(
             onDismissRequest = onDismiss,
-            confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
             dismissButton = dismissButton,
             title = {
                 Column {

@@ -1,0 +1,6 @@
+<resources>
+    <string name="widget_continue">متابعة المشاهدة</string>
+    <string name="widget_continue_about">أكمل الأفلام والحلقات من حيث توقفت.</string>
+    <string name="widget_channels">يُعرض الآن</string>
+    <string name="widget_channels_about">ما تعرضه قنواتك المفضلة.</string>
+</resources>

@@ -1,0 +1,325 @@
+English	ar	fr	es
+%s active	%s نشط	%s actifs	%s activos
+%s isn't answering.	%s لا يستجيب.	%s ne répond pas.	%s no responde.
+%s minutes	%s دقيقة	%s minutes	%s minutos
+%s seconds	%s ثانية	%s secondes	%s segundos
+%s on your server	%s على خادمك	%s sur votre serveur	%s en tu servidor
+%s titles	%s عنوان	%s titres	%s títulos
+%s episodes	%s حلقة	%s épisodes	%s episodios
+%s movies	%s فيلم	%s films	%s películas
+%s's PIN	رمز %s	Code PIN de %s	PIN de %s
+4-digit PIN (empty for none)	رمز من 4 أرقام (اتركه فارغًا لإلغائه)	Code PIN à 4 chiffres (vide pour aucun)	PIN de 4 dígitos (vacío para ninguno)
+About	حول التطبيق	À propos	Acerca de
+Account	الحساب	Compte	Cuenta
+Activity	النشاط	Activité	Actividad
+Add a channel	إضافة قناة	Ajouter une chaîne	Añadir un canal
+Add profile	إضافة ملف شخصي	Ajouter un profil	Añadir perfil
+Add Server	إضافة خادم	Ajouter un serveur	Añadir servidor
+Add to multiview	إضافة إلى العرض المتعدد	Ajouter à la multivue	Añadir a la multivista
+Add to My List	إضافة إلى قائمتي	Ajouter à ma liste	Añadir a mi lista
+Addons	الإضافات	Extensions	Complementos
+All	الكل	Tout	Todo
+All Channels	كل القنوات	Toutes les chaînes	Todos los canales
+Allowed channel groups	مجموعات القنوات المسموح بها	Groupes de chaînes autorisés	Grupos de canales permitidos
+Any genre	أي نوع	Tous les genres	Cualquier género
+Any year	أي سنة	Toutes les années	Cualquier año
+API key	مفتاح API	Clé API	Clave API
+API keys	مفاتيح API	Clés API	Claves API
+Approve	موافقة	Approuver	Aprobar
+Audio	الصوت	Audio	Audio
+Audio & Subtitles	الصوت والترجمة	Audio et sous-titres	Audio y subtítulos
+Audio delay	تأخير الصوت	Décalage audio	Retardo de audio
+Autoplay next episode	تشغيل الحلقة التالية تلقائيًا	Lire l'épisode suivant automatiquement	Reproducir el siguiente episodio automáticamente
+Autoplay trailers	تشغيل الإعلانات تلقائيًا	Lire les bandes-annonces automatiquement	Reproducir tráileres automáticamente
+Avatar	الصورة الرمزية	Avatar	Avatar
+Back	رجوع	Retour	Atrás
+Back %s seconds	رجوع %s ثانية	Reculer de %s secondes	Retroceder %s segundos
+Back 10 seconds	رجوع 10 ثوانٍ	Reculer de 10 secondes	Retroceder 10 segundos
+Back 30 seconds	رجوع 30 ثانية	Reculer de 30 secondes	Retroceder 30 segundos
+Background	الخلفية	Arrière-plan	Fondo
+Backup	النسخ الاحتياطي	Sauvegarde	Copia de seguridad
+Bold	عريض	Gras	Negrita
+Browse by Genre	تصفح حسب النوع	Parcourir par genre	Explorar por género
+Buffering %s%	جارٍ التحميل %s%	Mise en mémoire tampon %s%	Cargando %s%
+Cache	الذاكرة المؤقتة	Cache	Caché
+Can't play this	تعذّر التشغيل	Lecture impossible	No se puede reproducir
+Cancel	إلغاء	Annuler	Cancelar
+Cast	طاقم العمل	Distribution	Reparto
+Catch-up	المشاهدة اللاحقة	Rattrapage	Ver más tarde
+Change channel	تغيير القناة	Changer de chaîne	Cambiar de canal
+Change password	تغيير كلمة المرور	Changer le mot de passe	Cambiar contraseña
+Channels	القنوات	Chaînes	Canales
+Chapters	الفصول	Chapitres	Capítulos
+Check for updates	البحث عن تحديثات	Rechercher des mises à jour	Buscar actualizaciones
+Choose a channel	اختر قناة	Choisir une chaîne	Elige un canal
+Clear	مسح	Effacer	Borrar
+Close	إغلاق	Fermer	Cerrar
+Close multiview	إغلاق العرض المتعدد	Fermer la multivue	Cerrar la multivista
+Collections	المجموعات	Collections	Colecciones
+Colour	اللون	Couleur	Color
+Connecting…	جارٍ الاتصال…	Connexion…	Conectando…
+Connection speed	سرعة الاتصال	Vitesse de connexion	Velocidad de conexión
+Continue	متابعة	Reprendre	Continuar
+Continue Watching	متابعة المشاهدة	Reprendre la lecture	Seguir viendo
+Controls	عناصر التحكم	Commandes	Controles
+Couldn't load channels	تعذّر تحميل القنوات	Impossible de charger les chaînes	No se pudieron cargar los canales
+Couldn't load the library	تعذّر تحميل المكتبة	Impossible de charger la bibliothèque	No se pudo cargar la biblioteca
+Create Backup	إنشاء نسخة احتياطية	Créer une sauvegarde	Crear copia de seguridad
+Current password	كلمة المرور الحالية	Mot de passe actuel	Contraseña actual
+Default volume	مستوى الصوت الافتراضي	Volume par défaut	Volumen predeterminado
+Delete	حذف	Supprimer	Eliminar
+Details	التفاصيل	Détails	Detalles
+Device name	اسم الجهاز	Nom de l'appareil	Nombre del dispositivo
+Devices	الأجهزة	Appareils	Dispositivos
+Dialogue boost	تعزيز الحوار	Renforcer les dialogues	Realzar los diálogos
+Discover	اكتشف	Découvrir	Descubrir
+Display	العرض	Affichage	Pantalla
+Done	تم	OK	Listo
+Download	تنزيل	Télécharger	Descargar
+Download Episode	تنزيل الحلقة	Télécharger l'épisode	Descargar episodio
+Download on Wi-Fi only	التنزيل عبر Wi-Fi فقط	Télécharger en Wi-Fi uniquement	Descargar solo con Wi-Fi
+Downloaded	تم التنزيل	Téléchargé	Descargado
+Downloads	التنزيلات	Téléchargements	Descargas
+Edit	تعديل	Modifier	Editar
+End of this episode	نهاية هذه الحلقة	Fin de cet épisode	Final de este episodio
+End of this film	نهاية هذا الفيلم	Fin de ce film	Final de esta película
+End of this programme	نهاية هذا البرنامج	Fin de ce programme	Final de este programa
+Engine	المحرك	Moteur	Motor
+Enter channel number	أدخل رقم القناة	Saisir le numéro de chaîne	Introduce el número de canal
+Explore addon catalogs	استكشف كتالوجات الإضافات	Explorer les catalogues des extensions	Explorar catálogos de complementos
+Favorites	المفضلة	Favoris	Favoritos
+Favorite Channels	القنوات المفضلة	Chaînes favorites	Canales favoritos
+FEATURED	مختارات	À LA UNE	DESTACADO
+Filmography	الأعمال	Filmographie	Filmografía
+Filter	تصفية	Filtrer	Filtrar
+Filter channels	تصفية القنوات	Filtrer les chaînes	Filtrar canales
+Find	بحث	Rechercher	Buscar
+Finding sources…	جارٍ البحث عن مصادر…	Recherche de sources…	Buscando fuentes…
+Font	الخط	Police	Fuente
+Forward %s seconds	تقديم %s ثانية	Avancer de %s secondes	Avanzar %s segundos
+Forward 30 seconds	تقديم 30 ثانية	Avancer de 30 secondes	Avanzar 30 segundos
+From addons	من الإضافات	Depuis les extensions	De los complementos
+Full screen	ملء الشاشة	Plein écran	Pantalla completa
+Get started	ابدأ	Commencer	Empezar
+GO LIVE	إلى المباشر	EN DIRECT	IR AL DIRECTO
+Grid	شبكة	Grille	Cuadrícula
+Guide	الدليل	Guide	Guía
+Help	المساعدة	Aide	Ayuda
+Hide adult content	إخفاء محتوى البالغين	Masquer le contenu pour adultes	Ocultar contenido para adultos
+Hide Category	إخفاء الفئة	Masquer la catégorie	Ocultar categoría
+Home	الرئيسية	Accueil	Inicio
+Household	أفراد المنزل	Foyer	Hogar
+Install	تثبيت	Installer	Instalar
+Install Addon	تثبيت إضافة	Installer une extension	Instalar complemento
+Install addon?	هل تريد تثبيت الإضافة؟	Installer l'extension ?	¿Instalar el complemento?
+Installed	مثبّت	Installé	Instalado
+Interface	الواجهة	Interface	Interfaz
+Intros & credits	المقدمات وشارات النهاية	Génériques	Introducciones y créditos
+Jump to live	الانتقال إلى المباشر	Revenir au direct	Ir al directo
+KIDS	أطفال	ENFANTS	NIÑOS
+Kids mode	وضع الأطفال	Mode enfants	Modo infantil
+Kids profile	ملف للأطفال	Profil enfant	Perfil infantil
+Known For	اشتهر بـ	Connu pour	Conocido por
+Last channel	القناة السابقة	Dernière chaîne	Último canal
+Last sync	آخر مزامنة	Dernière synchronisation	Última sincronización
+Later	لاحقًا	Plus tard	Más tarde
+Layout	التخطيط	Disposition	Diseño
+Library	المكتبة	Bibliothèque	Biblioteca
+Live	مباشر	Direct	En directo
+LIVE	مباشر	DIRECT	EN DIRECTO
+● LIVE	● مباشر	● DIRECT	● EN DIRECTO
+Live channels	القنوات المباشرة	Chaînes en direct	Canales en directo
+Live Sports Now	رياضة مباشرة الآن	Sport en direct	Deportes en directo
+Live TV	البث المباشر	TV en direct	TV en directo
+Loading channels…	جارٍ تحميل القنوات…	Chargement des chaînes…	Cargando canales…
+Loading…	جارٍ التحميل…	Chargement…	Cargando…
+Lock Settings	قفل الإعدادات	Verrouiller les réglages	Bloquear ajustes
+Looking for Chromecasts on your Wi-Fi…	جارٍ البحث عن أجهزة Chromecast على شبكتك…	Recherche de Chromecast sur votre Wi-Fi…	Buscando Chromecasts en tu Wi-Fi…
+Mark watched	وضع علامة تمت المشاهدة	Marquer comme vu	Marcar como visto
+Mark unwatched	إزالة علامة المشاهدة	Marquer comme non vu	Marcar como no visto
+Matches and events on air	مباريات وأحداث تُبث الآن	Matchs et événements à l'antenne	Partidos y eventos en emisión
+Maximum quality	أعلى جودة	Qualité maximale	Calidad máxima
+Metadata	البيانات الوصفية	Métadonnées	Metadatos
+More	المزيد	Plus	Más
+More info	مزيد من المعلومات	Plus d'infos	Más información
+More Like This	أعمال مشابهة	Titres similaires	Más como este
+Movies	الأفلام	Films	Películas
+Multiview	العرض المتعدد	Multivue	Multivista
+My Library	مكتبتي	Ma bibliothèque	Mi biblioteca
+My List	قائمتي	Ma liste	Mi lista
+Name	الاسم	Nom	Nombre
+Name (optional)	الاسم (اختياري)	Nom (facultatif)	Nombre (opcional)
+Network	الشبكة	Réseau	Red
+NEW	جديد	NOUVEAU	NUEVO
+New password	كلمة مرور جديدة	Nouveau mot de passe	Nueva contraseña
+Next channel	القناة التالية	Chaîne suivante	Canal siguiente
+Next episode	الحلقة التالية	Épisode suivant	Siguiente episodio
+Next on Trakt	التالي على Trakt	À suivre sur Trakt	Siguiente en Trakt
+Next · %s %s	التالي · %s %s	Ensuite · %s %s	Después · %s %s
+Next: %s	التالي: %s	Ensuite : %s	Después: %s
+Night mode	الوضع الليلي	Mode nuit	Modo nocturno
+No audio tracks	لا توجد مسارات صوتية	Aucune piste audio	No hay pistas de audio
+No channels here	لا توجد قنوات هنا	Aucune chaîne ici	No hay canales aquí
+No channels match.	لا توجد قنوات مطابقة.	Aucune chaîne ne correspond.	Ningún canal coincide.
+No Dispatcharr server	لا يوجد خادم Dispatcharr	Aucun serveur Dispatcharr	Sin servidor Dispatcharr
+No episodes found.	لم يتم العثور على حلقات.	Aucun épisode trouvé.	No se encontraron episodios.
+No favorites yet	لا توجد مفضلات بعد	Aucun favori pour l'instant	Aún no hay favoritos
+No guide data	لا توجد بيانات للدليل	Aucune donnée de guide	Sin datos de guía
+No guide data for this channel.	لا توجد بيانات دليل لهذه القناة.	Aucune donnée de guide pour cette chaîne.	No hay datos de guía para este canal.
+No programme information	لا توجد معلومات عن البرنامج	Aucune information sur le programme	Sin información del programa
+No recordings yet	لا توجد تسجيلات بعد	Aucun enregistrement pour l'instant	Aún no hay grabaciones
+No sources found. Add stream addons in Settings.	لم يتم العثور على مصادر. أضف إضافات البث من الإعدادات.	Aucune source trouvée. Ajoutez des extensions de streaming dans les réglages.	No se encontraron fuentes. Añade complementos de streaming en Ajustes.
+Not now	ليس الآن	Pas maintenant	Ahora no
+Nothing here	لا شيء هنا	Rien ici	Nada por aquí
+Nothing here yet	لا شيء هنا بعد	Rien pour l'instant	Aún no hay nada
+Nothing here.	لا شيء هنا.	Rien ici.	Nada por aquí.
+Now	الآن	Maintenant	Ahora
+Off	إيقاف	Désactivé	Desactivado
+OK	حسنًا	OK	Aceptar
+On Your Server	على خادمك	Sur votre serveur	En tu servidor
+Open Settings	فتح الإعدادات	Ouvrir les réglages	Abrir ajustes
+Open Trakt	فتح Trakt	Ouvrir Trakt	Abrir Trakt
+Options	الخيارات	Options	Opciones
+Organizing your library…	جارٍ تنظيم مكتبتك…	Organisation de votre bibliothèque…	Organizando tu biblioteca…
+Parental controls	الرقابة الأبوية	Contrôle parental	Control parental
+Parent PIN	رمز الوالدين	Code PIN parental	PIN parental
+Password	كلمة المرور	Mot de passe	Contraseña
+Password (optional)	كلمة المرور (اختياري)	Mot de passe (facultatif)	Contraseña (opcional)
+Pause	إيقاف مؤقت	Pause	Pausar
+Paused	متوقف مؤقتًا	En pause	En pausa
+Permissions	الأذونات	Autorisations	Permisos
+Picture in picture	صورة داخل صورة	Image dans l'image	Imagen en imagen
+PIN (4 digits, optional)	رمز (4 أرقام، اختياري)	Code PIN (4 chiffres, facultatif)	PIN (4 dígitos, opcional)
+Play	تشغيل	Lecture	Reproducir
+Play Now	تشغيل الآن	Lire maintenant	Reproducir ahora
+Play on	التشغيل على	Lire sur	Reproducir en
+Play on a Chromecast	التشغيل على Chromecast	Lire sur un Chromecast	Reproducir en un Chromecast
+Play trailer	تشغيل الإعلان	Lire la bande-annonce	Reproducir tráiler
+Playback	التشغيل	Lecture	Reproducción
+Player	المشغّل	Lecteur	Reproductor
+Playing on %s	قيد التشغيل على %s	Lecture sur %s	Reproduciendo en %s
+Position	الموضع	Position	Posición
+Preferred audio language	لغة الصوت المفضلة	Langue audio préférée	Idioma de audio preferido
+Preferred subtitle language	لغة الترجمة المفضلة	Langue de sous-titres préférée	Idioma de subtítulos preferido
+Preparing torrent…	جارٍ تجهيز التورنت…	Préparation du torrent…	Preparando el torrent…
+Press Back again to exit	اضغط رجوع مرة أخرى للخروج	Appuyez encore sur Retour pour quitter	Pulsa Atrás otra vez para salir
+Previous channel	القناة السابقة	Chaîne précédente	Canal anterior
+Profile PIN	رمز الملف الشخصي	Code PIN du profil	PIN del perfil
+Profiles	الملفات الشخصية	Profils	Perfiles
+Programme Guide	دليل البرامج	Guide des programmes	Guía de programación
+Rating	التقييم	Note	Valoración
+Recent	الأخيرة	Récentes	Recientes
+Recent Channels	القنوات الأخيرة	Chaînes récentes	Canales recientes
+Recently Added	أضيف مؤخرًا	Ajouts récents	Añadido recientemente
+Recently Added Movies	أفلام أضيفت مؤخرًا	Films ajoutés récemment	Películas añadidas recientemente
+Recently Updated Series	مسلسلات حُدّثت مؤخرًا	Séries mises à jour récemment	Series actualizadas recientemente
+Record	تسجيل	Enregistrer	Grabar
+Recording	جارٍ التسجيل	Enregistrement	Grabando
+Recordings	التسجيلات	Enregistrements	Grabaciones
+Refresh	تحديث	Actualiser	Actualizar
+Refresh Guide Now	تحديث الدليل الآن	Actualiser le guide maintenant	Actualizar la guía ahora
+Refresh library	تحديث المكتبة	Actualiser la bibliothèque	Actualizar la biblioteca
+Reminders	التذكيرات	Rappels	Recordatorios
+Remove	إزالة	Retirer	Quitar
+Remove %s	إزالة %s	Retirer %s	Quitar %s
+Remove from Continue Watching	إزالة من متابعة المشاهدة	Retirer de Reprendre la lecture	Quitar de Seguir viendo
+Remove from My List	إزالة من قائمتي	Retirer de ma liste	Quitar de mi lista
+Rename	إعادة تسمية	Renommer	Cambiar nombre
+Replay	إعادة التشغيل	Relire	Volver a ver
+Reset to defaults	استعادة الإعدادات الافتراضية	Rétablir les valeurs par défaut	Restablecer valores predeterminados
+Restore	استعادة	Restaurer	Restaurar
+Resume	استئناف	Reprendre	Reanudar
+Retry	إعادة المحاولة	Réessayer	Reintentar
+Save	حفظ	Enregistrer	Guardar
+Saved movies	أفلام محفوظة	Films enregistrés	Películas guardadas
+Saved series	مسلسلات محفوظة	Séries enregistrées	Series guardadas
+Scheduled	مجدول	Programmé	Programado
+Search	بحث	Rechercher	Buscar
+Search movies	البحث في الأفلام	Rechercher des films	Buscar películas
+Search series	البحث في المسلسلات	Rechercher des séries	Buscar series
+Search movies, series, channels	ابحث عن أفلام ومسلسلات وقنوات	Rechercher films, séries, chaînes	Buscar películas, series, canales
+Movies, series, channels	أفلام ومسلسلات وقنوات	Films, séries, chaînes	Películas, series, canales
+Season %s	الموسم %s	Saison %s	Temporada %s
+See all	عرض الكل	Tout voir	Ver todo
+Send	إرسال	Envoyer	Enviar
+Series	المسلسلات	Séries	Series
+Server	الخادم	Serveur	Servidor
+Settings	الإعدادات	Réglages	Ajustes
+Shelves	رفوف	Étagères	Estantes
+Show channel numbers	إظهار أرقام القنوات	Afficher les numéros de chaîne	Mostrar números de canal
+Show statistics	إظهار الإحصاءات	Afficher les statistiques	Mostrar estadísticas
+Sign in	تسجيل الدخول	Se connecter	Iniciar sesión
+Sign out	تسجيل الخروج	Se déconnecter	Cerrar sesión
+Signed in as %s	تم تسجيل الدخول باسم %s	Connecté en tant que %s	Sesión iniciada como %s
+Size	الحجم	Taille	Tamaño
+Skip interval	مدة التخطي	Durée du saut	Intervalo de salto
+Skip intros automatically	تخطي المقدمات تلقائيًا	Passer les génériques automatiquement	Saltar introducciones automáticamente
+Skip intro	تخطي المقدمة	Passer l'intro	Saltar introducción
+Skip recap	تخطي الملخص	Passer le résumé	Saltar resumen
+Sleep timer	مؤقت النوم	Minuterie de veille	Temporizador de apagado
+Sort	ترتيب	Trier	Ordenar
+Sound	الصوت	Son	Sonido
+Source: %s	المصدر: %s	Source : %s	Fuente: %s
+Sources	المصادر	Sources	Fuentes
+Specials	حلقات خاصة	Épisodes spéciaux	Especiales
+Speed	السرعة	Vitesse	Velocidad
+Sports	رياضة	Sport	Deportes
+Sports & Events	الرياضة والأحداث	Sport et événements	Deportes y eventos
+★ Favorites	★ المفضلة	★ Favoris	★ Favoritos
+Starting now	يبدأ الآن	Commence maintenant	Empieza ahora
+Starting on %s	يبدأ على %s	Commence sur %s	Empieza en %s
+Starting…	جارٍ البدء…	Démarrage…	Iniciando…
+Stats	الإحصاءات	Statistiques	Estadísticas
+Status	الحالة	État	Estado
+Stop	إيقاف	Arrêter	Detener
+Stop casting	إيقاف الإرسال	Arrêter la diffusion	Dejar de enviar
+Stremio addons	إضافات Stremio	Extensions Stremio	Complementos de Stremio
+Style	النمط	Style	Estilo
+Subtitle size	حجم الترجمة	Taille des sous-titres	Tamaño de los subtítulos
+Subtitle style	نمط الترجمة	Style des sous-titres	Estilo de los subtítulos
+Subtitles	الترجمة	Sous-titres	Subtítulos
+Switch profile	تبديل الملف الشخصي	Changer de profil	Cambiar de perfil
+Switch Profile…	تبديل الملف الشخصي…	Changer de profil…	Cambiar de perfil…
+Sync	المزامنة	Synchronisation	Sincronización
+Sync now	المزامنة الآن	Synchroniser maintenant	Sincronizar ahora
+Sync server	خادم المزامنة	Serveur de synchronisation	Servidor de sincronización
+Tell me about new versions	أخبرني بالإصدارات الجديدة	Me prévenir des nouvelles versions	Avisarme de nuevas versiones
+Text colour	لون النص	Couleur du texte	Color del texto
+This channel isn't responding	هذه القناة لا تستجيب	Cette chaîne ne répond pas	Este canal no responde
+This device	هذا الجهاز	Cet appareil	Este dispositivo
+This week on TMDB	هذا الأسبوع على TMDB	Cette semaine sur TMDB	Esta semana en TMDB
+Top Rated	الأعلى تقييمًا	Les mieux notés	Mejor valoradas
+Torrent streaming	بث التورنت	Streaming torrent	Streaming por torrent
+Trailer	الإعلان	Bande-annonce	Tráiler
+Trailers	الإعلانات	Bandes-annonces	Tráileres
+Trakt Watchlist	قائمة Trakt	Liste de suivi Trakt	Lista de Trakt
+Trending Movies	أفلام رائجة	Films tendance	Películas en tendencia
+Trending Series	مسلسلات رائجة	Séries tendance	Series en tendencia
+Try again	إعادة المحاولة	Réessayer	Reintentar
+Turn off	إيقاف	Désactiver	Desactivar
+Turn on subtitles automatically	تشغيل الترجمة تلقائيًا	Activer les sous-titres automatiquement	Activar subtítulos automáticamente
+TV guide	دليل التلفاز	Guide TV	Guía de TV
+Undo	تراجع	Annuler	Deshacer
+Unwatched	غير مشاهد	Non vus	No vistos
+Up Next	التالي	À suivre	A continuación
+Up next in %ss	التالي خلال %s ث	À suivre dans %ss	A continuación en %ss
+Update	تحديث	Mettre à jour	Actualizar
+Update available	يتوفر تحديث	Mise à jour disponible	Actualización disponible
+Update now	التحديث الآن	Mettre à jour maintenant	Actualizar ahora
+Username	اسم المستخدم	Nom d'utilisateur	Nombre de usuario
+Username (optional)	اسم المستخدم (اختياري)	Nom d'utilisateur (facultatif)	Nombre de usuario (opcional)
+Version	الإصدار	Version	Versión
+Video	الفيديو	Vidéo	Vídeo
+Volume	مستوى الصوت	Volume	Volumen
+Volume +25%	رفع الصوت 25%	Volume +25 %	Volumen +25 %
+Volume −25%	خفض الصوت 25%	Volume −25 %	Volumen −25 %
+Watch	مشاهدة	Regarder	Ver
+Watch from Start	المشاهدة من البداية	Regarder depuis le début	Ver desde el principio
+Watch Full Screen	المشاهدة بملء الشاشة	Regarder en plein écran	Ver en pantalla completa
+Watch live	المشاهدة مباشرة	Regarder en direct	Ver en directo
+Watch on YouTube	المشاهدة على YouTube	Regarder sur YouTube	Ver en YouTube
+Welcome to StreamForge	مرحبًا بك في StreamForge	Bienvenue dans StreamForge	Te damos la bienvenida a StreamForge
+Who's watching?	من يشاهد؟	Qui regarde ?	¿Quién está viendo?
+Wrong PIN	رمز غير صحيح	Code PIN incorrect	PIN incorrecto
+Year	السنة	Année	Año
+Your server isn't answering. Showing what was saved last time.	خادمك لا يستجيب. يُعرض ما حُفظ في المرة السابقة.	Votre serveur ne répond pas. Affichage des données enregistrées.	Tu servidor no responde. Se muestra lo guardado la última vez.

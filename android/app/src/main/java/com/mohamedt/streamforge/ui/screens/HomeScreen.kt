@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui.screens
 
+import com.mohamedt.streamforge.core.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -235,7 +236,7 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
                         .background(if (homeSection == section) Palette.surfaceHigh else Color.Transparent)
                         .selectable(selected = homeSection == section, role = Role.Tab, onClick = { homeSection = section })
                         .padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
-                        Text(section, color = if (homeSection == section) Color.White else Palette.secondary,
+                        Text(tr(section), color = if (homeSection == section) Color.White else Palette.secondary,
                             fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -261,11 +262,11 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
         if (!DispatcharrRepo.isConfigured) {
             item {
                 Column(Modifier.padding(Dims.gutter()).fillMaxWidth().background(Palette.surfaceHigh, RoundedCornerShape(18.dp)).padding(20.dp)) {
-                    Text("Welcome to StreamForge", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Welcome to StreamForge"), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text(WELCOME, color = Palette.secondary)
                     Spacer(Modifier.height(12.dp))
-                    Text("Open Settings", color = Palette.accent, fontWeight = FontWeight.Bold, modifier = Modifier.card(onSettings).padding(8.dp))
+                    Text(tr("Open Settings"), color = Palette.accent, fontWeight = FontWeight.Bold, modifier = Modifier.card(onSettings).padding(8.dp))
                 }
             }
         }
@@ -317,8 +318,8 @@ private const val WELCOME = "Sign in to your Dispatcharr server in Settings for 
 private fun OfflineNotice(modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().background(Palette.surfaceHigh, RoundedCornerShape(14.dp)).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text("Your server isn't answering. Showing what was saved last time.", fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text("Retry", color = Palette.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+        Text(tr("Your server isn't answering. Showing what was saved last time."), fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(tr("Retry"), color = Palette.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp,
             modifier = Modifier.card({ DispatcharrRepo.refreshAll(true) }).padding(horizontal = 12.dp, vertical = 12.dp))
     }
 }
@@ -353,7 +354,7 @@ private fun MobileFeatured(item: MediaItem, progress: Progress?) {
                 AsyncImage(item.backdrop ?: item.poster, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Palette.raised))))
                 Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-                    Text(if (progress != null) "CONTINUE WATCHING" else "FEATURED", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Palette.secondary)
+                    Text(tr(if (progress != null) "CONTINUE WATCHING" else "FEATURED"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Palette.secondary)
                     Text(item.title, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(itemMeta(item).take(3).joinToString(" · "), fontSize = 13.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -630,7 +631,7 @@ private fun Billboard(
     Column(Modifier.padding(start = Dims.gutter(), end = Dims.gutter(), top = Dims.overscanY + 8.dp).fillMaxWidth(0.56f)) {
         Box(Modifier.height(92.dp).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
             if (hero == null) {
-                Text("Welcome to StreamForge", fontSize = 40.sp, fontWeight = FontWeight.Black, lineHeight = 44.sp, maxLines = 2)
+                Text(tr("Welcome to StreamForge"), fontSize = 40.sp, fontWeight = FontWeight.Black, lineHeight = 44.sp, maxLines = 2)
             } else if (v.logo != null) {
                 AsyncImage(model = v.logo, contentDescription = hero.title, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                     modifier = Modifier.widthIn(max = 380.dp).fillMaxHeight())

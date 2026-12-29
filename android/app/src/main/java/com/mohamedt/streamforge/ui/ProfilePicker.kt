@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui
 
+import com.mohamedt.streamforge.core.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,7 +71,7 @@ fun ProfilePicker() {
             return@Box
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Who's watching?", fontSize = if (tv) 40.sp else 28.sp, fontWeight = FontWeight.Black)
+            Text(tr("Who's watching?"), fontSize = if (tv) 40.sp else 28.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(if (tv) 40.dp else 28.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(if (tv) 32.dp else 20.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(24.dp), maxItemsInEachRow = if (tv) 6 else 3) {

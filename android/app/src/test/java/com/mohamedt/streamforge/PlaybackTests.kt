@@ -69,3 +69,19 @@ class KidsFilterTests {
         assertEquals(false, com.mohamedt.streamforge.library.KidsFilter.category("UK | Movies"))
     }
 }
+
+class I18nTests {
+    @Test fun placeholdersAreFilledInOrder() {
+        assertEquals("Next · 20:00 News", com.mohamedt.streamforge.core.I18n.fill("Next · %s %s", arrayOf("20:00", "News")))
+        assertEquals("Buffering 40%", com.mohamedt.streamforge.core.I18n.fill("Buffering %s%", arrayOf(40)))
+        // A title that itself looks like a placeholder is left alone.
+        assertEquals("Remove %s", com.mohamedt.streamforge.core.I18n.fill("Remove %s", arrayOf("%s")))
+    }
+
+    @Test fun everyLanguageHasTheSameTexts() {
+        val files = java.io.File("src/main/assets/i18n").listFiles().orEmpty()
+        assertTrue(files.size >= 3)
+        val keys = files.map { f -> kotlinx.serialization.json.Json.parseToJsonElement(f.readText()).let { it as kotlinx.serialization.json.JsonObject }.keys }
+        assertTrue(keys.all { it == keys.first() })
+    }
+}

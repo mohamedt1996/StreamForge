@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui.screens
 
+import com.mohamedt.streamforge.core.tr
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -461,7 +462,7 @@ private fun LazyListScope.phoneBody(
     if (item.type == MediaType.SERIES) {
         item(key = "seasons") {
             LazyRow(contentPadding = PaddingValues(horizontal = Dims.gutter(), vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(d.seasons.distinct(), key = { _, s -> s }) { _, s -> Chip(if (s == 0) "Specials" else "Season $s", season == s) { onSeason(s) } }
+                itemsIndexed(d.seasons.distinct(), key = { _, s -> s }) { _, s -> Chip(if (s == 0) "Specials" else tr("Season %s", s), season == s) { onSeason(s) } }
             }
         }
         episodes.distinctBy { it.id }.forEach { ep -> item(key = "ep-${ep.id}") { EpisodeRow(item, ep, onDownload = { onDownload(ep) }) { onPlayEpisode(ep) } } }
@@ -470,9 +471,9 @@ private fun LazyListScope.phoneBody(
         item(key = "sources-head") {
             val s = sources
             Column(Modifier.padding(horizontal = Dims.gutter(), vertical = 10.dp)) {
-                Text("Sources", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Sources"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 if (s == null || (s.loading && s.sources.isEmpty())) Text("Asking your server and addons…", color = Palette.secondary)
-                else if (s.sorted.isEmpty()) Text("No sources found. Add stream addons in Settings.", color = Palette.secondary)
+                else if (s.sorted.isEmpty()) Text(tr("No sources found. Add stream addons in Settings."), color = Palette.secondary)
             }
         }
         sources?.sorted?.take(8)?.forEach { src ->
@@ -655,7 +656,7 @@ private fun DetailTv(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         itemsIndexed(d.seasons.distinct(), key = { _, s -> s }) { _, s ->
-                            Chip(if (s == 0) "Specials" else "Season $s", season == s) { onSeason(s) }
+                            Chip(if (s == 0) "Specials" else tr("Season %s", s), season == s) { onSeason(s) }
                         }
                     }
                 }
@@ -665,7 +666,7 @@ private fun DetailTv(
                     val unique = episodes.distinctBy { it.id }
                     val rowState = rememberLazyListState(initialFirstVisibleItemIndex = unique.indexOfFirst { it.id == nextEp?.id }.coerceAtLeast(0))
                     Column(Modifier.padding(top = 4.dp)) {
-                        SectionHeader(if (season == 0) "Specials" else "Season $season", "${unique.size} episodes")
+                        SectionHeader(if (season == 0) "Specials" else tr("Season %s", season), "${unique.size} episodes")
                         Spacer(Modifier.height(4.dp))
                         androidx.compose.runtime.CompositionLocalProvider(LocalShelfKey provides "episodes") {
                             KeylineScroll(Dims.gutter()) {

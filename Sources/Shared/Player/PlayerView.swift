@@ -23,6 +23,8 @@ struct PlayerView: View {
             Color.black.ignoresSafeArea()
             if let model { PlayerScreen(request: request, model: model) }
         }
+        // Player buttons keep their order in right-to-left languages, like a real remote.
+        .environment(\.layoutDirection, .leftToRight)
         .onAppear {
             if model == nil { model = PlayerModel(request: request) }
         }

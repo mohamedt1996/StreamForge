@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui.screens
 
+import com.mohamedt.streamforge.core.tr
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -153,7 +154,7 @@ fun GuideScreen() {
                 val today = now in windowStart until windowStart + m.hours * 3_600_000L
                 if (today) Box(Modifier.offset(x = nx - 1.dp).width(2.dp).fillMaxHeight().background(Palette.accent2))
                 if (tv && today) {
-                    Text("Now", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                    Text(tr("Now"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
                         modifier = Modifier.offset(x = nx + 4.dp).align(Alignment.BottomStart)
                             .clip(RoundedCornerShape(4.dp)).background(Palette.accent2).padding(horizontal = 6.dp, vertical = 1.dp))
                 }
@@ -289,7 +290,7 @@ private fun GuideRow(
         Spacer(Modifier.width(4.dp))
         Box(Modifier.horizontalScroll(scroll).width(m.timelineWidth).fillMaxHeight()) {
             if (programmes.isEmpty()) {
-                Text("No guide data", fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary, modifier = Modifier.padding(10.dp))
+                Text(tr("No guide data"), fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary, modifier = Modifier.padding(10.dp))
             }
             val shownFrom = windowStart + visible.value.first * 60_000L
             val shownTo = windowStart + visible.value.last * 60_000L

@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui.screens
 
+import com.mohamedt.streamforge.core.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -139,7 +140,7 @@ fun SearchScreen() {
             }
             Spacer(Modifier.height(10.dp))
         } else {
-            SfTextField(query, { query = it }, "Movies, series, channels", Modifier.padding(Dims.gutter()), icon = Icons.Filled.Search,
+            SfTextField(query, { query = it }, tr("Movies, series, channels"), Modifier.padding(Dims.gutter()), icon = Icons.Filled.Search,
                 imeAction = ImeAction.Search, focusRequester = fieldFocus)
         }
         KeylineScroll(TvRowCardOffset, enabled = tv) {
@@ -167,7 +168,7 @@ fun SearchScreen() {
                 }
                 if (query.trim().length < 2) {
                     item(key = "explore") {
-                        Text("Explore addon catalogs", color = if (tv) Color.White else Palette.secondary, fontSize = if (tv) 22.sp else 14.sp,
+                        Text(tr("Explore addon catalogs"), color = if (tv) Color.White else Palette.secondary, fontSize = if (tv) 22.sp else 14.sp,
                             fontWeight = if (tv) FontWeight.SemiBold else FontWeight.Normal,
                             modifier = Modifier.padding(horizontal = Dims.gutter(), vertical = if (tv) 12.dp else 16.dp))
                     }

@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui.screens
 
+import com.mohamedt.streamforge.core.tr
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -109,7 +110,7 @@ internal fun DownloadDialog(d: Download, onDismiss: () -> Unit) {
         if (failed) TextButton(onClick = {
             onDismiss()
             Downloads.retry(context, d)?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
-        }) { Text("Try again") }
+        }) { Text(tr("Try again")) }
         TextButton(onClick = { onDismiss(); Downloads.remove(context, d) }) {
             Text(if (d.path != null) "Delete" else "Cancel download", color = Palette.live)
         }

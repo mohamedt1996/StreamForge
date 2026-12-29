@@ -505,7 +505,7 @@ struct Pill: View {
     var body: some View {
         HStack(spacing: 4) {
             if let icon { Image(systemName: icon) }
-            Text(text)
+            Text(text.localizedUI)
         }
         .font(.caption2.weight(.bold))
         .padding(.horizontal, 7)
@@ -562,8 +562,8 @@ struct SectionHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.title3.weight(.bold))
-                if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Theme.secondaryText) }
+                Text(title.localizedUI).font(.title3.weight(.bold))
+                if let subtitle { Text(subtitle.localizedUI).font(.caption).foregroundStyle(Theme.secondaryText) }
             }
             Spacer()
             if let action {
@@ -590,8 +590,8 @@ struct EmptyStateView: View {
             Image(systemName: icon)
                 .font(.system(size: 46, weight: .light))
                 .foregroundStyle(Theme.accentGradient)
-            Text(title).font(.title3.weight(.bold))
-            Text(message)
+            Text(title.localizedUI).font(.title3.weight(.bold))
+            Text(message.localizedUI)
                 .font(.subheadline)
                 .foregroundStyle(Theme.secondaryText)
                 .multilineTextAlignment(.center)
@@ -615,7 +615,7 @@ struct LoadingView: View {
     var body: some View {
         VStack(spacing: 12) {
             ProgressView().controlSize(.large).tint(.white)
-            Text(text).font(.subheadline).foregroundStyle(Theme.secondaryText)
+            Text(text.localizedUI).font(.subheadline).foregroundStyle(Theme.secondaryText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

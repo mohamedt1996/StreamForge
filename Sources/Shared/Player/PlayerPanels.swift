@@ -60,7 +60,7 @@ extension PlayerScreen {
         Button(action: action) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.subheadline.weight(selected ? .bold : .regular)).multilineTextAlignment(.leading)
+                    Text(title.localizedUI).font(.subheadline.weight(selected ? .bold : .regular)).multilineTextAlignment(.leading)
                     if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.white.opacity(0.6)) }
                 }
                 Spacer()
@@ -78,7 +78,7 @@ extension PlayerScreen {
         Button(action: action) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.subheadline)
+                    Text(title.localizedUI).font(.subheadline)
                     if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.white.opacity(0.6)) }
                 }
                 Spacer()
@@ -319,7 +319,7 @@ extension PlayerScreen {
     // MARK: Helpers
 
     func sectionLabel(_ text: String) -> some View {
-        Text(text.uppercased()).font(.caption2.weight(.bold)).foregroundStyle(.white.opacity(0.5))
+        Text(text.localizedUI.uppercased()).font(.caption2.weight(.bold)).foregroundStyle(.white.opacity(0.5))
             .padding(.top, 14).padding(.horizontal, 10)
     }
 

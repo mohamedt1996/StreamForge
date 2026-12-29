@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui
 
+import com.mohamedt.streamforge.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -26,13 +27,13 @@ fun WatchlistCard(item: com.mohamedt.streamforge.core.MediaItem, onClick: () -> 
         SwipeToDismissBox(state = state, enableDismissFromStartToEnd = !tv, enableDismissFromEndToStart = !tv,
             backgroundContent = {
                 Box(Modifier.fillMaxSize().background(Palette.live), contentAlignment = Alignment.Center) {
-                    Text("Remove", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Remove"), style = MaterialTheme.typography.labelLarge)
                 }
             }) {
             PosterCard(item, onClick, { currentToggle(item) })
         }
         TextButton(onClick = { currentToggle(item) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text("Remove", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Remove"), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

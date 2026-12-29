@@ -16,7 +16,7 @@ A media hub for **iPhone, iPad, Apple TV, Android phones/tablets and Android TV*
 - Profiles with PINs and kids mode, iCloud sync (needs a build signed with iCloud), local-network sync and backups, widgets, Apple TV Top Shelf, Siri ("Play BBC One in StreamForge"), downloads for offline viewing.
 
 ### Android
-Live TV with the full guide, catch-up and DVR, the organized movie/series library, Stremio addons, on-device or remote torrent streaming with a live status tab, TMDB metadata (collections, person pages), and an mpv player with skip intro, subtitle styling, night mode and volume boost, live rewind, channel number entry / last channel, and Picture-in-Picture on phones. Profiles, sync, widgets and multiview are Apple-only for now.
+Live TV with the full guide, catch-up and DVR, the organized movie/series library, Stremio addons, on-device or remote torrent streaming with a live status tab, TMDB metadata (collections, person pages), and an mpv player with skip intro, subtitle styling, night mode and volume boost, live rewind, channel number entry / last channel, and Picture-in-Picture on phones. Profiles with a kids mode, server sync, Trakt, programme reminders and multiview work here too; phones and tablets add downloads, home screen widgets and Chromecast (films and episodes). iCloud sync is Apple-only. Texts in Arabic, French and Spanish live in `Localization/strings.tsv` (run `Localization/generate.py` after editing).
 
 ## How the pieces fit
 

@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui
 
+import com.mohamedt.streamforge.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -39,14 +40,14 @@ fun InterfaceSetting() {
     }
     Column(Modifier.fillMaxWidth().widthIn(max = 900.dp).padding(vertical = if (tv) 14.dp else 8.dp)) {
         if (tv) {
-            Text("Interface", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp))
+            Text(tr("Interface"), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp))
         } else {
-            Text("INTERFACE", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Palette.secondary, modifier = Modifier.padding(bottom = 6.dp))
+            Text(tr("INTERFACE"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Palette.secondary, modifier = Modifier.padding(bottom = 6.dp))
         }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(if (tv) 18.dp else 14.dp)).background(Palette.surface).padding(if (tv) 20.dp else 14.dp),
         ) {
-            Text("Layout", fontSize = if (tv) 18.sp else 16.sp)
+            Text(tr("Layout"), fontSize = if (tv) 18.sp else 16.sp)
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(top = if (tv) 10.dp else 6.dp, bottom = if (tv) 4.dp else 0.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp),

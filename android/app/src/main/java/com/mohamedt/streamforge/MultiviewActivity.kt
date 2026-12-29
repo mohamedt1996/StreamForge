@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge
 
+import com.mohamedt.streamforge.core.tr
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -98,10 +99,12 @@ class MultiviewActivity : ComponentActivity() {
         first.toList().mapNotNull { DispatcharrRepo.channel(it) }.forEach { model.add(it) }
         setContent {
             StreamForgeTheme {
-                MultiviewScreen(model, onFullScreen = { ch ->
-                    finish()
-                    Player.playChannel(this, ch, DispatcharrRepo.channels)
-                }, onClose = { finish() })
+                com.mohamedt.streamforge.ui.LeftToRight {
+                    MultiviewScreen(model, onFullScreen = { ch ->
+                        finish()
+                        Player.playChannel(this, ch, DispatcharrRepo.channels)
+                    }, onClose = { finish() })
+                }
             }
         }
     }
@@ -173,7 +176,7 @@ private fun MultiviewScreen(model: Multiview, onFullScreen: (Channel) -> Unit, o
                 focusRequester = if (model.tiles.isEmpty()) first else null).background(Palette.surface), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Filled.Add, null)
-                    Text("Add a channel", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 19.sp else 15.sp)
+                    Text(tr("Add a channel"), fontWeight = FontWeight.SemiBold, fontSize = if (tv) 19.sp else 15.sp)
                 }
             }
         }
@@ -183,11 +186,11 @@ private fun MultiviewScreen(model: Multiview, onFullScreen: (Channel) -> Unit, o
     menu?.let { tile ->
         val top = remember { FocusRequester() }
         SfDialog(tile.channel.name, { menu = null }, subtitle = GuideRepo.now(tile.channel)?.title) {
-            SfListRow("Full screen", { menu = null; onFullScreen(tile.channel) }, focusRequester = top)
-            SfListRow("Change channel", { menu = null; picking = Picking(tile) })
-            if (tile.failed) SfListRow("Try again", { menu = null; tile.load() })
-            SfListRow("Remove", { menu = null; model.remove(tile) })
-            SfListRow("Close multiview", onClose)
+            SfListRow(tr("Full screen"), { menu = null; onFullScreen(tile.channel) }, focusRequester = top)
+            SfListRow(tr("Change channel"), { menu = null; picking = Picking(tile) })
+            if (tile.failed) SfListRow(tr("Try again"), { menu = null; tile.load() })
+            SfListRow(tr("Remove"), { menu = null; model.remove(tile) })
+            SfListRow(tr("Close multiview"), onClose)
             InitialFocus(top, always = true)
         }
     }
@@ -215,7 +218,7 @@ private fun TileView(tile: Multiview.Tile, active: Boolean, modifier: Modifier, 
                 })
             }
         }, modifier = Modifier.fillMaxSize().padding(2.dp))
-        if (tile.failed) Text("This channel isn't responding", modifier = Modifier.align(Alignment.Center).padding(12.dp), color = Palette.secondary)
+        if (tile.failed) Text(tr("This channel isn't responding"), modifier = Modifier.align(Alignment.Center).padding(12.dp), color = Palette.secondary)
         else if (tile.buffering) CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = Color.White)
         Row(Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.6f))
             .padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -237,7 +240,7 @@ private fun ChannelPicker(exclude: List<Long>, onDismiss: () -> Unit, onPick: (C
         all.filter { it.id !in exclude && (q.isEmpty() || it.name.contains(q, ignoreCase = true) || it.number?.toString() == q) }
             .sortedByDescending { it.id in favorites }
     }
-    SfDialog("Choose a channel", onDismiss) {
+    SfDialog(tr("Choose a channel"), onDismiss) {
         SfTextField(query, { query = it }, "Filter channels")
         LazyColumn(Modifier.fillMaxWidth().then(if (tv) Modifier.weight(1f) else Modifier.height(380.dp)).padding(top = 10.dp)) {
             items(list, key = { it.id }) { ch ->

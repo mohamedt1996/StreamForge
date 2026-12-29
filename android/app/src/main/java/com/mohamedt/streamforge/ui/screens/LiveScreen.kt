@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui.screens
 
+import com.mohamedt.streamforge.core.tr
 import android.Manifest
 import android.os.Build
 import android.view.KeyEvent as NativeKeyEvent
@@ -202,7 +203,7 @@ fun LiveScreen() {
         val wide = isWide()
         val header: @Composable () -> Unit = {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(query, { query = it }, Modifier.weight(1f), placeholder = { Text("Filter channels") }, singleLine = true,
+                OutlinedTextField(query, { query = it }, Modifier.weight(1f), placeholder = { Text(tr("Filter channels")) }, singleLine = true,
                     leadingIcon = { Icon(Icons.Filled.Search, null) })
                 Spacer(Modifier.width(8.dp))
                 HeaderAction(Icons.Filled.CalendarMonth, "Guide", showLabel = wide) { nav.push(Screen.Guide) }
@@ -365,7 +366,7 @@ private fun TvChannelRow(ch: Channel, list: List<Channel>, requester: FocusReque
                     Text("${timeText(now.start)} – ${timeText(now.end)}", fontSize = 14.sp, color = Palette.secondary, maxLines = 1)
                 }
             } else {
-                Text("No programme information", fontSize = 15.sp, color = Palette.secondary)
+                Text(tr("No programme information"), fontSize = 15.sp, color = Palette.secondary)
             }
         }
     }
@@ -408,7 +409,7 @@ private fun ChannelPreviewBody(ch: Channel, onSchedule: (Channel) -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 ProgressLine(now.progress, height = 4.dp)
             } else {
-                Text("No programme information", fontSize = 16.sp, color = Palette.secondary)
+                Text(tr("No programme information"), fontSize = 16.sp, color = Palette.secondary)
             }
             next?.let {
                 Spacer(Modifier.height(16.dp))
@@ -441,8 +442,8 @@ private fun HeaderAction(icon: androidx.compose.ui.graphics.vector.ImageVector, 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, label, modifier = Modifier.size(22.dp))
-        if (showLabel) { Spacer(Modifier.width(6.dp)); Text(label, fontWeight = FontWeight.SemiBold) }
+        Icon(icon, tr(label), modifier = Modifier.size(22.dp))
+        if (showLabel) { Spacer(Modifier.width(6.dp)); Text(tr(label), fontWeight = FontWeight.SemiBold) }
     }
 }
 
@@ -478,9 +479,9 @@ fun ChannelRow(ch: Channel, list: List<Channel>, onLongClick: () -> Unit) {
                     Text("${timeText(now.start)} – ${timeText(now.end)}", fontSize = 11.sp, color = Palette.secondary)
                 }
             } else {
-                Text("No programme information", fontSize = 12.sp, color = Palette.secondary)
+                Text(tr("No programme information"), fontSize = 12.sp, color = Palette.secondary)
             }
-            next?.let { Text("Next: ${it.title}", fontSize = 12.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            next?.let { Text(tr("Next: %s", it.title), fontSize = 12.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -534,7 +535,7 @@ fun ProgrammeDialog(ch: Channel, onDismiss: () -> Unit) {
     ) {
         if (!tv) message?.let { Text(it, color = Palette.accent) }
         LazyColumn(if (tv) Modifier.fillMaxSize() else Modifier.height(420.dp), state = listState, verticalArrangement = Arrangement.spacedBy(if (tv) 4.dp else 0.dp)) {
-            if (programmes.isEmpty()) item { Text("No guide data for this channel.", color = Palette.secondary, fontSize = if (tv) 18.sp else 14.sp) }
+            if (programmes.isEmpty()) item { Text(tr("No guide data for this channel."), color = Palette.secondary, fontSize = if (tv) 18.sp else 14.sp) }
             itemsIndexed(programmes) { i, p ->
                 val past = p.end < System.currentTimeMillis()
                 val canRecord = !past && !p.isLive && DispatcharrRepo.restClient() != null
@@ -574,7 +575,7 @@ fun ProgrammeDialog(ch: Channel, onDismiss: () -> Unit) {
         val top = remember { FocusRequester() }
         SfDialog(p.title, { choosing = null }, subtitle = "${ch.name} · ${timeText(p.start)}") {
             SfListRow(if (Reminders.has(ch.id, p)) "Remove reminder" else "Remind me", { choosing = null; remind(p) }, focusRequester = top)
-            SfListRow("Record", { choosing = null; record(p) })
+            SfListRow(tr("Record"), { choosing = null; record(p) })
             InitialFocus(top, always = true)
         }
     }
@@ -591,9 +592,9 @@ private fun ProgrammeRow(ch: Channel, p: Programme, onWatch: () -> Unit, onCatch
         }
         p.desc?.let { Text(it, fontSize = 12.sp, color = Palette.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (p.isLive) TextButton(onClick = onWatch) { Text("Watch") }
-            if (past && ch.hasArchive) TextButton(onClick = onCatchup) { Text("Catch-up") }
-            if (!past && !p.isLive && DispatcharrRepo.restClient() != null) TextButton(onClick = onRecord) { Text("Record") }
+            if (p.isLive) TextButton(onClick = onWatch) { Text(tr("Watch")) }
+            if (past && ch.hasArchive) TextButton(onClick = onCatchup) { Text(tr("Catch-up")) }
+            if (!past && !p.isLive && DispatcharrRepo.restClient() != null) TextButton(onClick = onRecord) { Text(tr("Record")) }
             if (p.start > System.currentTimeMillis()) TextButton(onClick = onRemind) { Text(if (Reminders.has(ch.id, p)) "Remove reminder" else "Remind me") }
         }
     }

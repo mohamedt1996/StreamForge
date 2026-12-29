@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui.screens
 
+import com.mohamedt.streamforge.core.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -110,7 +111,7 @@ fun ActivityScreen() {
                 SfTextField(magnet, { magnet = it }, "Paste a magnet link", Modifier.weight(1f).widthIn(max = 720.dp), onSubmit = playMagnet)
                 Spacer(Modifier.width(12.dp))
                 if (tv) SfButton("Play", playMagnet, kind = ButtonKind.PRIMARY, enabled = magnet.isNotBlank())
-                else TextButton(onClick = playMagnet) { Text("Play") }
+                else TextButton(onClick = playMagnet) { Text(tr("Play")) }
             }
         }
         if (TorrServer.torrents.isEmpty()) {
@@ -142,7 +143,7 @@ private fun TorrentCard(t: TorrentStatus, onRemove: () -> Unit) {
                 }
             }
             if (isTv()) SfButton("Remove", onRemove, kind = ButtonKind.DANGER)
-            else TextButton(onClick = onRemove) { Text("Remove", color = Palette.live) }
+            else TextButton(onClick = onRemove) { Text(tr("Remove"), color = Palette.live) }
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

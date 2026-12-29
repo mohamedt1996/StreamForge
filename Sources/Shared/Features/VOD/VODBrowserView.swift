@@ -136,7 +136,7 @@ struct VODBrowserView: View {
     private func chipLabel(_ text: String, icon: String, active: Bool) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
-            Text(text).lineLimit(1)
+            Text(text.localizedUI).lineLimit(1)
         }
         .font(.subheadline.weight(.semibold))
         .padding(.horizontal, 12)

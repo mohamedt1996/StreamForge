@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui.screens
 
+import com.mohamedt.streamforge.core.tr
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
@@ -49,14 +50,14 @@ internal fun ProfilesSection() {
                         if (Profiles.hasPin(p.id)) "PIN" else null).joinToString(" · ")
                     if (note.isNotEmpty()) Text(note, fontSize = small, color = Palette.secondary)
                 }
-                ActionText(onClick = { adding = false; editing = if (editing?.id == p.id) null else p }) { Text("Edit") }
+                ActionText(onClick = { adding = false; editing = if (editing?.id == p.id) null else p }) { Text(tr("Edit")) }
             }
             if (editing?.id == p.id) ProfileEditor(p, isNew = false) { editing = null }
         }
         if (adding) ProfileEditor(UserProfile("", "", Profiles.emojis[Profiles.all.size % Profiles.emojis.size], Profiles.all.size % Profiles.COLORS), isNew = true) { adding = false }
         Row {
-            if (!adding) ActionText(onClick = { editing = null; adding = true }) { Text("Add profile") }
-            if (Profiles.all.size > 1) ActionText(onClick = { Profiles.choosing = true }) { Text("Switch profile") }
+            if (!adding) ActionText(onClick = { editing = null; adding = true }) { Text(tr("Add profile")) }
+            if (Profiles.all.size > 1) ActionText(onClick = { Profiles.choosing = true }) { Text(tr("Switch profile")) }
         }
         if (Profiles.all.any { it.kids }) {
             var pin by remember { mutableStateOf(Profiles.parentPin) }
@@ -87,8 +88,8 @@ private fun ProfileEditor(p: UserProfile, isNew: Boolean, onDone: () -> Unit) {
                 else p.id.also { Profiles.update(p.copy(name = name.trim(), emoji = emoji, color = color, kids = kids)) }
                 if (pin != Profiles.pin(id)) Profiles.setPin(id, pin)
                 onDone()
-            }) { Text("Save") }
-            ActionText(onClick = onDone) { Text("Cancel") }
+            }) { Text(tr("Save")) }
+            ActionText(onClick = onDone) { Text(tr("Cancel")) }
             if (!isNew && p.id != Profiles.DEFAULT) ActionText(onClick = { if (confirm) { Profiles.remove(p.id); onDone() } else confirm = true }) {
                 Text(if (confirm) "Press again to delete" else "Delete", color = Palette.live)
             }
@@ -110,8 +111,8 @@ internal fun TraktSection() {
                 // A sign-in that arrived through sync still needs the keys on this device.
                 if (Trakt.clientId.isEmpty() || Trakt.clientSecret.isEmpty()) TraktKeys(id, secret, { id = it }, { secret = it })
                 Row {
-                    ActionText(onClick = { Trakt.refresh(force = true) }) { Text("Refresh") }
-                    ActionText(onClick = { Trakt.signOut() }) { Text("Sign out", color = Palette.live) }
+                    ActionText(onClick = { Trakt.refresh(force = true) }) { Text(tr("Refresh")) }
+                    ActionText(onClick = { Trakt.signOut() }) { Text(tr("Sign out"), color = Palette.live) }
                 }
             }
             code != null -> {
@@ -120,13 +121,13 @@ internal fun TraktSection() {
                 Row {
                     if (!isTv()) ActionPrimary(onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(code.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    }) { Text("Open Trakt") }
-                    ActionText(onClick = { Trakt.cancelSignIn() }) { Text("Cancel") }
+                    }) { Text(tr("Open Trakt")) }
+                    ActionText(onClick = { Trakt.cancelSignIn() }) { Text(tr("Cancel")) }
                 }
             }
             else -> {
                 TraktKeys(id, secret, { id = it }, { secret = it })
-                ActionPrimary(enabled = id.isNotBlank() && secret.isNotBlank(), onClick = { Trakt.signIn() }) { Text("Sign in") }
+                ActionPrimary(enabled = id.isNotBlank() && secret.isNotBlank(), onClick = { Trakt.signIn() }) { Text(tr("Sign in")) }
             }
         }
         Trakt.message?.let { Text(it, color = Palette.live, fontSize = small) }

@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui.screens
 
+import com.mohamedt.streamforge.core.tr
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -124,11 +125,11 @@ private fun FilterBar(kind: MediaType, filter: VodFilter, grid: Boolean?, onGrid
         if (tv) {
             Row(Modifier.fillMaxWidth().padding(horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
                 if (title != null) PageTitle(title, Modifier.padding(end = 28.dp))
-                SfTextField(filter.query, { onChange(filter.copy(query = it)) }, "Search ${if (kind == MediaType.SERIES) "series" else "movies"}",
+                SfTextField(filter.query, { onChange(filter.copy(query = it)) }, tr(if (kind == MediaType.SERIES) "Search series" else "Search movies"),
                     Modifier.widthIn(max = 520.dp), icon = Icons.Filled.Search)
             }
         } else {
-            SfTextField(filter.query, { onChange(filter.copy(query = it)) }, "Search ${if (kind == MediaType.SERIES) "series" else "movies"}",
+            SfTextField(filter.query, { onChange(filter.copy(query = it)) }, tr(if (kind == MediaType.SERIES) "Search series" else "Search movies"),
                 Modifier.padding(horizontal = inset))
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = inset, vertical = if (tv) 14.dp else 8.dp),
@@ -332,11 +333,11 @@ fun CatalogScreen(entry: Addons.CatalogEntry) {
                     entry.catalog.genres.forEach { g -> Chip(g, genre == g) { genre = g } }
                 }
             }
-            if (loading) Text("Loading…", color = Palette.secondary)
+            if (loading) Text(tr("Loading…"), color = Palette.secondary)
             else if (failed) {
-                Text("${entry.addon.name} isn't answering.", color = Palette.secondary, modifier = Modifier.padding(vertical = 8.dp))
+                Text(tr("%s isn't answering.", entry.addon.name), color = Palette.secondary, modifier = Modifier.padding(vertical = 8.dp))
                 Chip("Try again", false) { attempt++ }
-            } else if (items.isEmpty()) Text("Nothing here.", color = Palette.secondary)
+            } else if (items.isEmpty()) Text(tr("Nothing here."), color = Palette.secondary)
         }
     }
 }

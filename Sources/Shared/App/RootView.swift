@@ -19,7 +19,7 @@ struct RootView: View {
                     tabRoot(tab)
                         .navigationDestination(for: Route.self) { RouteView(route: $0) }
                 }
-                .tabItem { Label(tab.title, systemImage: tab.icon) }
+                .tabItem { Label(tab.title.localizedUI, systemImage: tab.icon) }
                 .tag(tab)
             }
         }
@@ -99,7 +99,7 @@ private struct TabShortcuts: View {
     var body: some View {
         ZStack {
             ForEach(Array(AppTab.visible.enumerated()), id: \.element) { index, tab in
-                Button(tab.title) { router.tab = tab }
+                Button(tab.title.localizedUI) { router.tab = tab }
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
             }
             Button("Find") { router.tab = .search }
@@ -120,7 +120,8 @@ struct RouteView: View {
         case .movies(let cat, let title): VODBrowserView(kind: .movie, categoryID: cat, title: title)
         case .series(let cat, let title): VODBrowserView(kind: .series, categoryID: cat, title: title)
         case .channels(let cat, let title): ChannelListScreen(categoryID: cat, title: title)
-        case .guide: GuideView()
+        // The time axis runs left to right in every language.
+        case .guide: GuideView().environment(\.layoutDirection, .leftToRight)
         case .addonCatalog(let addonID, let type, let catalogID, let title):
             AddonCatalogView(addonID: addonID, type: type, catalogID: catalogID, title: title)
         case .tmdbList(let path, let type, let title): TMDBListView(path: path, type: type, title: title)

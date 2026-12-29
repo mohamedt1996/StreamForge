@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge
 
+import com.mohamedt.streamforge.core.tr
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -279,11 +280,11 @@ private fun PhoneRoot(nav: Navigator, tab: Tab, rail: Boolean, select: (Tab) -> 
                 Spacer(Modifier.weight(1f))
                 Tab.entries.filter { it != Tab.SETTINGS }.forEach { t ->
                     NavigationRailItem(selected = tab == t && atRoot, onClick = { select(t) }, colors = colors,
-                        icon = { Icon(icon(t), null) }, label = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                        icon = { Icon(icon(t), null) }, label = { Text(tr(t.title), maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
                 Spacer(Modifier.weight(1f))
                 NavigationRailItem(selected = tab == Tab.SETTINGS && atRoot, onClick = { select(Tab.SETTINGS) }, colors = colors,
-                    icon = { Icon(icon(Tab.SETTINGS), null) }, label = { Text(Tab.SETTINGS.title, maxLines = 1) },
+                    icon = { Icon(icon(Tab.SETTINGS), null) }, label = { Text(tr(Tab.SETTINGS.title), maxLines = 1) },
                     modifier = Modifier.padding(bottom = 8.dp))
             }
             Box(
@@ -313,7 +314,7 @@ private fun PhoneRoot(nav: Navigator, tab: Tab, rail: Boolean, select: (Tab) -> 
                     )
                     tabs.forEach { t ->
                         NavigationBarItem(selected = tab == t && atRoot, onClick = { select(t) }, colors = colors,
-                            icon = { Icon(icon(t), null) }, label = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) })
+                            icon = { Icon(icon(t), null) }, label = { Text(tr(t.title), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) })
                     }
                 }
                 }
@@ -399,7 +400,7 @@ private fun ScreenContent(nav: Navigator, tab: Tab, select: (Tab) -> Unit) {
                         is Screen.Collection -> CollectionScreen(top.id, top.name)
                         is Screen.Catalog -> CatalogScreen(top.entry)
                         is Screen.Category -> CategoryScreen(top.kind, top.categoryId, top.title)
-                        Screen.Guide -> GuideScreen()
+                        Screen.Guide -> com.mohamedt.streamforge.ui.LeftToRight { GuideScreen() }
                         Screen.Recordings -> RecordingsScreen()
                     }
                 }
@@ -473,7 +474,7 @@ private fun TvRoot(nav: Navigator, tab: Tab, select: (Tab) -> Unit) {
                 TvRail(tab, requesters, onFocusChange = { f -> shell.rail = f; if (!f) exitArmed = false }, onSelect = select)
             }
             AnimatedVisibility(exitArmed, enter = fadeIn(tween(160)), exit = fadeOut(tween(220)), modifier = Modifier.align(Alignment.BottomCenter)) {
-                Text("Press Back again to exit", fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                Text(tr("Press Back again to exit"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(bottom = 40.dp)
                         .clip(RoundedCornerShape(percent = 50)).background(Palette.raised).padding(horizontal = 26.dp, vertical = 12.dp))
             }
@@ -571,9 +572,9 @@ private fun RailItem(tab: Tab, selected: Boolean, expanded: Boolean, requester: 
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon(tab), tab.title, tint = tint, modifier = Modifier.size(24.dp))
+        Icon(icon(tab), tr(tab.title), tint = tint, modifier = Modifier.size(24.dp))
         AnimatedVisibility(expanded, enter = fadeIn(tween(180, delayMillis = 60)), exit = fadeOut(tween(90))) {
-            Text(tab.title, fontSize = 19.sp, fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium, color = tint,
+            Text(tr(tab.title), fontSize = 19.sp, fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium, color = tint,
                 maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 16.dp))
         }
     }

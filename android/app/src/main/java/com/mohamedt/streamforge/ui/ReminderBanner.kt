@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui
 
+import com.mohamedt.streamforge.core.tr
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +29,7 @@ fun ReminderBanner() {
         }, kind = ButtonKind.PRIMARY, focusRequester = first)
         if (isTv()) SfButton("Not now", { Reminders.dismissBanner() })
     }) {
-        Text("Starting now", color = Palette.secondary)
+        Text(tr("Starting now"), color = Palette.secondary)
         InitialFocus(first, always = true)
     }
 }

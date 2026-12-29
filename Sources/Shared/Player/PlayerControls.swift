@@ -364,15 +364,15 @@ extension PlayerScreen {
             scheduleHide()
         } label: {
             #if os(tvOS)
-            Label(label, systemImage: symbol).font(.callout.weight(.semibold))
+            Label(label.localizedUI, systemImage: symbol).font(.callout.weight(.semibold))
             #else
-            Label(label, systemImage: symbol).font(.subheadline.weight(.semibold))
+            Label(label.localizedUI, systemImage: symbol).font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 12).frame(minHeight: 48).contentShape(Rectangle())
             #endif
         }
         .buttonStyle(PlayerControlButtonStyle(onPress: { hideTask?.cancel() }, onRelease: { scheduleHide() }))
         .foregroundStyle(.white)
-        .accessibilityLabel(label)
+        .accessibilityLabel(label.localizedUI)
     }
 }
 
