@@ -122,6 +122,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.libmpv)
     implementation(libs.okhttp)
+    implementation(libs.okhttp.dnsoverhttps)
 
     // TorrServer engine (gomobile AAR built in CI). Loaded by reflection, so the app also
     // builds without it (remote TorrServer only).

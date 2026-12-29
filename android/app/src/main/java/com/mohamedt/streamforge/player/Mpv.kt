@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
+import com.mohamedt.streamforge.core.ControlD
 import com.mohamedt.streamforge.core.Settings
 import dev.jdtech.mpv.MPVLib
 import dev.jdtech.mpv.MPVLib.MpvEvent
@@ -110,6 +111,8 @@ class Mpv(context: Context, private val listener: MpvListener) : MPVLib.EventObs
             return
         }
         val s = Settings.values
+        // libmpv only knows the system DNS: with Control D on, it connects through the app instead.
+        lib.setPropertyString("http-proxy", ControlD.playerProxy)
         lib.setPropertyString("http-header-fields", headers.entries.joinToString(",") { "${it.key}: ${it.value}" })
         lib.setPropertyString("start", start?.let { "%.2f".format(java.util.Locale.US, it) } ?: "none")
         lib.setPropertyString("force-media-title", title ?: "")

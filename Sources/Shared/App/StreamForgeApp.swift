@@ -56,6 +56,7 @@ struct StreamForgeApp: App {
     @State private var downloads = DownloadManager.shared
 
     init() {
+        ControlD.applySaved()
         ImagePipelineSetup.configure()
     }
 

@@ -22,6 +22,7 @@ object Http {
         .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)
         .retryOnConnectionFailure(true)
+        .dns(ControlD)
         .build()
 
     private val jsonType = "application/json; charset=utf-8".toMediaType()

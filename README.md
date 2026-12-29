@@ -8,6 +8,7 @@ A media hub for **iPhone, iPad, Apple TV, Android phones/tablets and Android TV*
 - **Metadata from several sources**: your IPTV provider, TMDB, Cinemeta, OMDb (IMDb/RT/Metacritic scores), Fanart.tv logos, with a user-defined priority order.
 - **mpv player** (libmpv via MPVKit): Metal/MoltenVK rendering, VideoToolbox hardware decoding, HDR10/HLG/Dolby Vision, ASS subtitles, chapters, audio/subtitle delay, stats overlay.
 - **Trakt**: device sign-in, scrobbling, watchlist.
+- **Control D DNS** (optional): enter your resolver ID in Settings and the app, including the video player, uses it on any network.
 
 ### Also on Apple platforms
 - Player: skip intro/recap/credits (TheIntroDB, chapter names, your own per-series markers), subtitle styling, audio boost and night mode, AirPlay, frame-rate and HDR matching on Apple TV, Picture-in-Picture (also for MKV and live TV via mpv's software renderer).

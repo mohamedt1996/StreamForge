@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mohamedt.streamforge.core.ControlD
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.core.byteText
 import com.mohamedt.streamforge.core.SettingsValues
@@ -70,7 +71,9 @@ import com.mohamedt.streamforge.ui.Dims
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isTv
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 private fun Section(title: String, footer: String? = null, content: @Composable () -> Unit) {
@@ -202,6 +205,7 @@ fun SettingsScreen() {
         item { SyncServerSection() }
         item { DispatcharrSection() }
         item { AddonsSection() }
+        item { ControlDSection() }
         item {
             Section("Torrent streaming", if (TorrServer.embeddedAvailable) "“On this device” runs TorrServer inside the app. “Remote” uses a TorrServer on your network or seedbox." else "This build has no on-device engine; use a TorrServer on your network.") {
                 if (TorrServer.embeddedAvailable) Toggle("Use the on-device engine", s.torrentEmbedded) { v -> upd { it.copy(torrentEmbedded = v) } }
@@ -378,6 +382,40 @@ private fun AddonsSection() {
                 }) { Text("✕", color = Palette.live) }
             }
         }
+    }
+}
+
+/** Control D DNS for this app only. */
+@Composable
+private fun ControlDSection() {
+    val scope = rememberCoroutineScope()
+    var saved by remember { mutableStateOf(ControlD.current) }
+    var text by remember { mutableStateOf(saved) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    Section("Control D DNS", "Only StreamForge uses it, on this device. Covers the guide, artwork, addons and the video player; " +
+        "torrents and web trailers keep the system DNS. If Control D can't be reached, the app doesn't fall back to another DNS.") {
+        Field("Resolver ID or link, e.g. abcd1234", text) { text = it }
+        Row {
+            ActionPrimary(enabled = !busy && text.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Palette.accent), onClick = {
+                busy = true
+                message = null
+                scope.launch {
+                    message = runCatching { withContext(Dispatchers.IO) { ControlD.enable(text) } }
+                        .fold({ "Control D is on" }, { it.message ?: "Couldn't turn on Control D" })
+                    saved = ControlD.current
+                    busy = false
+                }
+            }) { Text(if (busy) "Checking…" else if (saved.isEmpty()) "Check and turn on" else "Check and update") }
+            if (saved.isNotEmpty()) ActionText(enabled = !busy, onClick = {
+                scope.launch {
+                    withContext(Dispatchers.IO) { ControlD.disable() }
+                    saved = ""
+                    message = "Control D is off"
+                }
+            }) { Text("Turn off") }
+        }
+        (message ?: if (saved.isNotEmpty()) "On: $saved" else null)?.let { Text(it, color = Palette.accent, fontSize = if (isTv()) 16.sp else 13.sp) }
     }
 }
 
