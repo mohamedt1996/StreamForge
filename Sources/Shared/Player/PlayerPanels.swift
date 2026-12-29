@@ -186,6 +186,22 @@ extension PlayerScreen {
         }
         if model.chapters.count > 1 { optionRow("Chapters", selected: false) { panel = .chapters } }
         #endif
+        sectionLabel("Sleep timer")
+        switch model.sleepTimer {
+        case .off: EmptyView()
+        case .at(let date):
+            optionRow("Turn off", subtitle: "Stops at \(date.formatted(date: .omitted, time: .shortened))", selected: true) { model.cancelSleep() }
+        case .atEnd:
+            optionRow("Turn off", subtitle: "Stops at the end", selected: true) { model.cancelSleep() }
+        }
+        ForEach([15, 30, 45, 60, 90], id: \.self) { minutes in
+            optionRow("\(minutes) minutes", selected: false) { model.sleep(minutes: minutes) }
+        }
+        if !model.isLive {
+            optionRow(model.request.episode == nil ? "End of this film" : "End of this episode", selected: false) { model.sleepAtEnd() }
+        } else if model.currentProgramme != nil {
+            optionRow("End of this programme", selected: false) { model.sleepAtEnd() }
+        }
         sectionLabel("Speed")
         ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { s in
             optionRow(s == 1 ? "Normal" : String(format: "%.2g×", s), selected: abs(model.speed - s) < 0.01) { model.setSpeed(s) }

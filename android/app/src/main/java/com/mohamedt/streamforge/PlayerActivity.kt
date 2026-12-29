@@ -13,6 +13,7 @@ import android.view.SurfaceView
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,10 +21,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.mohamedt.streamforge.core.Settings
+import com.mohamedt.streamforge.player.FrameRate
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.player.PlayerController
 import com.mohamedt.streamforge.player.PlayerScreen
 import com.mohamedt.streamforge.player.PlayerSession
+import com.mohamedt.streamforge.ui.DeviceInput
 import com.mohamedt.streamforge.ui.StreamForgeTheme
 
 class PlayerActivity : ComponentActivity() {
@@ -55,6 +58,15 @@ class PlayerActivity : ComponentActivity() {
             override fun surfaceDestroyed(holder: SurfaceHolder) = c.mpv.detach()
         })
         setContent {
+            LaunchedEffect(c.asleep) {
+                if (c.asleep) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+            // TV: films and series at their own frame rate. Not live TV, where every channel change would black out the screen.
+            val matchable = c.started && !c.isLive && DeviceInput.isTv(this) && Settings.values.matchFrameRate
+            LaunchedEffect(c.request.source, matchable) {
+                if (matchable) c.videoFps()?.let { FrameRate.apply(this@PlayerActivity, it) } else if (c.isLive) FrameRate.reset(this@PlayerActivity)
+            }
             StreamForgeTheme {
                 PlayerScreen(c, surface, inPip, interaction, onClose = { finish() }, onPip = { enterPip() })
             }

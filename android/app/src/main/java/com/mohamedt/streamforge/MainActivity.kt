@@ -83,6 +83,8 @@ import androidx.compose.ui.unit.sp
 import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.core.Origin
+import com.mohamedt.streamforge.library.Library
+import com.mohamedt.streamforge.library.WatchNext
 import com.mohamedt.streamforge.player.PlaybackRequest
 import com.mohamedt.streamforge.player.PlaybackSource
 import com.mohamedt.streamforge.player.Player
@@ -114,6 +116,7 @@ import com.mohamedt.streamforge.ui.screens.RecordingsScreen
 import com.mohamedt.streamforge.ui.screens.SearchScreen
 import com.mohamedt.streamforge.ui.screens.SettingsScreen
 import com.mohamedt.streamforge.ui.screens.VodScreen
+import com.mohamedt.streamforge.ui.screens.resumePlayback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -164,6 +167,7 @@ class MainActivity : ComponentActivity() {
                 Root()
                 // "Set up by your server" questions from the sync server (admin-managed items).
                 com.mohamedt.streamforge.sync.ManagedSyncPrompts()
+                com.mohamedt.streamforge.ui.UpdatePrompt()
             }
         }
     }
@@ -175,6 +179,7 @@ class MainActivity : ComponentActivity() {
 
     /** magnet: links and stremio:// addon links. */
     private fun handleIntent(intent: Intent?) {
+        if (WatchNext.handle(intent)) return
         val data = intent?.data?.toString() ?: return
         when {
             data.startsWith("magnet:") -> TorrentSource.parse(data)?.let { t ->
@@ -203,6 +208,14 @@ private fun Root() {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     val tv = isTv()
     val select: (Tab) -> Unit = { t -> tab = t; nav.clear() }
+
+    // A card opened from the Google TV home screen: resume it.
+    val context = LocalContext.current
+    LaunchedEffect(WatchNext.pendingKey) {
+        val key = WatchNext.pendingKey ?: return@LaunchedEffect
+        WatchNext.pendingKey = null
+        Library.continueWatching.firstOrNull { it.key == key }?.let { resumePlayback(context, nav, it) }
+    }
 
     CompositionLocalProvider(LocalNav provides nav) {
         if (tv) {

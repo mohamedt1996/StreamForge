@@ -272,7 +272,7 @@ final class PlayerModel: MPVPlayerDelegate {
         return skipSegments.filter { ($0.kind == .credits || $0.kind == .preview) && $0.start > duration * 0.5 }.map(\.start).min()
     }
     var showNextEpisodeCard: Bool {
-        guard AppSettings.shared.values.autoplayNext, nextEpisode != nil, duration > 300, remaining > 0 else { return false }
+        guard sleepTimer != .atEnd, AppSettings.shared.values.autoplayNext, nextEpisode != nil, duration > 300, remaining > 0 else { return false }
         if let c = creditsStart, position >= c { return true }
         return remaining < 35
     }
@@ -555,7 +555,10 @@ final class PlayerModel: MPVPlayerDelegate {
         // Paused time is not a stall.
         lastProgressAt = Date()
         // The session may have been taken by another app while we were paused.
-        if !paused { try? AVAudioSession.sharedInstance().setActive(true) }
+        if !paused {
+            try? AVAudioSession.sharedInstance().setActive(true)
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
         player.setFlag("pause", paused)
     }
 
@@ -1164,11 +1167,33 @@ final class PlayerModel: MPVPlayerDelegate {
         }
     }
 
+    // MARK: Sleep timer
+
+    enum SleepTimer: Equatable { case off, at(Date), atEnd }
+    /// Lasts across episodes and channel changes.
+    private(set) var sleepTimer: SleepTimer = .off
+
+    func sleep(minutes: Int) { sleepTimer = .at(Date().addingTimeInterval(Double(minutes) * 60)) }
+    func cancelSleep() { sleepTimer = .off }
+    /// At the end of the film or episode; on live TV, of the current programme.
+    func sleepAtEnd() {
+        if !isLive { sleepTimer = .atEnd } else if let end = currentProgramme?.end { sleepTimer = .at(end) }
+    }
+
+    private func fallAsleep() {
+        sleepTimer = .off
+        if !isPaused { setPausedByUser(true) }
+        // Let the screen turn off; playing again keeps it on (see setPausedByUser).
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
     private func didReachEnd() {
         guard !isLive else { return }
         ended = true
         saveProgress(force: true)
-        if AppSettings.shared.values.autoplayNext, nextEpisode != nil {
+        if sleepTimer == .atEnd {
+            fallAsleep()
+        } else if AppSettings.shared.values.autoplayNext, nextEpisode != nil {
             playNextEpisode()
         }
     }
@@ -1176,6 +1201,7 @@ final class PlayerModel: MPVPlayerDelegate {
     private func tick() async {
         saveProgress(force: false)
         trackHealth()
+        if case .at(let date) = sleepTimer, Date() >= date { fallAsleep() }
         commitSeekChain()
         if timeshiftActive { refreshLiveWindow() }
         if showStats { refreshStats() }

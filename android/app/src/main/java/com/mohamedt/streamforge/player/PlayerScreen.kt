@@ -853,6 +853,13 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
                         item { Option("Night mode", c.nightMode, Modifier.focusRequester(first)) { c.toggleNightMode() } }
                         item { Option("Volume +25%", false) { c.changeVolume(25) } }
                         item { Option("Volume −25%", false) { c.changeVolume(-25) } }
+                        item { Text("Sleep timer", fontSize = if (tv) 16.sp else 11.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
+                        if (c.sleepAt != null || c.sleepAtEnd) {
+                            item { Option(c.sleepAt?.let { "Turn off (stops at ${timeText(it)})" } ?: "Turn off (stops at the end)", true) { c.cancelSleep() } }
+                        }
+                        items(listOf(15, 30, 45, 60, 90)) { m -> Option("$m minutes", false) { c.sleepIn(m) } }
+                        if (!c.isLive) item { Option(if (c.request.episode != null) "End of this episode" else "End of this film", c.sleepAtEnd) { c.sleepAfterThis() } }
+                        else if (c.nowProgramme != null) item { Option("End of this programme", false) { c.sleepAfterThis() } }
                         if (c.request.episode != null) {
                             item { Option("Mark intro start here", false) { c.markIntro(true) } }
                             item { Option("Mark intro end here", false) { c.markIntro(false) } }

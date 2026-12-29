@@ -100,6 +100,8 @@ android {
         }
     }
 
+    testOptions { unitTests.isReturnDefaultValues = true }
+
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
@@ -122,6 +124,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.libmpv)
     implementation(libs.okhttp)
+    testImplementation(libs.junit)
 
     // TorrServer engine (gomobile AAR built in CI). Loaded by reflection, so the app also
     // builds without it (remote TorrServer only).

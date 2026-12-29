@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Passwords are encrypted with a key that stays on this device, so a copy would be useless elsewhere:
+     leave out logins and everything tied to them. The library and settings are still backed up. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="streamforge.xml" />
+        <exclude domain="file" path="servers.json" />
+        <exclude domain="file" path="sync-state.json" />
+        <exclude domain="file" path="sync-outbox.json" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="streamforge.xml" />
+        <exclude domain="file" path="servers.json" />
+        <exclude domain="file" path="sync-state.json" />
+        <exclude domain="file" path="sync-outbox.json" />
+    </device-transfer>
+</data-extraction-rules>

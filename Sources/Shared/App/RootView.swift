@@ -60,6 +60,7 @@ struct RootView: View {
         } message: {
             Text(router.pendingAddonInstall ?? "")
         }
+        .modifier(UpdateAlert())
         .task {
             // Keeps the Activity badge current without waking the embedded engine.
             while !Task.isCancelled {

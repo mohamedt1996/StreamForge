@@ -55,6 +55,8 @@ struct SettingsView: View {
             }
             Section {
                 LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
+                UpdateRow()
+                Toggle("Tell me about new versions", isOn: Binding(get: { UpdateChecker.shared.enabled }, set: { UpdateChecker.shared.enabled = $0 }))
                 LabeledContent("Player engine", value: "libmpv (MPVKit) · FFmpeg")
                 LabeledContent("Torrent engine", value: TorrentEngine.embeddedAvailable ? "TorrServer (embedded + remote)" : "TorrServer (remote)")
             } header: {

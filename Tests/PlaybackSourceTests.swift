@@ -134,4 +134,9 @@ final class PlaybackSourceTests: XCTestCase {
         XCTAssertNil(CinemetaRating.rating(fromCinemetaJSON: Data(#"{"meta":{}}"#.utf8)))
         XCTAssertNil(CinemetaRating.rating(fromCinemetaJSON: Data("not json".utf8)))
     }
+
+    func testReleaseTags() {
+        XCTAssertEqual(UpdateChecker.build(ofTag: "v0.1.57"), 57)
+        XCTAssertNil(UpdateChecker.build(ofTag: "nightly"))
+    }
 }

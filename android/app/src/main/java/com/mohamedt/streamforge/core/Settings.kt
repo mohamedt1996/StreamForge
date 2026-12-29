@@ -43,6 +43,9 @@ data class SettingsValues(
     val guideDays: Int = 3,
     // Detail pages
     val trailerAutoplay: Boolean = true,
+    /** TV only: match the display's refresh rate to films and series. */
+    val matchFrameRate: Boolean = true,
+    val updateAlerts: Boolean = true,
     // Interface: "auto" (detect TV / remote), "tv" (10-foot, remote) or "touch". Device-local, not synced.
     val interfaceMode: String = "auto",
 )

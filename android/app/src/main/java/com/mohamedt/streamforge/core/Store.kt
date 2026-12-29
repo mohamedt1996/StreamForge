@@ -7,6 +7,7 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -24,6 +25,7 @@ object Store {
     fun init(ctx: Context) {
         context = ctx.applicationContext
         prefs = context.getSharedPreferences("streamforge", Context.MODE_PRIVATE)
+        encryptOldSecrets()
     }
 
     fun file(name: String): File = File(context.filesDir, name)
@@ -87,6 +89,29 @@ object Store {
         }
     }
 
-    fun secret(key: String): String = prefs.getString("secret.$key", "") ?: ""
-    fun setSecret(key: String, value: String) = prefs.edit().putString("secret.$key", value).apply()
+    // MARK: Secrets (encrypted at rest, see SecretBox)
+
+    /** Decrypted values: screens read these while drawing. */
+    private val secrets = ConcurrentHashMap<String, String>()
+
+    fun secret(key: String): String = secrets.getOrPut(key) {
+        val stored = prefs.getString("secret.$key", "") ?: ""
+        if (SecretBox.isSealed(stored)) SecretBox.open(stored) ?: "" else stored
+    }
+
+    fun setSecret(key: String, value: String) {
+        secrets[key] = value
+        prefs.edit().putString("secret.$key", if (value.isEmpty()) "" else SecretBox.seal(value) ?: value).apply()
+    }
+
+    /** Versions before this one saved secrets as plain text. */
+    private fun encryptOldSecrets() {
+        val edit = prefs.edit()
+        for ((name, stored) in prefs.all) {
+            if (!name.startsWith("secret.") || stored !is String || stored.isEmpty() || SecretBox.isSealed(stored)) continue
+            // Without a working keystore they stay as they were, rather than signing the user out.
+            edit.putString(name, SecretBox.seal(stored) ?: return)
+        }
+        edit.apply()
+    }
 }

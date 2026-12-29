@@ -592,7 +592,7 @@ private fun Billboard(
 }
 
 /** Resume a Continue Watching entry: straight from the server when possible, else via the detail page. */
-private fun resumePlayback(context: android.content.Context, nav: com.mohamedt.streamforge.ui.Navigator, p: Progress) {
+internal fun resumePlayback(context: android.content.Context, nav: com.mohamedt.streamforge.ui.Navigator, p: Progress) {
     val client = DispatcharrRepo.playbackClient(p.item)
     val ep = p.episode
     val url = when {

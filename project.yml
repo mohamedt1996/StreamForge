@@ -128,6 +128,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mohamedt.streamforge.tv
+        # Same module name as the iOS app, so the tests can import either.
+        PRODUCT_MODULE_NAME: StreamForge
         TARGETED_DEVICE_FAMILY: "3"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         OTHER_LDFLAGS: ["$(inherited)", "-lresolv"]
@@ -165,6 +167,18 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.mohamedt.streamforge.tests
+
+  StreamForgeTVTests:
+    type: bundle.unit-test
+    platform: tvOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: StreamForgeTV
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohamedt.streamforge.tv.tests
 
   StreamForgeWidgets:
     type: app-extension
@@ -239,5 +253,8 @@ schemes:
         StreamForgeTV: all
     run:
       config: Debug
+    test:
+      targets:
+        - StreamForgeTVTests
     archive:
       config: Release

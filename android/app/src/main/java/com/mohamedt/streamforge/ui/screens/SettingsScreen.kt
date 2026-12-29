@@ -50,10 +50,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.core.byteText
 import com.mohamedt.streamforge.core.SettingsValues
+import com.mohamedt.streamforge.core.Updates
 import com.mohamedt.streamforge.dispatcharr.AuthMode
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
@@ -70,6 +72,7 @@ import com.mohamedt.streamforge.ui.Dims
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isTv
+import com.mohamedt.streamforge.ui.updateStatus
 import kotlinx.coroutines.launch
 
 @Composable
@@ -232,6 +235,7 @@ fun SettingsScreen() {
         item {
             Section("Player") {
                 Choice("Decoding", listOf("mediacodec" to "Hardware", "mediacodec-copy" to "Hardware (compatible)", "no" to "Software"), s.hwdec) { v -> upd { it.copy(hwdec = v) } }
+                if (isTv()) Toggle("Match frame rate (the screen may go black for a moment when a film starts)", s.matchFrameRate) { v -> upd { it.copy(matchFrameRate = v) } }
                 Choice("Skip interval", listOf(5 to "5s", 10 to "10s", 15 to "15s", 30 to "30s"), s.seekStep) { v -> upd { it.copy(seekStep = v) } }
                 Toggle("Autoplay next episode", s.autoplayNext) { v -> upd { it.copy(autoplayNext = v) } }
                 Toggle("Show “Skip Intro” (TheIntroDB, chapters, your markers)", s.skipIntros) { v -> upd { it.copy(skipIntros = v) } }
@@ -272,6 +276,17 @@ fun SettingsScreen() {
         item {
             Section("About") {
                 Text("StreamForge for Android · ${com.mohamedt.streamforge.BuildConfig.VERSION_NAME}")
+                val context = LocalContext.current
+                val update = Updates.available
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(updateStatus() ?: update?.let { "Build ${it.build} is available." } ?: "Updates come from GitHub.",
+                        Modifier.weight(1f), fontSize = if (isTv()) 16.sp else 13.sp, color = Palette.secondary)
+                    if (!Updates.busy) {
+                        if (update != null) ActionText(onClick = { Updates.install(context) }) { Text("Update now") }
+                        else ActionText(onClick = { Updates.check() }) { Text("Check for updates") }
+                    }
+                }
+                Toggle("Tell me about new versions", s.updateAlerts) { v -> upd { it.copy(updateAlerts = v) } }
                 Text("Player: libmpv · Torrents: TorrServer", color = Palette.secondary, fontSize = if (isTv()) 16.sp else 13.sp)
                 Text("StreamForge plays content from servers and addons you configure. It doesn't host or provide any content.", color = Palette.secondary, fontSize = if (isTv()) 15.sp else 12.sp)
             }

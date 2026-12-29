@@ -166,7 +166,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     val currentChannel: Channel? get() = request.channelId?.let { id -> request.channelList.firstOrNull { it.id == id } ?: DispatcharrRepo.channel(id) }
     val nextEpisode: Episode? get() = request.upcoming.firstOrNull()
     val activeSegment: SkipSegment? get() = segments.firstOrNull { positionMs in it.start until it.end - 1500 }
-    val showNextCard: Boolean get() = Settings.values.autoplayNext && nextEpisode != null && durationMs > 300_000 && (durationMs - positionMs) in 1L..35_000L
+    val showNextCard: Boolean get() = !sleepAtEnd && Settings.values.autoplayNext && nextEpisode != null && durationMs > 300_000 && (durationMs - positionMs) in 1L..35_000L
     /** How far behind the live edge the timeshift buffer is playing. */
     val behindLiveMs: Long get() = if (isLive && cachedMs > 0) maxOf(0, cachedMs - positionMs - Settings.values.liveBufferSeconds * 1000L) else 0
 
@@ -191,7 +191,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         recoveryAttempts = 0; lastFailure = null
         lastProgressAt = SystemClock.elapsedRealtime(); lastProgressPos = -1
         // New content always plays: mpv keeps `pause` across loadfile (and keep-open pauses at EOF).
-        userPaused = false; pausedForBackground = false
+        userPaused = false; pausedForBackground = false; asleep = false
         mpv.setFlag("pause", false)
         resolveJob?.cancel()
         resolving = true
@@ -281,6 +281,29 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     // MARK: Controls
 
+    // MARK: Sleep timer
+
+    /** When to stop (epoch ms), or null. */
+    var sleepAt by mutableStateOf<Long?>(null); private set
+    /** Stop when this film or episode ends instead of playing the next one. */
+    var sleepAtEnd by mutableStateOf(false); private set
+    /** The timer ran out: the screen may turn off until playback resumes. */
+    var asleep by mutableStateOf(false); private set
+
+    fun sleepIn(minutes: Int) { sleepAtEnd = false; sleepAt = System.currentTimeMillis() + minutes * 60_000L; showToast("Stopping in $minutes minutes") }
+    fun sleepAfterThis() {
+        val end = nowProgramme?.end
+        if (isLive) { if (end != null) { sleepAt = end; sleepAtEnd = false; showToast("Stopping at the end of this programme") } }
+        else { sleepAt = null; sleepAtEnd = true; showToast("Stopping at the end") }
+    }
+    fun cancelSleep() { sleepAt = null; sleepAtEnd = false; showToast("Sleep timer off") }
+
+    private fun fallAsleep() {
+        sleepAt = null; sleepAtEnd = false
+        if (!paused) setPausedByUser(true)
+        asleep = true
+    }
+
     /** False once the player was paused because it left the screen: a finished call must not restart it. */
     val canResumeAfterInterruption: Boolean get() = !inBackground || mpv.playsWithoutVideo
 
@@ -289,6 +312,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** Pause/play on the user's behalf (controls, remote keys). */
     fun setPausedByUser(pause: Boolean) {
         userPaused = pause
+        if (!pause) asleep = false
         pausedForBackground = false
         // Play pressed on the lock screen or a headset: sound only until the player is back on screen.
         if (!pause && inBackground) mpv.dropVideo()
@@ -640,7 +664,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private fun onEnded() {
         if (isLive) return
         saveProgress(force = true)
-        if (Settings.values.autoplayNext && nextEpisode != null) playNextEpisode()
+        if (sleepAtEnd) fallAsleep()
+        else if (Settings.values.autoplayNext && nextEpisode != null) playNextEpisode()
     }
 
     private fun refreshTracks() {
@@ -652,6 +677,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private suspend fun tick() {
         saveProgress(force = false)
         trackHealth()
+        sleepAt?.let { if (System.currentTimeMillis() >= it) fallAsleep() }
         if (isLive && ++ticks % 10 == 0) mpv.enforceDiskBudget()
         activeSegment?.let { s ->
             if (Settings.values.autoSkip && s.kind != "credits" && autoSkipped.add("${s.kind}${s.start}")) {
@@ -674,6 +700,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         }
         if (isLive) nowProgramme?.let { if (it.end < System.currentTimeMillis()) refreshProgramme() }
     }
+
+    /** Frames per second of the current video, once known. */
+    fun videoFps(): Double? = mpv.double("container-fps")?.takeIf { it > 1 }
 
     fun saveProgress(force: Boolean) {
         if (!started || isLive || durationMs <= 0) return

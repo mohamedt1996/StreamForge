@@ -146,6 +146,16 @@ jobs:
         with:
           name: xcodebuild-tvos-log
           path: xcodebuild-tvos.log
+      - name: Unit tests
+        run: |
+          node Tests/TrailerBridgeTests.cjs
+          bash scripts/xctest-tvos.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xctest-tvos-log
+          path: xctest-tvos.log
+          if-no-files-found: ignore
 
   torrserver-android:
     name: TorrServer engine (Android)
@@ -230,6 +240,8 @@ jobs:
           [ -z "$ANDROID_KEY_PASSWORD" ] && unset ANDROID_KEY_PASSWORD
           ls -la android/app/libs || true
           bash scripts/gradle-annotate.sh :app:assembleRelease
+      - name: Unit tests
+        run: bash scripts/gradle-annotate.sh :app:testMobileDebugUnitTest
       - name: Collect APKs
         run: |
           # Two apps: tv (Android TV / Google TV) and mobile (phones + tablets), each per ABI + universal.

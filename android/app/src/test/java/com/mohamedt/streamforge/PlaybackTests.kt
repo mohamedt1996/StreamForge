@@ -1,0 +1,55 @@
+package com.mohamedt.streamforge
+
+import com.mohamedt.streamforge.core.TitleCleaner
+import com.mohamedt.streamforge.core.Updates
+import com.mohamedt.streamforge.core.buildUrl
+import com.mohamedt.streamforge.core.normalizedBase
+import com.mohamedt.streamforge.dispatcharr.normalizedTitle
+import com.mohamedt.streamforge.player.FrameRate
+import com.mohamedt.streamforge.player.StreamText
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlaybackTests {
+    @Test fun streamTextReadsQualitySizeAndSeeds() {
+        val p = StreamText.parse("Movie 2160p HDR10+ REMUX [RD+] 1,5 GiB seeders: 42")
+        assertEquals(2160, p.resolution)
+        assertEquals(1_610_612_736L, p.size)
+        assertEquals(42, p.seeders)
+        assertTrue(p.cached)
+        assertTrue("HDR10+" in p.tags)
+    }
+
+    @Test fun titlesMatchAcrossAccentsAndPunctuation() {
+        assertEquals(normalizedTitle("Amelie"), normalizedTitle("Amélie"))
+        assertEquals(normalizedTitle("Spiderman"), normalizedTitle("Spider-Man"))
+        assertEquals("Dune" to 2021, TitleCleaner.clean("EN | Dune (2021) 4K"))
+    }
+
+    @Test fun serverAddresses() {
+        assertEquals("http://192.168.1.10:9191", normalizedBase(" 192.168.1.10:9191/ "))
+        assertNull(normalizedBase("  "))
+        assertEquals("http://a/xmltv.php?password=p%26w", buildUrl("http://a/", "xmltv.php", mapOf("password" to "p&w", "days" to null)))
+    }
+
+    @Test fun refreshRateFollowsTheFilm() {
+        val tv = listOf(23.976f, 24f, 25f, 29.97f, 30f, 50f, 59.94f, 60f)
+        assertEquals(23.976f, FrameRate.best(23.976, tv))
+        assertEquals(24f, FrameRate.best(24.0, tv))
+        assertEquals(50f, FrameRate.best(25.0, tv))
+        assertEquals(59.94f, FrameRate.best(29.97, tv))
+        assertNull(FrameRate.best(23.976, listOf(60f)))
+        assertNull(FrameRate.best(0.0, tv))
+    }
+
+    @Test fun releaseTags() {
+        assertEquals(57, Updates.buildOf("v0.1.57"))
+        assertNull(Updates.buildOf("nightly"))
+        val files = setOf("StreamForge-tv-armeabi-v7a.apk", "StreamForge-tv-universal.apk", "StreamForge-mobile-arm64-v8a.apk")
+        assertEquals("StreamForge-tv-armeabi-v7a.apk", Updates.assetName(true, listOf("armeabi-v7a", "armeabi"), files))
+        assertEquals("StreamForge-tv-universal.apk", Updates.assetName(true, listOf("arm64-v8a"), files))
+        assertNull(Updates.assetName(false, listOf("x86"), files))
+    }
+}
