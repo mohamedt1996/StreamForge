@@ -127,6 +127,8 @@ dependencies {
     // Chromecast, phones and tablets only.
     "mobileImplementation"(libs.cast.framework)
     "mobileImplementation"(libs.androidx.mediarouter)
+    // The Cast SDK asks for an old one that breaks permission requests.
+    "mobileImplementation"(libs.androidx.fragment)
     testImplementation(libs.junit)
 
     // TorrServer engine (gomobile AAR built in CI). Loaded by reflection, so the app also

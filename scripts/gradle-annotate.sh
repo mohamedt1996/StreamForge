@@ -5,7 +5,7 @@ cd android
 ./gradlew --no-daemon --stacktrace "$@" > ../gradle.log 2>&1
 STATUS=$?
 cd ..
-grep -E "^e: |error:|ERROR:|What went wrong|Could not resolve|Missing class" gradle.log | sort -u | head -80 > gradle-errors.txt || true
+grep -E "^e: |error:|ERROR:|: Error: |What went wrong|Could not resolve|Missing class" gradle.log | sort -u | head -80 > gradle-errors.txt || true
 while IFS= read -r line; do
   if [[ "$line" =~ ^e:\ file://(/[^:]+):([0-9]+):([0-9]+)\ (.*)$ ]]; then
     file="${BASH_REMATCH[1]#"$GITHUB_WORKSPACE/"}"
