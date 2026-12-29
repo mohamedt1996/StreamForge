@@ -113,6 +113,9 @@ final class PlayerPreferences {
         // Picture in Picture (iOS fallback path)
         var pipFrameRate: Int = 20
 
+        /// iPhone and iPad: a picture above the seek bar.
+        var seekPreviews: SeekPreviewMode = .auto
+
         init() {}
 
         // Tolerant decoding: new keys added later never wipe the user's existing preferences.
@@ -124,6 +127,7 @@ final class PlayerPreferences {
             case matchDisplayCriteria
             case timeshiftEnabled, timeshiftMinutes, timeshiftMaxMB
             case pipFrameRate
+            case seekPreviews
         }
 
         init(from decoder: Decoder) throws {
@@ -155,6 +159,7 @@ final class PlayerPreferences {
             timeshiftMinutes = v(.timeshiftMinutes, timeshiftMinutes)
             timeshiftMaxMB = v(.timeshiftMaxMB, timeshiftMaxMB)
             pipFrameRate = v(.pipFrameRate, pipFrameRate)
+            seekPreviews = v(.seekPreviews, seekPreviews)
         }
 
         func encode(to encoder: Encoder) throws {
@@ -184,6 +189,7 @@ final class PlayerPreferences {
             try c.encode(timeshiftMinutes, forKey: .timeshiftMinutes)
             try c.encode(timeshiftMaxMB, forKey: .timeshiftMaxMB)
             try c.encode(pipFrameRate, forKey: .pipFrameRate)
+            try c.encode(seekPreviews, forKey: .seekPreviews)
         }
 
         // MARK: mpv mapping (pure, callable from any isolation domain)

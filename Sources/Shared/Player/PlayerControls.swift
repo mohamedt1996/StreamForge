@@ -226,15 +226,26 @@ extension PlayerScreen {
                         .offset(x: geo.size.width * min(1, shown / total) - (scrubbing == nil ? 7 : 11))
                 }
                 .frame(height: 24)
+                .overlay(alignment: .bottomLeading) {
+                    if scrubbing != nil {
+                        // Floats above the line; it takes no room of its own.
+                        SeekPicture(preview: seekPreview)
+                            .offset(x: max(0, min(geo.size.width - SeekPicture.width, geo.size.width * shown / total - SeekPicture.width / 2)), y: -34)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { v in
                         hideTask?.cancel()
-                        scrubbing = max(0, min(total, Double(v.location.x / geo.size.width) * total))
+                        let place = max(0, min(total, Double(v.location.x / geo.size.width) * total))
+                        scrubbing = place
+                        seekPreview.show(place, in: model)
                     }
                     .onEnded { _ in
                         if let s = scrubbing { model.seek(to: s) }
                         scrubbing = nil
+                        seekPreview.done()
                         scheduleHide()
                     })
             }

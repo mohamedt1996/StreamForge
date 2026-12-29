@@ -44,6 +44,7 @@ struct PlayerScreen: View {
     @State var hideTask: Task<Void, Never>?
     @State var panel: PlayerPanel?
     @State var scrubbing: Double?
+    @State var seekPreview = SeekPreview()
     @State var liveScrubbing: Double?
     @State var seekFeedback: String?
     @State var showNumberPad = false
@@ -166,6 +167,7 @@ struct PlayerScreen: View {
             #endif
         }
         .onDisappear {
+            seekPreview.close()
             hideTask?.cancel()
             model.stop()
             #if os(iOS)

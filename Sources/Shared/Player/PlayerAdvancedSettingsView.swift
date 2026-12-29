@@ -10,6 +10,15 @@ struct PlayerAdvancedSettingsView: View {
     var body: some View {
         @Bindable var prefs = prefs
         Form {
+            #if os(iOS)
+            Section {
+                Picker("Preview pictures while seeking", selection: $prefs.values.seekPreviews) {
+                    ForEach(SeekPreviewMode.allCases) { Text($0.label.localizedUI).tag($0) }
+                }
+            } footer: {
+                Text("Automatic shows them for downloads, direct links and torrents that are well ahead. Always also covers films on your server; it opens a second connection, which some providers don't allow.")
+            }
+            #endif
             Section {
                 SubtitlePreview(values: prefs.values)
                     .listRowInsets(EdgeInsets())

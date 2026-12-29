@@ -399,7 +399,7 @@ final class MPVPlayer {
         }
     }
 
-    private static func screenshot(_ mpv: OpaquePointer, format: String?) -> CVPixelBuffer? {
+    static func screenshot(_ mpv: OpaquePointer, format: String?) -> CVPixelBuffer? {
         var args = ["screenshot-raw", "video"]
         if let format { args.append(format) }
         var cargs: [UnsafePointer<CChar>?] = args.map { UnsafePointer(strdup($0)) }
