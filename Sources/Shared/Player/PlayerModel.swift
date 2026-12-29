@@ -767,6 +767,21 @@ final class PlayerModel: MPVPlayerDelegate {
         IntroMemory.shared.record(key, start: origin, end: seekChainTarget)
     }
 
+    // MARK: Recording to this device
+
+    var canRecord: Bool { isLive && LiveRecorder.isSupported && !ProfileStore.shared.isKidsMode }
+
+    func toggleRecording() {
+        let recorder = LiveRecorder.shared
+        if let active = recorder.active {
+            recorder.stop()
+            showToast("Saved the recording of \(active.channel)")
+        } else if let channel = currentChannel, let url = DispatcharrStore.shared.client?.liveURL(channel.id) {
+            recorder.start(title: currentProgramme?.title ?? channel.name, channel: channel, url: url)
+            showToast(recorder.active != nil ? "Recording to this device" : recorder.notice ?? "Couldn't start recording")
+        }
+    }
+
     // MARK: Toast
 
     func showToast(_ text: String) {

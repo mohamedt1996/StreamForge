@@ -164,6 +164,13 @@ extension PlayerScreen {
     @ViewBuilder var bottomActions: some View {
         #if os(iOS)
         HStack(spacing: 20) {
+            if model.canRecord {
+                let recording = LiveRecorder.shared.active
+                toolbarButton(recording == nil ? "record.circle" : "stop.circle.fill",
+                              recording.map { $0.channel == model.currentChannel?.name ? "Stop recording" : "Stop recording \($0.channel)" } ?? "Record") {
+                    model.toggleRecording()
+                }
+            }
             toolbarButton("speaker.wave.2", "Audio") { panel = .audio }
             toolbarButton("captions.bubble", "Subtitles") { panel = .subtitles }
             toolbarButton("ellipsis", "More") { panel = .settings }

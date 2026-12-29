@@ -18,6 +18,7 @@ import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.dispatcharr.Programme
 import com.mohamedt.streamforge.dispatcharr.toItem
 import com.mohamedt.streamforge.library.Library
+import com.mohamedt.streamforge.library.LiveRecorder
 import com.mohamedt.streamforge.metadata.IntroDb
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.stremio.Subtitle
@@ -760,6 +761,20 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         if (!force && kotlin.math.abs(positionMs - lastSaved) < 10_000) return
         lastSaved = positionMs
         Library.updateProgress(request.item, request.episode, positionMs, durationMs)
+    }
+
+    /** Starts or stops recording live TV to this device. */
+    fun toggleRecording() {
+        val active = LiveRecorder.active
+        if (active != null) {
+            LiveRecorder.stop()
+            showToast("Saved the recording of ${active.channel}")
+            return
+        }
+        val channel = currentChannel ?: return
+        val url = DispatcharrRepo.client?.liveUrl(channel.id) ?: return
+        LiveRecorder.start(nowProgramme?.title?.ifBlank { null } ?: channel.name, channel.name, channel.icon, url)
+        showToast(if (LiveRecorder.active != null) "Recording to this device" else LiveRecorder.notice ?: "Couldn't start recording")
     }
 
     fun showToast(text: String) {

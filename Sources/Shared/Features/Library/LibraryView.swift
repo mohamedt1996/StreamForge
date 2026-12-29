@@ -45,8 +45,23 @@ struct LibraryView: View {
                 }
                 if librarySection == "Downloads" {
                 let downloaded = DownloadManager.shared.visibleRecords.filter { $0.state == .completed }
-                if downloaded.isEmpty {
-                    EmptyStateView(icon: "arrow.down.circle", title: "No downloads yet", message: "Downloaded movies and episodes will appear here.")
+                if let recording = LiveRecorder.shared.active {
+                    HStack(spacing: 12) {
+                        Image(systemName: "record.circle.fill").foregroundStyle(Theme.live)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(recording.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                            Text("Recording \(recording.channel) since \(recording.startedAt.formatted(date: .omitted, time: .shortened))")
+                                .font(.caption).foregroundStyle(Theme.secondaryText)
+                        }
+                        Spacer()
+                        Button("Stop") { LiveRecorder.shared.stop() }.buttonStyle(.bordered)
+                    }
+                    .padding(.horizontal, Theme.gutter)
+                } else if let notice = LiveRecorder.shared.notice {
+                    Text(notice).font(.footnote).foregroundStyle(Theme.secondaryText).padding(.horizontal, Theme.gutter)
+                }
+                if downloaded.isEmpty, LiveRecorder.shared.active == nil {
+                    EmptyStateView(icon: "arrow.down.circle", title: "No downloads yet", message: "Downloaded movies and episodes, and live TV you record, will appear here.")
                 }
                 Shelf(title: "Downloaded", items: downloaded) { rec in
                     Button { DownloadManager.shared.play(rec) } label: {

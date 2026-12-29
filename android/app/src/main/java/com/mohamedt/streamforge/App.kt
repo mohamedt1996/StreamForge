@@ -15,6 +15,7 @@ import com.mohamedt.streamforge.core.Http
 import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
+import com.mohamedt.streamforge.library.LiveRecorder
 import com.mohamedt.streamforge.mediaserver.MediaServers
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.sync.ServerSync
@@ -39,6 +40,7 @@ class App : Application(), SingletonImageLoader.Factory {
         GuideRepo.init()
         DispatcharrRepo.init()
         MediaServers.init()
+        LiveRecorder.init()
         // After the stores: diffs their data against the last sync and pulls while the app is in the foreground.
         ServerSync.init()
         scope.launch {

@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -51,6 +52,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
@@ -95,6 +97,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.core.clockText
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
+import com.mohamedt.streamforge.library.LiveRecorder
 import com.mohamedt.streamforge.ui.ButtonKind
 import com.mohamedt.streamforge.ui.ChannelLogo
 import com.mohamedt.streamforge.ui.LiveBadge
@@ -555,7 +558,7 @@ private fun Controls(c: PlayerController, onClose: () -> Unit, onPip: () -> Unit
                     }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-
+                    if (c.isLive) TextChipIcon(if (LiveRecorder.active == null) Icons.Filled.FiberManualRecord else Icons.Filled.Stop, recordLabel(c)) { c.toggleRecording() }
                     TextChipIcon(Icons.Filled.Audiotrack, "Audio") { openPanel(Panel.AUDIO) }
                     TextChipIcon(Icons.Filled.Subtitles, "Subtitles") { openPanel(Panel.SUBTITLES) }
 
@@ -748,6 +751,11 @@ private fun TvSeekBar(c: PlayerController, step: Long, requester: FocusRequester
     }
 }
 
+private fun recordLabel(c: PlayerController): String {
+    val active = LiveRecorder.active ?: return "Record"
+    return if (active.channel == c.currentChannel?.name) "Stop recording" else "Stop recording ${active.channel}"
+}
+
 @Composable
 private fun CtrlButton(icon: ImageVector, label: String, onClick: () -> Unit, size: Dp = 48.dp, modifier: Modifier = Modifier, filled: Boolean = false) {
     Box(
@@ -858,6 +866,7 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
                             item { Option("Channels", false) { onPanel(Panel.CHANNELS) } }
                             item { Option("Previous channel", false) { c.lastChannel(); onClose() } }
                         }
+                        if (tv && c.isLive) item { Option(recordLabel(c), false) { c.toggleRecording(); onClose() } }
                         if (!tv && !c.isLive && c.nextEpisode != null) {
                             item { Option("Next episode", false) { c.playNextEpisode(); onClose() } }
                         }

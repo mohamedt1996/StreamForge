@@ -55,14 +55,21 @@ import androidx.compose.ui.unit.sp
 import com.mohamedt.streamforge.core.ControlD
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.core.byteText
+import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.MediaType
+import com.mohamedt.streamforge.core.Origin
 import com.mohamedt.streamforge.core.SettingsValues
 import com.mohamedt.streamforge.dispatcharr.AuthMode
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.dispatcharr.Server
+import com.mohamedt.streamforge.library.LiveRecorder
 import com.mohamedt.streamforge.mediaserver.MediaServers
 import com.mohamedt.streamforge.mediaserver.Plex
+import com.mohamedt.streamforge.player.PlaybackRequest
+import com.mohamedt.streamforge.player.PlaybackSource
+import com.mohamedt.streamforge.player.Player
+import com.mohamedt.streamforge.player.SourceKind
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.sync.ManagedRemoval
 import com.mohamedt.streamforge.sync.ManagedRemovalDialog
@@ -546,6 +553,28 @@ fun RecordingsScreen() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = if (tv) PaddingValues(horizontal = Dims.gutter(), vertical = Dims.overscanY) else PaddingValues(Dims.gutter()),
         verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 8.dp)) {
         item { PageTitle("Recordings") }
+        val local = LiveRecorder.recordings
+        if (local.isNotEmpty() || LiveRecorder.notice != null) {
+            item { Text("On this device", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 20.sp else 16.sp) }
+            LiveRecorder.notice?.let { item { Text(it, color = Palette.secondary) } }
+        }
+        items(local, key = { it.id }) { r ->
+            val recording = LiveRecorder.active?.id == r.id
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).card({
+                    if (!recording) Player.play(context, PlaybackRequest(
+                        MediaItem("local-recording:${r.id}", MediaType.OTHER, r.title, poster = r.icon, origin = Origin("recording")),
+                        source = PlaybackSource("local-rec:${r.id}", SourceKind.Direct(LiveRecorder.file(r).absolutePath), r.title, provider = r.channel)))
+                }).background(Palette.surface).padding(12.dp)) {
+                    Text(r.title, fontWeight = FontWeight.SemiBold)
+                    Text((if (recording) "Recording now · " else "") + "${r.channel} · " +
+                        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(r.startedAt)) +
+                        if (recording) "" else " · ${r.bytes.byteText()}", fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary)
+                }
+                ActionText(onClick = { if (recording) LiveRecorder.stop() else LiveRecorder.delete(r) }) { Text(if (recording) "Stop" else "Delete") }
+            }
+        }
+        if (local.isNotEmpty()) item { Text("On your server", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 20.sp else 16.sp) }
         error?.let { item { Text(it, color = Palette.live) } }
         items(list, key = { it.id }) { r ->
             val upcoming = r.start > System.currentTimeMillis()

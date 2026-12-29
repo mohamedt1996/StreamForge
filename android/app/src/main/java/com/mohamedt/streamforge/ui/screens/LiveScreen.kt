@@ -62,6 +62,7 @@ import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.dispatcharr.LoadState
 import com.mohamedt.streamforge.dispatcharr.Programme
 import com.mohamedt.streamforge.library.Library
+import com.mohamedt.streamforge.library.LiveRecorder
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.ui.ButtonKind
 import com.mohamedt.streamforge.ui.ChannelLogo
@@ -186,7 +187,7 @@ fun LiveScreen() {
                     leadingIcon = { Icon(Icons.Filled.Search, null) })
                 Spacer(Modifier.width(8.dp))
                 HeaderAction(Icons.Filled.CalendarMonth, "Guide", showLabel = wide) { nav.push(Screen.Guide) }
-                if (DispatcharrRepo.restClient() != null) {
+                if (DispatcharrRepo.restClient() != null || LiveRecorder.recordings.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
                     HeaderAction(Icons.Filled.FiberManualRecord, "Recordings", showLabel = wide) { nav.push(Screen.Recordings) }
                 }
@@ -260,7 +261,7 @@ private fun LiveTv(
                 SfTextField(query, onQuery, "Filter channels", Modifier.width(300.dp), icon = Icons.Filled.Search)
                 Spacer(Modifier.width(14.dp))
                 SfButton("Guide", { nav.push(Screen.Guide) }, icon = Icons.Filled.CalendarMonth)
-                if (DispatcharrRepo.restClient() != null) {
+                if (DispatcharrRepo.restClient() != null || LiveRecorder.recordings.isNotEmpty()) {
                     Spacer(Modifier.width(14.dp))
                     SfButton("Recordings", { nav.push(Screen.Recordings) }, icon = Icons.Filled.FiberManualRecord)
                 }

@@ -111,6 +111,7 @@ struct StreamForgeApp: App {
         router.appDidLoad()
         ServerSync.shared.start()
         MediaServers.shared.start()
+        LiveRecorder.shared.recover()
         CloudSync.shared.start()
         await dispatcharr.refreshAll()
         StreamForgeShortcuts.updateAppShortcutParameters()
