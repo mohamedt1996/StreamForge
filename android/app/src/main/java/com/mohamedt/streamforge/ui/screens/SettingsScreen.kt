@@ -290,6 +290,7 @@ private val settingsGroups = listOf(
     SettingsGroup("Profiles and layout", "Who's watching, kids, interface", Icons.Filled.People, Color(0xFFD4488E)) { _ ->
         item { ProfilesSection() }
         item { com.mohamedt.streamforge.ui.InterfaceSetting() }
+        item { TextSizeSection() }
     },
     SettingsGroup("Phone as TV remote", "Search and play on the TV from the phone", Icons.Filled.SettingsRemote, Color(0xFF4F6BED)) { _ -> item { com.mohamedt.streamforge.ui.RemoteSettings() } },
     SettingsGroup("Sync", "The same library on every device", Icons.Filled.Sync, Color(0xFF1E9FB4)) { _ -> item { SyncServerSection() } },
@@ -319,6 +320,15 @@ private fun GroupRow(g: SettingsGroup, selected: Boolean, onClick: () -> Unit) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (!tv && !selected) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Palette.tertiary)
+    }
+}
+
+/** TVs have no text size setting that apps can rely on. */
+@Composable
+private fun TextSizeSection() {
+    if (!isTv()) return
+    Section("Text size", "For reading from the couch. Everything in StreamForge changes at once.") {
+        Choice("Text size", listOf(1f to "Normal", 1.15f to "Large", 1.3f to "Larger"), Settings.values.tvTextScale) { v -> upd { it.copy(tvTextScale = v) } }
     }
 }
 

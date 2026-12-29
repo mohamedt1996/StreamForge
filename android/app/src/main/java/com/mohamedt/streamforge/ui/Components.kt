@@ -61,6 +61,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalContext
 import com.mohamedt.streamforge.core.Settings
 import androidx.compose.ui.semantics.heading
@@ -133,6 +135,16 @@ private val colors = darkColorScheme(
  * interface is used (hardware detection + Settings → Interface + the last input seen), and
  * provides it through [LocalTvMode] so every screen agrees.
  */
+/** Settings > Text size on TVs, on top of the system's own. A dialog is a window of its own and needs it again. */
+@Composable
+fun TvText(content: @Composable () -> Unit) {
+    val scale = if (isTv()) Settings.values.tvTextScale.coerceIn(1f, 1.5f) else 1f
+    val now = LocalDensity.current
+    // From the system's size rather than the surrounding one, so nesting doesn't enlarge twice.
+    val density = if (scale == 1f) now else Density(now.density, LocalConfiguration.current.fontScale * scale)
+    CompositionLocalProvider(LocalDensity provides density, content = content)
+}
+
 @Composable
 fun StreamForgeTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -168,7 +180,7 @@ fun StreamForgeTheme(content: @Composable () -> Unit) {
         MaterialTheme(colorScheme = colors, typography = typography) {
             CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
                 Box(Modifier.fillMaxSize()) {
-                    content()
+                    TvText(content)
                     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 88.dp))
                 }
             }

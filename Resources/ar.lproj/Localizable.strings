@@ -56,6 +56,7 @@
 "Any year" = "أي سنة";
 "Api key" = "مفتاح API";
 "Api keys" = "مفاتيح API";
+"Appearance" = "المظهر";
 "Apple TV moves its selection only with its own remote. Pick on this phone instead: the TV opens it." = "لا يتحرك التحديد في Apple TV إلا بجهاز التحكم الخاص به. اختر من هذا الهاتف وسيفتحه التلفزيون.";
 "Apple tv moves its selection only with its own remote. pick on this phone instead: the tv opens it." = "لا يتحرك التحديد في Apple TV إلا بجهاز التحكم الخاص به. اختر من هذا الهاتف وسيفتحه التلفزيون.";
 "Approve" = "موافقة";
@@ -169,6 +170,8 @@
 "Finding sources on the tv…" = "جارٍ البحث عن مصادر على التلفزيون…";
 "Finding sources…" = "جارٍ البحث عن مصادر…";
 "Font" = "الخط";
+"For reading from the couch. Everything in StreamForge changes at once." = "للقراءة من الأريكة. يتغير كل شيء في StreamForge فورًا.";
+"For reading from the couch. everything in streamforge changes at once." = "للقراءة من الأريكة. يتغير كل شيء في StreamForge فورًا.";
 "Forward %@ seconds" = "تقديم %@ ثانية";
 "Forward %lld seconds" = "تقديم %lld ثانية";
 "Forward 30 seconds" = "تقديم 30 ثانية";
@@ -208,6 +211,8 @@
 "LIVE" = "مباشر";
 "Language" = "اللغة";
 "Languages" = "اللغات";
+"Large" = "كبير";
+"Larger" = "أكبر";
 "Largest file" = "أكبر حجم للملف";
 "Last channel" = "القناة السابقة";
 "Last sync" = "آخر مزامنة";
@@ -286,6 +291,7 @@
 "No recordings yet" = "لا توجد تسجيلات بعد";
 "No sources found. Add stream addons in Settings." = "لم يتم العثور على مصادر. أضف إضافات البث من الإعدادات.";
 "No sources found. add stream addons in settings." = "لم يتم العثور على مصادر. أضف إضافات البث من الإعدادات.";
+"Normal" = "عادي";
 "Not available in the kids profile on the TV" = "غير متاح في ملف الأطفال على التلفزيون";
 "Not available in the kids profile on the tv" = "غير متاح في ملف الأطفال على التلفزيون";
 "Not now" = "ليس الآن";
@@ -484,6 +490,7 @@
 "Tap to pair" = "انقر للاقتران";
 "Tell me about new versions" = "أخبرني بالإصدارات الجديدة";
 "Text colour" = "لون النص";
+"Text size" = "حجم النص";
 "The TV can't pair right now. Close what it plays, or open StreamForge on it again." = "لا يمكن للتلفزيون الاقتران الآن. أغلق ما يعمل عليه أو أعد فتح StreamForge.";
 "The TV doesn't have %@" = "لا يتوفر %@ على التلفزيون";
 "The TV doesn't have %lld" = "لا يتوفر %lld على التلفزيون";

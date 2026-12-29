@@ -50,6 +50,8 @@ data class SettingsValues(
     val downloadWifiOnly: Boolean = true,
     // Interface: "auto" (detect TV / remote), "tv" (10-foot, remote) or "touch". Device-local, not synced.
     val interfaceMode: String = "auto",
+    /** TV only: text size, 1 is normal. Device-local, not synced. */
+    val tvTextScale: Float = 1f,
 )
 
 object Settings {

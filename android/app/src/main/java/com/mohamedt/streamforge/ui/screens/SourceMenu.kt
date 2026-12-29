@@ -270,7 +270,7 @@ fun SourcesDialog(
     LaunchedEffect(model) { model.load() }
     val state = remember(model) { SourceMenuState(model, accept, playing) }
     if (isTv()) {
-        Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) { TvSourceMenu(state, onRestart, onDownload, onPick) }
+        Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) { com.mohamedt.streamforge.ui.TvText { TvSourceMenu(state, onRestart, onDownload, onPick) } }
     } else {
         SourceSheet(item, titleOf(item, ep), onDismiss) { SourceMenu(state, onRestart, onDownload, onPick) }
     }

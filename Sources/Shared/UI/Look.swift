@@ -13,28 +13,40 @@ extension Font {
     static let appRegular = "PlusJakartaSans-Regular"
     static let appBold = "PlusJakartaSans-Bold"
 
-    private static func style(_ style: Font.TextStyle, _ base: UIFont.TextStyle) -> Font {
+    /// The system's sizes, asked for once.
+    private static let sizes: [UIFont.TextStyle: CGFloat] = {
         let standard = UITraitCollection(preferredContentSizeCategory: .large)
-        return .custom(appRegular, size: UIFont.preferredFont(forTextStyle: base, compatibleWith: standard).pointSize, relativeTo: style)
+        var out: [UIFont.TextStyle: CGFloat] = [:]
+        for s: UIFont.TextStyle in [.title1, .title2, .title3, .headline, .subheadline, .body, .callout, .footnote, .caption1, .caption2] {
+            out[s] = UIFont.preferredFont(forTextStyle: s, compatibleWith: standard).pointSize
+        }
+        #if os(iOS)
+        out[.largeTitle] = UIFont.preferredFont(forTextStyle: .largeTitle, compatibleWith: standard).pointSize
+        #endif
+        return out
+    }()
+
+    private static func style(_ style: Font.TextStyle, _ base: UIFont.TextStyle) -> Font {
+        .custom(appRegular, size: (sizes[base] ?? 17) * TVTextSize.scale, relativeTo: style)
     }
 
     #if os(tvOS)
-    static let largeTitle = style(.largeTitle, .title1)
+    static var largeTitle: Font { style(.largeTitle, .title1) }
     #else
-    static let largeTitle = style(.largeTitle, .largeTitle)
+    static var largeTitle: Font { style(.largeTitle, .largeTitle) }
     #endif
-    static let title = style(.title, .title1)
-    static let title2 = style(.title2, .title2)
-    static let title3 = style(.title3, .title3)
-    static let headline = style(.headline, .headline).weight(.semibold)
-    static let subheadline = style(.subheadline, .subheadline)
-    static let body = style(.body, .body)
-    static let callout = style(.callout, .callout)
-    static let footnote = style(.footnote, .footnote)
-    static let caption = style(.caption, .caption1)
-    static let caption2 = style(.caption2, .caption2)
+    static var title: Font { style(.title, .title1) }
+    static var title2: Font { style(.title2, .title2) }
+    static var title3: Font { style(.title3, .title3) }
+    static var headline: Font { style(.headline, .headline).weight(.semibold) }
+    static var subheadline: Font { style(.subheadline, .subheadline) }
+    static var body: Font { style(.body, .body) }
+    static var callout: Font { style(.callout, .callout) }
+    static var footnote: Font { style(.footnote, .footnote) }
+    static var caption: Font { style(.caption, .caption1) }
+    static var caption2: Font { style(.caption2, .caption2) }
     /// What `.body` means inside the app. Tests import SwiftUI next to the app, where the plain name is ambiguous.
-    static let bodyInApp: Font = .body
+    static var bodyInApp: Font { .body }
 
     /// A fixed size, for text that has to fit a shape (initials, badges, keypads).
     static func app(_ size: CGFloat, _ weight: Font.Weight) -> Font {
@@ -43,7 +55,7 @@ extension Font {
 
     /// Titles.
     static func display(_ size: CGFloat, relativeTo style: Font.TextStyle = .title) -> Font {
-        .custom(appBold, size: size, relativeTo: style)
+        .custom(appBold, size: size * TVTextSize.scale, relativeTo: style)
     }
 
     /// The same, with its own size for the couch.
@@ -52,6 +64,32 @@ extension Font {
         return display(tv, relativeTo: style)
         #else
         return display(size, relativeTo: style)
+        #endif
+    }
+}
+
+/// Settings > Text size on Apple TV, which has no text size setting of its own for apps. Phones and
+/// tablets follow the system's. Views that use a text style are drawn again when it changes.
+@Observable
+final class TVTextSize {
+    static let shared = TVTextSize()
+    static let choices: [(name: String, scale: Double)] = [("Normal", 1), ("Large", 1.15), ("Larger", 1.3)]
+    private static let key = "tvTextScale"
+
+    var value: Double {
+        didSet { UserDefaults.standard.set(value, forKey: Self.key) }
+    }
+
+    private init() {
+        let saved = UserDefaults.standard.double(forKey: Self.key)
+        value = (1...1.5).contains(saved) ? saved : 1
+    }
+
+    static var scale: CGFloat {
+        #if os(tvOS)
+        return CGFloat(shared.value)
+        #else
+        return 1
         #endif
     }
 }

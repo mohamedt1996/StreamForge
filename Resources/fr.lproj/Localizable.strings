@@ -56,6 +56,7 @@
 "Any year" = "Toutes les années";
 "Api key" = "Clé API";
 "Api keys" = "Clés API";
+"Appearance" = "Apparence";
 "Apple TV moves its selection only with its own remote. Pick on this phone instead: the TV opens it." = "L'Apple TV ne déplace sa sélection qu'avec sa propre télécommande. Choisissez sur ce téléphone : la TV l'ouvre.";
 "Apple tv moves its selection only with its own remote. pick on this phone instead: the tv opens it." = "L'Apple TV ne déplace sa sélection qu'avec sa propre télécommande. Choisissez sur ce téléphone : la TV l'ouvre.";
 "Approve" = "Approuver";
@@ -169,6 +170,8 @@
 "Finding sources on the tv…" = "Recherche de sources sur la TV…";
 "Finding sources…" = "Recherche de sources…";
 "Font" = "Police";
+"For reading from the couch. Everything in StreamForge changes at once." = "Pour lire depuis le canapé. Tout StreamForge change aussitôt.";
+"For reading from the couch. everything in streamforge changes at once." = "Pour lire depuis le canapé. Tout StreamForge change aussitôt.";
 "Forward %@ seconds" = "Avancer de %@ secondes";
 "Forward %lld seconds" = "Avancer de %lld secondes";
 "Forward 30 seconds" = "Avancer de 30 secondes";
@@ -208,6 +211,8 @@
 "LIVE" = "DIRECT";
 "Language" = "Langue";
 "Languages" = "Langues";
+"Large" = "Grand";
+"Larger" = "Très grand";
 "Largest file" = "Taille maximale";
 "Last channel" = "Dernière chaîne";
 "Last sync" = "Dernière synchronisation";
@@ -286,6 +291,7 @@
 "No recordings yet" = "Aucun enregistrement pour l'instant";
 "No sources found. Add stream addons in Settings." = "Aucune source trouvée. Ajoutez des extensions de streaming dans les réglages.";
 "No sources found. add stream addons in settings." = "Aucune source trouvée. Ajoutez des extensions de streaming dans les réglages.";
+"Normal" = "Normal";
 "Not available in the kids profile on the TV" = "Indisponible dans le profil enfant de la TV";
 "Not available in the kids profile on the tv" = "Indisponible dans le profil enfant de la TV";
 "Not now" = "Pas maintenant";
@@ -484,6 +490,7 @@
 "Tap to pair" = "Touchez pour associer";
 "Tell me about new versions" = "Me prévenir des nouvelles versions";
 "Text colour" = "Couleur du texte";
+"Text size" = "Taille du texte";
 "The TV can't pair right now. Close what it plays, or open StreamForge on it again." = "La TV ne peut pas s'associer maintenant. Fermez la lecture ou rouvrez StreamForge dessus.";
 "The TV doesn't have %@" = "La TV n'a pas %@";
 "The TV doesn't have %lld" = "La TV n'a pas %lld";

@@ -387,7 +387,7 @@ fun SfDialog(
         )
         return
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) { TvText {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.15f), Color.Black.copy(alpha = 0.7f)))))
             Column(
@@ -408,7 +408,7 @@ fun SfDialog(
                 Column(Modifier.weight(1f).fillMaxWidth(), content = content)
             }
         }
-    }
+    } }
 }
 
 /** A large focusable row for TV lists and panels: title, optional detail, selected tick. */
