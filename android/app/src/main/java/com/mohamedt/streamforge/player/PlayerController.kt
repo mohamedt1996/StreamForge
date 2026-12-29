@@ -10,6 +10,7 @@ import com.mohamedt.streamforge.PlayerActivity
 import com.mohamedt.streamforge.core.Episode
 import com.mohamedt.streamforge.core.Http
 import com.mohamedt.streamforge.core.MediaItem
+import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
@@ -150,6 +151,12 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private var recoveryJob: Job? = null
     private var foregroundJob: Job? = null
     private var lastFailure: String? = null
+    // Falling back to other sources of the same movie / episode.
+    var findingAlternative by mutableStateOf(false); private set
+    private var alternativeJob: Job? = null
+    private val attemptedSources = HashSet<String>()
+    /** Automatic switches since playback was last healthy. */
+    private var autoSwitches = 0
     /** Bumped by every [load], so work started for an older load never touches a newer one. */
     private var loadGeneration = 0
     private var resolving = false
@@ -180,6 +187,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     private fun load(r: PlaybackRequest) {
+        alternativeJob?.cancel(); alternativeJob = null
+        findingAlternative = false
+        if (r.item.id != request.item.id || r.episode != request.episode) { attemptedSources.clear(); autoSwitches = 0 }
+        attemptedSources += r.source.id
         request = r
         positionMs = 0; durationMs = 0; cachedMs = 0; started = false; buffering = true; error = null; status = null
         fileStarted = false; fileLoaded = false
@@ -216,8 +227,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                     // E.g. the player left the screen while the torrent was still being fetched.
                     scheduleRecovery(message)
                 } else {
-                    error = message
-                    buffering = false
+                    fail(message)
                 }
             }
         }
@@ -347,6 +357,71 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         }
     }
 
+    val canTryAnotherSource: Boolean
+        get() = request.channelId == null && (request.item.type == MediaType.MOVIE || request.item.type == MediaType.SERIES)
+
+    /** The current source is given up on: move to the next one when that's allowed, otherwise show the error. */
+    private fun fail(message: String) {
+        if (findingAlternative) return
+        // Never start something new while the user isn't watching.
+        if (Settings.values.autoSwitchSource && canTryAnotherSource && autoSwitches < MAX_AUTO_SWITCHES &&
+            !inBackground && !userPaused && !pausedForBackground) {
+            autoSwitches++
+            error = null
+            buffering = true
+            status = "That source failed. Trying another…"
+            findAlternative(message)
+        } else {
+            status = null
+            error = message
+            buffering = false
+        }
+    }
+
+    /** The error panel's button; never goes back to a source that was already tried. */
+    fun tryAnotherSource() = findAlternative(null)
+
+    /** [failure]: what triggered an automatic switch, shown if nothing else is playable. */
+    private fun findAlternative(failure: String?) {
+        if (!canTryAnotherSource || findingAlternative) return
+        findingAlternative = true
+        recoveryJob?.cancel(); recoveryJob = null
+        val generation = loadGeneration
+        val original = request
+        val resumeAt = if (started) maxOf(0L, positionMs - 2_000L) else original.startMs
+        val wasTorrent = original.source.isTorrent
+        alternativeJob = scope.launch {
+            val model = SourcesModel(original.item, original.episode)
+            try {
+                model.load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Whatever arrived before the failure can still be used.
+            }
+            if (generation != loadGeneration) return@launch
+            findingAlternative = false
+            val next = model.sorted.firstOrNull {
+                it.kind !is SourceKind.External && it.id !in attemptedSources && it.kind != original.source.kind &&
+                    // Torrents share the user's IP address with peers: only switch to one by itself from another torrent.
+                    (failure == null || !it.isTorrent || wasTorrent)
+            }
+            if (next == null) {
+                status = null
+                buffering = false
+                error = failure ?: "No other source is available. Try again later or check your addons."
+                return@launch
+            }
+            saveProgress(force = true)
+            flushThroughput()
+            torrentHash?.let { old ->
+                torrentHash = null
+                CoroutineScope(Dispatchers.IO).launch { runCatching { TorrServer.drop(old) } }
+            }
+            load(original.copy(source = next, startMs = resumeAt))
+        }
+    }
+
     /** A new request while the (singleTask) player is already open, e.g. from PiP. */
     fun open(r: PlaybackRequest) {
         saveProgress(force = true)
@@ -424,13 +499,14 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             healthyTicks++
             if (healthyTicks >= 20) {
                 recoveryAttempts = 0
+                autoSwitches = 0
                 lastFailure = null
                 if (!inBackground) unhealthySinceBackground = false
             }
         } else if (!paused) {
             healthyTicks = 0
         }
-        if (!unhealthySinceBackground || inBackground || recoveryJob != null || resolving || userPaused || pausedForBackground ||
+        if (!unhealthySinceBackground || inBackground || recoveryJob != null || findingAlternative || resolving || userPaused || pausedForBackground ||
             error != null || !fileStarted || !(started || isLive)) return
         val limit = if (isLive) 15_000L else if (torrentHash != null) 30_000L else 20_000L
         if (now - lastProgressAt > limit) scheduleRecovery("playback stalled")
@@ -443,12 +519,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
      * row the error is shown.
      */
     private fun scheduleRecovery(reason: String, delayMs: Long? = null) {
-        if (recoveryJob != null || mpv.destroyed) return
+        if (recoveryJob != null || findingAlternative || mpv.destroyed) return
         recoveryAttempts++
         if (recoveryAttempts > MAX_RECOVERY_ATTEMPTS) {
-            buffering = false
-            status = null
-            error = lastFailure ?: if (isLive) "The channel isn't responding." else "Playback stopped: $reason"
+            fail(lastFailure ?: if (isLive) "The channel isn't responding." else "Playback stopped: $reason")
             return
         }
         val attempt = recoveryAttempts
@@ -605,7 +679,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 if (started && (userPaused || pausedForBackground)) buffering = false
             }
             // END_FILE of the file being replaced (channel zap, next episode) arrives before START_FILE of the new one: ignore it.
-            Mpv.EVENT_END_FILE -> if (fileStarted && recoveryJob == null && error == null) {
+            Mpv.EVENT_END_FILE -> if (fileStarted && recoveryJob == null && !findingAlternative && error == null) {
                 if (started || unhealthySinceBackground) {
                     // Failed mid-playback or right after a background trip (dead connection): retry with
                     // backoff before showing anything. keep-open means a normal end never sends END_FILE.
@@ -616,7 +690,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                     scope.launch {
                         delay(1500)
                         if (!started && request === failed && recoveryJob == null) {
-                            error = if (isLive) "The channel isn't responding." else "Playback failed."; buffering = false
+                            fail(if (isLive) "The channel isn't responding." else "Playback failed.")
                         }
                     }
                 }
@@ -690,5 +764,6 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     private companion object {
         const val MAX_RECOVERY_ATTEMPTS = 3
+        const val MAX_AUTO_SWITCHES = 3
     }
 }

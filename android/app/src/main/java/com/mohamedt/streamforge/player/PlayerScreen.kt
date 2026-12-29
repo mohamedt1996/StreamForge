@@ -358,6 +358,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                     Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         SfButton("Try again", { c.retry() }, kind = ButtonKind.PRIMARY, focusRequester = errorFocus)
                         if (c.isLive) SfButton("Next channel", { c.zap(1) })
+                        if (c.canTryAnotherSource) SfButton(if (c.findingAlternative) "Finding source…" else "Other source", { c.tryAnotherSource() })
                         SfButton("Close", onClose)
                     }
                 } else {
@@ -365,6 +366,9 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                         TextButton(onClick = onClose) { Text("Close") }
                         TextButton(onClick = { c.retry() }, modifier = Modifier.focusRequester(errorFocus)) { Text("Try again") }
                         if (c.isLive) TextButton(onClick = { c.zap(1) }) { Text("Next channel") }
+                        if (c.canTryAnotherSource) TextButton(enabled = !c.findingAlternative, onClick = { c.tryAnotherSource() }) {
+                            Text(if (c.findingAlternative) "Finding source…" else "Other source")
+                        }
                     }
                 }
             }

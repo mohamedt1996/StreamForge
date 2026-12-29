@@ -150,6 +150,9 @@ final class PlayerModel: MPVPlayerDelegate {
     private(set) var isFindingAlternative = false
     @ObservationIgnored private var alternativeTask: Task<Void, Never>?
     @ObservationIgnored private var attemptedSources: Set<String> = []
+    /// Automatic switches since playback was last healthy.
+    @ObservationIgnored private var autoSwitches = 0
+    private static let maxAutoSwitches = 3
     private(set) var isHDR = false
     private(set) var speed: Double = 1
 
@@ -394,7 +397,7 @@ final class PlayerModel: MPVPlayerDelegate {
         alternativeTask?.cancel()
         alternativeTask = nil
         isFindingAlternative = false
-        if req.item.id != request.item.id || req.episode != request.episode { attemptedSources = [] }
+        if req.item.id != request.item.id || req.episode != request.episode { attemptedSources = []; autoSwitches = 0 }
         attemptedSources.insert(req.source.id)
         request = req
         resetState()
@@ -439,8 +442,7 @@ final class PlayerModel: MPVPlayerDelegate {
                     // E.g. the app was suspended while the torrent was still being fetched.
                     self.scheduleRecovery(reason: error.localizedDescription)
                 } else {
-                    self.errorText = error.localizedDescription
-                    self.isBuffering = false
+                    self.fail(error.localizedDescription)
                 }
             }
         }
@@ -855,8 +857,29 @@ final class PlayerModel: MPVPlayerDelegate {
         !isLive && request.catchup == nil && (request.item.type == .movie || request.item.type == .series)
     }
 
+    /// The current source is given up on: move to the next one when that's allowed, otherwise show the error.
+    private func fail(_ message: String) {
+        guard !isFindingAlternative else { return }
+        // Never start something new while the user isn't watching (paused, in the background, AirPlay / PiP).
+        if AppSettings.shared.values.autoSwitchSource, canTryAnotherSource, autoSwitches < Self.maxAutoSwitches,
+           !isInBackground, !userPaused, !pausedByInterruption, !handoffActive, !pipBusy {
+            autoSwitches += 1
+            errorText = nil
+            isBuffering = true
+            statusText = "That source failed. Trying another…"
+            findAlternative(automaticAfter: message)
+        } else {
+            statusText = nil
+            errorText = message
+            isBuffering = false
+        }
+    }
+
     /// Explicit fallback after retries fail; never repeatedly cycles through failed sources.
-    func tryAnotherSource() {
+    func tryAnotherSource() { findAlternative(automaticAfter: nil) }
+
+    /// `automaticAfter`: the failure that triggered an automatic switch, shown if nothing else is playable.
+    private func findAlternative(automaticAfter failure: String?) {
         guard canTryAnotherSource, !isFindingAlternative else { return }
         isFindingAlternative = true
         recoveryTask?.cancel()
@@ -873,12 +896,20 @@ final class PlayerModel: MPVPlayerDelegate {
             self.isFindingAlternative = false
             guard let replacement = sources.sorted.first(where: {
                 if case .external = $0.kind { return false }
+                // Torrents share the user's IP address with peers: only switch to one by itself from another torrent.
+                if failure != nil, $0.isTorrent, !original.source.isTorrent { return false }
                 return !self.attemptedSources.contains($0.id) && $0.kind != original.source.kind
             }) else {
-                self.errorText = "No other playable source is available. Try again later or check your providers."
+                self.statusText = nil
+                self.isBuffering = false
+                self.errorText = failure ?? "No other playable source is available. Try again later or check your providers."
                 return
             }
             self.saveProgress(force: true)
+            if let hash = self.resolvedTorrentHash {
+                self.resolvedTorrentHash = nil
+                Task { await TorrentEngine.shared.drop(hash) }
+            }
             var next = original
             next.source = replacement
             next.startPosition = resumeAt
@@ -1115,8 +1146,7 @@ final class PlayerModel: MPVPlayerDelegate {
                 scheduleRecovery(reason: error)
                 return
             }
-            errorText = lastFailure
-            isBuffering = false
+            fail(lastFailure ?? error)
         } else if isLive && !handoffActive {
             // A live stream doesn't end: it was cut. Re-tune.
             scheduleRecovery(reason: "stream ended")
@@ -1358,6 +1388,7 @@ final class PlayerModel: MPVPlayerDelegate {
             healthyTicks += 1
             if healthyTicks >= 20 {
                 recoveryAttempts = 0
+                autoSwitches = 0
                 lastFailure = nil
                 if !isInBackground { unhealthySinceBackground = false }
             }
@@ -1383,9 +1414,7 @@ final class PlayerModel: MPVPlayerDelegate {
         guard recoveryTask == nil, !handoffActive, !isFindingAlternative else { return }
         recoveryAttempts += 1
         guard recoveryAttempts <= Self.maxRecoveryAttempts else {
-            isBuffering = false
-            statusText = nil
-            errorText = lastFailure ?? (isLive ? "The channel stopped responding." : "Playback stopped: \(reason)")
+            fail(lastFailure ?? (isLive ? "The channel stopped responding." : "Playback stopped: \(reason)"))
             return
         }
         let attempt = recoveryAttempts
