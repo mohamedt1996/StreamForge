@@ -212,14 +212,14 @@ struct LiveTVView: View {
         #if os(tvOS)
         return 16
         #else
-        return 6
+        return 8
         #endif
     }
     private var rowPadding: CGFloat {
         #if os(tvOS)
         return 20
         #else
-        return 12
+        return Theme.gutter
         #endif
     }
 }
@@ -250,59 +250,61 @@ struct ChannelRow: View {
     }
 
     private func row(now: XCEPGListing?, next: XCEPGListing?) -> some View {
-        HStack(spacing: 14) {
-            if settings.values.showChannelNumbers, let n = channel.number {
-                Text("\(n)").font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.secondaryText).frame(width: 34)
-            }
-            ChannelLogo(url: channel.icon, name: channel.name, size: logoSize)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(channel.name).font(.headline).lineLimit(1)
-                    if library.isFavoriteChannel(channel.id) {
-                        Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.gold)
-                    }
-                    if channel.hasArchive {
-                        Image(systemName: "clock.arrow.circlepath").font(.caption2).foregroundStyle(Theme.secondaryText)
-                    }
-                }
-                if let now {
+        VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                ChannelLogo(url: channel.icon, name: channel.name, size: logoSize)
+                VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        if now.isSports { SportBadge() }
-                        Text(now.title).font(.subheadline).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                        Text(label).font(.footnote.weight(.medium)).foregroundStyle(Theme.secondaryText).lineLimit(1)
+                        if library.isFavoriteChannel(channel.id) {
+                            Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.gold)
+                        }
+                        if channel.hasArchive {
+                            Image(systemName: "clock.arrow.circlepath").font(.caption2).foregroundStyle(Theme.secondaryText)
+                        }
+                        if now?.isSports == true { SportBadge() }
                     }
-                    HStack(spacing: 8) {
-                        ProgressLine(fraction: now.progress).frame(width: 90)
-                        Text(now.timeRangeText).font(.caption2).foregroundStyle(Theme.secondaryText)
+                    Text(now?.title ?? "No programme information".localizedUI)
+                        .font(.callout.weight(.semibold)).lineLimit(1)
+                        .foregroundStyle(now == nil ? Theme.secondaryText : .white)
+                    let more = [now?.end.timeLeftText, next.map { String(format: "Next: %@".localizedUI, $0.title) }].compactMap { $0 }
+                    if !more.isEmpty {
+                        Text(more.joined(separator: "  ·  ")).font(.footnote).foregroundStyle(Theme.secondaryText).lineLimit(1)
                     }
-                } else {
-                    Text("No programme information").font(.caption).foregroundStyle(Theme.secondaryText)
                 }
-                if let next {
-                    Text("Next: \(next.title)").font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1)
+                Spacer(minLength: 0)
+                #if os(iOS)
+                Button(action: onShowGuide) {
+                    Image(systemName: "list.bullet.rectangle").font(.title3).foregroundStyle(Theme.secondaryText)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Programme Guide")
+                #endif
             }
-            Spacer(minLength: 0)
-            #if os(iOS)
-            Button(action: onShowGuide) {
-                Image(systemName: "list.bullet.rectangle").font(.title3).foregroundStyle(Theme.secondaryText)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Programme Guide")
-            #endif
+            .padding(.vertical, 12)
+            .padding(.leading, 14)
+            .padding(.trailing, 6)
+            AiringLine(fraction: now?.progress)
         }
-        .padding(.vertical, 10)
-        .padding(.horizontal, 12)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .hairline(16)
         .contentShape(Rectangle())
+    }
+
+    /// "101  North News"
+    private var label: String {
+        if settings.values.showChannelNumbers, let n = channel.number { return "\(n)  \(channel.name)" }
+        return channel.name
     }
 
     private var logoSize: CGFloat {
         #if os(tvOS)
         return 80
         #else
-        return 48
+        return 54
         #endif
     }
 }
@@ -317,10 +319,10 @@ struct ChannelListScreen: View {
     var body: some View {
         let list = store.channelsByCategory[categoryID] ?? []
         ScrollView {
-            LazyVStack(spacing: 6) {
+            LazyVStack(spacing: 8) {
                 ForEach(list) { ch in ChannelRow(channel: ch, list: list) { programmeChannel = ch } }
             }
-            .padding(12)
+            .padding(Theme.gutter)
         }
         .screenBackground()
         .navigationTitle(title)

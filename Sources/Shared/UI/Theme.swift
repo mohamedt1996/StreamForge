@@ -20,10 +20,10 @@ enum Theme {
     static let gutter: CGFloat = 80
     static let rowSpacing: CGFloat = 48
     #else
-    static var posterWidth: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 150 : 112 }
-    static var landscapeWidth: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 320 : 250 }
+    static var posterWidth: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 156 : 122 }
+    static var landscapeWidth: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 330 : 268 }
     static let gutter: CGFloat = 16
-    static let rowSpacing: CGFloat = 26
+    static let rowSpacing: CGFloat = 30
     #endif
 
     static var posterHeight: CGFloat { posterWidth * 1.5 }
@@ -281,30 +281,33 @@ struct HeroMetrics: Equatable {
                            showsPoster: false, showsTagline: false)
     }
 
-    /// Home billboard (sits under the navigation bar, so no status-bar clearance needed).
-    static func home(device: DeviceProfile, width: CGFloat) -> HeroMetrics {
+    /// Home billboard. The artwork runs under the status and navigation bars; `safeTop` is their height.
+    static func home(device: DeviceProfile, width: CGFloat, safeTop: CGFloat) -> HeroMetrics {
         switch device.sizeClass {
         case .tv:
             return HeroMetrics(height: 620, videoTop: 0, pinsVideoToTop: false, videoBottomFraction: 1,
                                title: CGSize(width: 480, height: 160), titleFont: 56, titleLines: 2,
                                showsPoster: false, showsTagline: false)
         case .pad:
-            return HeroMetrics(height: 340, videoTop: 0, pinsVideoToTop: false, videoBottomFraction: 1,
-                               title: CGSize(width: 320, height: 110), titleFont: 40, titleLines: 2,
+            return HeroMetrics(height: 460 + safeTop, videoTop: 0, pinsVideoToTop: false, videoBottomFraction: 1,
+                               title: CGSize(width: 420, height: 130), titleFont: 48, titleLines: 2,
                                showsPoster: false, showsTagline: false)
         default:
             let (title, font): (CGSize, CGFloat) = {
                 switch device.sizeClass {
-                case .compact: return (CGSize(width: 230, height: 80), 28)
-                case .large: return (CGSize(width: 290, height: 100), 34)
-                default: return (CGSize(width: 260, height: 90), 32)
+                case .compact: return (CGSize(width: 260, height: 84), 32)
+                case .large: return (CGSize(width: 330, height: 104), 42)
+                default: return (CGSize(width: 300, height: 96), 38)
                 }
             }()
             let video = max(1, width) * 9 / 16
-            // 16:9 trailer at the top, plus room for the meta line and the page dots below it.
-            let height = min(340, max(device.isSmallPhone ? 230 : 250, video + 64))
-            return HeroMetrics(height: height, videoTop: 0, pinsVideoToTop: true,
-                               videoBottomFraction: min(1, video / height),
+            // Held sideways the window is short: artwork, title and buttons only.
+            let landscape = width > device.screen.width + 1
+            // The trailer, then the title, its facts, the buttons and the page dots.
+            let height = landscape ? device.screen.width * 0.86
+                : max(safeTop + video + title.height * 0.5 + 170, min(620, device.screen.height * 0.66))
+            return HeroMetrics(height: height, videoTop: landscape ? 0 : safeTop, pinsVideoToTop: !landscape,
+                               videoBottomFraction: min(1, (safeTop + video) / height),
                                title: title, titleFont: font, titleLines: 2,
                                showsPoster: false, showsTagline: false)
         }
@@ -436,7 +439,7 @@ struct CinematicTitle: View {
 
     private var fallbackText: some View {
         Text(item.title)
-            .font(.system(size: fallbackSize ?? min(40, height * 0.42), weight: .heavy))
+            .font(.display(fallbackSize ?? min(40, height * 0.42), relativeTo: .largeTitle))
             .tracking(-0.5)
             .lineLimit(fallbackLines)
             .minimumScaleFactor(0.5)
@@ -573,7 +576,7 @@ struct SectionHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title.localizedUI).font(.title3.weight(.bold))
+                Text(title.localizedUI).font(.display(Theme.sectionTitle, relativeTo: .title3)).accessibilityAddTraits(.isHeader)
                 if let subtitle { Text(subtitle.localizedUI).font(.caption).foregroundStyle(Theme.secondaryText) }
             }
             Spacer()
@@ -601,7 +604,7 @@ struct EmptyStateView: View {
             Image(systemName: icon)
                 .font(.system(size: 46, weight: .light))
                 .foregroundStyle(Theme.accentGradient)
-            Text(title.localizedUI).font(.title3.weight(.bold))
+            Text(title.localizedUI).font(.display(Theme.sectionTitle + 3, relativeTo: .title2)).multilineTextAlignment(.center)
             Text(message.localizedUI)
                 .font(.subheadline)
                 .foregroundStyle(Theme.secondaryText)
@@ -642,7 +645,7 @@ struct ShelfPlaceholder: View {
                 .frame(width: Theme.posterWidth * 1.3, height: 18)
             HStack(spacing: 12) {
                 ForEach(0..<count, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surface)
+                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Theme.surface)
                         .frame(width: Theme.posterWidth, height: Theme.posterHeight)
                 }
             }

@@ -103,6 +103,7 @@ import com.mohamedt.streamforge.ui.LocalFocusMemory
 import com.mohamedt.streamforge.ui.LocalNav
 import com.mohamedt.streamforge.ui.LocalTvShell
 import com.mohamedt.streamforge.ui.Navigator
+import com.mohamedt.streamforge.ui.LocalTopInset
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.Screen
 import com.mohamedt.streamforge.ui.StreamForgeTheme
@@ -326,8 +327,12 @@ private fun PhoneRoot(nav: Navigator, tab: Tab, rail: Boolean, select: (Tab) -> 
                 }
             },
         ) { padding ->
-            Box(Modifier.fillMaxSize().background(Palette.background).padding(padding)) {
-                TouchFrame(nav) { ScreenContent(nav, tab, select) }
+            // Home and title pages draw their artwork under the status bar; the others start below it.
+            val top = nav.stack.lastOrNull()
+            val immersive = top is Screen.Detail || (top == null && tab == Tab.HOME)
+            val inset = padding.calculateTopPadding()
+            Box(Modifier.fillMaxSize().background(Palette.background).padding(top = if (immersive) 0.dp else inset, bottom = padding.calculateBottomPadding())) {
+                CompositionLocalProvider(LocalTopInset provides if (immersive) inset else 0.dp) { TouchFrame(nav) { ScreenContent(nav, tab, select) } }
             }
         }
     }
@@ -352,7 +357,7 @@ private fun TouchFrame(nav: Navigator, content: @Composable () -> Unit) {
         top == null -> content()
         top is Screen.Detail -> Box(Modifier.fillMaxSize()) {
             content()
-            BackButton(floating = true, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) { nav.pop() }
+            BackButton(floating = true, modifier = Modifier.align(Alignment.TopStart).padding(top = LocalTopInset.current).padding(8.dp)) { nav.pop() }
         }
         else -> Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {

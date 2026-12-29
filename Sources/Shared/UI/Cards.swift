@@ -9,22 +9,29 @@ struct PosterCard: View {
     @State private var hoveringPreview = false
     @Environment(LibraryStore.self) private var library
 
+    /// "2019  ★ 7.4": under the poster, so nothing covers the artwork.
+    private var facts: String {
+        let rating = item.rating.flatMap { $0 > 0 ? String(format: "★ %.1f", $0) : nil }
+        return [item.yearText, rating].compactMap { $0 }.joined(separator: "  ")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             ZStack(alignment: .topTrailing) {
                 RemoteImage(url: enriched ?? item.poster, size: CGSize(width: width, height: width * 1.5), placeholderSymbol: item.type == .series ? "tv" : "film",
                             placeholderText: item.title)
                     .frame(width: width, height: width * 1.5)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+                    .hairline()
                     .overlay(alignment: .bottom) {
                         if let p = library.progress(for: item), p.fraction > 0.02 {
-                            ProgressLine(fraction: p.fraction).padding(6)
+                            ProgressLine(fraction: p.fraction, height: 4).padding(8)
                         }
                     }
                 if hoveringPreview && TrailerPolicy.allowsAutoplay && PlayerCoordinator.shared.current == nil {
                     NativeTrailerView(item: item)
                         .frame(width: width, height: width * 1.5)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                         .allowsHitTesting(false)
                 }
                 if item.type == .series, NewEpisodeTracker.shared.isNew(item) {
@@ -40,19 +47,12 @@ struct PosterCard: View {
                         .foregroundStyle(.white, Theme.accent)
                         .font(.title3)
                         .padding(6)
-                } else if let r = item.rating, r > 0 {
-                    RatingView(rating: r)
-                        .padding(.horizontal, 6).padding(.vertical, 3)
-                        .background(.black.opacity(0.65), in: Capsule())
-                        .padding(6)
                 }
             }
             if showTitle {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title).font(.footnote.weight(.semibold)).lineLimit(1)
-                    if let y = item.yearText {
-                        Text(y).font(.caption2).foregroundStyle(Theme.secondaryText)
-                    }
+                    if !facts.isEmpty { Text(facts).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1) }
                 }
                 .frame(width: width, alignment: .leading)
             }
@@ -79,24 +79,33 @@ struct LandscapeCard: View {
     var fallbackImage: URL?
     var progress: Double?
     var badge: String?
+    /// Time left, shown next to a play sign: the card resumes at once.
+    var resume: String?
     var width: CGFloat = Theme.landscapeWidth
     var symbol: String = "play.rectangle"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             ZStack(alignment: .bottomLeading) {
                 RemoteImage(url: image ?? fallbackImage, size: CGSize(width: width, height: width * 9 / 16), placeholderSymbol: symbol)
                     .frame(width: width, height: width * 9 / 16)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 6) {
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: UnitPoint(x: 0.5, y: 0.4), endPoint: .bottom)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                VStack(alignment: .leading, spacing: 10) {
                     if let badge { Pill(text: badge, color: .black.opacity(0.6)) }
-                    if let progress { ProgressLine(fraction: progress) }
+                    if let resume {
+                        HStack(spacing: 10) {
+                            PlayGlyph()
+                            Text(resume).font(.footnote.weight(.semibold)).lineLimit(1)
+                        }
+                    }
+                    if let progress { ProgressLine(fraction: progress, height: 4) }
                 }
-                .padding(8)
+                .padding(12)
             }
             .frame(width: width, height: width * 9 / 16)
+            .hairline(16)
             Text(title).font(.footnote.weight(.semibold)).lineLimit(1).frame(width: width, alignment: .leading)
             if let subtitle {
                 Text(subtitle).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1).frame(width: width, alignment: .leading)
@@ -115,7 +124,7 @@ struct Shelf<Item: Identifiable, Content: View>: View {
 
     var body: some View {
         if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: title, subtitle: subtitle, action: seeAll)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: shelfSpacing) {

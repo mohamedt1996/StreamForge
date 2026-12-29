@@ -193,18 +193,20 @@ fun SfButton(
 ) {
     val tv = isTv()
     var focused by remember { mutableStateOf(false) }
-    val height = if (tv) 52.dp else 48.dp
-    val shape = RoundedCornerShape(percent = 50)
+    val height = if (tv) 52.dp else 50.dp
+    val shape = RoundedCornerShape(if (tv) 26.dp else 14.dp)
     val lit = focused && tv
     val bg = when {
         lit -> SolidColor(Color.White)
+        // Touch: white reads on any artwork. On TV white means focus, so the main action is violet there.
+        kind == ButtonKind.PRIMARY && !tv -> SolidColor(Color.White)
         kind == ButtonKind.PRIMARY -> Palette.gradient
         kind == ButtonKind.DANGER -> SolidColor(Palette.live.copy(alpha = 0.22f))
         kind == ButtonKind.GHOST -> SolidColor(Color.Transparent)
         else -> SolidColor(Palette.surfaceHigh)
     }
     val fg = when {
-        lit -> Palette.onFocus
+        lit || (kind == ButtonKind.PRIMARY && !tv) -> Palette.onFocus
         kind == ButtonKind.DANGER -> Color(0xFFFF8A8F)
         else -> Color.White
     }

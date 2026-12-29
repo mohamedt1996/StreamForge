@@ -115,7 +115,7 @@ struct MediaDetailView: View {
             }
             .ignoresSafeArea(edges: .top)
         }
-        .screenBackground()
+        .ambientBackground(item.backdrop ?? item.poster)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
@@ -212,15 +212,18 @@ struct MediaDetailView: View {
                 }
                 .clipped()
                 .overlay(heroGradient(layout.hero))
-                .overlay(LinearGradient(colors: [Theme.background.opacity(0.55), .clear],
+                .overlay(LinearGradient(colors: [.black.opacity(0.4), .clear],
                                         startPoint: .leading, endPoint: UnitPoint(x: 0.65, y: 0.5)))
+                // Into the page's own light rather than to plain black.
+                .fadeBottom(from: layout.hero.pinsVideoToTop ? max(0.4, min(0.85, layout.hero.videoBottomFraction - 0.1)) : 0.55)
                 .background(HeroVisibilityReader(height: layout.heroHeight, isVisible: $heroVisible))
             HStack(alignment: .bottom, spacing: 18) {
                 #if !os(tvOS)
                 if layout.showsHeroPoster {
-                    RemoteImage(url: item.poster, placeholderText: item.title)
+                    RemoteImage(url: item.poster, size: CGSize(width: 170, height: 255), placeholderText: item.title)
                         .frame(width: 170, height: 255)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .hairline()
                         .shadow(radius: 20)
                 }
                 #endif
@@ -264,7 +267,7 @@ struct MediaDetailView: View {
     /// into the page from just above where the picture ends, behind the title.
     private func heroGradient(_ hero: HeroMetrics) -> LinearGradient {
         guard hero.pinsVideoToTop else {
-            return LinearGradient(colors: [.black.opacity(0.35), .clear, Theme.background.opacity(0.85), Theme.background],
+            return LinearGradient(colors: [.black.opacity(0.35), .clear, .black.opacity(0.35), .black.opacity(0.6)],
                                   startPoint: .top, endPoint: .bottom)
         }
         let end = max(0.3, min(0.95, hero.videoBottomFraction))
@@ -272,8 +275,8 @@ struct MediaDetailView: View {
             .init(color: .black.opacity(0.35), location: 0),
             .init(color: .clear, location: min(0.18, end - 0.2)),
             .init(color: .clear, location: end - 0.18),
-            .init(color: Theme.background.opacity(0.85), location: min(0.97, end + 0.06)),
-            .init(color: Theme.background, location: 1),
+            .init(color: .black.opacity(0.5), location: min(0.97, end + 0.06)),
+            .init(color: .black.opacity(0.6), location: 1),
         ], startPoint: .top, endPoint: .bottom)
     }
 
@@ -352,32 +355,30 @@ struct MediaDetailView: View {
         VStack(spacing: 12) {
             Button { playPrimary() } label: {
                 Label(primaryLabel, systemImage: "play.fill")
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 42)
             }
-            .buttonStyle(.borderedProminent).tint(Theme.accent)
+            .buttonStyle(ProminentButtonStyle())
             .disabled(model.loading && item.type == .series)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    Button { library.toggleFavorite(item) } label: {
-                        Label(library.isFavorite(item) ? "In My List" : "My List", systemImage: library.isFavorite(item) ? "checkmark" : "plus")
+            HStack(alignment: .top, spacing: 0) {
+                Button { library.toggleFavorite(item) } label: {
+                    ActionLabel(title: library.isFavorite(item) ? "In My List" : "My List", icon: library.isFavorite(item) ? "checkmark" : "plus")
+                }
+                if !model.details.trailerSources.isEmpty {
+                    Button { showTrailer = true } label: { ActionLabel(title: "Trailer", icon: "film") }
+                }
+                if item.type == .movie {
+                    Button { sourceSheet = SourceSheetContext(item: item, episode: nil, upcoming: []) } label: {
+                        ActionLabel(title: "Sources", icon: "list.bullet")
                     }
-                    if !model.details.trailerSources.isEmpty {
-                        Button { showTrailer = true } label: { Label("Trailer", systemImage: "film") }
+                    if DownloadManager.isSupported {
+                        DownloadButton(item: item, episode: nil, labelled: true) { downloadSheet = DownloadSheetContext(item: item, episode: nil) }
                     }
-                    if item.type == .movie {
-                        Button { sourceSheet = SourceSheetContext(item: item, episode: nil, upcoming: []) } label: {
-                            Label("Sources", systemImage: "list.bullet")
-                        }
-                        if DownloadManager.isSupported {
-                            DownloadButton(item: item, episode: nil) { downloadSheet = DownloadSheetContext(item: item, episode: nil) }
-                                .accessibilityLabel("Download")
-                        }
-                        Button { library.setWatched(item, !library.isWatched(item)) } label: {
-                            Label(library.isWatched(item) ? "Watched" : "Mark watched", systemImage: "checkmark.circle")
-                        }
+                    Button { library.setWatched(item, !library.isWatched(item)) } label: {
+                        ActionLabel(title: library.isWatched(item) ? "Watched" : "Mark watched", icon: library.isWatched(item) ? "checkmark.circle.fill" : "checkmark.circle")
                     }
-                }.buttonStyle(.bordered).controlSize(.large).font(.subheadline.weight(.semibold))
+                }
             }
+            .buttonStyle(CardButtonStyle())
+            .frame(maxWidth: 560)
         }.padding(.horizontal, Theme.gutter)
         #else
         HStack(spacing: 12) {
@@ -675,17 +676,17 @@ struct EpisodeRow: View {
         let progress = library.progress(for: item, episode: episode)
         let watched = library.isWatched(item, episode: episode)
         Button(action: onPlay) {
-            HStack(alignment: .top, spacing: 12) {
-                ZStack(alignment: .bottom) {
+            HStack(alignment: .center, spacing: 14) {
+                ZStack(alignment: .bottomLeading) {
                     RemoteImage(url: episode.still ?? item.backdrop, size: CGSize(width: still, height: still * 9 / 16), placeholderSymbol: "play.rectangle")
                         .frame(width: still, height: still * 9 / 16)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    if let progress { ProgressLine(fraction: progress.fraction).padding(6) }
-                    Image(systemName: "play.circle.fill").font(.title).foregroundStyle(.white.opacity(0.9))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                    if !watched { PlayGlyph(size: still > 200 ? 34 : 24).padding(8) }
+                    if let progress { ProgressLine(fraction: progress.fraction) }
                 }
                 .frame(width: still, height: still * 9 / 16)
-                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .hairline(12)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("\(episode.episode). \(episode.title)").font(.subheadline.weight(.semibold)).lineLimit(2)
@@ -697,7 +698,7 @@ struct EpisodeRow: View {
                         if let r = episode.runtimeMinutes, r > 0 { Text(r.runtimeText) }
                         if episode.dispatcharrEpisodeID != nil { Image(systemName: "server.rack") }
                     }
-                    .font(.caption2).foregroundStyle(Theme.secondaryText)
+                    .font(.caption).foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
                     if let o = episode.overview {
                         Text(o).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(3)
@@ -706,8 +707,13 @@ struct EpisodeRow: View {
                 // Takes exactly the room left beside the still (long titles wrap/truncate here).
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(8)
+            #if os(tvOS)
+            .padding(12)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            #else
+            .padding(.vertical, 4)
+            #endif
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .contextMenu {

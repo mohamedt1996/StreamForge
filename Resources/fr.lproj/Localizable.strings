@@ -2,6 +2,7 @@
 "%@ active" = "%@ actifs";
 "%@ episodes" = "%@ épisodes";
 "%@ isn't answering." = "%@ ne répond pas.";
+"%@ min left" = "%@ min restantes";
 "%@ minutes" = "%@ minutes";
 "%@ movies" = "%@ films";
 "%@ on your server" = "%@ sur votre serveur";
@@ -12,6 +13,7 @@
 "%lld active" = "%lld actifs";
 "%lld episodes" = "%lld épisodes";
 "%lld isn't answering." = "%lld ne répond pas.";
+"%lld min left" = "%lld min restantes";
 "%lld minutes" = "%lld minutes";
 "%lld movies" = "%lld films";
 "%lld on your server" = "%lld sur votre serveur";
@@ -186,6 +188,7 @@
 "More Like This" = "Titres similaires";
 "More info" = "Plus d'infos";
 "More like this" = "Titres similaires";
+"Movie" = "Film";
 "Movies" = "Films";
 "Movies, series, channels" = "Films, séries, chaînes";
 "Multiview" = "Multivue";
@@ -392,6 +395,8 @@
 "Turn on subtitles automatically" = "Activer les sous-titres automatiquement";
 "Tv guide" = "Guide TV";
 "Undo" = "Annuler";
+"Until %@" = "Jusqu'à %@";
+"Until %lld" = "Jusqu'à %lld";
 "Unwatched" = "Non vus";
 "Up Next" = "À suivre";
 "Up next" = "À suivre";

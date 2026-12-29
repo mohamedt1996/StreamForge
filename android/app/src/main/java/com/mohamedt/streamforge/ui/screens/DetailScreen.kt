@@ -7,6 +7,8 @@ import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.verticalScroll
@@ -98,6 +101,14 @@ import com.mohamedt.streamforge.player.SourceKind
 import com.mohamedt.streamforge.player.SourcesModel
 import com.mohamedt.streamforge.torrent.StartEstimator
 import com.mohamedt.streamforge.ui.Artwork
+import com.mohamedt.streamforge.ui.Ambient
+import com.mohamedt.streamforge.ui.LabelledAction
+import com.mohamedt.streamforge.ui.LocalTopInset
+import com.mohamedt.streamforge.ui.PlayGlyph
+import com.mohamedt.streamforge.ui.TitleArt
+import com.mohamedt.streamforge.ui.display
+import com.mohamedt.streamforge.ui.fadeBottom
+import com.mohamedt.streamforge.ui.hairline
 import com.mohamedt.streamforge.ui.ButtonKind
 import com.mohamedt.streamforge.ui.Chip
 import com.mohamedt.streamforge.ui.Dims
@@ -156,8 +167,8 @@ fun DetailScreen(initial: MediaItem, autoPlay: Boolean = false) {
     val trailer = rememberTrailerController()
     val shownAt = remember { System.currentTimeMillis() }
     val config = LocalConfiguration.current
-    // Phones in landscape are short: the hero never takes more than ~60 % of the height.
-    val heroHeight = if (tv) (config.screenHeightDp * 0.7f).dp else minOf(300.dp, (config.screenHeightDp * 0.6f).dp).coerceAtLeast(180.dp)
+    // Phones in landscape are short: the hero never takes more than about half of the height.
+    val heroHeight = if (tv) (config.screenHeightDp * 0.7f).dp else minOf((config.screenWidthDp * 1.12f).dp, (config.screenHeightDp * 0.56f).dp).coerceAtLeast(220.dp)
     val heroPx = with(LocalDensity.current) { heroHeight.toPx() }
     val heroVisible by remember(heroPx) {
         derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < heroPx * 0.55f }
@@ -353,78 +364,85 @@ private fun DetailPhone(
             onOpen = { nav.push(Screen.Detail(it)) },
             onPlaySource = { src -> Player.play(context, PlaybackRequest(item, source = src)) })
     }
+    Ambient(item.backdrop ?: item.poster, Modifier.fillMaxSize())
     if (isExpandedWidth()) {
         // Tablets in landscape: artwork, title and actions on the left, episodes / sources / cast on the right.
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.weight(0.44f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                PhoneHero(item, trailer, Modifier.fillMaxWidth().aspectRatio(16f / 9f), compact = false,
-                    imdbRating = d.imdbRating, rottenTomatoes = d.rottenTomatoes, metacritic = d.metacritic)
+                val shape = RoundedCornerShape(20.dp)
+                Box(Modifier.padding(start = Dims.gutter(), top = 64.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(shape)) {
+                    Artwork(item.backdrop ?: item.poster, Modifier.fillMaxSize())
+                    TrailerSurface(trailer, Modifier.fillMaxSize())
+                    Box(Modifier.fillMaxSize().hairline(shape))
+                    TrailerButton(trailer, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+                }
+                Spacer(Modifier.height(20.dp))
+                PhoneTitle(d, sources)
                 PhoneActions(item, playLabel, onPlay, onTrailer, onDownload)
                 PhoneOverview(item, maxLines = 12)
             }
-            LazyColumn(Modifier.weight(0.56f).fillMaxHeight(), state = rememberLazyListState(), contentPadding = PaddingValues(top = 8.dp)) {
+            LazyColumn(Modifier.weight(0.56f).fillMaxHeight(), state = rememberLazyListState(), contentPadding = PaddingValues(top = 56.dp)) {
                 body()
             }
         }
     } else {
         LazyColumn(Modifier.fillMaxSize(), state = listState) {
-            item(key = "hero") { PhoneHero(item, trailer, Modifier.fillMaxWidth().aspectRatio(16f / 9f), compact = heroHeight < 240.dp,
-                imdbRating = d.imdbRating, rottenTomatoes = d.rottenTomatoes, metacritic = d.metacritic) }
+            item(key = "hero") {
+                val dim by animateFloatAsState(if (trailer.revealed) 0.3f else 1f, tween(TrailerPolicy.FADE_MS), label = "hero-dim")
+                Box(Modifier.fillMaxWidth()) {
+                    // The artwork follows the scroll at half speed.
+                    Artwork(item.backdrop ?: item.poster, Modifier.fillMaxWidth().height(heroHeight).graphicsLayer {
+                        alpha = dim
+                        translationY = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset * 0.5f else 0f
+                    }.fadeBottom(0.45f))
+                    TrailerSurface(trailer, Modifier.padding(top = LocalTopInset.current).fillMaxWidth().aspectRatio(16f / 9f))
+                    Column(Modifier.padding(top = heroHeight * 0.68f)) {
+                        TrailerButton(trailer, Modifier.align(Alignment.End).padding(horizontal = Dims.gutter()))
+                        Box(Modifier.heightIn(min = heroHeight * 0.32f), contentAlignment = Alignment.BottomStart) { PhoneTitle(d, sources) }
+                    }
+                }
+            }
             item(key = "actions") { PhoneActions(item, playLabel, onPlay, onTrailer, onDownload) }
-            item(key = "overview") { PhoneOverview(item, maxLines = 6) }
+            item(key = "overview") { PhoneOverview(item, maxLines = 4) }
             body()
         }
     }
 }
 
 @Composable
-private fun PhoneHero(
-    item: MediaItem,
-    trailer: TrailerController,
-    modifier: Modifier,
-    compact: Boolean,
-    imdbRating: Double? = null,
-    rottenTomatoes: String? = null,
-    metacritic: String? = null,
-) {
-    Column {
-        Box(modifier) {
-            Artwork(item.backdrop ?: item.poster, Modifier.fillMaxSize())
-            TrailerSurface(trailer, Modifier.fillMaxSize())
-            TrailerButton(trailer, Modifier.align(Alignment.BottomEnd).padding(16.dp))
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(item.title, fontSize = if (compact) 26.sp else 32.sp, fontWeight = FontWeight.Bold)
-            if (imdbRating != null || rottenTomatoes != null || metacritic != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    imdbRating?.let { ImdbBadge(it) }
-                    CriticScores(rottenTomatoes, metacritic)
-                }
+private fun PhoneTitle(d: Details, sources: SourcesModel?) {
+    val item = d.item
+    Column(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter()).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TitleArt(item.title, item.logo, 36.sp, 320.dp, 96.dp)
+        val certification = d.certification?.takeIf { it.isNotBlank() }
+        val best4k = sources?.sorted?.any { it.resolution >= 2160 } == true
+        if (d.imdbRating != null || d.rottenTomatoes != null || d.metacritic != null || certification != null || best4k) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                d.imdbRating?.let { ImdbBadge(it) }
+                CriticScores(d.rottenTomatoes, d.metacritic)
+                certification?.let { Pill(it) }
+                if (best4k) Pill("4K", Palette.gold.copy(alpha = 0.18f), Palette.gold)
             }
-            Text(metaLine(item, hideRating = imdbRating != null).joinToString("  ·  "), color = Palette.secondary, fontSize = 14.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        Text(metaLine(item, hideRating = d.imdbRating != null).joinToString("  ·  "), color = Color.White.copy(alpha = 0.78f), fontSize = 14.sp,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun PhoneActions(item: MediaItem, playLabel: String, onPlay: () -> Unit, onTrailer: (() -> Unit)?, onDownload: (Episode?) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter()).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).card(onPlay, shape = RoundedCornerShape(14.dp))
-            .background(Palette.accent).padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.PlayArrow, null)
-            Spacer(Modifier.width(8.dp))
-            Text(playLabel, fontWeight = FontWeight.Bold)
-        }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SfButton(if (Library.isFavorite(item)) "In My List" else "My List", { Library.toggleFavorite(item) },
-                icon = if (Library.isFavorite(item)) Icons.Filled.Check else Icons.Filled.Add)
+    Column(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter()).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SfButton(playLabel, onPlay, Modifier.fillMaxWidth(), icon = Icons.Filled.PlayArrow, kind = ButtonKind.PRIMARY)
+        Row(Modifier.fillMaxWidth()) {
+            val each = Modifier.weight(1f)
+            val saved = Library.isFavorite(item)
+            LabelledAction(if (saved) Icons.Filled.Check else Icons.Filled.Add, if (saved) "In My List" else "My List", { Library.toggleFavorite(item) }, each)
             if (item.type == MediaType.MOVIE && Downloads.supported) {
                 val d = Downloads.find(item, null)
-                SfButton(downloadLabel(d), { onDownload(null) }, icon = if (d?.path != null) Icons.Filled.DownloadDone else Icons.Filled.Download)
+                LabelledAction(if (d?.path != null) Icons.Filled.DownloadDone else Icons.Filled.Download, downloadLabel(d), { onDownload(null) }, each,
+                    tint = if (d != null) Palette.accent else Color.White)
             }
-            if (onTrailer != null) SfButton("Trailer", onTrailer, icon = Icons.Filled.Movie)
+            if (onTrailer != null) LabelledAction(Icons.Filled.Movie, "Trailer", onTrailer, each)
         }
     }
 }
@@ -434,8 +452,10 @@ private fun PhoneOverview(item: MediaItem, maxLines: Int) {
     val nav = LocalNav.current
     Column {
         item.overview?.let {
-            Text(it, Modifier.padding(horizontal = Dims.gutter()).widthIn(max = 820.dp), color = Color.White.copy(alpha = 0.85f),
-                maxLines = maxLines, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
+            // A long description opens when tapped.
+            var open by rememberSaveable(item.id) { mutableStateOf(false) }
+            Text(it, Modifier.clickable(onClickLabel = tr("More")) { open = !open }.padding(horizontal = Dims.gutter(), vertical = 4.dp).widthIn(max = 820.dp).animateContentSize(),
+                color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, maxLines = if (open) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Ellipsis, lineHeight = 22.sp)
         }
         Metadata.collections[item.id]?.takeIf { it.first > 0 }?.let { (cid, cname) ->
             Text("Part of the $cname →", color = Palette.accent, fontWeight = FontWeight.SemiBold,
@@ -471,7 +491,7 @@ private fun LazyListScope.phoneBody(
         item(key = "sources-head") {
             val s = sources
             Column(Modifier.padding(horizontal = Dims.gutter(), vertical = 10.dp)) {
-                Text(tr("Sources"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Sources"), style = display(19.sp))
                 if (s == null || (s.loading && s.sources.isEmpty())) Text("Asking your server and addons…", color = Palette.secondary)
                 else if (s.sorted.isEmpty()) Text(tr("No sources found. Add stream addons in Settings."), color = Palette.secondary)
             }
@@ -502,21 +522,24 @@ private fun metaLine(item: MediaItem, hideRating: Boolean = false): List<String>
 @Composable
 private fun EpisodeRow(item: MediaItem, ep: Episode, onDownload: () -> Unit, onPlay: () -> Unit) {
     val p = Library.progress(item, ep)
-    Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = 5.dp).card(onPlay, { Library.setWatched(item, ep, !Library.isWatched(item, ep)) }, RoundedCornerShape(14.dp))
-        .background(Palette.surface).padding(8.dp)) {
-        Box(Modifier.width(140.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))) {
+    val watched = Library.isWatched(item, ep)
+    val still = RoundedCornerShape(12.dp)
+    Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter() - 8.dp, vertical = 2.dp).card(onPlay, { Library.setWatched(item, ep, !watched) }, RoundedCornerShape(16.dp))
+        .padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(148.dp).aspectRatio(16f / 9f).clip(still)) {
             Artwork(ep.still ?: item.backdrop, Modifier.fillMaxSize())
-            p?.let { ProgressLine(it.fraction, Modifier.align(Alignment.BottomCenter).padding(6.dp)) }
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f))).hairline(still))
+            if (watched) Icon(Icons.Filled.CheckCircle, "Watched", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(18.dp))
+            else PlayGlyph(24.dp, Modifier.align(Alignment.BottomStart).padding(8.dp))
+            p?.let { ProgressLine(it.fraction, Modifier.align(Alignment.BottomCenter)) }
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${ep.episode}. ${ep.title}", fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (Library.isWatched(item, ep)) Icon(Icons.Filled.Check, null, tint = Palette.accent)
-            }
-            Text(listOfNotNull(ep.airDate, ep.runtimeMinutes?.let { "${it}m" }, if (ep.xcEpisodeId != null) "On server" else null).joinToString(" · "),
-                fontSize = 11.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            ep.overview?.let { Text(it, fontSize = 12.sp, color = Palette.secondary, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("${ep.episode}. ${ep.title}", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                color = if (watched) Palette.secondary else Color.White)
+            Text(listOfNotNull(ep.runtimeMinutes?.let { "${it}m" }, ep.airDate, if (ep.xcEpisodeId != null) "On server" else null).joinToString(" · "),
+                fontSize = 12.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ep.overview?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp, color = Palette.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
         if (Downloads.supported) {
             val d = Downloads.find(item, ep)
@@ -592,7 +615,7 @@ private fun DetailTv(
                         AsyncImage(model = item.logo, contentDescription = item.title, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                             modifier = shrink.widthIn(max = 420.dp).height(110.dp))
                     } else {
-                        Text(item.title, fontSize = if (item.title.length > 28) 34.sp else 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Black,
+                        Text(item.title, style = display(if (item.title.length > 24) 36.sp else 46.sp),
                             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = shrink)
                     }
                     Spacer(Modifier.height(12.dp))
@@ -620,17 +643,19 @@ private fun DetailTv(
                         Text(people.joinToString("   "), fontSize = 15.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.height(20.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         SfButton(playLabel, onPlay, icon = Icons.Filled.PlayArrow, kind = ButtonKind.PRIMARY, focusRequester = playFocus)
                         if (item.type == MediaType.MOVIE || item.type == MediaType.SERIES) SfButton("Sources", onSources, icon = Icons.Filled.Tune)
-                        SfButton("My List", { Library.toggleFavorite(item) }, icon = if (Library.isFavorite(item)) Icons.Filled.Check else Icons.Filled.Add)
+                        // Icons alone: with long texts in front, the last buttons used to be cut off.
+                        SfButton(null, { Library.toggleFavorite(item) }, icon = if (Library.isFavorite(item)) Icons.Filled.Check else Icons.Filled.Add,
+                            contentDescription = if (Library.isFavorite(item)) "In My List" else "My List")
                         when (trailer.phase) {
                             TrailerController.Phase.PLAYING -> SfButton(null, { trailer.toggleMute() },
                                 icon = if (trailer.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                                 contentDescription = if (trailer.muted) "Unmute trailer" else "Mute trailer")
                             TrailerController.Phase.ENDED -> SfButton(null, { trailer.replay() }, icon = Icons.Filled.Replay, contentDescription = "Replay trailer")
                             TrailerController.Phase.IDLE, TrailerController.Phase.LOADING, TrailerController.Phase.UNAVAILABLE ->
-                                if (onTrailer != null) SfButton("Trailer", onTrailer, icon = Icons.Filled.Movie)
+                                if (onTrailer != null) SfButton(null, onTrailer, icon = Icons.Filled.Movie, contentDescription = "Trailer")
                         }
                         Metadata.collections[item.id]?.takeIf { it.first > 0 }?.let { (cid, cname) ->
                             SfButton(null, { nav.push(Screen.Collection(cid, cname)) }, icon = Icons.Filled.CollectionsBookmark, contentDescription = cname)

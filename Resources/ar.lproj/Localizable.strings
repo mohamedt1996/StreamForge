@@ -2,6 +2,7 @@
 "%@ active" = "%@ نشط";
 "%@ episodes" = "%@ حلقة";
 "%@ isn't answering." = "%@ لا يستجيب.";
+"%@ min left" = "بقي %@ د";
 "%@ minutes" = "%@ دقيقة";
 "%@ movies" = "%@ فيلم";
 "%@ on your server" = "%@ على خادمك";
@@ -12,6 +13,7 @@
 "%lld active" = "%lld نشط";
 "%lld episodes" = "%lld حلقة";
 "%lld isn't answering." = "%lld لا يستجيب.";
+"%lld min left" = "بقي %lld د";
 "%lld minutes" = "%lld دقيقة";
 "%lld movies" = "%lld فيلم";
 "%lld on your server" = "%lld على خادمك";
@@ -186,6 +188,7 @@
 "More Like This" = "أعمال مشابهة";
 "More info" = "مزيد من المعلومات";
 "More like this" = "أعمال مشابهة";
+"Movie" = "فيلم";
 "Movies" = "الأفلام";
 "Movies, series, channels" = "أفلام ومسلسلات وقنوات";
 "Multiview" = "العرض المتعدد";
@@ -392,6 +395,8 @@
 "Turn on subtitles automatically" = "تشغيل الترجمة تلقائيًا";
 "Tv guide" = "دليل التلفاز";
 "Undo" = "تراجع";
+"Until %@" = "حتى %@";
+"Until %lld" = "حتى %lld";
 "Unwatched" = "غير مشاهد";
 "Up Next" = "التالي";
 "Up next" = "التالي";

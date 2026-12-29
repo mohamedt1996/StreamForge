@@ -29,7 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -63,6 +62,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.mohamedt.streamforge.core.Settings
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,7 +81,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 
 /** Same palette as the Apple TV app: near-black violet night, violet → pink accent, gold for 4K. */
 object Palette {
@@ -102,7 +102,7 @@ object Palette {
 
 val LocalWatchlistAction = compositionLocalOf<(MediaItem) -> Unit> { {} }
 private val typography = Typography(
-    titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp),
+    titleLarge = TextStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp),
     titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
     labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
@@ -200,8 +200,8 @@ fun isMediumWidth(): Boolean = !isTv() && LocalConfiguration.current.screenWidth
 fun isExpandedWidth(): Boolean = !isTv() && LocalConfiguration.current.screenWidthDp >= 840
 
 object Dims {
-    @Composable fun poster(): Dp = if (isTv()) 140.dp else if (isWide()) 140.dp else 112.dp
-    @Composable fun landscape(): Dp = if (isTv()) 280.dp else if (isWide()) 300.dp else 240.dp
+    @Composable fun poster(): Dp = if (isTv()) 140.dp else if (isWide()) 148.dp else 122.dp
+    @Composable fun landscape(): Dp = if (isTv()) 280.dp else if (isWide()) 312.dp else 264.dp
     /** Horizontal page margin; on TV it is the overscan-safe keyline (≈5 % of 960 dp). */
     @Composable fun gutter(): Dp = if (isTv()) 48.dp else 16.dp
     /** Overscan-safe top/bottom margin on TV. */
@@ -308,37 +308,36 @@ fun PosterCard(item: MediaItem, onClick: () -> Unit, onLongClick: (() -> Unit)? 
     var focused by remember { mutableStateOf(false) }
     val shelf = LocalShelfKey.current
     val onItemFocus = LocalItemFocus.current
+    val shape = RoundedCornerShape(14.dp)
+    val meta = listOfNotNull(item.year?.toString(), item.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(it) }).joinToString("  ")
     Column(Modifier.width(width)) {
         Box(
             Modifier.width(width).aspectRatio(2f / 3f).card(
-                onClick, onLongClick, RoundedCornerShape(if (tv) 12.dp else 10.dp),
+                onClick, onLongClick, shape,
                 dimUnfocused = true,
                 focusKey = shelf?.let { "$it/${item.id}" },
                 onFocus = { f -> focused = f; if (f) onItemFocus?.invoke(item) },
             ),
         ) {
             Artwork(item.poster, Modifier.fillMaxSize(), label = item.title)
+            Box(Modifier.fillMaxSize().hairline(shape))
             val p = Library.progress(item)
             if (p != null && p.fraction > 0.02f) ProgressLine(p.fraction, Modifier.align(Alignment.BottomCenter).padding(6.dp), if (tv) 4.dp else 3.dp)
             if (Library.isWatched(item)) {
                 Icon(Icons.Filled.CheckCircle, null, tint = Palette.accent, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
-            } else item.rating?.let { r ->
-                Row(Modifier.align(Alignment.TopEnd).padding(6.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 6.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Star, null, tint = Palette.gold, modifier = Modifier.size(if (tv) 14.dp else 12.dp))
-                    Text(" %.1f".format(r), fontSize = if (tv) 13.sp else 11.sp, fontWeight = FontWeight.SemiBold)
-                }
             }
         }
         if (tv) {
             // 10-foot: only the focused card names itself; the space is reserved so rows don't jump.
             Spacer(Modifier.height(10.dp))
-            Text(item.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.height(22.dp).alpha(if (focused) 1f else 0f))
+            Column(Modifier.height(42.dp).alpha(if (focused) 1f else 0f)) {
+                Text(item.title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(meta, fontSize = 14.sp, lineHeight = 19.sp, color = Palette.secondary, maxLines = 1)
+            }
         } else {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(item.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            item.year?.let { Text(it.toString(), fontSize = 11.sp, color = Palette.secondary) }
+            if (meta.isNotEmpty()) Text(meta, fontSize = 12.sp, color = Palette.secondary, maxLines = 1)
         }
     }
 }
@@ -350,6 +349,8 @@ fun LandscapeCard(
     image: String?,
     progress: Float? = null,
     badge: String? = null,
+    /** Time left, shown next to a play sign: the card resumes at once. */
+    resume: String? = null,
     item: MediaItem? = null,
     focusId: String? = null,
     onLongClick: (() -> Unit)? = null,
@@ -360,20 +361,28 @@ fun LandscapeCard(
     var focused by remember { mutableStateOf(false) }
     val shelf = LocalShelfKey.current
     val onItemFocus = LocalItemFocus.current
+    val shape = RoundedCornerShape(16.dp)
     Column(Modifier.width(width)) {
         Box(
             Modifier.width(width).aspectRatio(16f / 9f).card(
-                onClick, onLongClick, RoundedCornerShape(if (tv) 14.dp else 12.dp),
+                onClick, onLongClick, shape,
                 dimUnfocused = true,
                 focusKey = shelf?.let { s -> "$s/${focusId ?: item?.id ?: title}" },
                 onFocus = { f -> focused = f; if (f && item != null) onItemFocus?.invoke(item) },
             ),
         ) {
             Artwork(image, Modifier.fillMaxSize(), label = title)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))))
-            Column(Modifier.align(Alignment.BottomStart).padding(if (tv) 12.dp else 8.dp)) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.78f))).hairline(shape))
+            Column(Modifier.align(Alignment.BottomStart).padding(if (tv) 14.dp else 12.dp)) {
                 badge?.let { Pill(it, Color.Black.copy(alpha = 0.6f)) }
-                progress?.let { Spacer(Modifier.height(6.dp)); ProgressLine(it, height = if (tv) 4.dp else 3.dp) }
+                resume?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box { PlayGlyph(if (tv) 30.dp else 28.dp) }
+                        Spacer(Modifier.width(10.dp))
+                        Text(it, fontSize = if (tv) 15.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+                progress?.let { Spacer(Modifier.height(10.dp)); ProgressLine(it, height = 4.dp) }
             }
         }
         if (tv) {
@@ -383,8 +392,8 @@ fun LandscapeCard(
                 subtitle?.let { Text(it, fontSize = 14.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         } else {
-            Spacer(Modifier.height(6.dp))
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(8.dp))
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             subtitle?.let { Text(it, fontSize = 12.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
@@ -427,7 +436,7 @@ fun SectionHeader(title: String, subtitle: String? = null, action: (() -> Unit)?
     if (isTv()) {
         // One fixed-height line, so the vertical keyline of each row is predictable.
         Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = Dims.gutter()), verticalAlignment = Alignment.Bottom) {
-            Text(tr(title), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(tr(title), style = display(20.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             subtitle?.let {
                 Spacer(Modifier.width(14.dp))
                 Text(tr(it), fontSize = 15.sp, color = Palette.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 2.dp))
@@ -437,7 +446,7 @@ fun SectionHeader(title: String, subtitle: String? = null, action: (() -> Unit)?
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter()), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
-            Text(tr(title), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(tr(title), style = display(19.sp), modifier = Modifier.semantics { heading() })
             subtitle?.let { Text(tr(it), fontSize = 12.sp, color = Palette.secondary) }
         }
         if (action != null) {
@@ -462,7 +471,7 @@ fun <T> Shelf(
 ) {
     if (items.isEmpty()) return
     val tv = isTv()
-    Column(Modifier.padding(vertical = if (tv) 6.dp else 10.dp)) {
+    Column(Modifier.padding(vertical = if (tv) 6.dp else 14.dp)) {
         SectionHeader(title, subtitle, if (tv) null else seeAll)
         Spacer(Modifier.height(if (tv) 4.dp else 10.dp))
         CompositionLocalProvider(LocalShelfKey provides (rowKey ?: title)) {
@@ -487,7 +496,7 @@ private fun SeeAllTile(onClick: () -> Unit) {
     Column(Modifier.width(Dims.poster())) {
         Column(
             Modifier.width(Dims.poster()).aspectRatio(2f / 3f)
-                .card(onClick, shape = RoundedCornerShape(12.dp), focusKey = LocalShelfKey.current?.let { "$it/__see_all__" }, onFocus = { focused = it })
+                .card(onClick, shape = RoundedCornerShape(14.dp), focusKey = LocalShelfKey.current?.let { "$it/__see_all__" }, onFocus = { focused = it })
                 .background(if (focused) SolidColor(Color.White) else SolidColor(Palette.surface)),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -532,7 +541,7 @@ fun EmptyState(title: String, message: String, actionTitle: String? = null, acti
     val tv = isTv()
     val first = remember { FocusRequester() }
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(tr(title), fontSize = if (tv) 30.sp else 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(tr(title), style = display(if (tv) 30.sp else 22.sp), textAlign = TextAlign.Center)
         Spacer(Modifier.height(if (tv) 12.dp else 8.dp))
         Text(tr(message), fontSize = if (tv) 18.sp else 14.sp, color = Palette.secondary, textAlign = TextAlign.Center,
             modifier = Modifier.width(if (tv) 620.dp else 520.dp))
@@ -556,14 +565,14 @@ fun Loading(text: String = "Loading…") {
 /** Big page title used by TV screens (and modestly on phones). */
 @Composable
 fun PageTitle(text: String, modifier: Modifier = Modifier) {
-    Text(tr(text), fontSize = if (isTv()) 32.sp else 26.sp, fontWeight = FontWeight.Bold, modifier = modifier)
+    Text(tr(text), style = display(if (isTv()) 32.sp else 28.sp), modifier = modifier.semantics { heading() })
 }
 
 /** Grey shapes in the place of rows that are still loading, so the page doesn't start empty and jump. */
 @Composable
 fun ShelfPlaceholder() {
     val tv = isTv()
-    val shape = RoundedCornerShape(if (tv) 12.dp else 10.dp)
+    val shape = RoundedCornerShape(14.dp)
     Column(Modifier.padding(vertical = if (tv) 6.dp else 10.dp)) {
         Box(Modifier.padding(horizontal = Dims.gutter()).width(150.dp).height(20.dp).clip(RoundedCornerShape(6.dp)).background(Palette.surfaceHigh))
         Spacer(Modifier.height(16.dp))

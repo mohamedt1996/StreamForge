@@ -15,6 +15,20 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import com.mohamedt.streamforge.ui.Ambient
+import com.mohamedt.streamforge.ui.GlassButton
+import com.mohamedt.streamforge.ui.LocalTopInset
+import com.mohamedt.streamforge.ui.Ranked
+import com.mohamedt.streamforge.ui.TitleArt
+import com.mohamedt.streamforge.ui.display
+import com.mohamedt.streamforge.ui.fadeBottom
+import com.mohamedt.streamforge.ui.hairline
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -223,35 +237,45 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
     val save = LocalWatchlistAction.current
 
     var homeSection by rememberSaveable { mutableStateOf("Discover") }
+    val discover = homeSection == "Discover"
+    val progress = Library.continueWatching.firstOrNull { !it.finished }
+    // What can stand at the top: the title being watched, then the newest and most popular ones with artwork.
+    val heroes = if (!discover) emptyList() else (listOfNotNull(progress?.item) +
+        (HomeData.trendingMovies.take(3) + HomeData.trendingSeries.take(3) + recentMovies().take(4) + HomeData.catalogs.flatMap { it.second.take(2) })
+            .forProfile().filter { it.backdrop != null || it.poster != null }).distinctBy { it.id }.take(6)
+    val pager = rememberPagerState { heroes.size }
     PullRefresh({ DispatcharrRepo.refreshAll(true); GuideRepo.refresh(); HomeData.refresh(force = true) }) {
     val list = rememberLazyListState()
     ScrollToTop(Tab.HOME) { list.animateScrollToItem(0) }
+    heroes.getOrNull(pager.currentPage)?.let { Ambient(it.backdrop ?: it.poster, Modifier.fillMaxSize(), strength = 0.45f) }
     LazyColumn(Modifier.fillMaxSize(), state = list) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("StreamForge", fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                if (Profiles.all.size > 1) {
-                    Box(Modifier.padding(end = 4.dp).card({ Profiles.choosing = true }, shape = CircleShape)) { ProfileAvatar(Profiles.active, 36.dp) }
-                }
-                IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, "Search") }
-                IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Settings") }
-            }
-        }
-        if (DispatcharrRepo.offline) item(key = "offline") { OfflineNotice(Modifier.padding(horizontal = Dims.gutter(), vertical = 4.dp)) }
-        item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = 8.dp)
-                .clip(RoundedCornerShape(14.dp)).background(Palette.surface).padding(4.dp).selectableGroup()) {
-                listOf("Discover", "Continue", "My List").forEach { section ->
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                        .background(if (homeSection == section) Palette.surfaceHigh else Color.Transparent)
-                        .selectable(selected = homeSection == section, role = Role.Tab, onClick = { homeSection = section })
-                        .padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
-                        Text(tr(section), color = if (homeSection == section) Color.White else Palette.secondary,
-                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        item(key = "top") {
+            Box {
+                if (heroes.isNotEmpty()) FeaturedPager(heroes, pager, progress)
+                Column(Modifier.padding(top = LocalTopInset.current)) {
+                    Row(Modifier.fillMaxWidth().padding(start = Dims.gutter(), end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("StreamForge", style = display(22.sp), modifier = Modifier.weight(1f))
+                        GlassButton(Icons.Filled.Search, "Search", onSearch)
+                        GlassButton(Icons.Filled.Settings, "Settings", onSettings)
+                        if (Profiles.all.size > 1) {
+                            Box(Modifier.padding(start = 4.dp, end = 4.dp).card({ Profiles.choosing = true }, shape = CircleShape)) { ProfileAvatar(Profiles.active, 40.dp) }
+                        }
+                    }
+                    Row(Modifier.padding(horizontal = Dims.gutter() - 4.dp).selectableGroup()) {
+                        listOf("Discover", "Continue", "My List").forEach { section ->
+                            val on = homeSection == section
+                            Box(Modifier.clip(CircleShape).selectable(selected = on, role = Role.Tab, onClick = { homeSection = section })
+                                .padding(horizontal = 4.dp, vertical = 7.dp)) {
+                                Text(tr(section), color = if (on) Palette.onFocus else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clip(CircleShape).background(if (on) Color.White else Color.Black.copy(alpha = 0.38f)).hairline(CircleShape)
+                                        .padding(horizontal = 14.dp, vertical = 7.dp))
+                            }
+                        }
                     }
                 }
             }
         }
+        if (DispatcharrRepo.offline) item(key = "offline") { OfflineNotice(Modifier.padding(horizontal = Dims.gutter(), vertical = 4.dp)) }
         if (homeSection == "Continue") {
             if (Library.continueWatching.none { !it.finished } && Library.upNext.isEmpty()) {
                 item { Text("Ready when you are. Start a movie or episode and pick it up here.", color = Palette.secondary, modifier = Modifier.padding(Dims.gutter())) }
@@ -266,9 +290,6 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
             item { Shelf("Saved movies", Library.favorites.filter { it.type == MediaType.MOVIE }, key = { it.id }) { WatchlistCard(it, { openDetails(it) }) } }
             item { Shelf("Saved series", Library.favorites.filter { it.type == MediaType.SERIES }, key = { it.id }) { WatchlistCard(it, { openDetails(it) }) } }
         } else {
-        val progress = Library.continueWatching.firstOrNull { !it.finished }
-        val featured = progress?.item ?: (HomeData.trendingMovies.forProfile() + HomeData.catalogs.flatMap { it.second.forProfile() } + recentMovies()).firstOrNull()
-        if (featured != null) { item(key = "featured") { MobileFeatured(featured, progress) } }
         if (!DispatcharrRepo.isConfigured) {
             item {
                 Column(Modifier.padding(Dims.gutter()).fillMaxWidth().background(Palette.surfaceHigh, RoundedCornerShape(18.dp)).padding(20.dp)) {
@@ -308,8 +329,8 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
         if (HomeData.firstLoad) items(3) { ShelfPlaceholder() }
         item { Shelf("My List", Library.favorites, key = { it.id }) { WatchlistCard(it, { openDetails(it) }) } }
         item { Shelf("Trakt Watchlist", Trakt.watchlist.forProfile(), key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
-        item { Shelf("Trending Movies", HomeData.trendingMovies.forProfile(), subtitle = "This week on TMDB", key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
-        item { Shelf("Trending Series", HomeData.trendingSeries.forProfile(), subtitle = "This week on TMDB", key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
+        item { RankedShelf("Trending Movies", HomeData.trendingMovies.forProfile()) { PosterCard(it, { openDetails(it) }, { save(it) }) } }
+        item { RankedShelf("Trending Series", HomeData.trendingSeries.forProfile()) { PosterCard(it, { openDetails(it) }, { save(it) }) } }
         HomeData.catalogs.map { it.first to it.second.forProfile() }.filter { it.second.isNotEmpty() }.forEachIndexed { i, (entry, items) ->
             item(key = "cat-$i-${entry.addon.id}-${entry.catalog.type}-${entry.catalog.id}") {
                 Shelf(entry.title, items, subtitle = entry.addon.name, seeAll = { nav.push(Screen.Catalog(entry)) }, key = { it.id }) { PosterCard(it, { openDetails(it) }) }
@@ -335,6 +356,15 @@ private fun OfflineNotice(modifier: Modifier = Modifier) {
     }
 }
 
+/** A row in chart order: the first ten carry their position. */
+@Composable
+private fun RankedShelf(title: String, items: List<MediaItem>, rowKey: String? = null, card: @Composable (MediaItem) -> Unit) {
+    val rank = remember(items) { items.take(10).withIndex().associate { it.value.id to it.index + 1 } }
+    Shelf(title, items, subtitle = "This week on TMDB", key = { it.id }, rowKey = rowKey) { item ->
+        rank[item.id]?.let { Ranked(it) { card(item) } } ?: card(item)
+    }
+}
+
 /** Trakt's next episodes, without shows this device already lists. */
 private fun traktUpNext(): List<Progress> {
     val shown = (Library.continueWatching + Library.upNext).mapTo(HashSet()) { it.item.id }
@@ -352,37 +382,64 @@ private fun recentSeries() = DispatcharrRepo.recentSeries.take(24)
 
 // MARK: TV
 
-/** What the billboard shows: the focused card's title, or the featured one before anything is focused. */
-/** The mobile hero follows the iOS hierarchy and expands from phone to tablet width. */
+/**
+ * Phone and tablet: the featured titles, swiped sideways. The artwork runs under the status bar and
+ * dissolves into the page, and moves a little slower than the text over it.
+ */
 @Composable
-private fun MobileFeatured(item: MediaItem, progress: Progress?) {
+private fun FeaturedPager(items: List<MediaItem>, pager: PagerState, progress: Progress?) {
     val nav = LocalNav.current
     val context = LocalContext.current
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = 10.dp)) {
-        val artworkHeight = if (maxWidth >= 600.dp) 340.dp else 280.dp
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Palette.raised)) {
-            Box(Modifier.fillMaxWidth().height(artworkHeight)) {
-                AsyncImage(item.backdrop ?: item.poster, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Palette.raised))))
-                Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-                    Text(tr(if (progress != null) "CONTINUE WATCHING" else "FEATURED"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Palette.secondary)
-                    Text(item.title, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(itemMeta(item).take(3).joinToString(" · "), fontSize = 13.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val config = LocalConfiguration.current
+    val wide = config.screenWidthDp >= 600
+    // Phones: tall. Tablets and phones held sideways: never more than most of the window.
+    val height = if (wide) (config.screenHeightDp * 0.72f).dp.coerceIn(300.dp, 520.dp) else (config.screenHeightDp * 0.66f).dp.coerceIn(420.dp, 600.dp)
+    Box(Modifier.fillMaxWidth().height(height)) {
+        HorizontalPager(pager, key = { items.getOrNull(it)?.id ?: it }) { page ->
+            val item = items.getOrNull(page) ?: return@HorizontalPager
+            val resume = progress?.takeIf { it.item.id == item.id }
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().clipToBounds().fadeBottom(0.5f)) {
+                    AsyncImage(item.backdrop ?: item.poster, contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            translationX = ((pager.currentPage - page) + pager.currentPageOffsetFraction) * size.width * 0.35f
+                        })
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.5f), 0.26f to Color.Transparent, 0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))))
+                }
+                Column(Modifier.align(Alignment.BottomStart).padding(start = Dims.gutter() + 4.dp, end = Dims.gutter() + 4.dp, bottom = 34.dp).widthIn(max = 520.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TitleArt(item.title, item.logo, if (wide) 46.sp else 38.sp, if (wide) 420.dp else 280.dp, 96.dp)
+                    val meta = listOfNotNull(resume?.episode?.code) + itemMeta(item)
+                    if (meta.isNotEmpty()) Text(meta.joinToString("  ·  "), fontSize = 14.sp, color = Color.White.copy(alpha = 0.82f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (resume != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ProgressLine(resume.fraction, Modifier.weight(1f), 4.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(resume.remainingText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SfButton(if (resume != null) "Resume" else "Play", {
+                            if (resume != null) resumePlayback(context, nav, resume) else nav.push(Screen.Detail(item, autoPlay = true))
+                        }, modifier = Modifier.weight(1f), icon = Icons.Filled.PlayArrow, kind = ButtonKind.PRIMARY)
+                        SfButton("Details", { nav.push(Screen.Detail(item)) }, modifier = Modifier.weight(1f), icon = Icons.Filled.Info)
+                    }
                 }
             }
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item.overview?.takeIf { it.isNotBlank() }?.let { Text(it, color = Palette.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SfButton(if (progress != null) "Resume" else "Play", {
-                        if (progress != null) resumePlayback(context, nav, progress) else nav.push(Screen.Detail(item, autoPlay = true))
-                    }, modifier = Modifier.weight(1f), icon = Icons.Filled.PlayArrow, kind = ButtonKind.PRIMARY)
-                    SfButton("Details", { nav.push(Screen.Detail(item)) }, icon = Icons.Filled.Info)
+        }
+        if (items.size > 1) {
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items.indices.forEach { i ->
+                    val on = i == pager.currentPage
+                    Box(Modifier.width(if (on) 18.dp else 6.dp).height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = if (on) 0.95f else 0.35f)))
                 }
             }
         }
     }
 }
 
+/** What the billboard shows: the focused card's title, or the featured one before anything is focused. */
 private data class Hero(
     val key: String,
     val title: String,
@@ -534,10 +591,10 @@ private fun HomeTv(onSettings: () -> Unit) {
             Shelf("Trakt watchlist", watchlist, key = { it.id }, rowKey = "twatchlist") { PosterCard(it, { open(it) }) }
         })
         if (HomeData.trendingMovies.forProfile().isNotEmpty()) add(HomeRow("tmovies") {
-            Shelf("Trending movies", HomeData.trendingMovies.forProfile(), subtitle = "This week on TMDB", key = { it.id }, rowKey = "tmovies") { PosterCard(it, { open(it) }) }
+            RankedShelf("Trending movies", HomeData.trendingMovies.forProfile(), rowKey = "tmovies") { PosterCard(it, { open(it) }, { save(it) }) }
         })
         if (HomeData.trendingSeries.forProfile().isNotEmpty()) add(HomeRow("tseries") {
-            Shelf("Trending series", HomeData.trendingSeries.forProfile(), subtitle = "This week on TMDB", key = { it.id }, rowKey = "tseries") { PosterCard(it, { open(it) }) }
+            RankedShelf("Trending series", HomeData.trendingSeries.forProfile(), rowKey = "tseries") { PosterCard(it, { open(it) }, { save(it) }) }
         })
         HomeData.catalogs.map { it.first to it.second.forProfile() }.filter { it.second.isNotEmpty() }.forEachIndexed { i, (entry, items) ->
             val k = "cat-$i-${entry.addon.id}-${entry.catalog.type}-${entry.catalog.id}"
@@ -643,13 +700,12 @@ private fun Billboard(
     Column(Modifier.padding(start = Dims.gutter(), end = Dims.gutter(), top = Dims.overscanY + 8.dp).fillMaxWidth(0.56f)) {
         Box(Modifier.height(92.dp).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
             if (hero == null) {
-                Text(tr("Welcome to StreamForge"), fontSize = 40.sp, fontWeight = FontWeight.Black, lineHeight = 44.sp, maxLines = 2)
+                Text(tr("Welcome to StreamForge"), style = display(38.sp), maxLines = 2)
             } else if (v.logo != null) {
                 AsyncImage(model = v.logo, contentDescription = hero.title, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                     modifier = Modifier.widthIn(max = 380.dp).fillMaxHeight())
             } else {
-                Text(hero.title, fontSize = if (hero.title.length > 26) 32.sp else 40.sp, fontWeight = FontWeight.Black,
-                    lineHeight = 42.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(hero.title, style = display(if (hero.title.length > 24) 32.sp else 40.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -730,8 +786,8 @@ internal fun resumePlayback(context: android.content.Context, nav: com.mohamedt.
 fun ContinueCard(p: Progress) {
     val nav = LocalNav.current
     val context = LocalContext.current
-    LandscapeCard(p.item.title, p.episode?.let { "${it.code} · ${p.remainingText}" } ?: p.remainingText,
-        p.episode?.still ?: p.item.backdrop ?: p.item.poster, p.fraction, item = p.item, focusId = p.key) {
+    LandscapeCard(p.item.title, p.episode?.let { "${it.code} · ${it.title}" } ?: itemMeta(p.item).take(2).joinToString(" · ").ifEmpty { null },
+        p.episode?.still ?: p.item.backdrop ?: p.item.poster, p.fraction, resume = p.remainingText, item = p.item, focusId = p.key) {
         resumePlayback(context, nav, p)
     }
 }
@@ -749,24 +805,25 @@ fun UpNextCard(p: Progress, next: Boolean = false) {
 fun ChannelTile(ch: Channel, now: Programme?, onFocused: (() -> Unit)? = null, onClick: () -> Unit) {
     val tv = isTv()
     val shelf = LocalShelfKey.current
+    val shape = RoundedCornerShape(16.dp)
     GuideRepo.minute // The programme stays the same object, so without this its progress bar would stand still.
     Column(
-        Modifier.width(Dims.landscape() * if (tv) 1f else 0.9f)
-            .card(onClick, shape = RoundedCornerShape(if (tv) 16.dp else 14.dp), dimUnfocused = true,
+        Modifier.width(Dims.landscape())
+            .card(onClick, shape = shape, dimUnfocused = true,
                 focusKey = shelf?.let { "$it/ch${ch.id}" }, onFocus = { f -> if (f) onFocused?.invoke() })
-            .background(if (tv) Palette.surfaceHigh else Palette.surface)
-            .padding(if (tv) 16.dp else 12.dp),
+            .background(if (tv) Palette.surfaceHigh else Palette.surface).hairline(shape),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ChannelLogo(ch.icon, ch.name, if (tv) 60.dp else 42.dp)
-            Spacer(Modifier.width(if (tv) 14.dp else 10.dp))
-            Column {
-                Text(ch.name, fontWeight = FontWeight.SemiBold, fontSize = if (tv) 18.sp else 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(now?.title ?: "Live", fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary, maxLines = if (tv) 2 else 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.height(if (tv) 112.dp else 106.dp).padding(if (tv) 16.dp else 14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ChannelLogo(ch.icon, ch.name, if (tv) 34.dp else 32.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(ch.name, fontWeight = FontWeight.Medium, fontSize = if (tv) 15.sp else 13.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                now?.let { Text(minutesLeft(it), fontSize = if (tv) 14.sp else 12.sp, color = Palette.secondary, maxLines = 1) }
             }
+            Text(now?.title ?: tr("Live"), fontSize = if (tv) 18.sp else 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.height(if (tv) 12.dp else 8.dp))
-        Box(Modifier.fillMaxWidth()) { if (now != null) ProgressLine(now.progress, height = if (tv) 4.dp else 3.dp) }
+        AiringLine(now)
     }
     LaunchedEffect(ch.id) { GuideRepo.ensure(ch) }
 }

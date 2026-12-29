@@ -85,6 +85,9 @@ import com.mohamedt.streamforge.ui.Loading
 import com.mohamedt.streamforge.ui.LocalNav
 import com.mohamedt.streamforge.ui.PageTitle
 import com.mohamedt.streamforge.ui.Palette
+import com.mohamedt.streamforge.ui.display
+import com.mohamedt.streamforge.ui.hairline
+import com.mohamedt.streamforge.ui.SearchField
 import com.mohamedt.streamforge.ui.Pill
 import com.mohamedt.streamforge.ui.ProgressLine
 import com.mohamedt.streamforge.ui.PullRefresh
@@ -196,7 +199,7 @@ fun LiveScreen() {
             } else {
                 // Opens on the chosen group: with favorites, recents and sports in front, it can be off screen.
                 val row = rememberLazyListState(initialFirstVisibleItemIndex = (entries.indexOfFirst { it.first == filter } - 1).coerceAtLeast(0))
-                LazyRow(state = row, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(state = row, contentPadding = PaddingValues(horizontal = Dims.gutter(), vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(entries) { (f, name, _) -> Chip(name, filter == f) { filter = f } }
                 }
             }
@@ -204,11 +207,9 @@ fun LiveScreen() {
 
         val wide = isWide()
         val header: @Composable () -> Unit = {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(query, { query = it }, Modifier.weight(1f), placeholder = { Text(tr("Filter channels")) }, singleLine = true,
-                    leadingIcon = { Icon(Icons.Filled.Search, null) })
-                Spacer(Modifier.width(8.dp))
-                HeaderAction(Icons.Filled.CalendarMonth, "Guide", showLabel = wide) { nav.push(Screen.Guide) }
+            Row(Modifier.fillMaxWidth().padding(start = Dims.gutter(), end = 12.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PageTitle("Live TV", Modifier.weight(1f))
+                HeaderAction(Icons.Filled.CalendarMonth, "Guide", showLabel = true) { nav.push(Screen.Guide) }
                 Spacer(Modifier.width(8.dp))
                 HeaderAction(Icons.Filled.GridView, "Multiview", showLabel = wide) { MultiviewActivity.open(context) }
                 if (DispatcharrRepo.restClient() != null) {
@@ -216,6 +217,7 @@ fun LiveScreen() {
                     HeaderAction(Icons.Filled.FiberManualRecord, "Recordings", showLabel = wide) { nav.push(Screen.Recordings) }
                 }
             }
+            SearchField(query, { query = it }, "Filter channels", Modifier.padding(horizontal = Dims.gutter()))
         }
 
         val channelList: @Composable () -> Unit = {
@@ -224,7 +226,7 @@ fun LiveScreen() {
                     if (filter == LiveFilter.Favorites) "Tap the clock next to a channel, then Add to favorites." else "No channels match.")
             } else {
                 PullRefresh({ DispatcharrRepo.refreshAll(true) }) {
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Dims.gutter(), end = Dims.gutter(), top = 2.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(list, key = { it.id }) { ch -> ChannelRow(ch, list) { programmeFor = ch } }
                     }
                 }
@@ -339,39 +341,31 @@ private fun TvChannelRow(ch: Channel, list: List<Channel>, requester: FocusReque
     val now = GuideRepo.now(ch)
     val sports = now?.let { GuideRepo.isEvent(it) } == true
     LaunchedEffect(ch.id) { GuideRepo.ensure(ch) }
-    Row(
-        Modifier.fillMaxWidth().height(88.dp)
-            .card({ Player.playChannel(context, ch, list) }, onSchedule, RoundedCornerShape(16.dp), focusScale = 1.02f, glow = false,
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        Modifier.fillMaxWidth().height(94.dp)
+            .card({ Player.playChannel(context, ch, list) }, onSchedule, shape, focusScale = 1.02f, glow = false,
                 focusKey = "ch/${ch.id}", focusRequester = requester, onFocus = { if (it) onFocused() })
-            .background(Palette.surface)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(Palette.surface).hairline(shape),
     ) {
-        if (Settings.values.showChannelNumbers && ch.number != null) {
-            Text("${ch.number}", fontSize = 17.sp, color = Palette.secondary, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(52.dp), maxLines = 1)
-        }
-        ChannelLogo(ch.icon, ch.name, 58.dp)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(ch.name, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (Library.isFavoriteChannel(ch.id)) { Spacer(Modifier.width(8.dp)); Icon(Icons.Filled.Star, null, tint = Palette.gold, modifier = Modifier.size(18.dp)) }
-                if (ch.hasArchive) { Spacer(Modifier.width(8.dp)); Icon(Icons.Filled.History, null, tint = Palette.secondary, modifier = Modifier.size(18.dp)) }
-                if (sports) { Spacer(Modifier.width(8.dp)); Pill("EVENT", Palette.live) }
-            }
-            if (now != null) {
-                Text(now.title, fontSize = 16.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(4.dp))
+        Row(Modifier.weight(1f).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            ChannelLogo(ch.icon, ch.name, 62.dp)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Narrow enough to leave room for both times beside the preview panel.
-                    Box(Modifier.width(80.dp)) { ProgressLine(now.progress, height = 4.dp) }
-                    Spacer(Modifier.width(10.dp))
-                    Text("${timeText(now.start)} – ${timeText(now.end)}", fontSize = 14.sp, color = Palette.secondary, maxLines = 1)
+                    val number = if (Settings.values.showChannelNumbers && ch.number != null) "${ch.number}  " else ""
+                    Text(number + ch.name, fontSize = 15.sp, color = Palette.secondary, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false))
+                    if (Library.isFavoriteChannel(ch.id)) { Spacer(Modifier.width(8.dp)); Icon(Icons.Filled.Star, null, tint = Palette.gold, modifier = Modifier.size(16.dp)) }
+                    if (ch.hasArchive) { Spacer(Modifier.width(8.dp)); Icon(Icons.Filled.History, null, tint = Palette.secondary, modifier = Modifier.size(16.dp)) }
+                    if (sports) { Spacer(Modifier.width(8.dp)); Pill("EVENT", Palette.live) }
                 }
-            } else {
-                Text(tr("No programme information"), fontSize = 15.sp, color = Palette.secondary)
+                Text(now?.title ?: tr("No programme information"), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (now != null) Color.White else Palette.secondary)
+                now?.let { Text(minutesLeft(it), fontSize = 14.sp, color = Palette.secondary, maxLines = 1) }
             }
         }
+        AiringLine(now)
     }
 }
 
@@ -404,7 +398,7 @@ private fun ChannelPreviewBody(ch: Channel, onSchedule: (Channel) -> Unit) {
                     Text("${timeText(now.start)} – ${timeText(now.end)}", fontSize = 14.sp, color = Palette.secondary)
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(now.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(now.title, style = display(22.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
                 now.desc?.let {
                     Spacer(Modifier.height(4.dp))
                     Text(it, fontSize = 15.sp, lineHeight = 21.sp, color = Palette.secondary, maxLines = 4, overflow = TextOverflow.Ellipsis)
@@ -457,39 +451,45 @@ fun ChannelRow(ch: Channel, list: List<Channel>, onLongClick: () -> Unit) {
     val next = GuideRepo.next(ch)
     val sports = now?.let { GuideRepo.isEvent(it) } == true
     LaunchedEffect(ch.id) { GuideRepo.ensure(ch) }
-    Row(
-        Modifier.fillMaxWidth().card({ Player.playChannel(context, ch, list) }, onLongClick, RoundedCornerShape(14.dp))
-            .background(Palette.surface).padding(start = 12.dp, end = 2.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (Settings.values.showChannelNumbers && ch.number != null) {
-            Text("${ch.number}", fontSize = 12.sp, color = Palette.secondary, modifier = Modifier.width(36.dp))
-        }
-        ChannelLogo(ch.icon, ch.name, 48.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(ch.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (Library.isFavoriteChannel(ch.id)) { Spacer(Modifier.width(6.dp)); Icon(Icons.Filled.Star, null, tint = Palette.gold, modifier = Modifier.size(14.dp)) }
-                if (ch.hasArchive) { Spacer(Modifier.width(6.dp)); Icon(Icons.Filled.History, null, tint = Palette.secondary, modifier = Modifier.size(14.dp)) }
-                if (sports) { Spacer(Modifier.width(6.dp)); Pill("EVENT", Palette.live) }
-            }
-            if (now != null) {
-                Text(now.title, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val shape = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().card({ Player.playChannel(context, ch, list) }, onLongClick, shape).background(Palette.surface).hairline(shape)) {
+        Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            ChannelLogo(ch.icon, ch.name, 54.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(90.dp)) { ProgressLine(now.progress) }
-                    Spacer(Modifier.width(8.dp))
-                    Text("${timeText(now.start)} – ${timeText(now.end)}", fontSize = 11.sp, color = Palette.secondary)
+                    val number = if (Settings.values.showChannelNumbers && ch.number != null) "${ch.number}  " else ""
+                    Text(number + ch.name, fontSize = 13.sp, color = Palette.secondary, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false))
+                    if (Library.isFavoriteChannel(ch.id)) { Spacer(Modifier.width(6.dp)); Icon(Icons.Filled.Star, null, tint = Palette.gold, modifier = Modifier.size(14.dp)) }
+                    if (ch.hasArchive) { Spacer(Modifier.width(6.dp)); Icon(Icons.Filled.History, null, tint = Palette.secondary, modifier = Modifier.size(14.dp)) }
+                    if (sports) { Spacer(Modifier.width(6.dp)); Pill("EVENT", Palette.live) }
                 }
-            } else {
-                Text(tr("No programme information"), fontSize = 12.sp, color = Palette.secondary)
+                Text(now?.title ?: tr("No programme information"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (now != null) Color.White else Palette.secondary)
+                val more = listOfNotNull(now?.let { minutesLeft(it) }, next?.let { tr("Next: %s", it.title) })
+                if (more.isNotEmpty()) Text(more.joinToString("  ·  "), fontSize = 13.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            next?.let { Text(tr("Next: %s", it.title), fontSize = 12.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            // The schedule, catch-up, recording and favorites were only behind a long press.
+            IconButton(onClick = onLongClick) {
+                Icon(Icons.Filled.Schedule, tr("Schedule"), tint = Palette.secondary, modifier = Modifier.size(22.dp))
+            }
         }
-        // The schedule, catch-up, recording and favorites were only behind a long press.
-        IconButton(onClick = onLongClick) {
-            Icon(Icons.Filled.Schedule, tr("Schedule"), tint = Palette.secondary, modifier = Modifier.size(22.dp))
-        }
+        AiringLine(now)
+    }
+}
+
+/** "24 min left". */
+fun minutesLeft(p: Programme): String {
+    val m = ((p.end - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1)
+    return if (m >= 90) tr("Until %s", timeText(p.end)) else tr("%s min left", m)
+}
+
+/** How far the programme is, along the whole lower edge of its card. */
+@Composable
+fun AiringLine(now: Programme?) {
+    Box(Modifier.fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.08f))) {
+        if (now != null) Box(Modifier.fillMaxWidth(now.progress.coerceIn(0f, 1f)).height(3.dp).background(Palette.accent))
     }
 }
 

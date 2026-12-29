@@ -69,6 +69,8 @@ struct DownloadSourceSheet: View {
 struct DownloadButton: View {
     var item: MediaItem
     var episode: EpisodeRef?
+    /// Icon over the word, like the other actions of the detail page.
+    var labelled = false
     var onRequest: () -> Void
     private var manager: DownloadManager { .shared }
 
@@ -83,6 +85,7 @@ struct DownloadButton: View {
                 AppRouter.shared.showActivity()
             }
         } label: {
+            VStack(spacing: 7) {
             ZStack {
                 switch record?.state {
                 case .completed?:
@@ -97,9 +100,15 @@ struct DownloadButton: View {
                     Image(systemName: "arrow.down.circle")
                 }
             }
-            .font(.headline)
-            .frame(width: 22, height: 22)
-            .padding(.vertical, 6)
+            .font(labelled ? .system(size: 22, weight: .medium) : .headline)
+            .frame(width: labelled ? 26 : 22, height: labelled ? 26 : 22)
+            .padding(.vertical, labelled ? 0 : 6)
+            if labelled {
+                Text("Download").font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(.white.opacity(0.8))
+            }
+            }
+            .frame(maxWidth: labelled ? .infinity : nil, minHeight: labelled ? 58 : nil)
+            .contentShape(Rectangle())
         }
         .accessibilityLabel(record?.state == .completed ? "Play download" : "Download")
     }
