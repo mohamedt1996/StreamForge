@@ -81,7 +81,8 @@ object ControlD : Dns {
             ?: throw IllegalArgumentException("That isn't a Control D resolver ID or link")
         val dns = dns(resolver)
         try {
-            dns.lookup("controld.com")
+            // Unknown IDs still resolve controld.com itself, so ask for another name.
+            if (usable(dns.lookup("example.com")).isEmpty()) throw UnknownHostException("example.com")
         } catch (e: Exception) {
             throw IllegalStateException("Control D didn't answer for this resolver. Check the ID and your connection.", e)
         }
@@ -104,12 +105,15 @@ object ControlD : Dns {
         val key = "${a.resolver.url} ${hostname.lowercase()}"
         val now = System.currentTimeMillis()
         cache[key]?.let { (at, list) -> if (now - at in 0 until CACHE_MS) return list }
-        val list = a.dns.lookup(hostname)
+        val list = usable(a.dns.lookup(hostname))
         if (list.isEmpty()) throw UnknownHostException(hostname)
         if (cache.size > 500) cache.clear()
         cache[key] = now to list
         return list
     }
+
+    /** Control D answers 0.0.0.0 for blocked names, which would connect to this device. */
+    private fun usable(list: List<InetAddress>) = list.filterNot { it.isAnyLocalAddress }
 
     /** Names only the home network knows ("nas", "tv.local"), and plain addresses. */
     internal fun isLocal(host: String): Boolean {

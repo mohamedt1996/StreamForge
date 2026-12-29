@@ -115,13 +115,14 @@ enum ControlD {
         context.flushCache()
     }
 
-    /// Asks the resolver for controld.com directly over DNS-over-HTTPS (RFC 8484).
+    /// Asks the resolver for a name directly over DNS-over-HTTPS (RFC 8484). Unknown IDs still resolve
+    /// controld.com itself, so it asks for another one.
     private static func answers(_ resolver: ControlDResolver) async -> Bool {
         var request = URLRequest(url: resolver.url, timeoutInterval: 10)
         request.httpMethod = "POST"
         request.setValue("application/dns-message", forHTTPHeaderField: "Content-Type")
         request.setValue("application/dns-message", forHTTPHeaderField: "Accept")
-        request.httpBody = query("controld.com")
+        request.httpBody = query("example.com")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200 else { return false }
         return isAnswer(data)
