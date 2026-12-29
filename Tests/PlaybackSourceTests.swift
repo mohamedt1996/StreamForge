@@ -11,6 +11,21 @@ final class PlaybackSourceTests: XCTestCase {
         XCTAssertTrue(parsed.tags.contains("HDR10+"))
     }
 
+    func testSourceMenuLabels() {
+        func source(_ provider: String, detail: String? = nil, tags: [String] = []) -> PlaybackSource {
+            PlaybackSource(id: "1", kind: .direct(URL(string: "http://x")!, headers: [:]), title: "Film.2160p", detail: detail, provider: provider, tags: tags)
+        }
+        XCTAssertEqual(source("Torrentio 4k DV | HDR10+").addonLabel, "Torrentio")
+        XCTAssertEqual(source("[RD⚡] Comet 1080p").addonLabel, "Comet")
+        XCTAssertEqual(source("4K").addonLabel, "4K")
+        let s = source("Torrentio", detail: "👤 312 💾 18.4 GB ⚙️ TorrentGalaxy · Multi Audio / 🇬🇧 / 🇫🇷", tags: ["DV", "HDR", "HEVC", "CAM"])
+        XCTAssertEqual(s.siteLabel, "TorrentGalaxy")
+        XCTAssertEqual(s.flags, ["🇬🇧", "🇫🇷"])
+        XCTAssertEqual(s.pictureLabel, "DV")
+        XCTAssertEqual(s.extraTags, ["HEVC"])
+        XCTAssertNil(source("Comet", detail: "👤 3 💾 1 GB").siteLabel)
+    }
+
     func testOversizedSizeDoesNotTrap() {
         XCTAssertNil(StreamTextParser.parse(String(repeating: "9", count: 100) + " GB").size)
     }

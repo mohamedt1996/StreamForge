@@ -29,7 +29,7 @@ struct DownloadSourceSheet: View {
                                                message: "None of the sources for this title can be downloaded. Server files and direct or torrent addon links can.")
                             }
                             ForEach(list) { s in
-                                SourceRow(source: s) {
+                                SourceRow(source: s, best: s.id == list.first?.id) {
                                     DownloadManager.shared.start(item: context.item, episode: context.episode, source: s)
                                     dismiss()
                                 }

@@ -9,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,7 +84,6 @@ import com.mohamedt.streamforge.core.Details
 import com.mohamedt.streamforge.core.Episode
 import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.MediaType
-import com.mohamedt.streamforge.core.byteText
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.toItem
 import com.mohamedt.streamforge.library.Download
@@ -99,7 +97,6 @@ import com.mohamedt.streamforge.player.PlaybackSource
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.player.SourceKind
 import com.mohamedt.streamforge.player.SourcesModel
-import com.mohamedt.streamforge.torrent.StartEstimator
 import com.mohamedt.streamforge.ui.Artwork
 import com.mohamedt.streamforge.ui.Ambient
 import com.mohamedt.streamforge.ui.LabelledAction
@@ -127,7 +124,6 @@ import com.mohamedt.streamforge.ui.ProgressLine
 import com.mohamedt.streamforge.ui.Screen
 import com.mohamedt.streamforge.ui.SectionHeader
 import com.mohamedt.streamforge.ui.SfButton
-import com.mohamedt.streamforge.ui.SfDialog
 import com.mohamedt.streamforge.ui.Shelf
 import com.mohamedt.streamforge.ui.TopScrim
 import com.mohamedt.streamforge.ui.TrailerButton
@@ -499,20 +495,29 @@ private fun LazyListScope.phoneBody(
         episodes.distinctBy { it.id }.forEach { ep -> item(key = "ep-${ep.id}") { EpisodeRow(item, ep, onDownload = { onDownload(ep) }) { onPlayEpisode(ep) } } }
     }
     if (item.type == MediaType.MOVIE) {
+        val found = sources?.sorted.orEmpty()
         item(key = "sources-head") {
             val s = sources
             Column(Modifier.padding(horizontal = Dims.gutter(), vertical = 10.dp)) {
-                Text(tr("Sources"), style = display(19.sp))
-                if (s == null || (s.loading && s.sources.isEmpty())) Text("Asking your server and addons…", color = Palette.secondary)
-                else if (s.sorted.isEmpty()) Text(tr("No sources found. Add stream addons in Settings."), color = Palette.secondary)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Sources"), Modifier.weight(1f), style = display(19.sp))
+                    if (found.isNotEmpty()) Text(tr("%s found", found.size), fontSize = 13.sp, color = Palette.secondary)
+                }
+                if (found.isEmpty()) {
+                    if (s == null || s.loading) SourcePlaceholders(Modifier.padding(top = 10.dp), 3)
+                    else Text(tr("No sources found. Add stream addons in Settings."), color = Palette.secondary)
+                }
             }
         }
-        sources?.sorted?.take(8)?.forEach { src ->
-            item(key = "src-${src.id}") { SourceRow(src, sources?.estimate(src)) { onPlaySource(src) } }
+        found.take(5).forEachIndexed { i, src ->
+            item(key = "src-${src.id}") {
+                SourceRow(src, sources?.estimate(src), Modifier.padding(horizontal = Dims.gutter(), vertical = 4.dp), best = i == 0) { onPlaySource(src) }
+            }
         }
-        if ((sources?.sorted?.size ?: 0) > 8) item(key = "sources-all") {
-            Text("All ${sources?.sorted?.size} sources →", color = Palette.accent,
-                modifier = Modifier.padding(horizontal = Dims.gutter() - 6.dp, vertical = 8.dp).card(onAllSources).padding(horizontal = 6.dp, vertical = 12.dp))
+        if (found.size > 5) item(key = "sources-all") {
+            Text(tr("See all %s sources", found.size), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = Dims.gutter(), vertical = 6.dp).fillMaxWidth().card(onAllSources, shape = RoundedCornerShape(14.dp), focusScale = 1f)
+                    .background(Palette.surfaceHigh).padding(vertical = 14.dp))
         }
     }
     if (d.cast.isNotEmpty()) item(key = "cast") {
@@ -774,89 +779,6 @@ private fun CastCard(person: com.mohamedt.streamforge.core.Person) {
         Text(person.name, fontSize = if (tv) 16.sp else 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis)
         person.role?.let { Text(it, fontSize = if (tv) 14.sp else 11.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-    }
-}
-
-// MARK: Sources
-
-@Composable
-fun SourceRow(src: PlaybackSource, estimate: StartEstimator.Estimate? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val tv = isTv()
-    Row(modifier.fillMaxWidth().padding(horizontal = if (tv) 0.dp else Dims.gutter(), vertical = 4.dp)
-        .card(onClick, shape = RoundedCornerShape(14.dp), focusScale = if (tv) 1.02f else null, glow = false)
-        .background(if (tv) Palette.surfaceHigh else Palette.surface).padding(if (tv) 16.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        val color = when { src.resolution >= 2160 -> Palette.gold; src.resolution >= 1080 -> Palette.accent; src.resolution >= 720 -> Color(0xFF2DD4BF); else -> Color.Gray }
-        Text(src.resolutionLabel.ifEmpty { "—" }, fontWeight = FontWeight.Black, color = color, fontSize = if (tv) 18.sp else 14.sp,
-            modifier = Modifier.width(if (tv) 76.dp else 60.dp).clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.18f)).padding(vertical = 8.dp), maxLines = 1,
-            textAlign = TextAlign.Center)
-        Spacer(Modifier.width(if (tv) 16.dp else 12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(src.provider, fontSize = if (tv) 14.sp else 12.sp, fontWeight = FontWeight.Bold, color = Palette.accent, maxLines = 1)
-            Text(src.title, fontWeight = FontWeight.SemiBold, fontSize = if (tv) 17.sp else 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            src.detail?.let { Text(it, fontSize = if (tv) 14.sp else 12.sp, color = Palette.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 4.dp)) {
-                if (src.cached) Pill("⚡ INSTANT", Color(0x5522C55E))
-                if (src.isTorrent) Pill("TORRENT")
-                src.tags.take(4).forEach { Pill(it) }
-                src.size?.let { Pill(it.byteText(), Color.Transparent) }
-                src.seeders?.let { Pill("👤 $it", Color.Transparent) }
-            }
-            estimate?.takeIf { !(src.cached && it.rating == StartEstimator.Estimate.Rating.INSTANT) }?.let { e ->
-                val c = when {
-                    e.mayBuffer -> Color(0xFFF87171)
-                    e.rating == StartEstimator.Estimate.Rating.SLOW -> Color(0xFFFB923C)
-                    e.rating == StartEstimator.Estimate.Rating.OKAY -> Color(0xFFFACC15)
-                    else -> Color(0xFF4ADE80)
-                }
-                val head = if (e.mayBuffer) "⚠ Starts in ${e.label} · may buffer" else "⏱ Starts in ${e.label}"
-                Text("$head · est. ${e.expectedSpeed.toLong().byteText()}/s, file ${e.bitrate.toLong().byteText()}/s",
-                    color = c, fontSize = if (tv) 13.sp else 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp))
-            }
-        }
-    }
-}
-
-/** Every source for a title or episode: a side panel with large rows on TV, a dialog on phones. */
-@Composable
-fun SourcesDialog(item: MediaItem, ep: Episode?, onDismiss: () -> Unit, accept: (PlaybackSource) -> Boolean = { true }, onPick: (PlaybackSource) -> Unit) {
-    val tv = isTv()
-    val model = remember(item.id, ep?.id) { SourcesModel(item, ep) }
-    LaunchedEffect(model) { model.load() }
-    var quality by remember(item.id, ep?.id) { mutableStateOf<String?>(null) }
-    var fastest by remember { mutableStateOf(false) }
-    @Suppress("UNUSED_VARIABLE") val learned = StartEstimator.version
-    val usable = model.sorted.filter(accept)
-    val qualities = usable.filter { it.resolution > 0 }.sortedByDescending { it.resolution }.map { it.resolutionLabel }.distinct()
-    val filtered = usable.filter { quality == null || it.resolutionLabel == quality }
-    val list = if (fastest) model.fastest(filtered) else filtered
-    val first = remember { FocusRequester() }
-    val title = ep?.let { "${item.title} · ${it.code}" } ?: item.title
-    val subtitle = when {
-        model.loading -> "${usable.size} found · waiting for ${model.pendingAddons} addon(s)"
-        else -> "${usable.size} sources"
-    }
-    SfDialog(title, onDismiss, subtitle = if (tv) subtitle else null) {
-        // Sort + quality chips stay pinned above the scrolling list.
-        LazyRow(Modifier.padding(bottom = if (tv) 12.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(vertical = if (tv) 6.dp else 0.dp)) {
-            item(key = "fastest") { Chip("⏱ Fastest start", fastest, focusRequester = if (tv) first else null) { fastest = !fastest } }
-            if (qualities.size > 1) {
-                item(key = "all") { Chip("All", quality == null) { quality = null } }
-                qualities.forEach { q -> item(key = "q-$q") { Chip(q, quality == q) { quality = if (quality == q) null else q } } }
-            }
-        }
-        LazyColumn(if (tv) Modifier.fillMaxSize() else Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(if (tv) 6.dp else 0.dp),
-            contentPadding = PaddingValues(vertical = if (tv) 6.dp else 0.dp)) {
-            if (list.isEmpty()) item {
-                Text(if (model.loading) "Waiting for ${model.pendingAddons} addon(s)…" else "No sources found. Install stream addons in Settings.",
-                    color = Palette.secondary, fontSize = if (tv) 18.sp else 14.sp)
-            }
-            list.forEach { src -> item(key = src.id) { SourceRow(src, model.estimate(src)) { onPick(src) } } }
-        }
-        // Inside the panel's own window, so the request reaches it.
-        if (tv) InitialFocus(first, always = true)
     }
 }
 

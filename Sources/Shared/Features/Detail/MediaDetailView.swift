@@ -537,16 +537,18 @@ struct MediaDetailView: View {
 
     private func inlineSources(_ sources: SourcesModel) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            let found = sources.sorted
             SectionHeader(title: "Sources",
-                          subtitle: sources.isLoading ? "Asking \(max(sources.loadingAddons.count, 1)) source\(sources.loadingAddons.count == 1 ? "" : "s")…" : "\(sources.sorted.count) available",
-                          action: sources.sorted.count > 5 ? { sourceSheet = SourceSheetContext(item: item, episode: nil, upcoming: []) } : nil)
-            if sources.sorted.isEmpty && !sources.isLoading {
+                          subtitle: found.isEmpty ? nil : String(format: "%lld found".localizedUI, found.count),
+                          action: found.count > 5 ? { sourceSheet = SourceSheetContext(item: item, episode: nil, upcoming: []) } : nil)
+            if found.isEmpty && !sources.isLoading {
                 Text("No sources found. Add stream addons in Settings → Addons, or check your Dispatcharr library.")
                     .font(.footnote).foregroundStyle(Theme.secondaryText).padding(.horizontal, Theme.gutter)
             }
             VStack(spacing: 8) {
-                ForEach(sources.sorted.prefix(5)) { s in
-                    SourceRow(source: s, estimate: sources.estimate(s)) { player.play(PlaybackRequest(item: item, source: s)) }
+                if found.isEmpty && sources.isLoading { SourcePlaceholders(count: 3) }
+                ForEach(found.prefix(5)) { s in
+                    SourceRow(source: s, estimate: sources.estimate(s), best: s.id == found.first?.id) { player.play(PlaybackRequest(item: item, source: s)) }
                 }
             }
             .padding(.horizontal, Theme.gutter)

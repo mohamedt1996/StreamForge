@@ -1,23 +1,27 @@
 /* Made by Localization/generate.py */
 "%@ active" = "%@ نشط";
 "%@ episodes" = "%@ حلقة";
+"%@ found" = "تم العثور على %@";
 "%@ isn't answering." = "%@ لا يستجيب.";
 "%@ min left" = "بقي %@ د";
 "%@ minutes" = "%@ دقيقة";
 "%@ movies" = "%@ فيلم";
 "%@ on your server" = "%@ على خادمك";
 "%@ seconds" = "%@ ثانية";
+"%@ seeders" = "%@ من الناشرين";
 "%@ titles" = "%@ عنوان";
 "%@'s PIN" = "رمز %@";
 "%@'s pin" = "رمز %@";
 "%lld active" = "%lld نشط";
 "%lld episodes" = "%lld حلقة";
+"%lld found" = "تم العثور على %lld";
 "%lld isn't answering." = "%lld لا يستجيب.";
 "%lld min left" = "بقي %lld د";
 "%lld minutes" = "%lld دقيقة";
 "%lld movies" = "%lld فيلم";
 "%lld on your server" = "%lld على خادمك";
 "%lld seconds" = "%lld ثانية";
+"%lld seeders" = "%lld من الناشرين";
 "%lld titles" = "%lld عنوان";
 "%lld's PIN" = "رمز %lld";
 "%lld's pin" = "رمز %lld";
@@ -63,6 +67,7 @@
 "Back 30 seconds" = "رجوع 30 ثانية";
 "Background" = "الخلفية";
 "Backup" = "النسخ الاحتياطي";
+"Best match" = "الأنسب";
 "Bold" = "عريض";
 "Browse by Genre" = "تصفح حسب النوع";
 "Browse by genre" = "تصفح حسب النوع";
@@ -80,6 +85,7 @@
 "Check for updates" = "البحث عن تحديثات";
 "Check your connection and try again." = "تحقق من اتصالك وحاول مرة أخرى.";
 "Choose a channel" = "اختر قناة";
+"Choose a source" = "اختر مصدرًا";
 "Clear" = "مسح";
 "Clear filters" = "مسح عوامل التصفية";
 "Close" = "إغلاق";
@@ -124,6 +130,7 @@
 "Enter channel number" = "أدخل رقم القناة";
 "Explore addon catalogs" = "استكشف كتالوجات الإضافات";
 "FEATURED" = "مختارات";
+"Fastest start" = "الأسرع بدءًا";
 "Favorite Channels" = "القنوات المفضلة";
 "Favorite channels" = "القنوات المفضلة";
 "Favorites" = "المفضلة";
@@ -189,11 +196,13 @@
 "Mark watched" = "وضع علامة تمت المشاهدة";
 "Matches and events on air" = "مباريات وأحداث تُبث الآن";
 "Maximum quality" = "أعلى جودة";
+"May buffer" = "قد يتقطع";
 "Metadata" = "البيانات الوصفية";
 "More" = "المزيد";
 "More Like This" = "أعمال مشابهة";
 "More info" = "مزيد من المعلومات";
 "More like this" = "أعمال مشابهة";
+"More sources" = "مصادر أخرى";
 "Movie" = "فيلم";
 "Movies" = "الأفلام";
 "Movies, series, channels" = "أفلام ومسلسلات وقنوات";
@@ -289,6 +298,7 @@
 "Programme guide" = "دليل البرامج";
 "Quality, skipping, subtitles" = "الجودة والتخطي والترجمة";
 "Rating" = "التقييم";
+"Ready" = "جاهز";
 "Recent" = "الأخيرة";
 "Recent Channels" = "القنوات الأخيرة";
 "Recent channels" = "القنوات الأخيرة";
@@ -334,6 +344,8 @@
 "Season %@" = "الموسم %@";
 "Season %lld" = "الموسم %lld";
 "See all" = "عرض الكل";
+"See all %@ sources" = "عرض كل المصادر (%@)";
+"See all %lld sources" = "عرض كل المصادر (%lld)";
 "Send" = "إرسال";
 "Series" = "المسلسلات";
 "Server" = "الخادم";
@@ -367,8 +379,11 @@
 "Starting on %@" = "يبدأ على %@";
 "Starting on %lld" = "يبدأ على %lld";
 "Starting…" = "جارٍ البدء…";
+"Starts in %@" = "يبدأ خلال %@";
+"Starts in %lld" = "يبدأ خلال %lld";
 "Stats" = "الإحصاءات";
 "Status" = "الحالة";
+"Still searching…" = "ما زال البحث جاريًا…";
 "Stop" = "إيقاف";
 "Stop casting" = "إيقاف الإرسال";
 "Stremio addons" = "إضافات Stremio";

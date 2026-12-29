@@ -1,23 +1,27 @@
 /* Made by Localization/generate.py */
 "%@ active" = "%@ actifs";
 "%@ episodes" = "%@ épisodes";
+"%@ found" = "%@ trouvées";
 "%@ isn't answering." = "%@ ne répond pas.";
 "%@ min left" = "%@ min restantes";
 "%@ minutes" = "%@ minutes";
 "%@ movies" = "%@ films";
 "%@ on your server" = "%@ sur votre serveur";
 "%@ seconds" = "%@ secondes";
+"%@ seeders" = "%@ seeders";
 "%@ titles" = "%@ titres";
 "%@'s PIN" = "Code PIN de %@";
 "%@'s pin" = "Code PIN de %@";
 "%lld active" = "%lld actifs";
 "%lld episodes" = "%lld épisodes";
+"%lld found" = "%lld trouvées";
 "%lld isn't answering." = "%lld ne répond pas.";
 "%lld min left" = "%lld min restantes";
 "%lld minutes" = "%lld minutes";
 "%lld movies" = "%lld films";
 "%lld on your server" = "%lld sur votre serveur";
 "%lld seconds" = "%lld secondes";
+"%lld seeders" = "%lld seeders";
 "%lld titles" = "%lld titres";
 "%lld's PIN" = "Code PIN de %lld";
 "%lld's pin" = "Code PIN de %lld";
@@ -63,6 +67,7 @@
 "Back 30 seconds" = "Reculer de 30 secondes";
 "Background" = "Arrière-plan";
 "Backup" = "Sauvegarde";
+"Best match" = "Meilleur choix";
 "Bold" = "Gras";
 "Browse by Genre" = "Parcourir par genre";
 "Browse by genre" = "Parcourir par genre";
@@ -80,6 +85,7 @@
 "Check for updates" = "Rechercher des mises à jour";
 "Check your connection and try again." = "Vérifiez votre connexion et réessayez.";
 "Choose a channel" = "Choisir une chaîne";
+"Choose a source" = "Choisir une source";
 "Clear" = "Effacer";
 "Clear filters" = "Effacer les filtres";
 "Close" = "Fermer";
@@ -124,6 +130,7 @@
 "Enter channel number" = "Saisir le numéro de chaîne";
 "Explore addon catalogs" = "Explorer les catalogues des extensions";
 "FEATURED" = "À LA UNE";
+"Fastest start" = "Démarrage le plus rapide";
 "Favorite Channels" = "Chaînes favorites";
 "Favorite channels" = "Chaînes favorites";
 "Favorites" = "Favoris";
@@ -189,11 +196,13 @@
 "Mark watched" = "Marquer comme vu";
 "Matches and events on air" = "Matchs et événements à l'antenne";
 "Maximum quality" = "Qualité maximale";
+"May buffer" = "Risque de coupures";
 "Metadata" = "Métadonnées";
 "More" = "Plus";
 "More Like This" = "Titres similaires";
 "More info" = "Plus d'infos";
 "More like this" = "Titres similaires";
+"More sources" = "Autres sources";
 "Movie" = "Film";
 "Movies" = "Films";
 "Movies, series, channels" = "Films, séries, chaînes";
@@ -289,6 +298,7 @@
 "Programme guide" = "Guide des programmes";
 "Quality, skipping, subtitles" = "Qualité, sauts, sous-titres";
 "Rating" = "Note";
+"Ready" = "Prêt";
 "Recent" = "Récentes";
 "Recent Channels" = "Chaînes récentes";
 "Recent channels" = "Chaînes récentes";
@@ -334,6 +344,8 @@
 "Season %@" = "Saison %@";
 "Season %lld" = "Saison %lld";
 "See all" = "Tout voir";
+"See all %@ sources" = "Voir les %@ sources";
+"See all %lld sources" = "Voir les %lld sources";
 "Send" = "Envoyer";
 "Series" = "Séries";
 "Server" = "Serveur";
@@ -367,8 +379,11 @@
 "Starting on %@" = "Commence sur %@";
 "Starting on %lld" = "Commence sur %lld";
 "Starting…" = "Démarrage…";
+"Starts in %@" = "Démarre dans %@";
+"Starts in %lld" = "Démarre dans %lld";
 "Stats" = "Statistiques";
 "Status" = "État";
+"Still searching…" = "Recherche en cours…";
 "Stop" = "Arrêter";
 "Stop casting" = "Arrêter la diffusion";
 "Stremio addons" = "Extensions Stremio";
