@@ -50,6 +50,29 @@ type playlistLinks struct {
 	URL     string `json:"url,omitempty"`
 	Content string `json:"content,omitempty"` // an uploaded file instead of a link
 	Guide   string `json:"guide,omitempty"`   // entered by the user; wins over the playlist's own
+	// More playlists shown under the same label.
+	Extra []playlistSource `json:"extra,omitempty"`
+}
+
+type playlistSource struct {
+	URL     string `json:"url,omitempty"`
+	Content string `json:"content,omitempty"`
+}
+
+// id names a source without giving its link away.
+func (s playlistSource) id() string {
+	return strconv.FormatInt(stableID("source", s.URL, s.Content), 36)
+}
+
+func (s playlistSource) host() string {
+	if s.URL == "" {
+		return "file"
+	}
+	return linkHost(s.URL)
+}
+
+func (l playlistLinks) sources() []playlistSource {
+	return append([]playlistSource{{URL: l.URL, Content: l.Content}}, l.Extra...)
 }
 
 type playlistRow struct {
@@ -61,10 +84,14 @@ type playlistRow struct {
 	checkedAt, loadedAt, createdAt            int64
 	username                                  string
 	admin, disabled                           bool
+	edits, health                             string
+	checkDaily                                bool
+	healthAt                                  int64
 }
 
 const playlistColumns = `p.id, p.user_id, p.label, p.address, p.links, p.secret, p.sort_order, p.version, p.channels, p.skipped,
-	p.guide_channels, p.guide_source, p.error, p.guide_error, p.checked_at, p.loaded_at, p.created_at, u.username, u.role = 'admin', u.disabled
+	p.guide_channels, p.guide_source, p.error, p.guide_error, p.checked_at, p.loaded_at, p.created_at, u.username, u.role = 'admin', u.disabled,
+	p.edits, p.health, p.check_daily, p.health_at
 	FROM playlists p JOIN users u ON u.id = p.user_id`
 
 func (a *App) loadPlaylists(where string, args ...any) ([]playlistRow, error) {
@@ -77,7 +104,8 @@ func (a *App) loadPlaylists(where string, args ...any) ([]playlistRow, error) {
 	for rows.Next() {
 		var p playlistRow
 		if err := rows.Scan(&p.id, &p.userID, &p.label, &p.address, &p.links, &p.secret, &p.order, &p.version, &p.channels, &p.skipped,
-			&p.guideChannels, &p.guideSource, &p.err, &p.guideErr, &p.checkedAt, &p.loadedAt, &p.createdAt, &p.username, &p.admin, &p.disabled); err != nil {
+			&p.guideChannels, &p.guideSource, &p.err, &p.guideErr, &p.checkedAt, &p.loadedAt, &p.createdAt, &p.username, &p.admin, &p.disabled,
+			&p.edits, &p.health, &p.checkDaily, &p.healthAt); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -120,7 +148,10 @@ func (a *App) sealLinks(userID, id string, l playlistLinks) string {
 // has channels, so a link that doesn't work never reaches the apps.
 func (a *App) desiredPlaylists(q queryer, userID string, desired map[string][]byte, keep map[string]bool) error {
 	rows, err := q.Query(`SELECT p.id, p.label, p.address, p.secret, p.sort_order, u.username
-		FROM playlists p JOIN users u ON u.id = p.user_id WHERE p.user_id = ? AND p.channels > 0`, userID)
+		FROM playlists p JOIN users u ON u.id = p.user_id WHERE p.user_id = ?1 AND p.channels > 0
+		UNION ALL SELECT p.id, p.label, p.address, s.secret, p.sort_order, u.username
+		FROM playlist_shares s JOIN playlists p ON p.id = s.playlist_id JOIN users u ON u.id = s.user_id
+		WHERE s.user_id = ?1 AND p.channels > 0`, userID)
 	if err != nil {
 		return err
 	}
@@ -354,15 +385,17 @@ func linkHost(link string) string {
 type playlistJobs struct {
 	mu      sync.Mutex
 	running map[string]bool // id → run again when done
-	closed  bool
-	slots   chan struct{}
-	ctx     context.Context
-	cancel  context.CancelFunc
+	// channel checks under way
+	checking map[string]bool
+	closed   bool
+	slots    chan struct{}
+	ctx      context.Context
+	cancel   context.CancelFunc
 }
 
 func newPlaylistJobs() *playlistJobs {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &playlistJobs{running: map[string]bool{}, slots: make(chan struct{}, 2), ctx: ctx, cancel: cancel}
+	return &playlistJobs{running: map[string]bool{}, checking: map[string]bool{}, slots: make(chan struct{}, 2), ctx: ctx, cancel: cancel}
 }
 
 func (j *playlistJobs) close() {
@@ -380,6 +413,9 @@ func (j *playlistJobs) loading() map[string]bool {
 	out := make(map[string]bool, len(j.running))
 	for id := range j.running {
 		out[id] = true
+	}
+	for id := range j.checking {
+		out["check "+id] = true
 	}
 	return out
 }
@@ -451,6 +487,9 @@ func (a *App) refreshDuePlaylists() {
 		if now-p.checkedAt >= every.Milliseconds() || (missing != nil && p.channels > 0) {
 			a.refreshPlaylist(p.id)
 		}
+		if p.checkDaily && p.channels > 0 && now-p.healthAt >= (24*time.Hour).Milliseconds() {
+			a.checkPlaylist(p.id)
+		}
 	}
 }
 
@@ -477,17 +516,47 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 		return ""
 	}
 
+	old, _ := a.playlistChannels(p)
 	var parsed parsedPlaylist
-	if links.Content != "" {
-		parsed, err = parseM3U(strings.NewReader(links.Content), "")
-	} else {
-		err = a.download(ctx, links.URL, home(links.URL), playlistTimeout, maxPlaylistBytes, errPlaylistSize, func(r io.Reader) (err error) {
-			parsed, err = parseM3U(r, links.URL)
-			return err
-		})
+	sources := links.sources()
+	sourceErr := "" // of one source while others work
+	hosts := map[string]bool{}
+	for _, s := range sources {
+		var one parsedPlaylist
+		if s.Content != "" {
+			one, err = parseM3U(strings.NewReader(s.Content), "")
+		} else {
+			hosts[strings.ToLower(linkHost(s.URL))] = true
+			err = a.download(ctx, s.URL, home(s.URL), playlistTimeout, maxPlaylistBytes, errPlaylistSize, func(r io.Reader) (err error) {
+				one, err = parseM3U(r, s.URL)
+				return err
+			})
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil && len(sources) > 1 {
+			// The other sources carry on, and this one keeps the channels it had.
+			sourceErr = s.host() + ": " + playlistError(err, "Couldn't read the playlist.")
+			one = parsedPlaylist{}
+			for _, c := range old {
+				if c.Src == s.id() {
+					one.Channels = append(one.Channels, c)
+				}
+			}
+		} else if err != nil {
+			break
+		}
+		parsed.merge(one, s.id())
 	}
-	if ctx.Err() != nil {
-		return
+	if err != nil && len(sources) > 1 {
+		err = nil
+		if len(parsed.Channels) == 0 {
+			err = errNoChannels
+		}
+	}
+	if err == nil && len(parsed.Channels) > maxPlaylistChannels {
+		err = fmt.Errorf("The playlist has more than %d channels.", maxPlaylistChannels)
 	}
 	if err != nil {
 		_, _ = a.db.Exec(`UPDATE playlists SET error = ?, checked_at = ? WHERE id = ? AND version = ?`, playlistError(err, "Couldn't read the playlist."), a.nowMs(), id, p.version)
@@ -502,7 +571,6 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 	if len(guides) == 0 {
 		source = ""
 	}
-	old, _ := a.playlistChannels(p)
 	guideErr := ""
 	var guide []byte
 	covered := 0
@@ -512,7 +580,7 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 			host := ""
 			// A link found inside the playlist wasn't typed by the user: it may only reach a
 			// private network on the very host the playlist came from.
-			if source == "link" || (links.URL != "" && strings.EqualFold(linkHost(g), linkHost(links.URL))) {
+			if source == "link" || hosts[strings.ToLower(linkHost(g))] {
 				host = home(g)
 			}
 			err := a.download(ctx, g, host, guideTimeout, maxGuideBytes, errGuideSize, b.add)
@@ -565,14 +633,27 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 		return
 	}
 	now := a.nowMs()
-	if _, err := a.db.Exec(`UPDATE playlists SET channels = ?, skipped = ?, guide_channels = ?, guide_source = ?, error = '', guide_error = ?, checked_at = ?, loaded_at = ?
-		WHERE id = ? AND version = ?`, len(parsed.Channels), parsed.Skipped, covered, source, guideErr, now, now, id, p.version); err != nil {
+	if _, err := a.db.Exec(`UPDATE playlists SET channels = ?, skipped = ?, guide_channels = ?, guide_source = ?, error = ?, guide_error = ?, checked_at = ?, loaded_at = ?
+		WHERE id = ? AND version = ?`, len(parsed.Channels), parsed.Skipped, covered, source, sourceErr, guideErr, now, now, id, p.version); err != nil {
 		a.log.Printf("playlist %s: %v", id, err)
 		return
 	}
-	if _, err := a.reconcileUser(p.userID); err != nil {
-		a.log.Printf("playlist %s: reconcile: %v", id, err)
+	_ = a.reconcilePlaylist(p)
+}
+
+// playlistUsers lists who has the playlist: its owner and everyone it is shared with.
+func (a *App) playlistUsers(p playlistRow) ([]string, error) {
+	shared, err := a.queryStrings(`SELECT user_id FROM playlist_shares WHERE playlist_id = ?`, p.id)
+	return append([]string{p.userID}, shared...), err
+}
+
+func (a *App) reconcilePlaylist(p playlistRow) error {
+	ids, err := a.playlistUsers(p)
+	if err != nil {
+		a.log.Printf("playlist %s: users: %v", p.id, err)
+		return err
 	}
+	return a.reconcileUsers(ids)
 }
 
 // ---- managing them (the owner) ---------------------------------------------------------------------
@@ -595,19 +676,47 @@ type playlistView struct {
 	CheckedAt     int64  `json:"checkedAt"`
 	LoadedAt      int64  `json:"loadedAt"`
 	CreatedAt     int64  `json:"createdAt"`
+
+	Extra      []sourceView `json:"extra"` // more playlists under the same label
+	Shared     []string     `json:"shared"`
+	CheckDaily bool         `json:"checkDaily"`
+	HideDead   bool         `json:"hideDead"`
+	HealthAt   int64        `json:"healthAt"`
+	Dead       int          `json:"dead"`
+	Blocked    int          `json:"blocked"`
+	Checking   bool         `json:"checking"`
+}
+
+type sourceView struct {
+	ID   string `json:"id"`
+	Host string `json:"host"`
 }
 
 func (a *App) playlistView(p playlistRow, loading map[string]bool, dismissed map[string]dismissalRow) playlistView {
 	v := playlistView{
 		ID: p.id, Label: p.label, Address: p.address, Source: "file", GuideSource: p.guideSource, Order: p.order,
 		Channels: p.channels, Skipped: p.skipped, GuideChannels: p.guideChannels, Error: p.err, GuideError: p.guideErr,
-		Loading: loading[p.id], CheckedAt: p.checkedAt, LoadedAt: p.loadedAt, CreatedAt: p.createdAt,
+		Loading: loading[p.id], Extra: []sourceView{}, CheckedAt: p.checkedAt, LoadedAt: p.loadedAt, CreatedAt: p.createdAt,
 	}
 	if l, err := a.openLinks(p); err == nil {
 		if l.URL != "" {
 			v.Source = linkHost(l.URL)
 		}
 		v.GuideLink = linkHost(l.Guide)
+		for _, s := range l.Extra {
+			v.Extra = append(v.Extra, sourceView{s.id(), s.host()})
+		}
+	}
+	v.Shared, _ = a.queryStrings(`SELECT user_id FROM playlist_shares WHERE playlist_id = ?`, p.id)
+	v.CheckDaily, v.HealthAt, v.HideDead = p.checkDaily, p.healthAt, p.openEdits().HideDead
+	v.Checking = loading["check "+p.id]
+	for _, s := range p.openHealth() {
+		switch s.state() {
+		case "dead":
+			v.Dead++
+		case "blocked":
+			v.Blocked++
+		}
 	}
 	_, v.Removed = dismissed[recKey("servers", p.id)]
 	return v
@@ -639,6 +748,11 @@ type playlistInput struct {
 	Guide   *string `json:"guide"`
 	Address *string `json:"address"`
 	Order   *int    `json:"order"`
+	// One more playlist under the same label, or the id of one to take out.
+	AddURL       string `json:"addUrl"`
+	AddContent   string `json:"addContent"`
+	RemoveSource string `json:"removeSource"`
+	CheckDaily   *bool  `json:"checkDaily"`
 }
 
 // playlistChange checks what every change needs: the scopes and the per-user budget.
@@ -682,6 +796,42 @@ func (in playlistInput) apply(row *playlistRow, l *playlistLinks) string {
 	}
 	if l.URL == "" && l.Content == "" {
 		return "enter the playlist's link or choose a file"
+	}
+	extra := append([]playlistSource{}, l.Extra...)
+	if in.RemoveSource != "" {
+		kept := extra[:0]
+		for _, s := range extra {
+			if s.id() != in.RemoveSource {
+				kept = append(kept, s)
+			}
+		}
+		extra = kept
+	}
+	if in.AddURL != "" || in.AddContent != "" {
+		link, ok := cleanLink(in.AddURL)
+		if !ok {
+			return "enter the playlist's full link (https://…)"
+		}
+		s := playlistSource{URL: link}
+		if link == "" {
+			if _, err := parseM3U(strings.NewReader(in.AddContent), ""); err != nil {
+				return playlistError(err, "That file can't be read.")
+			}
+			s.Content = in.AddContent
+		}
+		if len(extra) >= 9 {
+			return "at most 10 playlists under one label"
+		}
+		for _, x := range append(extra, playlistSource{URL: l.URL, Content: l.Content}) {
+			if x == s {
+				return "that playlist is already under this label"
+			}
+		}
+		extra = append(extra, s)
+	}
+	l.Extra = extra
+	if in.CheckDaily != nil {
+		row.checkDaily = *in.CheckDaily
 	}
 	if in.Guide != nil {
 		link, ok := cleanLink(*in.Guide)
@@ -790,11 +940,11 @@ func (a *App) handlePatchPlaylist(w http.ResponseWriter, r *http.Request, p *pri
 		return
 	}
 	bump := 0
-	if links != before {
+	if x, y := mustJSON(links), mustJSON(before); x != y {
 		bump = 1
 	}
-	if _, err := a.db.Exec(`UPDATE playlists SET label = ?, address = ?, links = ?, sort_order = ?, version = version + ?, updated_at = ? WHERE id = ?`,
-		row.label, row.address, a.sealLinks(row.userID, row.id, links), row.order, bump, a.nowMs(), row.id); err != nil {
+	if _, err := a.db.Exec(`UPDATE playlists SET label = ?, address = ?, links = ?, sort_order = ?, check_daily = ?, version = version + ?, updated_at = ? WHERE id = ?`,
+		row.label, row.address, a.sealLinks(row.userID, row.id, links), row.order, row.checkDaily, bump, a.nowMs(), row.id); err != nil {
 		writeInternal(w, a, "save playlist", err)
 		return
 	}
@@ -803,6 +953,7 @@ func (a *App) handlePatchPlaylist(w http.ResponseWriter, r *http.Request, p *pri
 		writeInternal(w, a, "save playlist", err)
 		return
 	}
+	_ = a.reconcilePlaylist(row)
 	a.audit(p.user.ID, p.user.Username, p.device.ID, "playlist.update", row.label, p.ip)
 	if bump > 0 {
 		a.refreshPlaylist(row.id)
@@ -830,12 +981,17 @@ func (a *App) handleDeletePlaylist(w http.ResponseWriter, r *http.Request, p *pr
 	if !ok {
 		return
 	}
+	users, err := a.playlistUsers(row)
+	if err != nil {
+		writeInternal(w, a, "delete playlist", err)
+		return
+	}
 	if _, err := a.db.Exec(`DELETE FROM playlists WHERE id = ?`, row.id); err != nil {
 		writeInternal(w, a, "delete playlist", err)
 		return
 	}
 	a.removePlaylistFiles(row.id)
-	if _, err := a.reconcileUser(p.user.ID); err != nil {
+	if err := a.reconcileUsers(users); err != nil {
 		writeInternal(w, a, "delete playlist", err)
 		return
 	}
@@ -858,6 +1014,9 @@ func (a *App) playlistLogin(w http.ResponseWriter, r *http.Request, password str
 	if err == nil && !p.disabled {
 		if want, err := a.decrypt(p.userID, playlistAAD, p.id+"/secret", p.secret); err == nil && len(want) > 0 &&
 			subtle.ConstantTimeCompare(want, []byte(password)) == 1 {
+			return p, true
+		}
+		if a.sharedLogin(p, password) {
 			return p, true
 		}
 	}
@@ -904,12 +1063,9 @@ func (a *App) handlePlaylistAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out := []map[string]any{}
-		seen := map[string]bool{}
-		for _, c := range list {
-			if g := p.group(c); !seen[g] {
-				seen[g] = true
-				out = append(out, map[string]any{"category_id": groupID(g), "category_name": g, "parent_id": 0})
-			}
+		_, groups := p.edited(list)
+		for _, g := range groups {
+			out = append(out, map[string]any{"category_id": groupID(g), "category_name": g, "parent_id": 0})
 		}
 		writeJSON(w, http.StatusOK, out)
 	case "get_live_streams":
@@ -918,8 +1074,9 @@ func (a *App) handlePlaylistAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out := []map[string]any{}
+		list, _ = p.edited(list)
 		for _, c := range list {
-			gid := groupID(p.group(c))
+			gid := groupID(c.Group)
 			if want := q.Get("category_id"); want != "" && want != gid {
 				continue
 			}

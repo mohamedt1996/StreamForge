@@ -66,6 +66,10 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("PATCH /api/playlists/{id}", a.authed(a.handlePatchPlaylist))
 	mux.HandleFunc("DELETE /api/playlists/{id}", a.authed(a.handleDeletePlaylist))
 	mux.HandleFunc("POST /api/playlists/{id}/refresh", a.authed(a.handleRefreshPlaylist))
+	mux.HandleFunc("GET /api/playlists/{id}/channels", a.authed(a.handlePlaylistChannels))
+	mux.HandleFunc("PUT /api/playlists/{id}/edits", a.authed(a.handlePlaylistEdits))
+	mux.HandleFunc("POST /api/playlists/{id}/check", a.authed(a.handleCheckPlaylist))
+	mux.HandleFunc("PUT /api/playlists/{id}/shares", a.adminOnly(a.handleSharePlaylist))
 	// What the apps talk to: the Xtream Codes subset they use for live TV.
 	mux.HandleFunc("GET /playlists/{id}/player_api.php", a.handlePlaylistAPI)
 	mux.HandleFunc("GET /playlists/{id}/xmltv.php", a.handlePlaylistGuide)

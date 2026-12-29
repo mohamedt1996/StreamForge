@@ -124,7 +124,38 @@ func openDB(path string) (*sql.DB, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := migratePlaylists(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate database: %w", err)
+	}
 	return db, nil
+}
+
+// addColumn adds a column unless the table already has it.
+func addColumn(db *sql.DB, table, column, def string) error {
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, column).Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	_, err := db.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + column + ` ` + def)
+	return err
+}
+
+// migratePlaylists adds the channel editor, the channel check and sharing.
+func migratePlaylists(db *sql.DB) error {
+	for _, c := range [][2]string{{"edits", "TEXT NOT NULL DEFAULT '{}'"}, {"health", "TEXT NOT NULL DEFAULT '{}'"},
+		{"check_daily", "INTEGER NOT NULL DEFAULT 0"}, {"health_at", "INTEGER NOT NULL DEFAULT 0"}} {
+		if err := addColumn(db, "playlists", c[0], c[1]); err != nil {
+			return err
+		}
+	}
+	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS playlist_shares (
+ playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+ user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ secret      TEXT NOT NULL,
+ PRIMARY KEY (playlist_id, user_id)
+)`)
+	return err
 }
 
 // migrateManaged (schema v2) adds admin-managed configuration: the records.managed flag,

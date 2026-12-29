@@ -38,6 +38,7 @@ type playlistChannel struct {
 	Alt   string `json:"alt,omitempty"` // tvg-name, a second name to find the guide by
 	URL   string `json:"url"`
 	Radio bool   `json:"radio,omitempty"`
+	Src   string `json:"src,omitempty"`   // which of the playlist's sources it came from
 	Guide string `json:"guide,omitempty"` // channel id in the guide we serve, "" = no guide
 }
 

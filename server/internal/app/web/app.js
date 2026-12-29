@@ -251,6 +251,7 @@
     { id: "devices", label: "Devices", view: viewDevices },
     { id: "pair", label: "Pair a TV", view: viewPair },
     { id: "playlists", label: "Playlists", view: viewPlaylists },
+    { id: "channels", label: "Channels", view: viewChannels, hidden: true, parent: "playlists" },
     { id: "users", label: "Users", view: viewUsers, admin: true },
     { id: "user", label: "User", view: viewUser, admin: true, hidden: true, parent: "users" },
     { id: "dispatcharr", label: "Dispatcharr", view: viewDispatcharr, admin: true },
@@ -930,6 +931,14 @@
       const file = h("input", { class: "input", type: "file", accept: ".m3u,.m3u8,.txt,audio/x-mpegurl,application/x-mpegurl,application/vnd.apple.mpegurl" });
       const guide = text(p && p.guideLink ? "saved (" + p.guideLink + "), leave empty to keep it" : "found in the playlist when it names one", { inputmode: "url", type: "url" });
       const dropGuide = p && p.guideLink ? h("input", { type: "checkbox", class: "chk" }) : null;
+      const more = p ? text("https://…/another.m3u", { inputmode: "url", type: "url" }) : null;
+      const daily = p ? h("input", { type: "checkbox", class: "chk", checked: p.checkDaily }) : null;
+      const extraRows = p ? p.extra.map((x) => {
+        const row = h("div", { class: "row" }, h("span", { class: "muted small" }, "Also from " + x.host), h("button", { class: "btn sm danger", type: "button", onclick: async () => {
+          try { await api("PATCH", "/api/playlists/" + enc(p.id), { removeSource: x.id }); row.remove(); } catch (e) { toast(e.message, "error"); }
+        } }, "Take out"));
+        return row;
+      }) : null;
       const address = text("https://sync.example.com", { required: true, inputmode: "url", type: "url", value: p ? p.address : location.origin });
       const err = h("div", { class: "form-error", role: "alert" });
       const btn = h("button", { class: "btn primary", type: "submit" }, p ? "Save" : "Add playlist");
@@ -942,6 +951,8 @@
             if (file.files[0].size > 6 * 1048576) throw new Error("That file is over 6 MB. Use a link instead.");
             body.content = await file.files[0].text();
           } else if (!p) throw new Error("Enter the playlist's link or choose a file.");
+          if (more && more.value.trim()) body.addUrl = more.value.trim();
+          if (daily) body.checkDaily = daily.checked;
           if (guide.value.trim()) body.guide = guide.value.trim();
           else if (dropGuide && dropGuide.checked) body.guide = "";
           if (/^https?:\/\/(localhost|127\.|\[::1\])/i.test(body.address)) throw new Error("Your phones and TVs can't open " + body.address + ". Enter this server's address on your network or on the internet.");
@@ -955,10 +966,26 @@
         field("Label", label, "The name shown in StreamForge."),
         h("div", { class: "row" }, field("M3U link", url, null, "grow2"), field("or an M3U file", file)),
         field("Guide link, XMLTV (optional)", guide),
+        extraRows,
+        p ? field("Add another playlist under this label", more, "Its channels are added to the ones above.") : null,
+        p ? h("label", { class: "inline-check" }, daily, "Check the channels every day") : null,
         dropGuide ? h("label", { class: "inline-check" }, dropGuide, "Forget the saved guide link and use the playlist's own") : null,
         field("This server's address", address, "Your phones and TVs must be able to open it. Change it if you use a different address away from home."),
         err,
         h("div", { class: "btns" }, p ? h("button", { class: "btn ghost", type: "button", onclick: () => done() }, "Cancel") : null, btn));
+    }
+
+    async function shareDialog(p) {
+      const users = (await api("GET", "/api/users")).users.filter((u) => u.id !== state.me.user.id);
+      if (!users.length) { toast("There are no other users on this server."); return; }
+      const picked = await showDialog((close) => {
+        const boxes = users.map((u) => ({ u, el: h("input", { type: "checkbox", class: "chk", checked: p.shared.includes(u.id) }) }));
+        return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); close(boxes.filter((b) => b.el.checked).map((b) => b.u.id)); } },
+          h("h3", null, "Share " + p.label), h("p", null, "They get the same channels and guide. Each of them can open the channels' own addresses, which may contain your sign-in."),
+          boxes.map((b) => h("div", null, h("label", { class: "inline-check" }, b.el, b.u.username))),
+          h("div", { class: "btns" }, h("button", { class: "btn ghost", type: "button", onclick: () => close(undefined) }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, "Save")));
+      });
+      if (picked) { await api("PUT", "/api/playlists/" + enc(p.id) + "/shares", { users: picked }); toast("Sharing saved.", "ok"); }
     }
 
     let timer = null;
@@ -967,7 +994,7 @@
       try {
         const r = await api("GET", "/api/playlists");
         list.replaceChildren(...(r.playlists.length ? r.playlists.map(card) : [messageCard("No playlists yet. Add your first one above.")]));
-        if (r.playlists.some((p) => p.loading)) timer = setTimeout(() => { if (list.isConnected) load(); }, 2000);
+        if (r.playlists.some((p) => p.loading || p.checking)) timer = setTimeout(() => { if (list.isConnected) load(); }, 2000);
       } catch (e) { list.replaceChildren(messageCard(e.message)); }
     }
 
@@ -982,12 +1009,19 @@
             h("div", null, h("h2", null, p.label), h("div", { class: "muted small" }, p.source === "file" ? "From a file" : "From " + p.source))),
           h("div", { class: "btns" },
             act("Refresh", "", async () => { await api("POST", base + "/refresh", {}); load(); }),
+            h("a", { class: "btn sm", href: "#/channels?id=" + enc(p.id) }, "Channels"),
+            act("Check", "", async () => { await api("POST", base + "/check", {}); load(); }),
+            state.me.user.role === "admin" ? act("Share", "", async () => { await shareDialog(p); load(); }) : null,
             act("Edit", "", async () => { await showDialog((close) => playlistForm(p, () => close(true))); load(); }),
             act("Delete", "danger", async () => {
               if (!await confirmDialog("Delete " + p.label + "?", "Its channels disappear from your devices on the next sync.", "Delete", true)) return;
               await api("DELETE", base); toast(p.label + " deleted.", "ok"); load();
             }))),
         p.loading ? h("p", { role: "status" }, "Loading channels and guide…") : null,
+        p.checking ? h("p", { role: "status" }, "Checking every channel…") : null,
+        p.healthAt ? h("p", null, p.dead ? plural(p.dead, "channel") + " stopped working" + (p.hideDead ? " and hidden" : "") + ". " : "No dead channels. ",
+          p.blocked ? plural(p.blocked, "channel") + " refused this server but may still work for you. " : null, h("span", { class: "muted small" }, "Checked ", timeEl(p.healthAt), ".")) : null,
+        p.shared.length ? h("p", { class: "muted small" }, "Shared with " + plural(p.shared.length, "user") + ".") : null,
         p.channels ? h("p", null, plural(p.channels, "channel"), ". ", guide) : null,
         p.skipped ? h("p", { class: "muted small" }, plural(p.skipped, "entry").replace("entrys", "entries") + " left out (films, episodes or addresses StreamForge can't open).") : null,
         p.error ? h("p", { class: "form-error" }, p.error, p.channels ? " Your devices keep the channels loaded before." : "") : null,
@@ -1003,6 +1037,99 @@
         h("p", { class: "sub" }, "Only add playlists you have the right to use. Links are stored encrypted and aren't shown again."),
         playlistForm(null, () => { toast("Playlist added.", "ok"); load(); })),
       list);
+  }
+
+  // Hide, rename, renumber and regroup the channels of one playlist.
+  function viewChannels() {
+    const id = new URLSearchParams(location.hash.split("?")[1] || "").get("id") || "";
+    const base = "/api/playlists/" + enc(id);
+    const box = h("div", null, loadingCard());
+    const STATES = { ok: ["ok", "Works"], failing: ["", "Failed once"], dead: ["danger", "Dead"], blocked: ["", "Refused this server"] };
+    let data, edits, dirty = false;
+
+    const save = h("button", { class: "btn primary", type: "button" }, "Save changes");
+    save.addEventListener("click", busy(save, async () => {
+      try { await api("PUT", base + "/edits", edits); dirty = false; toast("Saved. Pull down in Live TV to see it now.", "ok"); await load(); }
+      catch (e) { toast(e.message, "error"); }
+    }));
+    const change = (map, key, patch) => {
+      const x = Object.assign({}, map[key], patch);
+      for (const k of Object.keys(x)) if (!x[k]) delete x[k];
+      if (Object.keys(x).length) map[key] = x; else delete map[key];
+      dirty = true;
+    };
+
+    async function load() {
+      try { data = await api("GET", base + "/channels"); } catch (e) { box.replaceChildren(messageCard(e.message)); return; }
+      edits = { channels: data.edits.channels || {}, groups: data.edits.groups || {}, order: data.groups.slice(), hideDead: !!data.edits.hideDead };
+      draw();
+    }
+
+    function draw() {
+      const hideDead = h("input", { type: "checkbox", class: "chk", checked: edits.hideDead, onchange: () => { edits.hideDead = hideDead.checked; dirty = true; } });
+      const search = h("input", { class: "input", type: "search", placeholder: "Find a channel", "aria-label": "Find a channel" });
+      const groupList = h("div");
+      const drawGroups = () => groupList.replaceChildren(...edits.order.map((g, i) => {
+        const inside = data.channels.filter((c) => c.group === g);
+        const sources = [...new Set(inside.filter((c) => !(edits.channels[c.id] || {}).group).map((c) => c.source))];
+        const show = h("input", { type: "checkbox", class: "chk", disabled: !sources.length, checked: !sources.length || sources.some((s) => !(edits.groups[s] || {}).hide), "aria-label": "Show " + g,
+          onchange: () => sources.forEach((s) => change(edits.groups, s, { hide: !show.checked })) });
+        const move = (d) => { const o = edits.order; [o[i], o[i + d]] = [o[i + d], o[i]]; dirty = true; drawGroups(); };
+        return h("div", { class: "edit-row" }, show, h("span", { class: "grow" }, g, " ", h("span", { class: "muted small" }, plural(inside.length, "channel"))),
+          h("button", { class: "btn sm", type: "button", disabled: i === 0, "aria-label": "Move " + g + " up", onclick: () => move(-1) }, "↑"),
+          h("button", { class: "btn sm", type: "button", disabled: i === edits.order.length - 1, "aria-label": "Move " + g + " down", onclick: () => move(1) }, "↓"),
+          h("button", { class: "btn sm", type: "button", disabled: !sources.length, onclick: async () => {
+            const n = await promptDialog("Rename group", null, { label: "Name", value: g, ok: "Rename" });
+            if (!n || !n.trim() || n.trim() === g) return;
+            sources.forEach((s) => change(edits.groups, s, { name: n.trim() === s ? "" : n.trim() }));
+            inside.forEach((c) => { if ((edits.channels[c.id] || {}).group) change(edits.channels, c.id, { group: n.trim() }); c.group = n.trim(); });
+            edits.order[i] = n.trim(); edits.order = [...new Set(edits.order)]; drawGroups(); drawChannels();
+          } }, "Rename"));
+      }));
+
+      const rows = h("div"), more = h("p", { class: "muted small" });
+      const drawChannels = () => {
+        const q = search.value.trim().toLowerCase();
+        const hits = data.channels.filter((c) => !q || c.name.toLowerCase().includes(q) || c.group.toLowerCase().includes(q));
+        rows.replaceChildren(...hits.slice(0, 200).map((c) => {
+          const show = h("input", { type: "checkbox", class: "chk", checked: !c.hidden, "aria-label": "Show " + c.name, onchange: () => { c.hidden = !show.checked; change(edits.channels, c.id, { hide: c.hidden }); } });
+          const st = STATES[c.state];
+          return h("div", { class: "edit-row" }, show, h("span", { class: "grow" }, h("span", { class: "muted small" }, c.num + " "), c.name, " ", h("span", { class: "muted small" }, c.group), " ",
+            st ? h("span", { class: "badge " + st[0] }, st[1]) : null),
+            h("button", { class: "btn sm", type: "button", onclick: async () => {
+              const v = await formDialog("Edit " + c.name, "In the playlist it's called " + c.original + ".", [
+                { key: "name", label: "Name", value: c.name, required: true },
+                { key: "num", label: "Number", value: c.num, type: "number" },
+                { key: "group", label: "Group", value: c.group, required: true }]);
+              if (!v) return;
+              const patch = {};
+              if (v.name !== c.name) patch.name = v.name === c.original ? "" : v.name;
+              if (v.num && +v.num !== c.num) patch.num = +v.num;
+              if (v.group !== c.group) { patch.group = v.group; if (!edits.order.includes(v.group)) edits.order.push(v.group); }
+              change(edits.channels, c.id, patch); Object.assign(c, { name: v.name, num: +v.num || c.num, group: v.group });
+              drawChannels(); drawGroups();
+            } }, "Edit"));
+        }));
+        more.textContent = hits.length > 200 ? "Showing the first 200 of " + num(hits.length) + ". Search to find the rest." : "";
+      };
+      search.addEventListener("input", drawChannels);
+      const reset = h("button", { class: "btn ghost", type: "button", onclick: async () => {
+        if (!await confirmDialog("Undo all changes?", "Names, groups, numbers and hidden channels go back to what the playlist says.", "Undo all", true)) return;
+        edits = { channels: {}, groups: {}, order: [], hideDead: false }; save.click();
+      } }, "Undo all changes");
+      box.replaceChildren(
+        h("div", { class: "card" }, h("label", { class: "inline-check" }, hideDead, "Hide channels that stopped working"),
+          h("p", { class: "sub" }, "Dead means two checks in a row failed. A channel comes back when it works again."), h("div", { class: "btns" }, save, reset)),
+        h("div", { class: "card" }, h("h2", null, "Groups"), groupList),
+        h("div", { class: "card" }, h("h2", null, "Channels"), search, rows, more));
+      drawGroups(); drawChannels();
+    }
+    load();
+    return h("div", null, pageHead("Channels", "Changes stay when the playlist refreshes.", h("a", { class: "btn", href: "#/playlists", onclick: async (e) => {
+      if (!dirty) return;
+      e.preventDefault();
+      if (await confirmDialog("Leave without saving?", "Your changes are lost.", "Leave", true)) location.hash = "#/playlists";
+    } }, "Back")), box);
   }
 
   // ---------- Addons ----------
