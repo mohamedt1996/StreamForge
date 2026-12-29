@@ -828,6 +828,9 @@ object ServerSync {
 
     private fun raw(o: JsonObject?, key: String): String? = (o?.get(key) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
 
+    /** For [WatchParty]: a call with this device's sign-in. */
+    internal suspend fun watchRequest(method: String, path: String, body: JsonElement?, longPoll: Boolean): SyncResponse = api(method, path, body, longPoll)
+
     private suspend fun api(
         method: String,
         path: String,
@@ -1058,6 +1061,7 @@ object ServerSync {
     private fun signOutLocally(reason: String?) {
         Store.setSecret(TOKEN_KEY, "")
         signedIn = false
+        WatchParty.end()
         stopLoop()
         pushJob?.cancel()
         pushJob = null

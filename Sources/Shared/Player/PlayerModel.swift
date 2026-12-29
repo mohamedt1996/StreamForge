@@ -132,7 +132,7 @@ enum VideoFit: String, CaseIterable {
 
 @MainActor
 @Observable
-final class PlayerModel: MPVPlayerDelegate {
+final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     private(set) var request: PlaybackRequest
     let player: MPVPlayer
 
@@ -246,6 +246,7 @@ final class PlayerModel: MPVPlayerDelegate {
     @ObservationIgnored private var isResolving = false
     /// What the user asked for (mpv's own `pause` also flips at keep-open EOF and during hand-offs).
     @ObservationIgnored private var userPaused = false
+    @ObservationIgnored private var nextEpisodeTask: Task<Void, Never>?
     /// AirPlay / PiP own playback: the main mpv is paused on purpose and must not be "recovered".
     @ObservationIgnored private var handoffActive = false
     @ObservationIgnored private var trailerHandoffActive = false
@@ -350,6 +351,7 @@ final class PlayerModel: MPVPlayerDelegate {
 
     func start() {
         load(request)
+        WatchParty.shared.attach(self)
         tickTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -360,6 +362,7 @@ final class PlayerModel: MPVPlayerDelegate {
     }
 
     func stop() {
+        WatchParty.shared.detach(self)
         alternativeTask?.cancel()
         isFindingAlternative = false
         loadGeneration += 1
@@ -401,8 +404,11 @@ final class PlayerModel: MPVPlayerDelegate {
         isFindingAlternative = false
         if req.item.id != request.item.id || req.episode != request.episode { attemptedSources = []; autoSwitches = 0 }
         attemptedSources.insert(req.source.id)
+        let newTitle = req.item.id != request.item.id || req.episode != request.episode
+        if newTitle { WatchParty.shared.moving(self) }
         request = req
         resetState()
+        if newTitle { WatchParty.shared.changed(self) }
         loadGeneration += 1
         let generation = loadGeneration
         recoveryTask?.cancel()
@@ -556,6 +562,11 @@ final class PlayerModel: MPVPlayerDelegate {
     /// Pause/play on the user's behalf (controls, remote commands, PiP buttons).
     func setPausedByUser(_ paused: Bool) {
         guard !trailerHandoffActive else { return }
+        applyPause(paused)
+        WatchParty.shared.userPaused(self, paused)
+    }
+
+    private func applyPause(_ paused: Bool) {
         userPaused = paused
         pausedByInterruption = false
         // Paused time is not a stall.
@@ -569,6 +580,7 @@ final class PlayerModel: MPVPlayerDelegate {
         guard canSeek else { return }
         noteUserSeek(from: position, to: seconds)
         performSeek(to: seconds)
+        WatchParty.shared.userChanged(self)
     }
 
     func seek(by delta: Double) {
@@ -620,6 +632,7 @@ final class PlayerModel: MPVPlayerDelegate {
         autoSkipped.insert(segment.id)
         seekChainOrigin = nil
         performSeek(to: segment.end)
+        WatchParty.shared.userChanged(self)
     }
 
     private var introKey: String? {
@@ -741,6 +754,7 @@ final class PlayerModel: MPVPlayerDelegate {
         if seg.source == .learned && t < seg.start + 8 { return }
         autoSkipped.insert(seg.id)
         performSeek(to: seg.end)
+        WatchParty.shared.userChanged(self)
         showToast(seg.kind == .recap ? "Skipped recap" : "Skipped intro")
     }
 
@@ -765,6 +779,36 @@ final class PlayerModel: MPVPlayerDelegate {
         guard origin < duration * 0.15, delta >= 30, delta <= 180 else { return }
         if skipSegments.contains(where: { $0.kind == .intro && $0.source != .learned }) { return }
         IntroMemory.shared.record(key, start: origin, end: seekChainTarget)
+    }
+
+    // MARK: Watch together
+
+    var partyItem: MediaItem { request.item }
+    var partyEpisode: EpisodeRef? { request.episode }
+    var partyNextEpisode: EpisodeRef? { nextEpisode }
+    var partyPosition: Double { position }
+    var partyDuration: Double { duration }
+    var partyPaused: Bool { isPaused }
+    var partyReady: Bool { hasStarted && !isBuffering && errorText == nil && !handoffActive && !trailerHandoffActive }
+
+    func partyFollow(position: Double?, paused: Bool) {
+        if abs(speed - 1) > 0.01 { player.setDouble("speed", 1) }
+        if let position { performSeek(to: position) }
+        if paused != isPaused { applyPause(paused) }
+    }
+
+    func partyPlayNext() { playNextEpisode() }
+    func partyMessage(_ text: String) { showToast(text) }
+
+    /// Opens a room for this title.
+    func startWatchParty() {
+        Task {
+            do {
+                try await WatchParty.shared.create(self)
+            } catch {
+                showToast(error.localizedDescription)
+            }
+        }
     }
 
     // MARK: Recording to this device
@@ -848,7 +892,10 @@ final class PlayerModel: MPVPlayerDelegate {
         player.command("sub-add", sub.url.absoluteString, "select", "\(sub.languageName) · Addon", sub.lang)
     }
 
-    func setSpeed(_ value: Double) { player.setDouble("speed", value) }
+    func setSpeed(_ value: Double) {
+        if value != 1, WatchParty.shared.locksSpeed(self) { return showToast("The speed stays normal while watching together") }
+        player.setDouble("speed", value)
+    }
 
     func setFit(_ f: VideoFit) {
         fit = f
@@ -976,10 +1023,13 @@ final class PlayerModel: MPVPlayerDelegate {
     // MARK: Episodes / channels
 
     func playNextEpisode() {
-        guard let next = request.upcoming.first else { return }
+        guard nextEpisodeTask == nil, let next = request.upcoming.first else { return }
         saveProgress(force: true)
         scrobble(.stop)
-        Task { await startEpisode(next, remaining: Array(request.upcoming.dropFirst())) }
+        nextEpisodeTask = Task {
+            await startEpisode(next, remaining: Array(request.upcoming.dropFirst()))
+            nextEpisodeTask = nil
+        }
     }
 
     private func startEpisode(_ episode: EpisodeRef, remaining: [EpisodeRef]) async {
@@ -1198,6 +1248,7 @@ final class PlayerModel: MPVPlayerDelegate {
         statusText = nil
         scrobble(.start)
         updateNowPlaying()
+        WatchParty.shared.started(self)
     }
 
     /// mpv (keep-open) reports EOF both at the real end and when the connection died mid-file
@@ -1231,6 +1282,7 @@ final class PlayerModel: MPVPlayerDelegate {
         saveProgress(force: false)
         trackHealth()
         commitSeekChain()
+        WatchParty.shared.tick(self)
         if timeshiftActive { refreshLiveWindow() }
         if showStats { refreshStats() }
         if let hash = resolvedTorrentHash {

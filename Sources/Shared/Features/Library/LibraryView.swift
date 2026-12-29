@@ -18,6 +18,11 @@ struct LibraryView: View {
                     if store.restClient() != nil {
                         libraryTile("Recordings", icon: "record.circle", subtitle: "DVR on your server") { router.push(.recordings) }
                     }
+                    if ServerSync.shared.isSignedIn, !ProfileStore.shared.isKidsMode {
+                        libraryTile("Together", icon: "person.2", subtitle: WatchParty.shared.room.map { "In room \($0.code)" } ?? "Join with a code") {
+                            router.push(.watchTogether)
+                        }
+                    }
                     libraryTile(ProfileStore.shared.activeProfile.name, icon: "person.crop.circle", subtitle: "Switch profile") {
                         ProfileStore.shared.needsSelection = true
                     }

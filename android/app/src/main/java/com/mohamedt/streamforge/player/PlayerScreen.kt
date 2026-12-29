@@ -98,6 +98,8 @@ import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.core.clockText
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.library.LiveRecorder
+import com.mohamedt.streamforge.sync.ServerSync
+import com.mohamedt.streamforge.sync.WatchParty
 import com.mohamedt.streamforge.ui.ButtonKind
 import com.mohamedt.streamforge.ui.ChannelLogo
 import com.mohamedt.streamforge.ui.LiveBadge
@@ -869,6 +871,19 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
                         if (tv && c.isLive) item { Option(recordLabel(c), false) { c.toggleRecording(); onClose() } }
                         if (!tv && !c.isLive && c.nextEpisode != null) {
                             item { Option("Next episode", false) { c.playNextEpisode(); onClose() } }
+                        }
+                        if (!c.isLive && ServerSync.signedIn) {
+                            val room = WatchParty.room
+                            if (room == null) {
+                                item { Option("Watch together", false) { c.startWatchParty() } }
+                            } else {
+                                item {
+                                    Text("Watching together: ${room.people}. Others join with the code", fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary)
+                                    Text(room.code, fontSize = 28.sp, fontWeight = FontWeight.Black, color = Palette.accent)
+                                    WatchParty.notice?.let { Text(it, fontSize = if (tv) 15.sp else 12.sp, color = Palette.live) }
+                                }
+                                item { Option("Leave the room", false) { WatchParty.leave() } }
+                            }
                         }
                         item { Option("Night mode", c.nightMode, Modifier.focusRequester(first)) { c.toggleNightMode() } }
                         item { Option("Volume +25%", false) { c.changeVolume(25) } }

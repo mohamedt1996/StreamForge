@@ -193,6 +193,20 @@ extension PlayerScreen {
         }
         if model.chapters.count > 1 { optionRow("Chapters", selected: false) { panel = .chapters } }
         #endif
+        if !model.isLive, ServerSync.shared.isSignedIn, !ProfileStore.shared.isKidsMode {
+            sectionLabel("Watch together")
+            if let room = WatchParty.shared.room {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(room.code).font(.title.weight(.heavy).monospaced()).foregroundStyle(Theme.accent)
+                    Text("In the room: \(room.people). Others join with this code in their library.").font(.caption).foregroundStyle(.white.opacity(0.6))
+                    if let notice = WatchParty.shared.notice { Text(notice).font(.caption).foregroundStyle(Theme.live) }
+                }
+                .padding(.horizontal, 10)
+                optionRow("Leave the room", selected: false) { WatchParty.shared.leave() }
+            } else {
+                optionRow("Start a room", selected: false) { model.startWatchParty() }
+            }
+        }
         sectionLabel("Speed")
         ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { s in
             optionRow(s == 1 ? "Normal" : String(format: "%.2g×", s), selected: abs(model.speed - s) < 0.01) { model.setSpeed(s) }

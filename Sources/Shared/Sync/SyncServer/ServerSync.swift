@@ -219,6 +219,14 @@ final class ServerSync {
         return SyncServerAPI(base: base, token: token)
     }
 
+    /// For `WatchParty`: a call with this device's sign-in.
+    func watchRequest(_ method: String, _ path: String, rev: Int64 = 0, wait: Int = 0, body: Data? = nil) async throws -> PartyRoom {
+        guard isSignedIn, let api = api() else { throw SyncServerError.transport("Sign in to your sync server first") }
+        return try await api.watch(method, path, rev: rev, wait: wait, body: body)
+    }
+
+    func leaveWatch(_ code: String) async { try? await api()?.leaveWatch(code) }
+
     static func nowMs() -> Int64 { Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
 
     static func recordKey(_ collection: String, _ id: String) -> String { collection + "\n" + id }
@@ -734,6 +742,7 @@ final class ServerSync {
         Keychain.set(nil, for: Self.tokenKey)
         token = nil
         isSignedIn = false
+        WatchParty.shared.reset()
         state = State()
         outbox = [:]
         FileStore.remove(Self.stateFile)

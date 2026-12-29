@@ -74,6 +74,7 @@ import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.sync.ManagedRemoval
 import com.mohamedt.streamforge.sync.ManagedRemovalDialog
 import com.mohamedt.streamforge.sync.ServerSync
+import com.mohamedt.streamforge.sync.WatchParty
 import com.mohamedt.streamforge.sync.managedKindLabel
 import com.mohamedt.streamforge.sync.SyncDevice
 import com.mohamedt.streamforge.torrent.TorrServer
@@ -218,6 +219,7 @@ fun SettingsScreen() {
         item { PageTitle("Settings") }
         item { com.mohamedt.streamforge.ui.InterfaceSetting() }
         item { SyncServerSection() }
+        if (ServerSync.signedIn) item { WatchPartySection() }
         item { DispatcharrSection() }
         item { MediaServersSection() }
         item { AddonsSection() }
@@ -399,6 +401,48 @@ private fun AddonsSection() {
                 }) { Text("✕", color = Palette.live) }
             }
         }
+    }
+}
+
+/** Joining others who watch the same title, through the sync server. */
+@Composable
+private fun WatchPartySection() {
+    val scope = rememberCoroutineScope()
+    val nav = LocalNav.current
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val room = WatchParty.room
+    Section("Watch together", "Play, pause and seeking are shared. Start one from the player under More, then give the others the code. " +
+        "Everyone needs an account on this sync server and their own source for the title. Movies and episodes only.") {
+        if (room == null) {
+            Field("Code, e.g. K7Q-4MX", code) { code = it }
+            ActionPrimary(enabled = !busy && code.isNotBlank(), onClick = {
+                busy = true
+                message = null
+                scope.launch {
+                    try {
+                        val joined = WatchParty.join(code)
+                        code = ""
+                        nav.push(Screen.Detail(joined.item.toItem()))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        message = e.message ?: "Couldn't join"
+                    } finally {
+                        busy = false
+                    }
+                }
+            }) { Text(if (busy) "Joining…" else "Join") }
+        } else {
+            Text("${room.item.label} · ${room.code}", fontWeight = FontWeight.SemiBold)
+            Text("In the room: ${room.people}. Pick a source for this title and it follows along.", color = Palette.secondary)
+            Row {
+                ActionPrimary(onClick = { nav.push(Screen.Detail(room.item.toItem())) }) { Text("Open") }
+                ActionText(onClick = { WatchParty.leave() }) { Text("Leave") }
+            }
+        }
+        (message ?: WatchParty.notice)?.let { Text(it, color = Palette.accent, fontSize = if (isTv()) 16.sp else 13.sp) }
     }
 }
 

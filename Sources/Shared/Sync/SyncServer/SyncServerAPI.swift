@@ -560,4 +560,19 @@ struct SyncServerAPI: Sendable {
         let (s, d) = try await raw("POST", "api/sync", body: body, timeout: 60)
         return try decode(SyncPushResponse.self, s, d)
     }
+
+    // MARK: Watch together
+
+    /// Creates, joins, follows or updates a room; with `wait` the server answers once the room's rev moves past `rev`.
+    func watch(_ method: String, _ path: String, rev: Int64, wait: Int, body: Data?) async throws -> PartyRoom {
+        let query = wait > 0 ? [URLQueryItem(name: "rev", value: String(rev)), URLQueryItem(name: "wait", value: String(wait))] : []
+        let (s, d) = try await raw(method, path, query: query, body: body, timeout: TimeInterval(wait) + 20)
+        do {
+            return try decode(PartyRoom.self, s, d)
+        } catch SyncServerError.status(404, let message) where message == "no such endpoint" {
+            throw SyncServerError.transport("Update your sync server to watch together")
+        }
+    }
+
+    func leaveWatch(_ code: String) async throws { _ = try await raw("DELETE", "api/watch/\(code)") }
 }

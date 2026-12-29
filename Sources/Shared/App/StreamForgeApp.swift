@@ -183,6 +183,7 @@ enum Route: Hashable {
     case torrents
     case recordings
     case mediaServer(id: String)
+    case watchTogether
     case person(id: Int, name: String)
     case collection(id: Int, name: String)
     case upNext

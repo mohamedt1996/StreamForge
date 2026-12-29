@@ -22,6 +22,8 @@ import com.mohamedt.streamforge.library.LiveRecorder
 import com.mohamedt.streamforge.metadata.IntroDb
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.stremio.Subtitle
+import com.mohamedt.streamforge.sync.PartyPlayer
+import com.mohamedt.streamforge.sync.WatchParty
 import com.mohamedt.streamforge.torrent.TorrServer
 import com.mohamedt.streamforge.torrent.TorrentContext
 import kotlinx.coroutines.CancellationException
@@ -88,7 +90,7 @@ data class SkipSegment(val kind: String, val start: Long, val end: Long) {
 }
 
 /** Playback state + logic; the UI observes the Compose state fields. */
-class PlayerController(private val context: Context, initial: PlaybackRequest) : MpvListener {
+class PlayerController(private val context: Context, initial: PlaybackRequest) : MpvListener, PartyPlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val mpv = Mpv(context, this)
 
@@ -135,6 +137,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private var autoSkipped = HashSet<String>()
     private var numberJob: Job? = null
     private var resolveJob: Job? = null
+    private var nextJob: Job? = null
     /** Set when mpv reports START_FILE / FILE_LOADED for the current load; events from the replaced file are ignored. */
     private var fileStarted = false
     private var fileLoaded = false
@@ -188,6 +191,38 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 tick()
             }
         }
+        WatchParty.attach(this)
+    }
+
+    // MARK: Watch together
+
+    override val partyItem get() = request.item
+    override val partyEpisode get() = request.episode
+    override val partyNextEpisode get() = nextEpisode
+    override val partyPositionMs get() = positionMs
+    override val partyDurationMs get() = durationMs
+    override val partyPaused get() = paused
+    override val partyReady get() = started && !buffering && !inBackground && error == null
+
+    override fun partyFollow(positionMs: Long?, paused: Boolean?) {
+        if (positionMs != null) jumpTo(positionMs)
+        if (paused != null && paused != this.paused) applyPause(paused)
+    }
+
+    override fun partyPlayNext() = playNextEpisode()
+    override fun partyMessage(text: String) = showToast(text)
+
+    /** Opens a room for this title. */
+    fun startWatchParty() {
+        scope.launch {
+            try {
+                WatchParty.create(this@PlayerController)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showToast(e.message ?: "Couldn't start watching together")
+            }
+        }
     }
 
     private fun load(r: PlaybackRequest) {
@@ -195,7 +230,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         findingAlternative = false
         if (r.item.id != request.item.id || r.episode != request.episode) { attemptedSources.clear(); autoSwitches = 0 }
         attemptedSources += r.source.id
+        val newTitle = r.item.id != request.item.id || r.episode != request.episode
+        if (newTitle) WatchParty.moving(this)
         request = r
+        if (newTitle) WatchParty.changed(this)
         positionMs = 0; durationMs = 0; cachedMs = 0; started = false; buffering = true; error = null; status = null
         fileStarted = false; fileLoaded = false
         segments = emptyList(); addonSubtitles = emptyList(); autoSkipped.clear()
@@ -300,6 +338,11 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     /** Pause/play on the user's behalf (controls, remote keys). */
     fun setPausedByUser(pause: Boolean) {
+        applyPause(pause)
+        WatchParty.userPaused(this, pause)
+    }
+
+    private fun applyPause(pause: Boolean) {
         userPaused = pause
         pausedForBackground = false
         // Paused time is not a stall.
@@ -309,6 +352,11 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     fun seekTo(ms: Long) {
         if (isLive && !Settings.values.timeshiftMinutes.let { it > 0 }) return
+        jumpTo(ms)
+        WatchParty.userChanged(this)
+    }
+
+    private fun jumpTo(ms: Long) {
         val target = if (durationMs > 0) ms.coerceIn(0L, maxOf(0L, durationMs - 1000L)) else maxOf(0, ms)
         positionMs = target
         mpv.seek(target / 1000.0)
@@ -645,8 +693,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     fun playNextEpisode() {
         val next = request.upcoming.firstOrNull() ?: return
+        if (nextJob?.isActive == true) return
         saveProgress(force = true)
-        scope.launch {
+        nextJob = scope.launch {
             status = "Finding ${next.code}…"
             buffering = true
             val sources = SourcesModel(request.item, next)
@@ -716,6 +765,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         buffering = false
         status = null
         scope.launch { loadSegments() }
+        WatchParty.started(this)
     }
 
     private fun onEnded() {
@@ -734,6 +784,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private suspend fun tick() {
         saveProgress(force = false)
         trackHealth()
+        WatchParty.tick(this)
         activeSegment?.let { s ->
             if (Settings.values.autoSkip && s.kind != "credits" && autoSkipped.add("${s.kind}${s.start}")) {
                 seekTo(s.end)
@@ -783,6 +834,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     fun release() {
+        WatchParty.detach(this)
         saveProgress(force = true)
         flushThroughput()
         torrentHash?.let { h -> CoroutineScope(Dispatchers.IO).launch { TorrServer.drop(h) } }
