@@ -66,6 +66,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -167,6 +170,9 @@ class MainActivity : ComponentActivity() {
             !permissionPrefs.getBoolean("requested", false)) {
             permissionPrefs.edit().putBoolean("requested", true).apply()
             localNetworkPermission.launch("android.permission.ACCESS_LOCAL_NETWORK")
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { com.mohamedt.streamforge.dispatcharr.GuideRepo.keepTime() }
         }
         setContent {
             StreamForgeTheme {

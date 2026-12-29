@@ -31,6 +31,7 @@
 "Add profile" = "Añadir perfil";
 "Add server" = "Añadir servidor";
 "Add to My List" = "Añadir a mi lista";
+"Add to favorites" = "Añadir a favoritos";
 "Add to multiview" = "Añadir a la multivista";
 "Add to my list" = "Añadir a mi lista";
 "Addons" = "Complementos";
@@ -72,8 +73,10 @@
 "Channels" = "Canales";
 "Chapters" = "Capítulos";
 "Check for updates" = "Buscar actualizaciones";
+"Check your connection and try again." = "Comprueba tu conexión e inténtalo de nuevo.";
 "Choose a channel" = "Elige un canal";
 "Clear" = "Borrar";
+"Clear filters" = "Borrar filtros";
 "Close" = "Cerrar";
 "Close multiview" = "Cerrar la multivista";
 "Collections" = "Colecciones";
@@ -86,6 +89,7 @@
 "Controls" = "Controles";
 "Couldn't load channels" = "No se pudieron cargar los canales";
 "Couldn't load the library" = "No se pudo cargar la biblioteca";
+"Couldn't load this list" = "No se pudo cargar esta lista";
 "Create Backup" = "Crear copia de seguridad";
 "Create backup" = "Crear copia de seguridad";
 "Current password" = "Contraseña actual";
@@ -139,6 +143,8 @@
 "Hide category" = "Ocultar categoría";
 "Home" = "Inicio";
 "Household" = "Hogar";
+"In My List" = "En mi lista";
+"In my list" = "En mi lista";
 "Install" = "Instalar";
 "Install Addon" = "Instalar complemento";
 "Install addon" = "Instalar complemento";
@@ -221,6 +227,7 @@
 "Nothing here" = "Nada por aquí";
 "Nothing here yet" = "Aún no hay nada";
 "Nothing here." = "Nada por aquí.";
+"Nothing matches" = "Sin coincidencias";
 "Now" = "Ahora";
 "OK" = "Aceptar";
 "Off" = "Desactivado";
@@ -271,6 +278,7 @@
 "Recent" = "Recientes";
 "Recent Channels" = "Canales recientes";
 "Recent channels" = "Canales recientes";
+"Recent searches" = "Búsquedas recientes";
 "Recently Added" = "Añadido recientemente";
 "Recently Added Movies" = "Películas añadidas recientemente";
 "Recently Updated Series" = "Series actualizadas recientemente";
@@ -288,6 +296,7 @@
 "Remove" = "Quitar";
 "Remove %@" = "Quitar %@";
 "Remove %lld" = "Quitar %lld";
+"Remove favorite" = "Quitar de favoritos";
 "Remove from Continue Watching" = "Quitar de Seguir viendo";
 "Remove from My List" = "Quitar de mi lista";
 "Remove from continue watching" = "Quitar de Seguir viendo";
@@ -301,6 +310,7 @@
 "Save" = "Guardar";
 "Saved movies" = "Películas guardadas";
 "Saved series" = "Series guardadas";
+"Schedule" = "Programación";
 "Scheduled" = "Programado";
 "Search" = "Buscar";
 "Search movies" = "Buscar películas";
@@ -356,10 +366,13 @@
 "Sync now" = "Sincronizar ahora";
 "Sync server" = "Servidor de sincronización";
 "TV guide" = "Guía de TV";
+"Tap the clock next to a channel, then Add to favorites." = "Toca el reloj junto a un canal y luego Añadir a favoritos.";
+"Tap the clock next to a channel, then add to favorites." = "Toca el reloj junto a un canal y luego Añadir a favoritos.";
 "Tell me about new versions" = "Avisarme de nuevas versiones";
 "Text colour" = "Color del texto";
 "This channel isn't responding" = "Este canal no responde";
 "This device" = "Este dispositivo";
+"This list is empty." = "Esta lista está vacía.";
 "This week on TMDB" = "Esta semana en TMDB";
 "This week on tmdb" = "Esta semana en TMDB";
 "Top Rated" = "Mejor valoradas";
@@ -374,6 +387,7 @@
 "Trending movies" = "Películas en tendencia";
 "Trending series" = "Series en tendencia";
 "Try again" = "Reintentar";
+"Try another title or fewer filters." = "Prueba con otro título o menos filtros.";
 "Turn off" = "Desactivar";
 "Turn on subtitles automatically" = "Activar subtítulos automáticamente";
 "Tv guide" = "Guía de TV";
@@ -401,6 +415,7 @@
 "Watch live" = "Ver en directo";
 "Watch on YouTube" = "Ver en YouTube";
 "Watch on youtube" = "Ver en YouTube";
+"Watched" = "Visto";
 "Welcome to StreamForge" = "Te damos la bienvenida a StreamForge";
 "Welcome to streamforge" = "Te damos la bienvenida a StreamForge";
 "Who's watching?" = "¿Quién está viendo?";

@@ -1,5 +1,8 @@
 package com.mohamedt.streamforge.ui.screens
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import com.mohamedt.streamforge.core.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -178,9 +181,12 @@ fun SearchScreen() {
                                 SfListRow(entry.title, { nav.push(Screen.Catalog(entry)) },
                                     Modifier.padding(horizontal = Dims.gutter() - 18.dp, vertical = 2.dp).widthIn(max = 760.dp), detail = entry.addon.name)
                             } else {
-                                Text("${entry.title} · ${entry.addon.name}", color = Palette.accent,
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = 2.dp)
-                                        .card({ nav.push(Screen.Catalog(entry)) }).padding(8.dp))
+                                Column(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = 4.dp)
+                                    .card({ nav.push(Screen.Catalog(entry)) }, shape = RoundedCornerShape(12.dp))
+                                    .background(Palette.surface).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                    Text(entry.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(entry.addon.name, fontSize = 12.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }

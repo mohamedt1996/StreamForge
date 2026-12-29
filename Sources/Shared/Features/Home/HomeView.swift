@@ -1,65 +1,150 @@
 import SwiftUI
 import Nuke
 
+/// Home rows fetched from TMDB and addons. Kept on disk too, so Home opens full, and each row is
+/// replaced on its own when it arrives: one slow or broken addon doesn't hold up or empty the others.
 @MainActor
 @Observable
 final class HomeModel {
-    struct CatalogShelf: Identifiable {
+    struct CatalogShelf: Identifiable, Codable {
         var id: String
         var title: String
         var subtitle: String
         var items: [MediaItem]
-        var route: Route
+        var addonID: String
+        var type: String
+        var catalogID: String
+        var route: Route { .addonCatalog(addonID: addonID, type: type, catalogID: catalogID, title: title) }
+    }
+
+    /// Unfiltered: what kids mode hides is left out when the rows are shown.
+    private struct Rows: Codable {
+        var movies: [MediaItem] = []
+        var series: [MediaItem] = []
+        var shelves: [String: CatalogShelf] = [:]
+        var isEmpty: Bool { movies.isEmpty && series.isEmpty && shelves.isEmpty }
+    }
+
+    private enum Part {
+        case movies([MediaItem]?), series([MediaItem]?), shelf(String, CatalogShelf?)
     }
 
     private(set) var trendingMovies: [MediaItem] = []
     private(set) var trendingSeries: [MediaItem] = []
     private(set) var catalogShelves: [CatalogShelf] = []
     private(set) var hero: [MediaItem] = []
+    private(set) var isLoading = false
+    /// Nothing to show yet, not even rows from the last visit.
+    var isFirstLoad: Bool { isLoading && hero.isEmpty && rows.isEmpty }
+
+    private var rows = Rows()
+    /// Shelf ids in the order of the addons.
+    private var order: [String] = []
     private var loadedAt: Date?
     private var loadedProfile: UUID?
+    private var loadedFor: [String]?
+    private var restored = false
+    private var running: Task<Void, Never>?
+    nonisolated private static let file = "home-rows.json"
 
     func load(force: Bool = false) async {
         let profile = ProfileStore.shared.activeProfileID
-        if !force, loadedProfile == profile, let loadedAt, Date().timeIntervalSince(loadedAt) < 600 { return }
-        loadedAt = Date()
-        loadedProfile = profile
+        if loadedProfile != profile {
+            loadedProfile = profile
+            publish(newHero: true)
+        }
+        if !force, loadedFor == Self.source, let loadedAt, Date().timeIntervalSince(loadedAt) < 600 { return }
+        while let running {
+            await running.value
+            if loadedFor == Self.source { return }
+        }
+        // On its own, not as part of the page's task: opening a title while Home loads would
+        // otherwise cancel it and leave Home empty.
+        let task = Task {
+            await fetch()
+            running = nil
+        }
+        running = task
+        await task.value
+    }
+
+    /// The addon catalogs Home shows and whether TMDB is set up. When this changes, Home loads again:
+    /// at the first launch the default addons arrive after Home is already open.
+    static var source: [String] {
+        var seen = Set<String>()
+        let shelves = AddonManager.shared.catalogs.prefix(10).map { shelfID($0.addon, $0.catalog) }.filter { seen.insert($0).inserted }
+        return (MetadataService.shared.tmdb.isConfigured ? ["tmdb"] : []) + shelves
+    }
+
+    private func fetch() async {
+        let source = Self.source
+        loadedFor = source
+        order = source
+        isLoading = true
+        defer { isLoading = false }
+        if !restored {
+            restored = true
+            let saved = await Task.detached { FileStore.load(Rows.self, Self.file) }.value
+            if let saved {
+                rows = saved
+                publish(newHero: true)
+            }
+        }
         let tmdb = MetadataService.shared.tmdb
-        async let movies: [MediaItem] = tmdb.isConfigured ? ((try? await tmdb.trending(.movie)) ?? []) : []
-        async let series: [MediaItem] = tmdb.isConfigured ? ((try? await tmdb.trending(.series)) ?? []) : []
-        async let shelves = loadCatalogs()
-        trendingMovies = KidsFilter.filter(await movies)
-        trendingSeries = KidsFilter.filter(await series)
-        catalogShelves = (await shelves).compactMap { shelf -> CatalogShelf? in
+        let manager = AddonManager.shared
+        let targets = Array(manager.catalogs.prefix(10))
+        let wanted = Set(source)
+        rows.shelves = rows.shelves.filter { wanted.contains($0.key) }
+        if !tmdb.isConfigured { rows.movies = []; rows.series = [] }
+
+        var failed = false
+        await withTaskGroup(of: Part.self) { group in
+            if tmdb.isConfigured {
+                group.addTask { .movies(try? await tmdb.trending(.movie)) }
+                group.addTask { .series(try? await tmdb.trending(.series)) }
+            }
+            for t in targets {
+                let id = Self.shelfID(t.addon, t.catalog)
+                group.addTask {
+                    guard let metas = try? await manager.catalog(t.addon, t.catalog) else { return .shelf(id, nil) }
+                    let typeName = t.catalog.type == "movie" ? "Movies" : t.catalog.type == "series" ? "Series" : t.catalog.type.capitalized
+                    return .shelf(id, CatalogShelf(id: id, title: "\(t.catalog.name ?? t.catalog.id) \(typeName)", subtitle: t.addon.manifest.name,
+                                                   items: metas.prefix(30).map { $0.mediaItem(addonID: t.addon.id) },
+                                                   addonID: t.addon.id, type: t.catalog.type, catalogID: t.catalog.id))
+                }
+            }
+            // A row that couldn't be loaded keeps what it showed before.
+            for await part in group {
+                switch part {
+                case .movies(let list): if let list { rows.movies = list } else { failed = true }
+                case .series(let list): if let list { rows.series = list } else { failed = true }
+                case .shelf(let id, let shelf): if let shelf { rows.shelves[id] = shelf } else { failed = true }
+                }
+                publish(newHero: false)
+            }
+        }
+        publish(newHero: true)
+        // Something didn't answer: the next visit to Home tries again.
+        loadedAt = failed ? nil : Date()
+        let done = rows
+        Task.detached { FileStore.save(done, Self.file) }
+    }
+
+    nonisolated private static func shelfID(_ addon: InstalledAddon, _ catalog: StremioManifest.Catalog) -> String {
+        "\(addon.id)/\(catalog.identity)"
+    }
+
+    /// `newHero`: whether the billboard may change too. It only does at the start and at the end of a
+    /// load, so slides don't swap while someone looks at them.
+    private func publish(newHero: Bool) {
+        trendingMovies = KidsFilter.filter(rows.movies)
+        trendingSeries = KidsFilter.filter(rows.series)
+        catalogShelves = order.compactMap { rows.shelves[$0] }.compactMap { shelf in
             var s = shelf
             s.items = KidsFilter.filter(shelf.items)
             return s.items.isEmpty ? nil : s
         }
-        rebuildHero()
-    }
-
-    private func loadCatalogs() async -> [CatalogShelf] {
-        let manager = AddonManager.shared
-        let targets = Array(manager.catalogs.prefix(10))
-        var shelves: [CatalogShelf] = []
-        await withTaskGroup(of: (Int, CatalogShelf?).self) { group in
-            for (i, t) in targets.enumerated() {
-                group.addTask {
-                    let metas = (try? await manager.catalog(t.addon, t.catalog)) ?? []
-                    guard !metas.isEmpty else { return (i, nil) }
-                    let items = metas.prefix(30).map { $0.mediaItem(addonID: t.addon.id) }
-                    let typeName = t.catalog.type == "movie" ? "Movies" : t.catalog.type == "series" ? "Series" : t.catalog.type.capitalized
-                    let title = "\(t.catalog.name ?? t.catalog.id) \(typeName)"
-                    return (i, CatalogShelf(id: "\(t.addon.id)/\(t.catalog.identity)", title: title, subtitle: t.addon.manifest.name,
-                                            items: Array(items),
-                                            route: .addonCatalog(addonID: t.addon.id, type: t.catalog.type, catalogID: t.catalog.id, title: title)))
-                }
-            }
-            var results: [(Int, CatalogShelf)] = []
-            for await (i, shelf) in group { if let shelf { results.append((i, shelf)) } }
-            shelves = results.sorted { $0.0 < $1.0 }.map(\.1)
-        }
-        return shelves
+        if newHero || hero.isEmpty { rebuildHero() }
     }
 
     private func rebuildHero() {
@@ -72,7 +157,8 @@ final class HomeModel {
             pool += DispatcharrStore.shared.recentMovieItems.prefix(6)
         }
         var seen = Set<String>()
-        hero = Array(pool.filter { seen.insert($0.id).inserted }.prefix(7))
+        let next = Array(pool.filter { seen.insert($0.id).inserted }.prefix(7))
+        if next.map(\.id) != hero.map(\.id) { hero = next }
     }
 }
 
@@ -91,6 +177,10 @@ struct HomeView: View {
             LazyVStack(alignment: .leading, spacing: Theme.rowSpacing) {
                 if !model.hero.isEmpty {
                     HeroCarousel(items: model.hero) { router.push(.detail($0)) }
+                } else if model.isFirstLoad {
+                    Rectangle().fill(Theme.surface)
+                        .frame(height: HeroMetrics.home(device: .current, width: DeviceProfile.current.screen.width).height)
+                        .accessibilityHidden(true)
                 }
                 if !store.isConfigured && addons.addons.count <= 2 {
                     welcomeCard
@@ -116,6 +206,9 @@ struct HomeView: View {
                         posterButton(item)
                     }
                 }
+                if model.isFirstLoad {
+                    ForEach(0..<3, id: \.self) { _ in ShelfPlaceholder() }
+                }
                 Color.clear.frame(height: 30)
             }
         }
@@ -126,7 +219,7 @@ struct HomeView: View {
             await trakt.refreshUpNext(force: true)
             await GuideStore.shared.refreshIfStale()
         }
-        .task(id: ProfileStore.shared.activeProfileID) { await model.load() }
+        .task(id: [ProfileStore.shared.activeProfileID.uuidString] + HomeModel.source) { await model.load() }
         #if os(iOS)
         .navigationTitle("StreamForge")
         .toolbar {
@@ -153,7 +246,9 @@ struct HomeView: View {
                 }
                 .accessibilityLabel("Activity")
                 Button { router.push(.library) } label: { Image(systemName: "books.vertical") }
+                    .accessibilityLabel("Library")
                 Button { router.push(.settings) } label: { Image(systemName: "gearshape") }
+                    .accessibilityLabel("Settings")
             }
         }
         #else
@@ -320,7 +415,12 @@ struct ChannelTile: View {
     @Environment(DispatcharrStore.self) private var store
 
     var body: some View {
-        let now = store.nowPlaying(channel.id)
+        // Every minute, so the bar moves and the next programme takes over by itself.
+        TimelineView(.everyMinute) { _ in tile(store.nowPlaying(channel.id)) }
+            .task(id: channel.id) { await store.loadEPG(channel.id) }
+    }
+
+    private func tile(_ now: XCEPGListing?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 ChannelLogo(url: channel.icon, name: channel.name, size: tileLogo)
@@ -334,7 +434,6 @@ struct ChannelTile: View {
         .padding(12)
         .frame(width: Theme.landscapeWidth * 0.85, alignment: .leading)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .task(id: channel.id) { await store.loadEPG(channel.id) }
     }
 
     private var tileLogo: CGFloat {
@@ -353,6 +452,7 @@ struct HeroCarousel: View {
     var onSelect: (MediaItem) -> Void
     @Environment(PlayerCoordinator.self) private var player
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var index = 0
     @State private var trailer = TrailerController()
     /// Enriched slides (title logo etc.) by id, so a slide already has its logo when it appears.
@@ -408,6 +508,7 @@ struct HeroCarousel: View {
         }
         #endif
         .background(HeroVisibilityReader(height: height, isVisible: $heroVisible))
+        .onChange(of: items.count) { _, count in if index >= count { index = 0 } }
         .onAppear { pageVisible = true }
         .onDisappear { pageVisible = false }
         .onChange(of: trailerActive, initial: true) { _, active in trailer.setActive(active) }
@@ -440,6 +541,8 @@ struct HeroCarousel: View {
         }
         .task(id: items.count) {
             // Advance every 7 s of artwork; hold while a trailer loads or plays.
+            // With Reduce Motion on, slides change only by hand.
+            if reduceMotion { return }
             var idle: TimeInterval = 0
             var shown = index
             while !Task.isCancelled {

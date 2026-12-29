@@ -13,6 +13,7 @@ final class SearchModel {
     private(set) var channels: [XCChannel] = []
     private(set) var groups: [ResultGroup] = []
     private(set) var searching = false
+    private(set) var recent: [String] = []
     private var task: Task<Void, Never>?
 
     func run() {
@@ -28,6 +29,23 @@ final class SearchModel {
             guard !Task.isCancelled else { return }
             await search(q)
         }
+    }
+
+    // Past searches, per profile. A search counts as one once something it found was opened.
+    private var recentKey: String { "search.recent.\(ProfileStore.shared.activeProfileID.uuidString)" }
+
+    func loadRecent() { recent = UserDefaults.standard.stringArray(forKey: recentKey) ?? [] }
+
+    func remember() {
+        let q = query.trimmed
+        guard q.count >= 2 else { return }
+        recent = Array(([q] + recent.filter { $0.caseInsensitiveCompare(q) != .orderedSame }).prefix(8))
+        UserDefaults.standard.set(recent, forKey: recentKey)
+    }
+
+    func forgetRecent() {
+        recent = []
+        UserDefaults.standard.removeObject(forKey: recentKey)
     }
 
     private func search(_ q: String) async {
@@ -104,17 +122,18 @@ struct SearchView: View {
                     .padding(.horizontal, Theme.gutter)
                 #endif
                 if model.query.trimmed.count < 2 {
+                    if !model.recent.isEmpty { recentSearches }
                     browse
                 } else {
                     if !model.channels.isEmpty {
                         Shelf(title: "Live Channels", items: model.channels) { ch in
-                            Button { player.playChannel(ch, in: model.channels) } label: { ChannelTile(channel: ch) }
+                            Button { model.remember(); player.playChannel(ch, in: model.channels) } label: { ChannelTile(channel: ch) }
                                 .cardButtonStyle()
                         }
                     }
                     ForEach(model.groups) { g in
                         Shelf(title: g.title, items: g.items) { item in
-                            Button { router.push(.detail(item)) } label: { PosterCard(item: item) }
+                            Button { model.remember(); router.push(.detail(item)) } label: { PosterCard(item: item) }
                                 .cardButtonStyle()
                                 .contextMenu { MediaContextMenu(item: item) }
                         }
@@ -134,6 +153,30 @@ struct SearchView: View {
         .searchable(text: $model.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Movies, series, channels")
         #endif
         .onChange(of: model.query) { model.run() }
+        .task(id: ProfileStore.shared.activeProfileID) { model.loadRecent() }
+    }
+
+    private var recentSearches: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "Recent searches", action: { model.forgetRecent() }, actionLabel: "Clear".localizedUI)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(model.recent, id: \.self) { text in
+                        Button { model.query = text } label: {
+                            Label(text, systemImage: "clock.arrow.circlepath")
+                                .font(.subheadline.weight(.semibold)).lineLimit(1)
+                                .padding(.horizontal, 14).padding(.vertical, 10)
+                                .background(Theme.surface, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, Theme.gutter)
+                #if os(tvOS)
+                .padding(.vertical, 16)
+                #endif
+            }
+        }
     }
 
     /// Shown before typing: addon catalogs to explore.
@@ -185,9 +228,12 @@ struct AddonCatalogView: View {
     @Environment(AddonManager.self) private var addons
     @Environment(AppRouter.self) private var router
     @State private var items: [MediaItem] = []
-    @State private var loading = false
+    // True from the start, so the page doesn't open on "Nothing here".
+    @State private var loading = true
     @State private var exhausted = false
+    @State private var failed = false
     @State private var genre: String?
+    @State private var loadedGenre: String?
 
     private var entry: (addon: InstalledAddon, catalog: StremioManifest.Catalog)? {
         guard let addon = addons.addons.first(where: { $0.id == addonID }),
@@ -210,15 +256,24 @@ struct AddonCatalogView: View {
                 PosterGrid(items: items, onSelect: { router.push(.detail($0)) }) {
                     Task { await loadMore() }
                 }
-                if loading { ProgressView().frame(maxWidth: .infinity).padding() }
+                if loading {
+                    ProgressView().frame(maxWidth: .infinity).padding()
+                } else if items.isEmpty {
+                    ListProblem(failed: failed) { Task { await loadMore() } }
+                }
             }
             .padding(.vertical, 12)
         }
         .screenBackground()
         .navigationTitle(title)
         .task(id: genre) {
+            // Coming back from a title keeps the list and the place in it.
+            guard items.isEmpty || loadedGenre != genre else { return }
+            loadedGenre = genre
             items = []
             exhausted = false
+            failed = false
+            loading = false
             await loadMore()
         }
     }
@@ -241,11 +296,36 @@ struct AddonCatalogView: View {
             guard entry.catalog.supportsSkip || entry.addon.manifest.id == "com.linvo.cinemeta" else { exhausted = true; loading = false; return }
             extra["skip"] = String(items.count)
         }
-        let metas = (try? await addons.catalog(entry.addon, entry.catalog, extra: extra)) ?? []
+        let asked = genre
+        let answer = try? await addons.catalog(entry.addon, entry.catalog, extra: extra)
+        // Another genre was chosen meanwhile: its own request fills the page.
+        guard asked == genre else { return }
+        guard let metas = answer else {
+            // Not "the end of the list": scrolling or Retry asks again.
+            loading = false
+            failed = !Task.isCancelled
+            return
+        }
+        failed = false
         let new = metas.map { $0.mediaItem(addonID: entry.addon.id) }.filter { n in !items.contains { $0.id == n.id } }
         if new.isEmpty { exhausted = true }
         items.append(contentsOf: new)
         loading = false
+    }
+}
+
+/// In place of an empty grid: says whether the list is empty or couldn't be loaded.
+private struct ListProblem: View {
+    var failed: Bool
+    var retry: () -> Void
+
+    var body: some View {
+        if failed {
+            EmptyStateView(icon: "wifi.exclamationmark", title: "Couldn't load this list", message: "Check your connection and try again.",
+                           actionTitle: "Retry", action: retry)
+        } else {
+            EmptyStateView(icon: "tray", title: "Nothing here", message: "This list is empty.")
+        }
     }
 }
 
@@ -256,23 +336,38 @@ struct TMDBListView: View {
     @Environment(AppRouter.self) private var router
     @State private var items: [MediaItem] = []
     @State private var page = 1
-    @State private var loading = false
+    // True from the start, so the page doesn't open on "Nothing here".
+    @State private var loading = true
+    @State private var failed = false
 
     var body: some View {
         ScrollView {
             PosterGrid(items: items, onSelect: { router.push(.detail($0)) }) { Task { await load() } }
                 .padding(.vertical, 12)
-            if loading { ProgressView().padding() }
+            if loading {
+                ProgressView().padding()
+            } else if items.isEmpty {
+                ListProblem(failed: failed) { Task { await load() } }
+            }
         }
         .screenBackground()
         .navigationTitle(title)
-        .task { if items.isEmpty { await load() } }
+        .task {
+            guard items.isEmpty else { return }
+            loading = false
+            await load()
+        }
     }
 
     private func load() async {
         guard !loading, page <= 20 else { return }
         loading = true
-        let new = (try? await MetadataService.shared.tmdb.list(path, type: type, page: page)) ?? []
+        guard let new = try? await MetadataService.shared.tmdb.list(path, type: type, page: page) else {
+            loading = false
+            failed = !Task.isCancelled
+            return
+        }
+        failed = false
         items.append(contentsOf: new.filter { n in !items.contains { $0.id == n.id } })
         page += 1
         loading = false

@@ -10,7 +10,9 @@ struct VODBrowserView: View {
     @Environment(AppRouter.self) private var router
     @State private var index = VODIndex.shared
     @State private var filter = VODFilter()
-    @State private var results: [MediaItem] = []
+    /// nil until the first filtering is done.
+    @State private var results: [MediaItem]?
+    @State private var shownFor: TaskKey?
     @State private var showGrid = false
     @State private var visibleCount = 120
     @State private var section: String?
@@ -60,10 +62,12 @@ struct VODBrowserView: View {
         .searchable(text: $filter.query, prompt: "Search \(title.lowercased())")
         #endif
         .refreshable { await store.refreshAll(force: true) }
-        .task(id: TaskKey(filter: filter, count: index.items(kind, categoryID: categoryID).count, watched: library.watched.count,
-                          grid: gridMode, building: index.isBuilding)) {
+        .task(id: taskKey) {
             // The shelves don't use `results`: only filter the library when the grid is showing.
             guard gridMode else { return }
+            // Coming back from a title keeps the list and the place in it.
+            let key = taskKey
+            guard shownFor != key else { return }
             // Typing restarts this task: wait for a pause before walking the whole library.
             if !filter.query.trimmed.isEmpty {
                 try? await Task.sleep(nanoseconds: 250_000_000)
@@ -74,9 +78,15 @@ struct VODBrowserView: View {
             let watched = library.watched
             // Off the main thread and cancelled with this task, so a stale result never lands.
             guard let filtered = await VODIndex.filtered(f, items: items, watched: watched), !Task.isCancelled else { return }
-            visibleCount = 120
+            if shownFor?.filter != key.filter { visibleCount = 120 }
+            shownFor = key
             results = filtered
         }
+    }
+
+    private var taskKey: TaskKey {
+        TaskKey(filter: filter, count: index.items(kind, categoryID: categoryID).count, watched: library.watched.count,
+                grid: gridMode, building: index.isBuilding)
     }
 
     private struct TaskKey: Equatable { var filter: VODFilter; var count: Int; var watched: Int; var grid: Bool; var building: Bool }
@@ -131,6 +141,7 @@ struct VODBrowserView: View {
     private func chip(_ text: String, icon: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) { chipLabel(text, icon: icon, active: active) }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     private func chipLabel(_ text: String, icon: String, active: Bool) -> some View {
@@ -139,8 +150,8 @@ struct VODBrowserView: View {
             Text(text.localizedUI).lineLimit(1)
         }
         .font(.subheadline.weight(.semibold))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
         .background(active ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.surface), in: Capsule())
         .foregroundStyle(.white)
     }
@@ -149,12 +160,22 @@ struct VODBrowserView: View {
 
     private var grid: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(results.count) \(kind == .series ? "series" : "movies")")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Theme.secondaryText)
-                .padding(.horizontal, Theme.gutter)
-            PosterGrid(items: Array(results.prefix(visibleCount)), onSelect: { router.push(.detail($0)) }) {
-                if visibleCount < results.count { visibleCount += 120 }
+            if let results, !results.isEmpty {
+                Text("\(results.count) \(kind == .series ? "series" : "movies")")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.secondaryText)
+                    .padding(.horizontal, Theme.gutter)
+                PosterGrid(items: Array(results.prefix(visibleCount)), onSelect: { router.push(.detail($0)) }) {
+                    if visibleCount < results.count { visibleCount += 120 }
+                }
+            } else if results != nil {
+                EmptyStateView(icon: "line.3.horizontal.decrease.circle", title: "Nothing matches",
+                               message: "Try another title or fewer filters.",
+                               actionTitle: filter.isActive || !filter.query.isEmpty ? "Clear filters" : nil) {
+                    filter = VODFilter(sort: filter.sort)
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity).padding(40)
             }
         }
     }

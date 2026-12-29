@@ -331,14 +331,19 @@ extension View {
 }
 
 /// Image view backed by Nuke's disk + memory cache, with a tasteful placeholder.
+///
+/// Pass `size` (points) wherever it is known: the picture is then scaled down once in the background
+/// and kept in memory at that size. Servers and addons often send posters of 2000 px and more, which
+/// take about 30 MB each when kept whole.
 struct RemoteImage: View {
     var url: URL?
+    var size: CGSize?
     var contentMode: ContentMode = .fill
     var placeholderSymbol: String = "film"
     var placeholderText: String?
 
     var body: some View {
-        LazyImage(url: url) { state in
+        LazyImage(request: request) { state in
             if let image = state.image {
                 if contentMode == .fill {
                     // A filled image reports its own (wider) size and would stretch its parent past
@@ -368,6 +373,12 @@ struct RemoteImage: View {
             }
         }
         .pipeline(ImagePipeline.shared)
+    }
+
+    private var request: ImageRequest? {
+        guard let url else { return nil }
+        guard let size else { return ImageRequest(url: url) }
+        return ImageRequest(url: url, processors: [.resize(size: size, contentMode: contentMode == .fill ? .aspectFill : .aspectFit)])
     }
 }
 
@@ -598,7 +609,7 @@ struct EmptyStateView: View {
                 .frame(maxWidth: 420)
             if let actionTitle, let action {
                 Button(action: action) {
-                    Text(actionTitle).font(.headline).padding(.horizontal, 20).padding(.vertical, 10)
+                    Text(actionTitle.localizedUI).font(.headline).padding(.horizontal, 20).padding(.vertical, 10)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.accent)
@@ -618,6 +629,31 @@ struct LoadingView: View {
             Text(text.localizedUI).font(.subheadline).foregroundStyle(Theme.secondaryText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Grey shapes in the place of rows that are still loading, so the page doesn't start empty and jump.
+struct ShelfPlaceholder: View {
+    private var count: Int { Int(2000 / Theme.posterWidth) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            RoundedRectangle(cornerRadius: 6).fill(Theme.surfaceHigh)
+                .frame(width: Theme.posterWidth * 1.3, height: 18)
+            HStack(spacing: 12) {
+                ForEach(0..<count, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surface)
+                        .frame(width: Theme.posterWidth, height: Theme.posterHeight)
+                }
+            }
+            // Cut off at the edge of the screen like a real row.
+            .fixedSize()
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.leading, Theme.gutter)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clipped()
+        .accessibilityHidden(true)
     }
 }
 

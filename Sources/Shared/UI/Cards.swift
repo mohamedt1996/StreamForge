@@ -12,7 +12,7 @@ struct PosterCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topTrailing) {
-                RemoteImage(url: enriched ?? item.poster, placeholderSymbol: item.type == .series ? "tv" : "film",
+                RemoteImage(url: enriched ?? item.poster, size: CGSize(width: width, height: width * 1.5), placeholderSymbol: item.type == .series ? "tv" : "film",
                             placeholderText: item.title)
                     .frame(width: width, height: width * 1.5)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -85,7 +85,7 @@ struct LandscapeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .bottomLeading) {
-                RemoteImage(url: image ?? fallbackImage, placeholderSymbol: symbol)
+                RemoteImage(url: image ?? fallbackImage, size: CGSize(width: width, height: width * 9 / 16), placeholderSymbol: symbol)
                     .frame(width: width, height: width * 9 / 16)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
@@ -151,7 +151,7 @@ struct ChannelLogo: View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.22, style: .continuous).fill(Theme.surfaceHigh)
             if url != nil {
-                RemoteImage(url: url, contentMode: .fit, placeholderSymbol: "tv")
+                RemoteImage(url: url, size: CGSize(width: size, height: size), contentMode: .fit, placeholderSymbol: "tv")
                     .padding(size * 0.12)
             } else {
                 Text(initials).font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(.white.opacity(0.8))

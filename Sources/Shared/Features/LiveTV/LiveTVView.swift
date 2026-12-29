@@ -9,6 +9,7 @@ struct LiveTVView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(AppRouter.self) private var router
     @State private var filter: LiveFilter = .all
+    @State private var openedBefore = false
     @State private var query = ""
     @State private var programmeChannel: XCChannel?
 
@@ -47,7 +48,10 @@ struct LiveTVView: View {
         #endif
         .sheet(item: $programmeChannel) { ChannelProgrammeSheet(channel: $0) }
         .onAppear {
-            if filter == .all, !library.favoriteChannelIDs.isEmpty { filter = .favorites }
+            // Only the first time: this also runs on coming back from the guide or the player, which
+            // must not take someone from All Channels to Favorites.
+            if !openedBefore, filter == .all, !library.favoriteChannelIDs.isEmpty { filter = .favorites }
+            openedBefore = true
         }
     }
 
@@ -103,7 +107,7 @@ struct LiveTVView: View {
     private func filterButtons(vertical: Bool) -> some View {
         filterButton(.favorites, title: "Favorites", icon: "star.fill", count: library.favoriteChannelIDs.count, vertical: vertical)
         filterButton(.recents, title: "Recent", icon: "clock", count: library.recentChannelIDs.count, vertical: vertical)
-        filterButton(.sports, title: "Sports", icon: "sportscourt", count: sportsChannels.count, vertical: vertical)
+        filterButton(.sports, title: "Sports", icon: "sportscourt", count: vertical ? sportsChannels.count : 0, vertical: vertical)
         filterButton(.all, title: "All Channels", icon: "square.grid.2x2", count: store.channels.count, vertical: vertical)
         ForEach(store.liveCategories.filter { !library.isHidden(category: "live:\($0.id)") }) { cat in
             filterButton(.category(cat.id), title: cat.name, icon: nil, count: store.channelsByCategory[cat.id]?.count ?? 0, vertical: vertical)
@@ -123,7 +127,7 @@ struct LiveTVView: View {
             }
             .font(.subheadline.weight(selected ? .bold : .medium))
             .padding(.horizontal, vertical ? 12 : 14)
-            .padding(.vertical, vertical ? 10 : 7)
+            .padding(.vertical, 10)
             .frame(maxWidth: vertical ? .infinity : nil, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: vertical ? 10 : 20, style: .continuous)
@@ -134,6 +138,7 @@ struct LiveTVView: View {
             .clipShape(RoundedRectangle(cornerRadius: vertical ? 10 : 20, style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         #if os(iOS)
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
@@ -223,52 +228,9 @@ struct ChannelRow: View {
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
-        let now = store.nowPlaying(channel.id)
-        let next = store.nextUp(channel.id)
         Button { player.playChannel(channel, in: list) } label: {
-            HStack(spacing: 14) {
-                if settings.values.showChannelNumbers, let n = channel.number {
-                    Text("\(n)").font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.secondaryText).frame(width: 34)
-                }
-                ChannelLogo(url: channel.icon, name: channel.name, size: logoSize)
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text(channel.name).font(.headline).lineLimit(1)
-                        if library.isFavoriteChannel(channel.id) {
-                            Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.gold)
-                        }
-                        if channel.hasArchive {
-                            Image(systemName: "clock.arrow.circlepath").font(.caption2).foregroundStyle(Theme.secondaryText)
-                        }
-                    }
-                    if let now {
-                        HStack(spacing: 6) {
-                            if now.isSports { SportBadge() }
-                            Text(now.title).font(.subheadline).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
-                        }
-                        HStack(spacing: 8) {
-                            ProgressLine(fraction: now.progress).frame(width: 90)
-                            Text(now.timeRangeText).font(.caption2).foregroundStyle(Theme.secondaryText)
-                        }
-                    } else {
-                        Text("No programme information").font(.caption).foregroundStyle(Theme.secondaryText)
-                    }
-                    if let next {
-                        Text("Next: \(next.title)").font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
-                #if os(iOS)
-                Button(action: onShowGuide) {
-                    Image(systemName: "list.bullet.rectangle").font(.title3).foregroundStyle(Theme.secondaryText)
-                }
-                .buttonStyle(.plain)
-                #endif
-            }
-            .padding(.vertical, 10)
-            .padding(.horizontal, 12)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .contentShape(Rectangle())
+            // Every minute, so the bar moves and the next programme takes over by itself.
+            TimelineView(.everyMinute) { _ in row(now: store.nowPlaying(channel.id), next: store.nextUp(channel.id)) }
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -279,6 +241,55 @@ struct ChannelRow: View {
             Button(action: onShowGuide) { Label("Programme Guide", systemImage: "list.bullet.rectangle") }
         }
         .task(id: channel.id) { await store.loadEPG(channel.id) }
+    }
+
+    private func row(now: XCEPGListing?, next: XCEPGListing?) -> some View {
+        HStack(spacing: 14) {
+            if settings.values.showChannelNumbers, let n = channel.number {
+                Text("\(n)").font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.secondaryText).frame(width: 34)
+            }
+            ChannelLogo(url: channel.icon, name: channel.name, size: logoSize)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(channel.name).font(.headline).lineLimit(1)
+                    if library.isFavoriteChannel(channel.id) {
+                        Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.gold)
+                    }
+                    if channel.hasArchive {
+                        Image(systemName: "clock.arrow.circlepath").font(.caption2).foregroundStyle(Theme.secondaryText)
+                    }
+                }
+                if let now {
+                    HStack(spacing: 6) {
+                        if now.isSports { SportBadge() }
+                        Text(now.title).font(.subheadline).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                    }
+                    HStack(spacing: 8) {
+                        ProgressLine(fraction: now.progress).frame(width: 90)
+                        Text(now.timeRangeText).font(.caption2).foregroundStyle(Theme.secondaryText)
+                    }
+                } else {
+                    Text("No programme information").font(.caption).foregroundStyle(Theme.secondaryText)
+                }
+                if let next {
+                    Text("Next: \(next.title)").font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            #if os(iOS)
+            Button(action: onShowGuide) {
+                Image(systemName: "list.bullet.rectangle").font(.title3).foregroundStyle(Theme.secondaryText)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Programme Guide")
+            #endif
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .contentShape(Rectangle())
     }
 
     private var logoSize: CGFloat {

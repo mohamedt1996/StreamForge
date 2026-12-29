@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui.screens
 
+import androidx.compose.material3.IconButton
 import com.mohamedt.streamforge.core.tr
 import android.Manifest
 import android.os.Build
@@ -219,7 +220,7 @@ fun LiveScreen() {
         val channelList: @Composable () -> Unit = {
             if (list.isEmpty()) {
                 EmptyState(if (filter == LiveFilter.Favorites) "No favorites yet" else "Nothing here",
-                    if (filter == LiveFilter.Favorites) "Long-press a channel to add it to your favorites." else "No channels match.")
+                    if (filter == LiveFilter.Favorites) "Tap the clock next to a channel, then Add to favorites." else "No channels match.")
             } else {
                 PullRefresh({ DispatcharrRepo.refreshAll(true) }) {
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -456,7 +457,7 @@ fun ChannelRow(ch: Channel, list: List<Channel>, onLongClick: () -> Unit) {
     LaunchedEffect(ch.id) { GuideRepo.ensure(ch) }
     Row(
         Modifier.fillMaxWidth().card({ Player.playChannel(context, ch, list) }, onLongClick, RoundedCornerShape(14.dp))
-            .background(Palette.surface).padding(horizontal = 12.dp, vertical = 10.dp),
+            .background(Palette.surface).padding(start = 12.dp, end = 2.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (Settings.values.showChannelNumbers && ch.number != null) {
@@ -482,6 +483,10 @@ fun ChannelRow(ch: Channel, list: List<Channel>, onLongClick: () -> Unit) {
                 Text(tr("No programme information"), fontSize = 12.sp, color = Palette.secondary)
             }
             next?.let { Text(tr("Next: %s", it.title), fontSize = 12.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        // The schedule, catch-up, recording and favorites were only behind a long press.
+        IconButton(onClick = onLongClick) {
+            Icon(Icons.Filled.Schedule, tr("Schedule"), tint = Palette.secondary, modifier = Modifier.size(22.dp))
         }
     }
 }

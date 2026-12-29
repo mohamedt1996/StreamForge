@@ -393,7 +393,7 @@ struct MediaDetailView: View {
 
             if item.type == .movie {
                 Button { sourceSheet = SourceSheetContext(item: item, episode: nil, upcoming: []) } label: {
-                    Image(systemName: "list.bullet").font(.headline).padding(.vertical, 6)
+                    Label("Sources", systemImage: "list.bullet").font(.headline).padding(.vertical, 6)
                 }
                 .buttonStyle(.bordered)
             }
@@ -409,12 +409,14 @@ struct MediaDetailView: View {
             }
             #endif
             Button { library.toggleFavorite(item) } label: {
-                Image(systemName: library.isFavorite(item) ? "checkmark" : "plus").font(.headline).padding(.vertical, 6)
+                Label(library.isFavorite(item) ? "In My List" : "My List", systemImage: library.isFavorite(item) ? "checkmark" : "plus")
+                    .font(.headline).padding(.vertical, 6)
             }
             .buttonStyle(.bordered)
             if item.type == .movie {
                 Button { library.setWatched(item, !library.isWatched(item)) } label: {
-                    Image(systemName: library.isWatched(item) ? "eye.fill" : "eye").font(.headline).padding(.vertical, 6)
+                    Label(library.isWatched(item) ? "Watched" : "Mark watched", systemImage: library.isWatched(item) ? "eye.fill" : "eye")
+                        .font(.headline).padding(.vertical, 6)
                 }
                 .buttonStyle(.bordered)
             }
@@ -675,7 +677,7 @@ struct EpisodeRow: View {
         Button(action: onPlay) {
             HStack(alignment: .top, spacing: 12) {
                 ZStack(alignment: .bottom) {
-                    RemoteImage(url: episode.still ?? item.backdrop, placeholderSymbol: "play.rectangle")
+                    RemoteImage(url: episode.still ?? item.backdrop, size: CGSize(width: still, height: still * 9 / 16), placeholderSymbol: "play.rectangle")
                         .frame(width: still, height: still * 9 / 16)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     if let progress { ProgressLine(fraction: progress.fraction).padding(6) }

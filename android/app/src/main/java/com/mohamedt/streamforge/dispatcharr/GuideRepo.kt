@@ -1,5 +1,7 @@
 package com.mohamedt.streamforge.dispatcharr
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableLongStateOf
 import android.util.Xml
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -41,6 +43,17 @@ object GuideRepo {
     /** End of the last programme in the downloaded guide (epoch ms), for the day picker. */
     var latest by mutableStateOf(0L); private set
 
+    /** The current minute. What's on now is read against it, so progress bars move and the next programme takes over by itself. */
+    var minute by mutableLongStateOf(System.currentTimeMillis()); private set
+
+    /** Keeps [minute] current; runs while the app is on screen. */
+    suspend fun keepTime() {
+        while (true) {
+            minute = System.currentTimeMillis()
+            delay(60_000 - minute % 60_000)
+        }
+    }
+
     /** One state per channel, so loading a channel's programmes only redraws that channel. */
     private val fallback = ConcurrentHashMap<Long, MutableState<Pair<Long, List<Programme>>?>>()
     private fun fallbackState(id: Long) = fallback.getOrPut(id) { mutableStateOf(null) }
@@ -68,8 +81,12 @@ object GuideRepo {
         return fallbackState(channel.id).value?.second ?: emptyList()
     }
 
-    fun now(channel: Channel): Programme? = forChannel(channel).firstOrNull { it.isLive }
+    fun now(channel: Channel): Programme? {
+        minute // Redraws whoever shows this when the minute changes.
+        return forChannel(channel).firstOrNull { it.isLive }
+    }
     fun next(channel: Channel): Programme? {
+        minute
         val t = System.currentTimeMillis()
         return forChannel(channel).filter { it.start > t }.minByOrNull { it.start }
     }

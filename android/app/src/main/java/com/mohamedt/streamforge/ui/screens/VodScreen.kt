@@ -57,6 +57,7 @@ import com.mohamedt.streamforge.ui.Dims
 import com.mohamedt.streamforge.ui.EmptyState
 import com.mohamedt.streamforge.ui.Loading
 import com.mohamedt.streamforge.ui.LocalNav
+import com.mohamedt.streamforge.ui.LocalWatchlistAction
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.WatchlistCard
 import com.mohamedt.streamforge.ui.PosterCard
@@ -88,6 +89,7 @@ data class VodFilter(val sort: VodSort = VodSort.ADDED, val genre: String? = nul
  * return to the same row; without them it would be empty for a moment and start at the top.
  */
 private object RecentLists {
+    operator fun contains(key: Any) = key in lists
     private val lists = object : LinkedHashMap<Any, List<MediaItem>>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: Map.Entry<Any, List<MediaItem>>) = size > 8
     }
@@ -143,12 +145,30 @@ private fun FilterBar(kind: MediaType, filter: VodFilter, grid: Boolean?, onGrid
     }
 }
 
+/** "214 movies" above a grid or, when the filters leave nothing, what to do about it. */
+@Composable
+private fun ResultCount(kind: MediaType, count: Int, ready: Boolean, filter: VodFilter, onChange: (VodFilter) -> Unit) {
+    val tv = isTv()
+    when {
+        !ready -> Text(tr("Loading…"), fontSize = if (tv) 16.sp else 12.sp, color = Palette.secondary)
+        count > 0 -> Text("$count ${if (kind == MediaType.SERIES) "series" else "movies"}", fontSize = if (tv) 16.sp else 12.sp, color = Palette.secondary)
+        else -> Column(Modifier.padding(vertical = if (tv) 28.dp else 24.dp)) {
+            Text(tr("Nothing matches"), fontSize = if (tv) 24.sp else 18.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Try another title or fewer filters."), fontSize = if (tv) 18.sp else 14.sp, color = Palette.secondary,
+                modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+            if (filter.active) Chip("Clear filters", false) { onChange(VodFilter(sort = filter.sort)) }
+        }
+    }
+}
+
 @Composable
 fun PosterGrid(items: List<MediaItem>, header: @Composable (() -> Unit)? = null) {
     val nav = LocalNav.current
     // Unique ids only: duplicate lazy keys crash (addon catalogs and collections can repeat items).
     val unique = remember(items) { items.distinctBy { it.id } }
     var visible by rememberSaveable { mutableStateOf(150) }
+    // Long press: saves or removes, and says so with an Undo.
+    val save = LocalWatchlistAction.current
     val tv = isTv()
     CompositionLocalProvider(LocalShelfKey provides "grid") {
     LazyVerticalGrid(
@@ -161,7 +181,7 @@ fun PosterGrid(items: List<MediaItem>, header: @Composable (() -> Unit)? = null)
         if (header != null) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { header() }
         val shown = unique.take(visible)
         items(shown, key = { it.id }) { item ->
-            PosterCard(item, { nav.push(Screen.Detail(item)) }, { Library.toggleFavorite(item) })
+            PosterCard(item, { nav.push(Screen.Detail(item)) }, { save(item) })
             if (item.id == shown.lastOrNull()?.id && visible < unique.size) LaunchedEffect(visible) { visible += 150 }
         }
     }
@@ -185,16 +205,18 @@ fun VodScreen(kind: MediaType) {
 
     if (grid || filter.active || filter.sort != VodSort.ADDED) {
         var results by remember { mutableStateOf(RecentLists[kind to filter]) }
+        var ready by remember { mutableStateOf(kind to filter in RecentLists) }
         LaunchedEffect(filter, all) {
             // Typing restarts this effect: wait for a pause before walking the whole library.
             if (filter.query.isNotBlank()) delay(250)
             results = withContext(Dispatchers.Default) { applyFilter(filter, all) }
             RecentLists[kind to filter] = results
+            ready = true
         }
         PosterGrid(results) {
             Column {
                 FilterBar(kind, filter, grid, { grid = it }, title = if (isTv()) (if (kind == MediaType.SERIES) "Series" else "Movies") else null, padded = false) { filter = it }
-                Text("${results.size} ${if (kind == MediaType.SERIES) "series" else "movies"}", fontSize = if (isTv()) 16.sp else 12.sp, color = Palette.secondary)
+                ResultCount(kind, results.size, ready, filter) { filter = it }
             }
         }
         return
@@ -279,10 +301,12 @@ fun CategoryScreen(kind: MediaType, categoryId: String, title: String) {
     var filter by rememberSaveable(stateSaver = VodFilter.Saver) { mutableStateOf(VodFilter()) }
     val items = if (kind == MediaType.SERIES) DispatcharrRepo.series(categoryId) else DispatcharrRepo.movies(categoryId)
     var results by remember { mutableStateOf(RecentLists[Triple(kind, categoryId, filter)]) }
+    var ready by remember { mutableStateOf(Triple(kind, categoryId, filter) in RecentLists) }
     LaunchedEffect(filter, items) {
         if (filter.query.isNotBlank()) delay(250)
         results = withContext(Dispatchers.Default) { applyFilter(filter, items) }
         RecentLists[Triple(kind, categoryId, filter)] = results
+        ready = true
     }
     PosterGrid(results) {
         Column {
@@ -292,6 +316,7 @@ fun CategoryScreen(kind: MediaType, categoryId: String, title: String) {
                 Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 FilterBar(kind, filter, null, null, padded = false) { filter = it }
             }
+            ResultCount(kind, results.size, ready, filter) { filter = it }
         }
     }
 }

@@ -31,6 +31,7 @@
 "Add profile" = "إضافة ملف شخصي";
 "Add server" = "إضافة خادم";
 "Add to My List" = "إضافة إلى قائمتي";
+"Add to favorites" = "إضافة إلى المفضلة";
 "Add to multiview" = "إضافة إلى العرض المتعدد";
 "Add to my list" = "إضافة إلى قائمتي";
 "Addons" = "الإضافات";
@@ -72,8 +73,10 @@
 "Channels" = "القنوات";
 "Chapters" = "الفصول";
 "Check for updates" = "البحث عن تحديثات";
+"Check your connection and try again." = "تحقق من اتصالك وحاول مرة أخرى.";
 "Choose a channel" = "اختر قناة";
 "Clear" = "مسح";
+"Clear filters" = "مسح عوامل التصفية";
 "Close" = "إغلاق";
 "Close multiview" = "إغلاق العرض المتعدد";
 "Collections" = "المجموعات";
@@ -86,6 +89,7 @@
 "Controls" = "عناصر التحكم";
 "Couldn't load channels" = "تعذّر تحميل القنوات";
 "Couldn't load the library" = "تعذّر تحميل المكتبة";
+"Couldn't load this list" = "تعذر تحميل هذه القائمة";
 "Create Backup" = "إنشاء نسخة احتياطية";
 "Create backup" = "إنشاء نسخة احتياطية";
 "Current password" = "كلمة المرور الحالية";
@@ -139,6 +143,8 @@
 "Hide category" = "إخفاء الفئة";
 "Home" = "الرئيسية";
 "Household" = "أفراد المنزل";
+"In My List" = "في قائمتي";
+"In my list" = "في قائمتي";
 "Install" = "تثبيت";
 "Install Addon" = "تثبيت إضافة";
 "Install addon" = "تثبيت إضافة";
@@ -221,6 +227,7 @@
 "Nothing here" = "لا شيء هنا";
 "Nothing here yet" = "لا شيء هنا بعد";
 "Nothing here." = "لا شيء هنا.";
+"Nothing matches" = "لا توجد نتائج مطابقة";
 "Now" = "الآن";
 "OK" = "حسنًا";
 "Off" = "إيقاف";
@@ -271,6 +278,7 @@
 "Recent" = "الأخيرة";
 "Recent Channels" = "القنوات الأخيرة";
 "Recent channels" = "القنوات الأخيرة";
+"Recent searches" = "عمليات البحث الأخيرة";
 "Recently Added" = "أضيف مؤخرًا";
 "Recently Added Movies" = "أفلام أضيفت مؤخرًا";
 "Recently Updated Series" = "مسلسلات حُدّثت مؤخرًا";
@@ -288,6 +296,7 @@
 "Remove" = "إزالة";
 "Remove %@" = "إزالة %@";
 "Remove %lld" = "إزالة %lld";
+"Remove favorite" = "إزالة من المفضلة";
 "Remove from Continue Watching" = "إزالة من متابعة المشاهدة";
 "Remove from My List" = "إزالة من قائمتي";
 "Remove from continue watching" = "إزالة من متابعة المشاهدة";
@@ -301,6 +310,7 @@
 "Save" = "حفظ";
 "Saved movies" = "أفلام محفوظة";
 "Saved series" = "مسلسلات محفوظة";
+"Schedule" = "الجدول";
 "Scheduled" = "مجدول";
 "Search" = "بحث";
 "Search movies" = "البحث في الأفلام";
@@ -356,10 +366,13 @@
 "Sync now" = "المزامنة الآن";
 "Sync server" = "خادم المزامنة";
 "TV guide" = "دليل التلفاز";
+"Tap the clock next to a channel, then Add to favorites." = "اضغط على الساعة بجانب القناة، ثم إضافة إلى المفضلة.";
+"Tap the clock next to a channel, then add to favorites." = "اضغط على الساعة بجانب القناة، ثم إضافة إلى المفضلة.";
 "Tell me about new versions" = "أخبرني بالإصدارات الجديدة";
 "Text colour" = "لون النص";
 "This channel isn't responding" = "هذه القناة لا تستجيب";
 "This device" = "هذا الجهاز";
+"This list is empty." = "هذه القائمة فارغة.";
 "This week on TMDB" = "هذا الأسبوع على TMDB";
 "This week on tmdb" = "هذا الأسبوع على TMDB";
 "Top Rated" = "الأعلى تقييمًا";
@@ -374,6 +387,7 @@
 "Trending movies" = "أفلام رائجة";
 "Trending series" = "مسلسلات رائجة";
 "Try again" = "إعادة المحاولة";
+"Try another title or fewer filters." = "جرّب عنوانًا آخر أو عوامل تصفية أقل.";
 "Turn off" = "إيقاف";
 "Turn on subtitles automatically" = "تشغيل الترجمة تلقائيًا";
 "Tv guide" = "دليل التلفاز";
@@ -401,6 +415,7 @@
 "Watch live" = "المشاهدة مباشرة";
 "Watch on YouTube" = "المشاهدة على YouTube";
 "Watch on youtube" = "المشاهدة على YouTube";
+"Watched" = "تمت المشاهدة";
 "Welcome to StreamForge" = "مرحبًا بك في StreamForge";
 "Welcome to streamforge" = "مرحبًا بك في StreamForge";
 "Who's watching?" = "من يشاهد؟";

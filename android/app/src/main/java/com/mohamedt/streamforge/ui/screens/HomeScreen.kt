@@ -103,6 +103,8 @@ import com.mohamedt.streamforge.ui.LiveBadge
 import com.mohamedt.streamforge.ui.LocalItemFocus
 import com.mohamedt.streamforge.ui.LocalNav
 import com.mohamedt.streamforge.ui.LocalShelfKey
+import com.mohamedt.streamforge.ui.LocalWatchlistAction
+import com.mohamedt.streamforge.ui.ShelfPlaceholder
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.Pill
 import com.mohamedt.streamforge.ui.WatchlistCard
@@ -149,6 +151,10 @@ private object HomeData {
     private var loadedFor: Any? = null
     private var job: Job? = null
 
+    /** Nothing to show yet, not even rows from the last visit. */
+    val firstLoad get() = loading && rows.isEmpty()
+    private var loading by mutableStateOf(false)
+
     val trendingMovies get() = rows[MOVIES].orEmpty()
     val trendingSeries get() = rows[SERIES].orEmpty()
     val catalogs get() = entries.mapNotNull { e -> rows[key(e)]?.takeIf { it.isNotEmpty() }?.let { e to it } }
@@ -164,6 +170,7 @@ private object HomeData {
         loadedAt = System.currentTimeMillis()
         entries = wanted
         job?.cancel()
+        loading = wanted.isNotEmpty() || Tmdb.configured
         job = scope.launch {
             if (!restored) {
                 val saved = withContext(Dispatchers.IO) { Store.load(serializer, FILE) }
@@ -189,6 +196,7 @@ private object HomeData {
             }
             val keep = wanted.mapTo(HashSet()) { key(it) }.apply { if (Tmdb.configured) { add(MOVIES); add(SERIES) } }
             rows = rows.filterKeys { it in keep }
+            loading = false
             // Something didn't answer: the next visit to Home tries again.
             if (failed) loadedAt = 0L
             val done = rows
@@ -211,6 +219,8 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
     val nav = LocalNav.current
     val context = LocalContext.current
     val openDetails: (MediaItem) -> Unit = { nav.push(Screen.Detail(it)) }
+    // Long press: saves or removes, and says so with an Undo.
+    val save = LocalWatchlistAction.current
 
     var homeSection by rememberSaveable { mutableStateOf("Discover") }
     PullRefresh({ DispatcharrRepo.refreshAll(true); GuideRepo.refresh(); HomeData.refresh(force = true) }) {
@@ -287,14 +297,15 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
         }
         item {
             Shelf("Recently Added Movies", recentMovies(), subtitle = DispatcharrRepo.active?.name, key = { it.id }) {
-                PosterCard(it, { openDetails(it) }, { Library.toggleFavorite(it) })
+                PosterCard(it, { openDetails(it) }, { save(it) })
             }
         }
         item {
             Shelf("Recently Updated Series", recentSeries(), subtitle = DispatcharrRepo.active?.name, key = { it.id }) {
-                PosterCard(it, { openDetails(it) }, { Library.toggleFavorite(it) })
+                PosterCard(it, { openDetails(it) }, { save(it) })
             }
         }
+        if (HomeData.firstLoad) items(3) { ShelfPlaceholder() }
         item { Shelf("My List", Library.favorites, key = { it.id }) { WatchlistCard(it, { openDetails(it) }) } }
         item { Shelf("Trakt Watchlist", Trakt.watchlist.forProfile(), key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
         item { Shelf("Trending Movies", HomeData.trendingMovies.forProfile(), subtitle = "This week on TMDB", key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
@@ -460,6 +471,7 @@ private fun HomeTv(onSettings: () -> Unit) {
     val movies = recentMovies()
     val series = recentSeries()
     val open: (MediaItem) -> Unit = { nav.push(Screen.Detail(it)) }
+    val save = LocalWatchlistAction.current
     // The billboard (backdrop crossfade, logo, text) follows focus only once it rests on a card for a
     // moment. Updating it on every D-pad press while scrolling a row was the main cause of lag on
     // the Chromecast: each press decoded and crossfaded a full-screen backdrop.
@@ -509,12 +521,12 @@ private fun HomeTv(onSettings: () -> Unit) {
         })
         if (movies.isNotEmpty()) add(HomeRow("movies") {
             Shelf("Recently added movies", movies, subtitle = DispatcharrRepo.active?.name, key = { it.id }, rowKey = "movies") {
-                PosterCard(it, { open(it) }, { Library.toggleFavorite(it) })
+                PosterCard(it, { open(it) }, { save(it) })
             }
         })
         if (series.isNotEmpty()) add(HomeRow("series") {
             Shelf("Recently updated series", series, subtitle = DispatcharrRepo.active?.name, key = { it.id }, rowKey = "series") {
-                PosterCard(it, { open(it) }, { Library.toggleFavorite(it) })
+                PosterCard(it, { open(it) }, { save(it) })
             }
         })
         val watchlist = Trakt.watchlist.forProfile()
@@ -737,6 +749,7 @@ fun UpNextCard(p: Progress, next: Boolean = false) {
 fun ChannelTile(ch: Channel, now: Programme?, onFocused: (() -> Unit)? = null, onClick: () -> Unit) {
     val tv = isTv()
     val shelf = LocalShelfKey.current
+    GuideRepo.minute // The programme stays the same object, so without this its progress bar would stand still.
     Column(
         Modifier.width(Dims.landscape() * if (tv) 1f else 0.9f)
             .card(onClick, shape = RoundedCornerShape(if (tv) 16.dp else 14.dp), dimUnfocused = true,

@@ -94,7 +94,7 @@ object Palette {
     val live = Color(0xFFF5424D)
     val gold = Color(0xFFFACC15)
     val secondary = Color(0x9EFFFFFF)
-    val tertiary = Color(0x6BFFFFFF)
+    val tertiary = Color(0x85FFFFFF)
     /** Text/icons drawn on a focused (white) control. */
     val onFocus = Color(0xFF0D0B16)
     val gradient = Brush.linearGradient(listOf(accent, accent2))
@@ -557,6 +557,23 @@ fun Loading(text: String = "Loading…") {
 @Composable
 fun PageTitle(text: String, modifier: Modifier = Modifier) {
     Text(tr(text), fontSize = if (isTv()) 32.sp else 26.sp, fontWeight = FontWeight.Bold, modifier = modifier)
+}
+
+/** Grey shapes in the place of rows that are still loading, so the page doesn't start empty and jump. */
+@Composable
+fun ShelfPlaceholder() {
+    val tv = isTv()
+    val shape = RoundedCornerShape(if (tv) 12.dp else 10.dp)
+    Column(Modifier.padding(vertical = if (tv) 6.dp else 10.dp)) {
+        Box(Modifier.padding(horizontal = Dims.gutter()).width(150.dp).height(20.dp).clip(RoundedCornerShape(6.dp)).background(Palette.surfaceHigh))
+        Spacer(Modifier.height(16.dp))
+        // As many as any screen fits; the row cuts off the rest.
+        LazyRow(contentPadding = PaddingValues(horizontal = Dims.gutter()), userScrollEnabled = false,
+            horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 12.dp)) {
+            items(12) { Box(Modifier.width(Dims.poster()).aspectRatio(2f / 3f).clip(shape).background(Palette.surface)) }
+        }
+        Spacer(Modifier.height(40.dp))
+    }
 }
 
 /** Pull-to-refresh for touch lists: shows the indicator briefly while [onRefresh] reloads in the background. */
