@@ -110,6 +110,7 @@ struct StreamForgeApp: App {
         // Channels and the library come from the disk cache at launch, so deep links can run now.
         router.appDidLoad()
         ServerSync.shared.start()
+        MediaServers.shared.start()
         CloudSync.shared.start()
         await dispatcharr.refreshAll()
         StreamForgeShortcuts.updateAppShortcutParameters()
@@ -180,6 +181,7 @@ enum Route: Hashable {
     /// Torrent + download activity.
     case torrents
     case recordings
+    case mediaServer(id: String)
     case person(id: Int, name: String)
     case collection(id: Int, name: String)
     case upNext

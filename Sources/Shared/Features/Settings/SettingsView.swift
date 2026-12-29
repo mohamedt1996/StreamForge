@@ -13,6 +13,9 @@ struct SettingsView: View {
                 NavigationLink { DispatcharrSettingsView() } label: {
                     row("Dispatcharr", icon: "server.rack", value: store.activeServer?.name ?? "Not connected")
                 }
+                NavigationLink { MediaServersSettingsView() } label: {
+                    row("Jellyfin and Plex", icon: "server.rack", value: MediaServers.shared.accounts.isEmpty ? "Off" : "\(MediaServers.shared.accounts.count)")
+                }
                 NavigationLink { AddonsSettingsView() } label: {
                     row("Stremio Addons", icon: "puzzlepiece.extension", value: "\(addons.enabled.count) enabled")
                 }

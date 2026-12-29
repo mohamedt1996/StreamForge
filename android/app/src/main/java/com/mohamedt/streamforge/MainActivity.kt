@@ -110,6 +110,7 @@ import com.mohamedt.streamforge.ui.screens.GuideScreen
 import com.mohamedt.streamforge.ui.screens.HomeScreen
 import com.mohamedt.streamforge.ui.screens.LiveScreen
 import com.mohamedt.streamforge.ui.screens.PersonScreen
+import com.mohamedt.streamforge.ui.screens.MediaServerScreen
 import com.mohamedt.streamforge.ui.screens.RecordingsScreen
 import com.mohamedt.streamforge.ui.screens.SearchScreen
 import com.mohamedt.streamforge.ui.screens.SettingsScreen
@@ -353,6 +354,7 @@ private fun ScreenContent(nav: Navigator, tab: Tab, select: (Tab) -> Unit) {
                         is Screen.Category -> CategoryScreen(top.kind, top.categoryId, top.title)
                         Screen.Guide -> GuideScreen()
                         Screen.Recordings -> RecordingsScreen()
+                        is Screen.MediaServer -> MediaServerScreen(top.accountId)
                     }
                 }
             }

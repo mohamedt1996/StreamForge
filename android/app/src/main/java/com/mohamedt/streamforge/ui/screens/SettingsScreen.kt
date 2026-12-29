@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,11 +55,14 @@ import androidx.compose.ui.unit.sp
 import com.mohamedt.streamforge.core.ControlD
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.core.byteText
+import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.core.SettingsValues
 import com.mohamedt.streamforge.dispatcharr.AuthMode
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.dispatcharr.Server
+import com.mohamedt.streamforge.mediaserver.MediaServers
+import com.mohamedt.streamforge.mediaserver.Plex
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.sync.ManagedRemoval
 import com.mohamedt.streamforge.sync.ManagedRemovalDialog
@@ -68,10 +72,14 @@ import com.mohamedt.streamforge.sync.SyncDevice
 import com.mohamedt.streamforge.torrent.TorrServer
 import com.mohamedt.streamforge.ui.Chip
 import com.mohamedt.streamforge.ui.Dims
+import com.mohamedt.streamforge.ui.LocalNav
 import com.mohamedt.streamforge.ui.Palette
+import com.mohamedt.streamforge.ui.Screen
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isTv
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -204,6 +212,7 @@ fun SettingsScreen() {
         item { com.mohamedt.streamforge.ui.InterfaceSetting() }
         item { SyncServerSection() }
         item { DispatcharrSection() }
+        item { MediaServersSection() }
         item { AddonsSection() }
         item { ControlDSection() }
         item {
@@ -382,6 +391,109 @@ private fun AddonsSection() {
                     if (managedRemoval == null) Addons.remove(a)
                 }) { Text("✕", color = Palette.live) }
             }
+        }
+    }
+}
+
+/** Sign-in to the user's own Jellyfin and Plex servers. */
+@Composable
+private fun MediaServersSection() {
+    val scope = rememberCoroutineScope()
+    val nav = LocalNav.current
+    var address by remember { mutableStateOf("") }
+    var user by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var pin by remember { mutableStateOf<Plex.Pin?>(null) }
+    var plexJob by remember { mutableStateOf<Job?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val small = if (isTv()) 16.sp else 13.sp
+    Section("Jellyfin and Plex", "Your own servers. Their movies and series show on Home, and their files are offered as sources on every details page. " +
+        "Titles need an IMDb or TMDB match on the server. Watching here doesn't update what the server shows as watched.") {
+        MediaServers.accounts.forEach { server ->
+            Text("${server.name} (${server.kind.label})", fontWeight = FontWeight.SemiBold)
+            val hidden = MediaServers.unmatchedCount(server)
+            Text(MediaServers.errors[server.id] ?: if (!MediaServers.isLoaded(server)) "Loading the library…" else
+                "${MediaServers.items(server).size} titles" + if (hidden > 0) ", $hidden without an IMDb or TMDB match not shown" else "",
+                color = if (server.id in MediaServers.errors) Palette.live else Palette.secondary, fontSize = small)
+            Row {
+                ActionText(onClick = { nav.push(Screen.MediaServer(server.id)) }) { Text("Browse") }
+                ActionText(onClick = { scope.launch { MediaServers.refresh(server, force = true) } }) { Text("Refresh") }
+                ActionText(onClick = { MediaServers.remove(server) }) { Text("Remove") }
+            }
+        }
+        val code = pin
+        if (code != null) {
+            Text("Open plex.tv/link on any device and enter:")
+            Text(code.code, fontSize = 34.sp, fontWeight = FontWeight.Black, color = Palette.accent)
+            ActionText(onClick = { plexJob?.cancel(); pin = null }) { Text("Cancel") }
+        } else {
+            Field("Jellyfin address, e.g. http://192.168.1.10:8096", address) { address = it }
+            Field("Jellyfin username", user) { user = it }
+            Field("Jellyfin password", password, secret = true) { password = it }
+            Row {
+                ActionPrimary(enabled = !busy && address.isNotBlank() && user.isNotBlank(), onClick = {
+                    busy = true
+                    message = null
+                    scope.launch {
+                        message = try {
+                            MediaServers.addJellyfin(address, user, password)
+                            password = ""
+                            "Signed in"
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            e.message ?: "Couldn't sign in"
+                        }
+                        busy = false
+                    }
+                }) { Text(if (busy) "Signing in…" else "Add Jellyfin") }
+                ActionText(enabled = !busy, onClick = {
+                    busy = true
+                    message = null
+                    plexJob = scope.launch {
+                        message = try {
+                            val p = MediaServers.requestPlexPin()
+                            pin = p
+                            MediaServers.finishPlex(p)
+                            "Signed in"
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            e.message ?: "Couldn't sign in"
+                        } finally {
+                            pin = null
+                            busy = false
+                        }
+                    }
+                }) { Text("Add Plex") }
+            }
+        }
+        message?.let { Text(it, color = Palette.accent, fontSize = small) }
+    }
+}
+
+/** Everything on one Jellyfin or Plex server, newest first. */
+@Composable
+fun MediaServerScreen(accountId: String) {
+    val server = MediaServers.accounts.firstOrNull { it.id == accountId } ?: return
+    val items = MediaServers.items(server)
+    var kind by rememberSaveable { mutableStateOf(MediaType.MOVIE) }
+    LaunchedEffect(accountId) { MediaServers.refresh(server) }
+    val shown = remember(items, kind) { items.filter { it.type == kind } }
+    PosterGrid(shown) {
+        Column {
+            PageTitle(server.name)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Movies", kind == MediaType.MOVIE) { kind = MediaType.MOVIE }
+                Chip("Series", kind == MediaType.SERIES) { kind = MediaType.SERIES }
+            }
+            val note = MediaServers.errors[accountId] ?: when {
+                !MediaServers.isLoaded(server) -> "Loading the library…"
+                shown.isEmpty() -> "Nothing here yet"
+                else -> null
+            }
+            note?.let { Text(it, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
         }
     }
 }

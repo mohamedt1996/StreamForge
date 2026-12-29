@@ -100,6 +100,12 @@ struct HomeView: View {
                 liveSports
                 favoriteChannels
                 recentlyAdded
+                ForEach(MediaServers.shared.accounts) { server in
+                    Shelf(title: server.name, subtitle: "New on your \(server.kind.label)", items: Array(MediaServers.shared.items(server).prefix(24)),
+                          seeAll: { router.push(.mediaServer(id: server.id)) }) { item in
+                        posterButton(item)
+                    }
+                }
                 Shelf(title: "Your Trakt Watchlist", items: trakt.watchlist) { item in
                     posterButton(item)
                 }

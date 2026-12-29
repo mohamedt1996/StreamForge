@@ -9,12 +9,16 @@ import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
+import com.mohamedt.streamforge.mediaserver.MediaServers
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.stremio.Stream
 import com.mohamedt.streamforge.stremio.Subtitle
 import com.mohamedt.streamforge.torrent.TorrentSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface SourceKind {
     data class Direct(val url: String, val headers: Map<String, String> = emptyMap()) : SourceKind
@@ -116,7 +120,7 @@ class SourcesModel(val item: MediaItem, val episode: Episode?) {
     fun fastest(list: List<PlaybackSource>) =
         list.sortedBy { com.mohamedt.streamforge.torrent.StartEstimator.fastestKey(it, runtimeMinutes, episode != null) }
 
-    suspend fun load() {
+    suspend fun load(): Unit = coroutineScope {
         loading = true
         sources.clear()
         // REST streaming servers address streams by UUID: fetch any this device hasn't seen yet.
@@ -124,6 +128,8 @@ class SourcesModel(val item: MediaItem, val episode: Episode?) {
             runCatching { c.preparePlayback(if (episode == null && item.origin.kind == "xc-movie") item.origin.id else null, episode?.xcEpisodeId) }
         }
         addServerSources()
+        // Alongside the addons: neither waits for the other.
+        val libraries = launch(Dispatchers.Main) { withTimeoutOrNull(15_000) { MediaServers.sources(item, episode) }?.let { sources.addAll(it) } }
         val type = if (item.type == MediaType.MOVIE) "movie" else "series"
         val id = if (episode != null) episode.stremioVideoId ?: item.imdbId?.let { "$it:${episode.season}:${episode.episode}" } else item.stremioId
         if (id != null) {
@@ -137,6 +143,7 @@ class SourcesModel(val item: MediaItem, val episode: Episode?) {
             }
         }
         pendingAddons = 0
+        libraries.join()
         loading = false
     }
 

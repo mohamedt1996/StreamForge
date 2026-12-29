@@ -76,6 +76,7 @@ import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.dispatcharr.Programme
 import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.Progress
+import com.mohamedt.streamforge.mediaserver.MediaServers
 import com.mohamedt.streamforge.metadata.Metadata
 import com.mohamedt.streamforge.metadata.Tmdb
 import com.mohamedt.streamforge.player.PlaybackRequest
@@ -218,6 +219,12 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
         item {
             Shelf("Recently Updated Series", recentSeries(), subtitle = DispatcharrRepo.active?.name, key = { it.id }) {
                 PosterCard(it, { openDetails(it) }, { Library.toggleFavorite(it) })
+            }
+        }
+        MediaServers.accounts.forEach { server ->
+            item(key = "server-${server.id}") {
+                Shelf(server.name, MediaServers.items(server).take(24), subtitle = "New on your ${server.kind.label}",
+                    seeAll = { nav.push(Screen.MediaServer(server.id)) }, key = { it.id }) { PosterCard(it, { openDetails(it) }, { Library.toggleFavorite(it) }) }
             }
         }
         item { Shelf("My List", Library.favorites, key = { it.id }) { WatchlistCard(it, { openDetails(it) }) } }
@@ -418,6 +425,13 @@ private fun HomeTv(onSettings: () -> Unit) {
                 PosterCard(it, { open(it) }, { Library.toggleFavorite(it) })
             }
         })
+        MediaServers.accounts.forEach { server ->
+            val items = MediaServers.items(server).take(24)
+            if (items.isNotEmpty()) add(HomeRow("server-${server.id}") {
+                Shelf(server.name, items, subtitle = "New on your ${server.kind.label}", seeAll = { nav.push(Screen.MediaServer(server.id)) },
+                    key = { it.id }, rowKey = "server-${server.id}") { PosterCard(it, { open(it) }, { Library.toggleFavorite(it) }) }
+            })
+        }
         if (HomeData.trendingMovies.isNotEmpty()) add(HomeRow("tmovies") {
             Shelf("Trending movies", HomeData.trendingMovies, subtitle = "This week on TMDB", key = { it.id }, rowKey = "tmovies") { PosterCard(it, { open(it) }) }
         })
