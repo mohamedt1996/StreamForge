@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
+        AutoDownloads.registerTask()
         return true
     }
 
@@ -92,6 +93,7 @@ struct StreamForgeApp: App {
                         Task {
                             await guide.refreshIfStale()
                             await trakt.refreshUpNext()
+                            await AutoDownloads.shared.run()
                         }
                     case .background:
                         torrents.noteBackground()
@@ -100,6 +102,9 @@ struct StreamForgeApp: App {
                         CloudSync.shared.push()
                         ServerSync.shared.setForeground(false)
                         setRemoteForeground(false)
+                        #if os(iOS)
+                        AutoDownloads.shared.schedule()
+                        #endif
                     default:
                         break
                     }

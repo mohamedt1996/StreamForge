@@ -34,6 +34,9 @@ final class MetadataService {
 
     // MARK: Details
 
+    /// The next `details` asks again: new episodes don't show in what was read before.
+    func forget(_ item: MediaItem) async { await detailCache.remove(item.id) }
+
     func details(for item: MediaItem) async -> MediaDetails {
         if let cached = await detailCache.value(item.id) { return cached }
         var details = MediaDetails(item: item)

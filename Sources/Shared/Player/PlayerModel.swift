@@ -969,10 +969,11 @@ final class PlayerModel: MPVPlayerDelegate {
         statusText = "Finding \(episode.code)…"
         isBuffering = true
         let sources = SourcesModel(item: request.item, episode: episode)
-        await sources.load()
+        let offline = DownloadManager.shared.offlineSource(request.item, episode: episode)
+        if offline == nil { await sources.load() }
         // Prefer the same addon/quality group as the current stream (Stremio "bingeGroup").
         let previous = request.source
-        let pick = sources.sorted.first { $0.bingeGroup != nil && $0.bingeGroup == previous.bingeGroup }
+        let pick = offline ?? sources.sorted.first { $0.bingeGroup != nil && $0.bingeGroup == previous.bingeGroup }
             ?? sources.sorted.first { $0.provider == previous.provider && $0.resolution == previous.resolution }
             ?? sources.bestSource
         guard let pick else {

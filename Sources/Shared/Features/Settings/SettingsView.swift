@@ -39,6 +39,13 @@ struct SettingsView: View {
                 }
                 NavigationLink { LiveSettingsView() } label: { row("Live TV & Library", icon: "dot.radiowaves.left.and.right", tint: Color(red: 0.83, green: 0.27, blue: 0.56), value: nil) }
             }
+            #if os(iOS)
+            Section("Downloads") {
+                NavigationLink { AutoDownloadsView() } label: {
+                    row("Automatic episode downloads", icon: "arrow.down.circle", tint: Color(red: 0.12, green: 0.62, blue: 0.45), value: String(AutoDownloads.shared.series.count))
+                }
+            }
+            #endif
             #if os(tvOS)
             Section("Appearance") {
                 Picker("Text size", selection: Binding(get: { TVTextSize.shared.value }, set: { TVTextSize.shared.value = $0 })) {

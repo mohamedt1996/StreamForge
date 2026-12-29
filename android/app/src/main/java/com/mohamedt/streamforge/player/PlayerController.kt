@@ -617,6 +617,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     fun playNextEpisode() {
         val next = request.upcoming.firstOrNull() ?: return
         saveProgress(force = true)
+        com.mohamedt.streamforge.library.Downloads.source(request.item, next)?.let {
+            load(request.copy(episode = next, source = it, startMs = null, upcoming = request.upcoming.drop(1)))
+            return
+        }
         scope.launch {
             status = "Finding ${next.code}…"
             buffering = true

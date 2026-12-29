@@ -167,5 +167,6 @@ actor ResponseCache<Value> {
         storage[key] = (Date(), value)
     }
 
+    func remove(_ key: String) { storage[key] = nil }
     func removeAll() { storage.removeAll() }
 }

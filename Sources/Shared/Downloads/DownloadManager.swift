@@ -16,6 +16,8 @@ struct DownloadRecord: Codable, Identifiable, Hashable {
     var torrent: TorrentSource?
     var state: State = .queued
     var usesBackgroundSession = true
+    /// Set for episodes that download by themselves.
+    var wifiOnly: Bool?
     var activeTaskToken: String?
     var bytesWritten: Int64 = 0
     var bytesExpected: Int64 = 0
@@ -200,7 +202,7 @@ final class DownloadManager {
         }
     }
 
-    func start(item: MediaItem, episode: EpisodeRef?, source: PlaybackSource) {
+    func start(item: MediaItem, episode: EpisodeRef?, source: PlaybackSource, wifiOnly: Bool = false) {
         guard Self.isSupported, Self.canDownload(source) else { return }
         let id = LibraryStore.key(item, episode)
         if let existing = records.first(where: { $0.id == id }) {
@@ -208,6 +210,7 @@ final class DownloadManager {
             delete(existing)
         }
         var rec = DownloadRecord(id: id, item: item, episode: episode, sourceTitle: source.title, provider: source.provider)
+        rec.wifiOnly = wifiOnly ? true : nil
         switch source.kind {
         case .direct(let url, let headers):
             rec.remoteURL = url
@@ -253,6 +256,7 @@ final class DownloadManager {
             task = session.downloadTask(withResumeData: resumeData)
         } else {
             var request = URLRequest(url: url)
+            if records.first(where: { $0.id == id })?.wifiOnly == true { request.allowsExpensiveNetworkAccess = false }
             for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
             if request.value(forHTTPHeaderField: "User-Agent") == nil {
                 let ua = AppSettings.shared.values.customUserAgent
@@ -331,6 +335,12 @@ final class DownloadManager {
         try? fm.removeItem(at: Self.directory.appendingPathComponent(Self.safeName(record.id) + ".resume"))
         records.removeAll { $0.id == record.id }
         save()
+    }
+
+    /// The file to play instead of streaming, when the title was downloaded.
+    func offlineSource(_ item: MediaItem, episode: EpisodeRef?) -> PlaybackSource? {
+        guard let record = record(for: item, episode: episode), record.state == .completed, let url = localURL(record) else { return nil }
+        return PlaybackSource(id: "offline:\(record.id)", kind: .direct(url, headers: [:]), title: record.displayTitle, provider: "Downloaded")
     }
 
     /// Plays a finished download from disk (mpv plays file:// URLs).

@@ -19,6 +19,10 @@ struct PlayerPresentationModifier: ViewModifier {
             .fullScreenCover(item: $coordinator.current) { request in
                 PlayerView(request: request)
             }
+            .onChange(of: coordinator.current == nil) { _, closed in
+                // The episode may be finished: the next one is wanted now.
+                if closed { AutoDownloads.shared.check() }
+            }
             // A separate presenter for multiview, so the two covers never fight over one view.
             .background {
                 Color.clear

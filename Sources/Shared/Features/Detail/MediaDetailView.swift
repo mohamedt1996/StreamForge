@@ -362,6 +362,14 @@ struct MediaDetailView: View {
                 Button { library.toggleFavorite(item) } label: {
                     ActionLabel(title: library.isFavorite(item) ? "In My List" : "My List", icon: library.isFavorite(item) ? "checkmark" : "plus")
                 }
+                if item.type == .series, DownloadManager.isSupported {
+                    let on = AutoDownloads.shared.isOn(item)
+                    Button { AutoDownloads.shared.set(item, !on) } label: {
+                        ActionLabel(title: "Auto-download", icon: on ? "arrow.down.circle.fill" : "arrow.down.circle")
+                            .foregroundStyle(on ? Theme.accent : .white)
+                    }
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
                 if !model.details.trailerSources.isEmpty {
                     Button { showTrailer = true } label: { ActionLabel(title: "Trailer", icon: "film") }
                 }
@@ -459,6 +467,10 @@ struct MediaDetailView: View {
 
     private func play(episode: EpisodeRef) {
         let upcoming = model.upcoming(after: episode)
+        if let source = DownloadManager.shared.offlineSource(item, episode: episode) {
+            player.play(PlaybackRequest(item: item, episode: episode, source: source, upcoming: upcoming))
+            return
+        }
         // Episodes hosted on the user's own server start instantly.
         if let eid = episode.dispatcharrEpisodeID, let url = DispatcharrStore.shared.playbackClient(for: item)?.episodeURL(eid, ext: episode.ext ?? "mp4") {
             let source = PlaybackSource(id: "xc-ep-\(eid)", kind: .direct(url, headers: [:]), title: "\(item.title) \(episode.code)",
