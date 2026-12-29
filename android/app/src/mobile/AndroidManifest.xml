@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Phone and tablet app only: home screen widgets (TV home screens have none). -->
+<!-- Phone and tablet app only: home screen widgets (TV home screens have none) and Chromecast. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="com.mohamedt.streamforge.cast.CastSetup" />
         <receiver
             android:name=".library.ContinueWidget"
             android:exported="false"

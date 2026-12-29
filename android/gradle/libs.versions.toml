@@ -6,6 +6,8 @@ androidx-compose-material3 = "1.4.0"
 androidx-core = "1.19.1"
 androidx-lifecycle = "2.11.0"
 coil = "3.6.3"
+cast = "22.1.0"
+mediarouter = "1.7.0"
 junit = "4.13.2"
 kotlin = "2.4.20"
 kotlinx-coroutines = "1.11.0"
@@ -23,6 +25,8 @@ androidx-compose-material-icons = { group = "androidx.compose.material", name = 
 androidx-core = { group = "androidx.core", name = "core-ktx", version.ref = "androidx-core" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "androidx-lifecycle" }
+cast-framework = { group = "com.google.android.gms", name = "play-services-cast-framework", version.ref = "cast" }
+androidx-mediarouter = { group = "androidx.mediarouter", name = "mediarouter", version.ref = "mediarouter" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

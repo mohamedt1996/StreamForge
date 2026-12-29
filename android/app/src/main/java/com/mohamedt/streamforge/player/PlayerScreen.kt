@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -95,6 +96,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.core.clockText
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
+import com.mohamedt.streamforge.cast.Cast
+import com.mohamedt.streamforge.ui.CastDialog
 import com.mohamedt.streamforge.ui.ButtonKind
 import com.mohamedt.streamforge.ui.ChannelLogo
 import com.mohamedt.streamforge.ui.LiveBadge
@@ -419,6 +422,8 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                     Controls(c, onClose, onPip, playFocus) { openPanel(it, null) }
                 }
             }
+            // Outside the controls, which hide by themselves.
+            if (c.choosingCast) CastDialog(c, { c.choosingCast = false; c.casting = false }, onCast = onClose)
 
             AnimatedVisibility(
                 panel != null,
@@ -505,6 +510,7 @@ private fun Controls(c: PlayerController, onClose: () -> Unit, onPip: () -> Unit
                     c.subtitle?.let { Text(it, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     if (c.isLive) c.nextProgramme?.let { Text("Next · ${timeText(it.start)} ${it.title}", fontSize = 12.sp, color = Palette.secondary, maxLines = 1) }
                 }
+                if (Cast.supported && !c.isLive) CtrlButton(Icons.Filled.Cast, "Play on a Chromecast", { c.choosingCast = true }, 48.dp)
                 CtrlButton(Icons.Filled.PictureInPictureAlt, "Picture in picture", onPip, 48.dp)
             }
 

@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.mohamedt.streamforge.cast.Cast.start(this)
         // The UI is always dark: keep light status/navigation bar icons even when the system is in light mode.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -288,13 +289,20 @@ private fun PhoneRoot(nav: Navigator, tab: Tab, rail: Boolean, select: (Tab) -> 
             Box(
                 Modifier.weight(1f).fillMaxHeight().background(Palette.background)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.End)),
-            ) { TouchFrame(nav) { ScreenContent(nav, tab, select) } }
+            ) {
+                Column {
+                    Box(Modifier.weight(1f)) { TouchFrame(nav) { ScreenContent(nav, tab, select) } }
+                    com.mohamedt.streamforge.ui.CastBar()
+                }
+            }
         }
     } else {
         val tabs = listOf(Tab.HOME, Tab.LIVE, Tab.MOVIES, Tab.SERIES, Tab.ACTIVITY)
         Scaffold(
             containerColor = Palette.background,
             bottomBar = {
+                Column {
+                com.mohamedt.streamforge.ui.CastBar()
                 NavigationBar(containerColor = Palette.raised.copy(alpha = 0.96f), tonalElevation = 0.dp) {
                     val colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = Color.White,
@@ -307,6 +315,7 @@ private fun PhoneRoot(nav: Navigator, tab: Tab, rail: Boolean, select: (Tab) -> 
                         NavigationBarItem(selected = tab == t && atRoot, onClick = { select(t) }, colors = colors,
                             icon = { Icon(icon(t), null) }, label = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) })
                     }
+                }
                 }
             },
         ) { padding ->

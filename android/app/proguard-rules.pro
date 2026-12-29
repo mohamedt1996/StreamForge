@@ -24,3 +24,5 @@
 -keepclassmembers class com.mohamedt.streamforge.ui.TrailerController$Bridge {
     @android.webkit.JavascriptInterface <methods>;
 }
+# Named in the phone app's manifest for the Cast SDK.
+-keep class com.mohamedt.streamforge.cast.CastSetup { *; }

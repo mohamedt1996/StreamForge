@@ -190,6 +190,13 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** The timer ran out: the screen may turn off until playback resumes. */
     var asleep by mutableStateOf(false); private set
 
+    /** The address being played, for casting. */
+    var playingUrl by mutableStateOf<String?>(null); private set
+    var playingHeaders: Map<String, String> = emptyMap(); private set
+    /** This title was sent to a Chromecast. */
+    var casting = false
+    var choosingCast by mutableStateOf(false)
+
     init {
         load(initial)
         scope.launch {
@@ -203,6 +210,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private fun load(r: PlaybackRequest) {
         stopScrobble()
         request = r
+        playingUrl = null
         positionMs = 0; durationMs = 0; cachedMs = 0; started = false; buffering = true; error = null; status = null
         fileStarted = false; fileLoaded = false
         segments = emptyList(); addonSubtitles = emptyList(); autoSkipped.clear()
@@ -222,6 +230,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 if (generation != loadGeneration) return@launch
                 val start = r.startMs?.let { it / 1000.0 } ?: resume(r)
                 lastProgressAt = SystemClock.elapsedRealtime()
+                playingUrl = url; playingHeaders = headers
                 mpv.load(url, start, headers, r.isLive, r.catchup?.title ?: r.item.title)
                 resolving = false
                 if (r.isLive) refreshProgramme()
@@ -526,6 +535,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 lastProgressAt = SystemClock.elapsedRealtime(); lastProgressPos = -1; healthyTicks = 0
                 recoveryJob = null
                 mpv.setFlag("pause", stayPaused)
+                playingUrl = url; playingHeaders = headers
                 mpv.load(url, resumeAt, headers, r.isLive, r.catchup?.title ?: r.item.title)
             } catch (e: CancellationException) {
                 throw e
@@ -725,7 +735,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     fun videoFps(): Double? = mpv.double("container-fps")?.takeIf { it > 1 }
 
     fun saveProgress(force: Boolean) {
-        if (!started || isLive || durationMs <= 0) return
+        if (!started || isLive || durationMs <= 0 || casting) return
         if (!force && kotlin.math.abs(positionMs - lastSaved) < 10_000) return
         lastSaved = positionMs
         Library.updateProgress(request.item, request.episode, positionMs, durationMs)
@@ -740,7 +750,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         stopScrobble()
         saveProgress(force = true)
         flushThroughput()
-        torrentHash?.let { h -> CoroutineScope(Dispatchers.IO).launch { TorrServer.drop(h) } }
+        // The Chromecast goes on reading a torrent from the same server.
+        if (!casting) torrentHash?.let { h -> CoroutineScope(Dispatchers.IO).launch { TorrServer.drop(h) } }
         scope.cancel()
         mpv.destroy()
     }
