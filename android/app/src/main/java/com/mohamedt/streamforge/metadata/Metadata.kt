@@ -31,6 +31,9 @@ object Metadata {
     private val cache = ConcurrentHashMap<String, Details>()
     val collections = ConcurrentHashMap<String, Pair<Int, String>>()
 
+    /** The next [details] asks again: new episodes don't show in what was read before. */
+    fun forget(item: MediaItem) { cache.remove(item.id) }
+
     suspend fun details(item: MediaItem): Details {
         cache[item.id]?.let { return it }
         var it = item

@@ -122,6 +122,8 @@
 "Audio & Subtitles" = "الصوت والترجمة";
 "Audio & subtitles" = "الصوت والترجمة";
 "Audio delay" = "تأخير الصوت";
+"Auto-download" = "تنزيل تلقائي";
+"Automatic episode downloads" = "تنزيل الحلقات تلقائيًا";
 "Autoplay next episode" = "تشغيل الحلقة التالية تلقائيًا";
 "Autoplay trailers" = "تشغيل الإعلانات تلقائيًا";
 "Avatar" = "الصورة الرمزية";
@@ -218,6 +220,7 @@
 "Delete downloads or apps you don't use." = "احذف التنزيلات أو التطبيقات التي لا تستخدمها.";
 "Delete downloads or apps you don't use. Android slows down and stops apps when it runs out of space." = "احذف التنزيلات أو التطبيقات التي لا تستخدمها. يتباطأ أندرويد ويوقف التطبيقات عند نفاد المساحة.";
 "Delete downloads or apps you don't use. android slows down and stops apps when it runs out of space." = "احذف التنزيلات أو التطبيقات التي لا تستخدمها. يتباطأ أندرويد ويوقف التطبيقات عند نفاد المساحة.";
+"Delete them once watched" = "احذفها بعد مشاهدتها";
 "Details" = "التفاصيل";
 "Device name" = "اسم الجهاز";
 "Devices" = "الأجهزة";
@@ -247,6 +250,7 @@
 "Engine" = "المحرك";
 "Engine, cache, start times" = "المحرك والتخزين المؤقت ووقت البدء";
 "Enter channel number" = "أدخل رقم القناة";
+"Episodes to keep" = "عدد الحلقات المحفوظة";
 "Everything works" = "كل شيء يعمل";
 "Exciting" = "مشوّق";
 "Explore addon catalogs" = "استكشف كتالوجات الإضافات";
@@ -401,6 +405,7 @@
 "Network" = "الشبكة";
 "Never" = "أبدًا";
 "New" = "جديد";
+"New episodes won't download by themselves any more" = "لن تُنزَّل الحلقات الجديدة تلقائيًا بعد الآن";
 "New password" = "كلمة مرور جديدة";
 "New season" = "موسم جديد";
 "New series" = "مسلسل جديد";
@@ -434,6 +439,7 @@
 "No list found in that file. choose the zip from letterboxd or a csv from imdb." = "لم يُعثر على قائمة في هذا الملف. اختر ملف ZIP من Letterboxd أو CSV من IMDb.";
 "No programme information" = "لا توجد معلومات عن البرنامج";
 "No recordings yet" = "لا توجد تسجيلات بعد";
+"No source to download yet" = "لا يوجد مصدر للتنزيل بعد";
 "No sources found. Add stream addons in Settings." = "لم يتم العثور على مصادر. أضف إضافات البث من الإعدادات.";
 "No sources found. add stream addons in settings." = "لم يتم العثور على مصادر. أضف إضافات البث من الإعدادات.";
 "No tmdb key" = "لا يوجد مفتاح TMDB";
@@ -441,6 +447,7 @@
 "Normal" = "عادي";
 "Not available in the kids profile on the TV" = "غير متاح في ملف الأطفال على التلفزيون";
 "Not available in the kids profile on the tv" = "غير متاح في ملف الأطفال على التلفزيون";
+"Not enough free storage" = "لا توجد مساحة كافية";
 "Not now" = "ليس الآن";
 "Not set up" = "غير مُعدّ";
 "Not tested on mobile data. The test downloads about 27 MB." = "لم يُختبر على بيانات الهاتف. ينزّل الاختبار نحو 27 ميغابايت.";
@@ -467,6 +474,10 @@
 "Offered by" = "متوفر عبر";
 "Ok" = "حسنًا";
 "On Your Server" = "على خادمك";
+"On a series page, tap Auto-download. The next unwatched episodes are then kept here, and new ones arrive after they come out. Torrents can't be downloaded this way on Android." = "في صفحة المسلسل اضغط «تنزيل تلقائي». تُحفظ الحلقات التالية غير المُشاهَدة هنا، وتصل الجديدة بعد صدورها. لا يمكن تنزيل التورنت بهذه الطريقة على Android.";
+"On a series page, tap Auto-download. The next unwatched episodes are then kept here, and new ones arrive after they come out. Torrents only download while StreamForge is open, unless you use a remote TorrServer." = "في صفحة المسلسل اضغط «تنزيل تلقائي». تُحفظ الحلقات التالية غير المُشاهَدة هنا، وتصل الجديدة بعد صدورها. لا تُنزَّل ملفات التورنت إلا أثناء فتح StreamForge، ما لم تستخدم TorrServer بعيدًا.";
+"On a series page, tap auto-download. the next unwatched episodes are then kept here, and new ones arrive after they come out. torrents can't be downloaded this way on android." = "في صفحة المسلسل اضغط «تنزيل تلقائي». تُحفظ الحلقات التالية غير المُشاهَدة هنا، وتصل الجديدة بعد صدورها. لا يمكن تنزيل التورنت بهذه الطريقة على Android.";
+"On a series page, tap auto-download. the next unwatched episodes are then kept here, and new ones arrive after they come out. torrents only download while streamforge is open, unless you use a remote torrserver." = "في صفحة المسلسل اضغط «تنزيل تلقائي». تُحفظ الحلقات التالية غير المُشاهَدة هنا، وتصل الجديدة بعد صدورها. لا تُنزَّل ملفات التورنت إلا أثناء فتح StreamForge، ما لم تستخدم TorrServer بعيدًا.";
 "On the phone, open StreamForge and tap the remote on Home. Both need to be on the same Wi-Fi." = "على الهاتف، افتح StreamForge وانقر على جهاز التحكم في الرئيسية. يجب أن يكونا على شبكة Wi-Fi نفسها.";
 "On the phone, open streamforge and tap the remote on home. both need to be on the same wi-fi." = "على الهاتف، افتح StreamForge وانقر على جهاز التحكم في الرئيسية. يجب أن يكونا على شبكة Wi-Fi نفسها.";
 "On your server" = "على خادمك";
@@ -693,7 +704,10 @@
 "The TV found no source" = "لم يجد التلفزيون أي مصدر";
 "The TV shows the page I open here" = "يعرض التلفزيون الصفحة التي أفتحها هنا";
 "The best match follows these." = "يعتمد الاختيار الأنسب على هذه.";
+"The download failed" = "فشل التنزيل";
 "The microphone is off" = "الميكروفون متوقف";
+"The next %@ episodes are kept on this device" = "ستُحفظ الحلقات الـ%@ التالية على هذا الجهاز";
+"The next %lld episodes are kept on this device" = "ستُحفظ الحلقات الـ%lld التالية على هذا الجهاز";
 "The others sharing it don't answer" = "من يشاركونه لا يستجيبون";
 "The same library on every device" = "المكتبة نفسها على كل جهاز";
 "The server is on but has a problem. Restart Dispatcharr, or ask whoever runs it." = "الخادم يعمل لكن لديه مشكلة. أعد تشغيل Dispatcharr أو اسأل من يديره.";

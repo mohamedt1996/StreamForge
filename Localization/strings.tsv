@@ -608,3 +608,14 @@ Trakt didn't answer. Try again in a minute.	لم يستجب Trakt. حاول مج
 %s couldn't be read.	تعذّرت قراءة %s.	Impossible de lire %s.	No se pudo leer %s.
 Skip list	تخطَّ القائمة	Ignorer	Omitir lista
 Watchlist	قائمة المشاهدة	À voir	Por ver
+Auto-download	تنزيل تلقائي	Téléch. auto	Descarga auto
+The next %s episodes are kept on this device	ستُحفظ الحلقات الـ%s التالية على هذا الجهاز	Les %s prochains épisodes sont gardés sur cet appareil	Los próximos %s episodios se guardan en este dispositivo
+New episodes won't download by themselves any more	لن تُنزَّل الحلقات الجديدة تلقائيًا بعد الآن	Les nouveaux épisodes ne se téléchargeront plus seuls	Los episodios nuevos ya no se descargarán solos
+Automatic episode downloads	تنزيل الحلقات تلقائيًا	Téléchargement automatique des épisodes	Descarga automática de episodios
+On a series page, tap Auto-download. The next unwatched episodes are then kept here, and new ones arrive after they come out. Torrents can't be downloaded this way on Android.	في صفحة المسلسل اضغط «تنزيل تلقائي». تُحفظ الحلقات التالية غير المُشاهَدة هنا، وتصل الجديدة بعد صدورها. لا يمكن تنزيل التورنت بهذه الطريقة على Android.	Sur la page d'une série, touchez Téléch. auto. Les prochains épisodes non vus sont gardés ici, et les nouveaux arrivent après leur sortie. Les torrents ne peuvent pas être téléchargés ainsi sur Android.	En la página de una serie, toca Descarga auto. Los próximos episodios sin ver se guardan aquí y los nuevos llegan tras su estreno. Los torrents no se pueden descargar así en Android.
+On a series page, tap Auto-download. The next unwatched episodes are then kept here, and new ones arrive after they come out. Torrents only download while StreamForge is open, unless you use a remote TorrServer.	في صفحة المسلسل اضغط «تنزيل تلقائي». تُحفظ الحلقات التالية غير المُشاهَدة هنا، وتصل الجديدة بعد صدورها. لا تُنزَّل ملفات التورنت إلا أثناء فتح StreamForge، ما لم تستخدم TorrServer بعيدًا.	Sur la page d'une série, touchez Téléch. auto. Les prochains épisodes non vus sont gardés ici, et les nouveaux arrivent après leur sortie. Les torrents ne se téléchargent que lorsque StreamForge est ouvert, sauf avec un TorrServer distant.	En la página de una serie, toca Descarga auto. Los próximos episodios sin ver se guardan aquí y los nuevos llegan tras su estreno. Los torrents solo se descargan con StreamForge abierto, salvo con un TorrServer remoto.
+Episodes to keep	عدد الحلقات المحفوظة	Épisodes à garder	Episodios que guardar
+Delete them once watched	احذفها بعد مشاهدتها	Les supprimer une fois vus	Borrarlos una vez vistos
+No source to download yet	لا يوجد مصدر للتنزيل بعد	Pas encore de source à télécharger	Aún no hay fuente para descargar
+Not enough free storage	لا توجد مساحة كافية	Espace de stockage insuffisant	No hay espacio suficiente
+The download failed	فشل التنزيل	Le téléchargement a échoué	La descarga falló

@@ -101,6 +101,7 @@ import com.mohamedt.streamforge.sync.SyncDevice
 import com.mohamedt.streamforge.torrent.TorrServer
 import com.mohamedt.streamforge.ui.Chip
 import com.mohamedt.streamforge.ui.Dims
+import com.mohamedt.streamforge.library.AutoDownloads
 import com.mohamedt.streamforge.library.Downloads
 import com.mohamedt.streamforge.library.Profiles
 import com.mohamedt.streamforge.ui.Palette
@@ -452,10 +453,25 @@ private fun AboutSection(s: SettingsValues) {
 
 @Composable
 private fun DownloadSection(s: SettingsValues) {
+    val context = LocalContext.current
     Section("Downloads", "Downloaded films and episodes are listed under Activity.") {
-        Toggle("Download on Wi-Fi only", s.downloadWifiOnly) { v -> upd { it.copy(downloadWifiOnly = v) } }
+        Toggle("Download on Wi-Fi only", s.downloadWifiOnly) { v -> upd { it.copy(downloadWifiOnly = v) }; AutoDownloads.schedule(context) }
     }
-
+    val following = AutoDownloads.series
+    Section("Automatic episode downloads", "On a series page, tap Auto-download. The next unwatched episodes are then kept here, and new ones arrive after they come out. Torrents can't be downloaded this way on Android.") {
+        Choice("Episodes to keep", listOf(1 to "1", 2 to "2", 3 to "3", 5 to "5", 10 to "10"), s.autoDownloadCount) { v -> upd { it.copy(autoDownloadCount = v) }; AutoDownloads.check(context) }
+        Choice("Largest file", listOf(2 to "2 GB", 4 to "4 GB", 8 to "8 GB", 0 to "No limit"), s.autoDownloadMaxGb) { v -> upd { it.copy(autoDownloadMaxGb = v) } }
+        Toggle("Delete them once watched", s.autoDeleteWatched) { v -> upd { it.copy(autoDeleteWatched = v) } }
+        following.forEach { a ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(a.item.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    a.note?.let { Text(tr(it), fontSize = 12.sp, color = Palette.secondary) }
+                }
+                ActionText(onClick = { AutoDownloads.set(context, a.item, false) }) { Text(tr("Turn off"), color = Palette.live) }
+            }
+        }
+    }
 }
 
 @Composable

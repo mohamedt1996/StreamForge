@@ -158,6 +158,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // The episode may be finished: the next one is wanted now.
+        if (isFinishing) com.mohamedt.streamforge.library.AutoDownloads.check(applicationContext)
         session?.release()
         session = null
         if (RemoteTv.player === controller) RemoteTv.player = null

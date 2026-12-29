@@ -1,5 +1,6 @@
 package com.mohamedt.streamforge.ui.screens
 
+import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.core.tr
 import android.content.Intent
 import android.net.Uri
@@ -87,6 +88,7 @@ import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.toItem
 import com.mohamedt.streamforge.library.Download
+import com.mohamedt.streamforge.library.AutoDownloads
 import com.mohamedt.streamforge.library.Downloads
 import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.forProfile
@@ -452,6 +454,15 @@ private fun PhoneActions(item: MediaItem, playLabel: String, onPlay: () -> Unit,
                 val d = Downloads.find(item, null)
                 LabelledAction(if (d?.path != null) Icons.Filled.DownloadDone else Icons.Filled.Download, downloadLabel(d), { onDownload(null) }, each,
                     tint = if (d != null) Palette.accent else Color.White)
+            }
+            if (item.type == MediaType.SERIES && Downloads.supported) {
+                val context = LocalContext.current
+                val on = AutoDownloads.isOn(item)
+                LabelledAction(if (on) Icons.Filled.DownloadDone else Icons.Filled.Download, "Auto-download", {
+                    AutoDownloads.set(context, item, !on)
+                    val n = Settings.values.autoDownloadCount
+                    Toast.makeText(context, if (on) tr("New episodes won't download by themselves any more") else tr("The next %s episodes are kept on this device", n), Toast.LENGTH_LONG).show()
+                }, each, tint = if (on) Palette.accent else Color.White)
             }
             if (onTrailer != null) LabelledAction(Icons.Filled.Movie, "Trailer", onTrailer, each)
         }

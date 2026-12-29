@@ -48,6 +48,11 @@ data class SettingsValues(
     val updateAlerts: Boolean = true,
     /** Phones: wait for Wi-Fi before downloading films and episodes. */
     val downloadWifiOnly: Boolean = true,
+    /** Next episodes to keep of series that download by themselves. */
+    val autoDownloadCount: Int = 2,
+    /** Largest file to take by itself; 0 is no limit. */
+    val autoDownloadMaxGb: Int = 4,
+    val autoDeleteWatched: Boolean = true,
     // Interface: "auto" (detect TV / remote), "tv" (10-foot, remote) or "touch". Device-local, not synced.
     val interfaceMode: String = "auto",
     /** TV only: text size, 1 is normal. Device-local, not synced. */

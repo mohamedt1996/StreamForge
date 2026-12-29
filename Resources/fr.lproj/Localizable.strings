@@ -122,6 +122,8 @@
 "Audio & Subtitles" = "Audio et sous-titres";
 "Audio & subtitles" = "Audio et sous-titres";
 "Audio delay" = "Décalage audio";
+"Auto-download" = "Téléch. auto";
+"Automatic episode downloads" = "Téléchargement automatique des épisodes";
 "Autoplay next episode" = "Lire l'épisode suivant automatiquement";
 "Autoplay trailers" = "Lire les bandes-annonces automatiquement";
 "Avatar" = "Avatar";
@@ -218,6 +220,7 @@
 "Delete downloads or apps you don't use." = "Supprimez des téléchargements ou des applis inutiles.";
 "Delete downloads or apps you don't use. Android slows down and stops apps when it runs out of space." = "Supprimez des téléchargements ou des applis inutiles. Android ralentit et arrête des applis quand la place manque.";
 "Delete downloads or apps you don't use. android slows down and stops apps when it runs out of space." = "Supprimez des téléchargements ou des applis inutiles. Android ralentit et arrête des applis quand la place manque.";
+"Delete them once watched" = "Les supprimer une fois vus";
 "Details" = "Détails";
 "Device name" = "Nom de l'appareil";
 "Devices" = "Appareils";
@@ -247,6 +250,7 @@
 "Engine" = "Moteur";
 "Engine, cache, start times" = "Moteur, cache, démarrage";
 "Enter channel number" = "Saisir le numéro de chaîne";
+"Episodes to keep" = "Épisodes à garder";
 "Everything works" = "Tout fonctionne";
 "Exciting" = "Palpitant";
 "Explore addon catalogs" = "Explorer les catalogues des extensions";
@@ -401,6 +405,7 @@
 "Network" = "Réseau";
 "Never" = "Jamais";
 "New" = "NOUVEAU";
+"New episodes won't download by themselves any more" = "Les nouveaux épisodes ne se téléchargeront plus seuls";
 "New password" = "Nouveau mot de passe";
 "New season" = "NOUVELLE SAISON";
 "New series" = "NOUVELLE SÉRIE";
@@ -434,6 +439,7 @@
 "No list found in that file. choose the zip from letterboxd or a csv from imdb." = "Aucune liste dans ce fichier. Choisissez le ZIP de Letterboxd ou un CSV d'IMDb.";
 "No programme information" = "Aucune information sur le programme";
 "No recordings yet" = "Aucun enregistrement pour l'instant";
+"No source to download yet" = "Pas encore de source à télécharger";
 "No sources found. Add stream addons in Settings." = "Aucune source trouvée. Ajoutez des extensions de streaming dans les réglages.";
 "No sources found. add stream addons in settings." = "Aucune source trouvée. Ajoutez des extensions de streaming dans les réglages.";
 "No tmdb key" = "Pas de clé TMDB";
@@ -441,6 +447,7 @@
 "Normal" = "Normal";
 "Not available in the kids profile on the TV" = "Indisponible dans le profil enfant de la TV";
 "Not available in the kids profile on the tv" = "Indisponible dans le profil enfant de la TV";
+"Not enough free storage" = "Espace de stockage insuffisant";
 "Not now" = "Pas maintenant";
 "Not set up" = "Non configuré";
 "Not tested on mobile data. The test downloads about 27 MB." = "Non testée en données mobiles. Le test télécharge environ 27 Mo.";
@@ -467,6 +474,10 @@
 "Offered by" = "Proposé par";
 "Ok" = "OK";
 "On Your Server" = "Sur votre serveur";
+"On a series page, tap Auto-download. The next unwatched episodes are then kept here, and new ones arrive after they come out. Torrents can't be downloaded this way on Android." = "Sur la page d'une série, touchez Téléch. auto. Les prochains épisodes non vus sont gardés ici, et les nouveaux arrivent après leur sortie. Les torrents ne peuvent pas être téléchargés ainsi sur Android.";
+"On a series page, tap Auto-download. The next unwatched episodes are then kept here, and new ones arrive after they come out. Torrents only download while StreamForge is open, unless you use a remote TorrServer." = "Sur la page d'une série, touchez Téléch. auto. Les prochains épisodes non vus sont gardés ici, et les nouveaux arrivent après leur sortie. Les torrents ne se téléchargent que lorsque StreamForge est ouvert, sauf avec un TorrServer distant.";
+"On a series page, tap auto-download. the next unwatched episodes are then kept here, and new ones arrive after they come out. torrents can't be downloaded this way on android." = "Sur la page d'une série, touchez Téléch. auto. Les prochains épisodes non vus sont gardés ici, et les nouveaux arrivent après leur sortie. Les torrents ne peuvent pas être téléchargés ainsi sur Android.";
+"On a series page, tap auto-download. the next unwatched episodes are then kept here, and new ones arrive after they come out. torrents only download while streamforge is open, unless you use a remote torrserver." = "Sur la page d'une série, touchez Téléch. auto. Les prochains épisodes non vus sont gardés ici, et les nouveaux arrivent après leur sortie. Les torrents ne se téléchargent que lorsque StreamForge est ouvert, sauf avec un TorrServer distant.";
 "On the phone, open StreamForge and tap the remote on Home. Both need to be on the same Wi-Fi." = "Sur le téléphone, ouvrez StreamForge et touchez la télécommande sur l'accueil. Les deux doivent être sur le même Wi-Fi.";
 "On the phone, open streamforge and tap the remote on home. both need to be on the same wi-fi." = "Sur le téléphone, ouvrez StreamForge et touchez la télécommande sur l'accueil. Les deux doivent être sur le même Wi-Fi.";
 "On your server" = "Sur votre serveur";
@@ -693,7 +704,10 @@
 "The TV found no source" = "La TV n'a trouvé aucune source";
 "The TV shows the page I open here" = "La TV affiche la page que j'ouvre ici";
 "The best match follows these." = "Le meilleur choix en tient compte.";
+"The download failed" = "Le téléchargement a échoué";
 "The microphone is off" = "Le micro est désactivé";
+"The next %@ episodes are kept on this device" = "Les %@ prochains épisodes sont gardés sur cet appareil";
+"The next %lld episodes are kept on this device" = "Les %lld prochains épisodes sont gardés sur cet appareil";
 "The others sharing it don't answer" = "Ceux qui le partagent ne répondent pas";
 "The same library on every device" = "La même bibliothèque partout";
 "The server is on but has a problem. Restart Dispatcharr, or ask whoever runs it." = "Le serveur est allumé mais a un problème. Redémarrez Dispatcharr, ou demandez à la personne qui le gère.";

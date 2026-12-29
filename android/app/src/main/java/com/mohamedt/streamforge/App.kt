@@ -45,6 +45,10 @@ class App : Application(), SingletonImageLoader.Factory {
             override fun onStart(owner: LifecycleOwner) {
                 // Anything older than 15 minutes is reloaded, so the lineup isn't yesterday's.
                 DispatcharrRepo.refreshAll()
+                if (!BuildConfig.TV_BUILD) {
+                    com.mohamedt.streamforge.library.AutoDownloads.schedule(this@App)
+                    com.mohamedt.streamforge.library.AutoDownloads.check(this@App)
+                }
                 scope.launch {
                     runCatching { TorrServer.returnedToForeground() }
                     // Here rather than at launch: Android also wakes the app for widgets and reminders.

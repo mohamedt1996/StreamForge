@@ -70,7 +70,7 @@ private fun ListRow(l: FoundList) {
             Text(listOfNotNull(l.source, l.count?.let { tr("%s titles", it) }).joinToString(" · "), fontSize = if (tv) 15.sp else 13.sp, color = Palette.secondary)
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Watchlist", l.target == ListTarget.WATCHLIST) { ListImport.target(l, ListTarget.WATCHLIST) }
+            Chip("My List", l.target == ListTarget.WATCHLIST) { ListImport.target(l, ListTarget.WATCHLIST) }
             Chip("Watched", l.target == ListTarget.WATCHED) { ListImport.target(l, ListTarget.WATCHED) }
             Chip("Skip list", l.target == ListTarget.SKIP) { ListImport.target(l, ListTarget.SKIP) }
         }

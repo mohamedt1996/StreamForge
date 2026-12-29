@@ -67,7 +67,7 @@ struct ImportListsView: View {
                     Text([list.source, list.count.map { String(format: "%@ titles".localizedUI, String($0)) }].compactMap { $0 }.joined(separator: " · "))
                         .font(.footnote).foregroundStyle(Theme.secondaryText)
                     Picker("Import", selection: Binding(get: { list.target }, set: { importer.setTarget($0, for: list.id) })) {
-                        Text("Watchlist").tag(FoundList.Target.watchlist)
+                        Text("My List").tag(FoundList.Target.watchlist)
                         Text("Watched").tag(FoundList.Target.watched)
                         Text("Skip list").tag(FoundList.Target.skip)
                     }
