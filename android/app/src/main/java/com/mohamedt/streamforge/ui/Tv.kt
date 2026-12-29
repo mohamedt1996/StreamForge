@@ -28,6 +28,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -256,8 +257,10 @@ fun SfTextField(
     val visual = if (secret) PasswordVisualTransformation() else VisualTransformation.None
     val options = KeyboardOptions(keyboardType = if (secret) KeyboardType.Password else KeyboardType.Text, imeAction = imeAction)
     if (!tv) {
-        OutlinedTextField(
+        TextField(
             value, onValueChange, modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = filledFieldColors(),
             label = if (label != null) { { Text(tr(label)) } } else null,
             placeholder = if (label == null) { { Text(tr(placeholder)) } } else null,
             leadingIcon = if (icon != null) { { Icon(icon, null) } } else null,

@@ -149,7 +149,7 @@ struct GuideView: View {
             }
         }
         .screenBackground()
-        .navigationTitle("TV Guide")
+        .navigationTitle("TV guide")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {

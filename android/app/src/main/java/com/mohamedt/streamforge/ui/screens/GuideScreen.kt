@@ -130,7 +130,7 @@ fun GuideScreen() {
     val gutter = Dims.gutter()
     Column(Modifier.fillMaxSize().padding(top = if (tv) Dims.overscanY else 0.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = if (tv) 4.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            PageTitle("TV Guide", if (tv) Modifier.padding(end = 20.dp) else Modifier.weight(1f))
+            PageTitle("TV guide", if (tv) Modifier.padding(end = 20.dp) else Modifier.weight(1f))
             if (tv) DayChips(day, selectDay, jumpToNow, Modifier.weight(1f).padding(end = 16.dp))
             if (tv && GuideRepo.refreshing) CircularProgressIndicator(Modifier.padding(end = 14.dp).size(20.dp), color = Palette.secondary, strokeWidth = 2.dp)
             if (tv) {

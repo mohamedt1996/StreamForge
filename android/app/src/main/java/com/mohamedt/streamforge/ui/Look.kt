@@ -151,9 +151,14 @@ fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifie
         placeholder = { Text(tr(hint)) },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         trailingIcon = if (value.isEmpty()) null else ({ IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, tr("Clear")) } }),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Palette.surfaceHigh, unfocusedContainerColor = Palette.surface,
-            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = Palette.accent,
-            focusedLeadingIconColor = Color.White, unfocusedLeadingIconColor = Palette.secondary,
-            focusedPlaceholderColor = Palette.secondary, unfocusedPlaceholderColor = Palette.secondary))
+        colors = filledFieldColors())
 }
+
+/** Every text field on a touch screen: a filled shape without an outline. */
+@Composable
+internal fun filledFieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = Palette.surfaceHigh, unfocusedContainerColor = Palette.surfaceHigh,
+    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = Palette.accent,
+    focusedLeadingIconColor = Color.White, unfocusedLeadingIconColor = Palette.secondary,
+    focusedLabelColor = Palette.secondary, unfocusedLabelColor = Palette.secondary,
+    focusedPlaceholderColor = Palette.secondary, unfocusedPlaceholderColor = Palette.secondary)

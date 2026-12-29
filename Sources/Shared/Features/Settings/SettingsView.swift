@@ -461,7 +461,7 @@ struct GuideSettingsSection: View {
             }
             .disabled(guide.phase.isBusy)
         } header: {
-            Text("TV Guide")
+            Text("TV guide")
         } footer: {
             Text("Downloads Dispatcharr's full XMLTV guide once instead of asking per channel. Channels with catch-up also get yesterday's programmes.")
         }
