@@ -316,7 +316,7 @@ internal object SyncMapping {
         }
     }
 
-    private fun episodeJson(e: Episode): JsonObject = buildJsonObject {
+    fun episodeJson(e: Episode): JsonObject = buildJsonObject {
         put("season", e.season)
         put("episode", e.episode)
         put("title", e.title)
@@ -325,7 +325,7 @@ internal object SyncMapping {
         e.ext?.let { put("ext", it) }
     }
 
-    private fun episodeFor(item: MediaItem, season: Int, number: Int, o: JsonObject?): Episode {
+    fun episodeFor(item: MediaItem, season: Int, number: Int, o: JsonObject?): Episode {
         val xcId = o?.long("dispatcharrEpisodeId")?.takeIf { item.origin.kind == "xc-series" }
         val videoId = item.imdbId?.let { "$it:$season:$number" }
         return Episode(
