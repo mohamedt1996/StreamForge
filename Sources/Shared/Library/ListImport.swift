@@ -268,15 +268,15 @@ final class ListImport {
         entries.allSatisfy { $0.added != nil } ? entries.sorted { ($0.added ?? "") < ($1.added ?? "") } : entries.reversed()
     }
 
-    private static func titleKey(_ title: String, _ year: Int?, _ series: Bool) -> String? {
+    private nonisolated static func titleKey(_ title: String, _ year: Int?, _ series: Bool) -> String? {
         let t = normalized(title)
         guard let year, !t.isEmpty else { return nil }
         return "\(t)|\(year)|\(series)"
     }
-    private static func keys(_ e: ListEntry) -> [String] {
+    private nonisolated static func keys(_ e: ListEntry) -> [String] {
         [e.imdb, e.tmdb.map { "tmdb\($0)\(e.series)" }, titleKey(e.title, e.year, e.series)].compactMap { $0 }
     }
-    private static func keys(_ m: MediaItem) -> [String] {
+    private nonisolated static func keys(_ m: MediaItem) -> [String] {
         let series = m.type == .series
         return [m.id, m.imdbID, m.tmdbID.map { "tmdb\($0)\(series)" }, titleKey(m.title, m.year, series)].compactMap { $0 }
     }
