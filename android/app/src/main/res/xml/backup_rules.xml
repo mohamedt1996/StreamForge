@@ -5,4 +5,6 @@
     <exclude domain="file" path="servers.json" />
     <exclude domain="file" path="sync-state.json" />
     <exclude domain="file" path="sync-outbox.json" />
+    <exclude domain="file" path="downloads.json" />
+    <exclude domain="external" path="." />
 </full-backup-content>

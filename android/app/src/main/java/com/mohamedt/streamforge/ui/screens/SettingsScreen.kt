@@ -70,6 +70,7 @@ import com.mohamedt.streamforge.sync.SyncDevice
 import com.mohamedt.streamforge.torrent.TorrServer
 import com.mohamedt.streamforge.ui.Chip
 import com.mohamedt.streamforge.ui.Dims
+import com.mohamedt.streamforge.library.Downloads
 import com.mohamedt.streamforge.library.Profiles
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.PinPad
@@ -261,6 +262,11 @@ fun SettingsScreen() {
                 Field("Preferred subtitle language", s.subtitleLanguage) { v -> upd { it.copy(subtitleLanguage = v) } }
                 Toggle("Turn on subtitles automatically", s.autoSubtitles) { v -> upd { it.copy(autoSubtitles = v) } }
                 Field("Custom User-Agent (optional)", s.userAgent) { v -> upd { it.copy(userAgent = v) } }
+            }
+        }
+        if (Downloads.supported) item {
+            Section("Downloads", "Downloaded films and episodes are listed under Activity.") {
+                Toggle("Download on Wi-Fi only", s.downloadWifiOnly) { v -> upd { it.copy(downloadWifiOnly = v) } }
             }
         }
         item { SpeedSection() }

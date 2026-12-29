@@ -2,6 +2,7 @@ package com.mohamedt.streamforge.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -37,6 +38,8 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Movie
@@ -81,6 +84,8 @@ import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.core.byteText
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.toItem
+import com.mohamedt.streamforge.library.Download
+import com.mohamedt.streamforge.library.Downloads
 import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.forProfile
 import com.mohamedt.streamforge.metadata.Metadata
@@ -124,6 +129,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
+
+/** What a source is being picked for: an episode, or the film itself. */
+private data class DownloadTarget(val episode: Episode?)
 
 private fun runtimeLabel(minutes: Int): String = "${minutes / 60}h ${minutes % 60}m".removePrefix("0h ")
 
@@ -201,6 +209,7 @@ fun DetailScreen(initial: MediaItem, autoPlay: Boolean = false) {
 
     fun play(ep: Episode) {
         val upcoming = episodes.dropWhile { it.id != ep.id }.drop(1)
+        Downloads.source(item, ep)?.let { Player.play(context, PlaybackRequest(item, ep, it, upcoming = upcoming)); return }
         val url = ep.xcEpisodeId?.let { id -> DispatcharrRepo.playbackClient(item)?.episodeUrl(id, ep.ext ?: "mp4") }
         if (ep.xcEpisodeId != null && url != null) {
             Player.play(context, PlaybackRequest(item, ep, PlaybackSource("xc-ep-${ep.xcEpisodeId}", SourceKind.Direct(url),
@@ -223,9 +232,28 @@ fun DetailScreen(initial: MediaItem, autoPlay: Boolean = false) {
         if (item.type == MediaType.SERIES) {
             nextEp?.let { play(it) }
         } else {
+            Downloads.source(item, null)?.let { Player.play(context, PlaybackRequest(item, source = it)); return }
             val best = sources?.sorted?.firstOrNull()
             if (best != null && (best.cached || sources?.sorted?.size == 1)) Player.play(context, PlaybackRequest(item, source = best))
             else picker = null to emptyList()
+        }
+    }
+
+    // Offline viewing (phones and tablets). A title from the server downloads at once; otherwise the source is picked first.
+    var downloadPicker by remember { mutableStateOf<DownloadTarget?>(null) }
+    var downloaded by remember { mutableStateOf<Download?>(null) }
+    val startDownload: (Episode?, PlaybackSource) -> Unit = { ep, src ->
+        Toast.makeText(context, Downloads.start(context, item, ep, src) ?: "Downloading ${ep?.code ?: item.title}", Toast.LENGTH_SHORT).show()
+    }
+    val onDownload: (Episode?) -> Unit = { ep ->
+        val existing = Downloads.find(item, ep)
+        val serverUrl = ep?.xcEpisodeId?.let { id -> DispatcharrRepo.playbackClient(item)?.episodeUrl(id, ep.ext ?: "mp4") }
+        val fromServer = if (ep == null) sources?.sorted?.firstOrNull { it.id.startsWith("server:") && Downloads.canDownload(it) } else null
+        when {
+            existing != null -> downloaded = existing
+            ep != null && serverUrl != null -> startDownload(ep, PlaybackSource("xc-ep-${ep.xcEpisodeId}", SourceKind.Direct(serverUrl), item.title, provider = "Server"))
+            fromServer != null -> startDownload(null, fromServer)
+            else -> downloadPicker = DownloadTarget(ep)
         }
     }
 
@@ -275,9 +303,17 @@ fun DetailScreen(initial: MediaItem, autoPlay: Boolean = false) {
         DetailPhone(
             d = d, episodes = episodes, season = season, nextEp = nextEp, sources = sources, listState = listState, trailer = trailer,
             heroHeight = heroHeight, playLabel = playLabel, onPlay = { playPrimary() }, onPlayEpisode = { play(it) }, onSeason = { season = it },
-            onAllSources = { picker = null to emptyList() }, onTrailer = openTrailer,
+            onAllSources = { picker = null to emptyList() }, onTrailer = openTrailer, onDownload = onDownload,
         )
     }
+
+    downloadPicker?.let { (ep) ->
+        SourcesDialog(item, ep, onDismiss = { downloadPicker = null }, accept = { Downloads.canDownload(it) }) { src ->
+            downloadPicker = null
+            startDownload(ep, src)
+        }
+    }
+    downloaded?.let { d -> DownloadDialog(d) { downloaded = null } }
 
     picker?.let { (ep, upcoming) ->
         SourcesDialog(item, ep, onDismiss = { picker = null }) { src ->
@@ -305,12 +341,13 @@ private fun DetailPhone(
     onSeason: (Int) -> Unit,
     onAllSources: () -> Unit,
     onTrailer: (() -> Unit)?,
+    onDownload: (Episode?) -> Unit,
 ) {
     val nav = LocalNav.current
     val context = LocalContext.current
     val item = d.item
     val body: LazyListScope.() -> Unit = {
-        phoneBody(d, episodes, season, sources, onPlayEpisode, onSeason, onAllSources,
+        phoneBody(d, episodes, season, sources, onPlayEpisode, onSeason, onAllSources, onDownload,
             onOpen = { nav.push(Screen.Detail(it)) },
             onPlaySource = { src -> Player.play(context, PlaybackRequest(item, source = src)) })
     }
@@ -320,7 +357,7 @@ private fun DetailPhone(
             Column(Modifier.weight(0.44f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 PhoneHero(item, trailer, Modifier.fillMaxWidth().aspectRatio(16f / 9f), compact = false,
                     imdbRating = d.imdbRating, rottenTomatoes = d.rottenTomatoes, metacritic = d.metacritic)
-                PhoneActions(item, playLabel, onPlay, onTrailer)
+                PhoneActions(item, playLabel, onPlay, onTrailer, onDownload)
                 PhoneOverview(item, maxLines = 12)
             }
             LazyColumn(Modifier.weight(0.56f).fillMaxHeight(), state = rememberLazyListState(), contentPadding = PaddingValues(top = 8.dp)) {
@@ -331,7 +368,7 @@ private fun DetailPhone(
         LazyColumn(Modifier.fillMaxSize(), state = listState) {
             item(key = "hero") { PhoneHero(item, trailer, Modifier.fillMaxWidth().aspectRatio(16f / 9f), compact = heroHeight < 240.dp,
                 imdbRating = d.imdbRating, rottenTomatoes = d.rottenTomatoes, metacritic = d.metacritic) }
-            item(key = "actions") { PhoneActions(item, playLabel, onPlay, onTrailer) }
+            item(key = "actions") { PhoneActions(item, playLabel, onPlay, onTrailer, onDownload) }
             item(key = "overview") { PhoneOverview(item, maxLines = 6) }
             body()
         }
@@ -369,7 +406,7 @@ private fun PhoneHero(
 }
 
 @Composable
-private fun PhoneActions(item: MediaItem, playLabel: String, onPlay: () -> Unit, onTrailer: (() -> Unit)?) {
+private fun PhoneActions(item: MediaItem, playLabel: String, onPlay: () -> Unit, onTrailer: (() -> Unit)?, onDownload: (Episode?) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter()).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).card(onPlay, shape = RoundedCornerShape(14.dp))
             .background(Palette.accent).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -381,6 +418,10 @@ private fun PhoneActions(item: MediaItem, playLabel: String, onPlay: () -> Unit,
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SfButton(if (Library.isFavorite(item)) "In My List" else "My List", { Library.toggleFavorite(item) },
                 icon = if (Library.isFavorite(item)) Icons.Filled.Check else Icons.Filled.Add)
+            if (item.type == MediaType.MOVIE && Downloads.supported) {
+                val d = Downloads.find(item, null)
+                SfButton(downloadLabel(d), { onDownload(null) }, icon = if (d?.path != null) Icons.Filled.DownloadDone else Icons.Filled.Download)
+            }
             if (onTrailer != null) SfButton("Trailer", onTrailer, icon = Icons.Filled.Movie)
         }
     }
@@ -411,6 +452,7 @@ private fun LazyListScope.phoneBody(
     onPlayEpisode: (Episode) -> Unit,
     onSeason: (Int) -> Unit,
     onAllSources: () -> Unit,
+    onDownload: (Episode?) -> Unit,
     onOpen: (MediaItem) -> Unit,
     onPlaySource: (PlaybackSource) -> Unit,
 ) {
@@ -421,7 +463,7 @@ private fun LazyListScope.phoneBody(
                 itemsIndexed(d.seasons.distinct(), key = { _, s -> s }) { _, s -> Chip(if (s == 0) "Specials" else "Season $s", season == s) { onSeason(s) } }
             }
         }
-        episodes.distinctBy { it.id }.forEach { ep -> item(key = "ep-${ep.id}") { EpisodeRow(item, ep) { onPlayEpisode(ep) } } }
+        episodes.distinctBy { it.id }.forEach { ep -> item(key = "ep-${ep.id}") { EpisodeRow(item, ep, onDownload = { onDownload(ep) }) { onPlayEpisode(ep) } } }
     }
     if (item.type == MediaType.MOVIE) {
         item(key = "sources-head") {
@@ -456,7 +498,7 @@ private fun metaLine(item: MediaItem, hideRating: Boolean = false): List<String>
 )
 
 @Composable
-private fun EpisodeRow(item: MediaItem, ep: Episode, onPlay: () -> Unit) {
+private fun EpisodeRow(item: MediaItem, ep: Episode, onDownload: () -> Unit, onPlay: () -> Unit) {
     val p = Library.progress(item, ep)
     Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = 5.dp).card(onPlay, { Library.setWatched(item, ep, !Library.isWatched(item, ep)) }, RoundedCornerShape(14.dp))
         .background(Palette.surface).padding(8.dp)) {
@@ -473,6 +515,14 @@ private fun EpisodeRow(item: MediaItem, ep: Episode, onPlay: () -> Unit) {
             Text(listOfNotNull(ep.airDate, ep.runtimeMinutes?.let { "${it}m" }, if (ep.xcEpisodeId != null) "On server" else null).joinToString(" · "),
                 fontSize = 11.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             ep.overview?.let { Text(it, fontSize = 12.sp, color = Palette.secondary, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+        }
+        if (Downloads.supported) {
+            val d = Downloads.find(item, ep)
+            Column(Modifier.width(48.dp).card(onDownload), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(if (d?.path != null) Icons.Filled.DownloadDone else Icons.Filled.Download, downloadLabel(d),
+                    tint = if (d != null) Palette.accent else Palette.secondary, modifier = Modifier.padding(12.dp).size(24.dp))
+                if (d != null && d.path == null) Text(downloadLabel(d), fontSize = 10.sp, color = Palette.secondary, maxLines = 1)
+            }
         }
     }
 }
@@ -732,21 +782,22 @@ fun SourceRow(src: PlaybackSource, estimate: StartEstimator.Estimate? = null, mo
 
 /** Every source for a title or episode: a side panel with large rows on TV, a dialog on phones. */
 @Composable
-fun SourcesDialog(item: MediaItem, ep: Episode?, onDismiss: () -> Unit, onPick: (PlaybackSource) -> Unit) {
+fun SourcesDialog(item: MediaItem, ep: Episode?, onDismiss: () -> Unit, accept: (PlaybackSource) -> Boolean = { true }, onPick: (PlaybackSource) -> Unit) {
     val tv = isTv()
     val model = remember(item.id, ep?.id) { SourcesModel(item, ep) }
     LaunchedEffect(model) { model.load() }
     var quality by remember(item.id, ep?.id) { mutableStateOf<String?>(null) }
     var fastest by remember { mutableStateOf(false) }
     @Suppress("UNUSED_VARIABLE") val learned = StartEstimator.version
-    val qualities = model.sorted.filter { it.resolution > 0 }.sortedByDescending { it.resolution }.map { it.resolutionLabel }.distinct()
-    val filtered = model.sorted.filter { quality == null || it.resolutionLabel == quality }
+    val usable = model.sorted.filter(accept)
+    val qualities = usable.filter { it.resolution > 0 }.sortedByDescending { it.resolution }.map { it.resolutionLabel }.distinct()
+    val filtered = usable.filter { quality == null || it.resolutionLabel == quality }
     val list = if (fastest) model.fastest(filtered) else filtered
     val first = remember { FocusRequester() }
     val title = ep?.let { "${item.title} · ${it.code}" } ?: item.title
     val subtitle = when {
-        model.loading -> "${model.sorted.size} found · waiting for ${model.pendingAddons} addon(s)"
-        else -> "${model.sorted.size} sources"
+        model.loading -> "${usable.size} found · waiting for ${model.pendingAddons} addon(s)"
+        else -> "${usable.size} sources"
     }
     SfDialog(title, onDismiss, subtitle = if (tv) subtitle else null) {
         // Sort + quality chips stay pinned above the scrolling list.

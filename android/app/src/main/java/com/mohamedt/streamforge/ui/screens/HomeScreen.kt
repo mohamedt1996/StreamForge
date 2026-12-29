@@ -75,6 +75,7 @@ import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.dispatcharr.Programme
+import com.mohamedt.streamforge.library.Downloads
 import com.mohamedt.streamforge.library.KidsFilter
 import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.Profiles
@@ -620,6 +621,10 @@ private fun Billboard(
 
 /** Resume a Continue Watching entry: straight from the server when possible, else via the detail page. */
 internal fun resumePlayback(context: android.content.Context, nav: com.mohamedt.streamforge.ui.Navigator, p: Progress) {
+    Downloads.source(p.item, p.episode)?.let {
+        Player.play(context, PlaybackRequest(p.item, p.episode, it, maxOf(0L, p.position - 5000)))
+        return
+    }
     val client = DispatcharrRepo.playbackClient(p.item)
     val ep = p.episode
     val url = when {

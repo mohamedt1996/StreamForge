@@ -46,6 +46,8 @@ data class SettingsValues(
     /** TV only: match the display's refresh rate to films and series. */
     val matchFrameRate: Boolean = true,
     val updateAlerts: Boolean = true,
+    /** Phones: wait for Wi-Fi before downloading films and episodes. */
+    val downloadWifiOnly: Boolean = true,
     // Interface: "auto" (detect TV / remote), "tv" (10-foot, remote) or "touch". Device-local, not synced.
     val interfaceMode: String = "auto",
 )

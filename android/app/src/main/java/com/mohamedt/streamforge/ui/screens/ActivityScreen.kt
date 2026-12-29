@@ -57,6 +57,7 @@ import com.mohamedt.streamforge.torrent.TorrentStatus
 import com.mohamedt.streamforge.ui.Artwork
 import com.mohamedt.streamforge.ui.Dims
 import com.mohamedt.streamforge.ui.EmptyState
+import com.mohamedt.streamforge.library.Downloads
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.Pill
 import com.mohamedt.streamforge.ui.ProgressLine
@@ -96,6 +97,7 @@ fun ActivityScreen() {
         else PaddingValues(Dims.gutter()),
         verticalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 12.dp),
     ) {
+        if (Downloads.supported) downloadsSection()
         item {
             PageTitle("Activity")
             val engine = if (TorrServer.embedded) "On-device engine" else "Remote TorrServer"

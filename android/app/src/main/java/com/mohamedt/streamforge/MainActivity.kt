@@ -86,6 +86,7 @@ import com.mohamedt.streamforge.core.Origin
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.DeepLink
+import com.mohamedt.streamforge.library.Downloads
 import com.mohamedt.streamforge.library.Profiles
 import com.mohamedt.streamforge.player.PlaybackRequest
 import com.mohamedt.streamforge.player.PlaybackSource
@@ -233,6 +234,12 @@ private fun Root() {
     val lastProfile = rememberSaveable { mutableStateOf(profile) }
     LaunchedEffect(profile) {
         if (lastProfile.value != profile) { lastProfile.value = profile; nav.clear(); tab = Tab.HOME }
+    }
+    if (Downloads.supported) LaunchedEffect(Unit) {
+        while (true) {
+            Downloads.refresh(context)
+            delay(if (Downloads.busy) 1_000 else 5_000)
+        }
     }
     LaunchedEffect(profile, DispatcharrRepo.vodState) { com.mohamedt.streamforge.metadata.Trakt.refresh() }
 
