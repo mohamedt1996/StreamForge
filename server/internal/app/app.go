@@ -79,6 +79,7 @@ type App struct {
 	cancel context.CancelFunc
 
 	notify    *notifyState
+	recorder  *recorder
 	releases  string // GitHub API of the repository (tests)
 	update    updateInfo
 	updateMu  sync.Mutex
@@ -160,6 +161,7 @@ func New(cfg Config) (*App, error) {
 
 		notify:   &notifyState{telegram: map[string]notifyPending{}, email: map[string]notifyPending{}, telegramAPI: "https://api.telegram.org", metaAPI: "https://v3-cinemeta.strem.io"},
 		releases: releasesAPI,
+		recorder: &recorder{running: map[string]context.CancelFunc{}},
 		restart:  make(chan struct{}, 1),
 	}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
@@ -173,6 +175,7 @@ func New(cfg Config) (*App, error) {
 	go a.janitor()
 	go a.playlistLoop()
 	// The first runs come late enough that a restart loop doesn't hammer anyone.
+	a.every(2*time.Second, 2*time.Second, a.recordTick)
 	a.every(20*time.Second, 20*time.Second, a.sendOutbox)
 	a.every(time.Minute, 5*time.Minute, a.checkProviders)
 	a.every(2*time.Minute, 3*time.Hour, a.checkEpisodes)
@@ -259,6 +262,12 @@ func (a *App) cleanup() {
 	if _, err := a.db.Exec(`DELETE FROM audit WHERE ts < ?`, now.Add(-auditTTL).UnixMilli()); err != nil {
 		a.log.Printf("cleanup audit: %v", err)
 	}
+	for _, q := range []string{`DELETE FROM watch_log WHERE day < ?`, `DELETE FROM watch_days WHERE day < ?`} {
+		if _, err := a.db.Exec(q, now.Add(-auditTTL).Format(time.DateOnly)); err != nil {
+			a.log.Printf("cleanup history: %v", err)
+		}
+	}
+	a.sweepRecordings()
 	a.pairs.cleanup(now)
 	a.watch.cleanup(now)
 	for _, l := range []*limiter{a.loginLimiter, a.ipLimiter, a.pairLimiter, a.codeLimiter, a.pwLimiter, a.watchLimiter, a.playlistLimiter} {
