@@ -871,6 +871,12 @@ final class PlayerModel: MPVPlayerDelegate {
         }
     }
 
+    /// The torrent being played, for "What's wrong?" when it stops.
+    var torrentSource: TorrentSource? {
+        if case .torrent(let source) = request.source.kind { return source }
+        return nil
+    }
+
     var canTryAnotherSource: Bool {
         !isLive && request.catchup == nil && (request.item.type == .movie || request.item.type == .series)
     }

@@ -64,6 +64,11 @@ struct SettingsView: View {
                 }
             }
             Section {
+                NavigationLink { SelfCheckView() } label: {
+                    row("Is everything working?", icon: "stethoscope", tint: Color(red: 0.18, green: 0.64, blue: 0.42), value: nil)
+                }
+            }
+            Section {
                 LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
                 UpdateRow()
                 Toggle("Tell me about new versions", isOn: Binding(get: { UpdateChecker.shared.enabled }, set: { UpdateChecker.shared.enabled = $0 }))

@@ -58,7 +58,9 @@
 "Add Server" = "Ajouter un serveur";
 "Add a channel" = "Ajouter une chaîne";
 "Add or turn on an addon in Settings > Addons to find streams." = "Ajoutez ou activez un addon dans Réglages > Addons pour trouver des flux.";
+"Add or turn on an addon in Settings > Stremio Addons to find streams." = "Ajoutez ou activez un addon dans Réglages > Addons Stremio pour trouver des flux.";
 "Add or turn on an addon in settings > addons to find streams." = "Ajoutez ou activez un addon dans Réglages > Addons pour trouver des flux.";
+"Add or turn on an addon in settings > stremio addons to find streams." = "Ajoutez ou activez un addon dans Réglages > Addons Stremio pour trouver des flux.";
 "Add profile" = "Ajouter un profil";
 "Add series and movies to My List, or start watching a series. New episodes and releases then show here." = "Ajoutez des séries et des films à Ma liste, ou commencez une série. Les nouveaux épisodes et sorties apparaîtront ici.";
 "Add series and movies to my list, or start watching a series. new episodes and releases then show here." = "Ajoutez des séries et des films à Ma liste, ou commencez une série. Les nouveaux épisodes et sorties apparaîtront ici.";
@@ -140,9 +142,11 @@
 "Check again" = "Vérifier à nouveau";
 "Check for updates" = "Rechercher des mises à jour";
 "Check that the server is on and that its address is right." = "Vérifiez que le serveur est allumé et que son adresse est correcte.";
+"Check that your TorrServer is on, and its address in Settings > Torrent Streaming." = "Vérifiez que votre TorrServer est allumé, et son adresse dans Réglages > Streaming torrent.";
 "Check that your TorrServer is on, and its address in Settings > Torrents and downloads." = "Vérifiez que votre TorrServer est allumé, et son adresse dans Réglages > Torrents et téléchargements.";
 "Check that your sync server is on. Changes made here are kept and sent when it is back." = "Vérifiez que votre serveur de synchronisation est allumé. Les changements faits ici sont gardés et envoyés à son retour.";
 "Check that your sync server is on. changes made here are kept and sent when it is back." = "Vérifiez que votre serveur de synchronisation est allumé. Les changements faits ici sont gardés et envoyés à son retour.";
+"Check that your torrserver is on, and its address in settings > torrent streaming." = "Vérifiez que votre TorrServer est allumé, et son adresse dans Réglages > Streaming torrent.";
 "Check that your torrserver is on, and its address in settings > torrents and downloads." = "Vérifiez que votre TorrServer est allumé, et son adresse dans Réglages > Torrents et téléchargements.";
 "Check the TMDB key in Settings > Artwork and Trakt." = "Vérifiez la clé TMDB dans Réglages > Images et Trakt.";
 "Check the TMDB key in Settings > Metadata." = "Vérifiez la clé TMDB dans Réglages > Métadonnées.";
@@ -572,7 +576,9 @@
 "Server" = "Serveur";
 "Server and Live TV" = "Serveur et TV en direct";
 "Server and live tv" = "Serveur et TV en direct";
+"Set a TorrServer address in Settings > Torrent Streaming." = "Indiquez une adresse TorrServer dans Réglages > Streaming torrent.";
 "Set a TorrServer address in Settings > Torrents and downloads." = "Indiquez une adresse TorrServer dans Réglages > Torrents et téléchargements.";
+"Set a torrserver address in settings > torrent streaming." = "Indiquez une adresse TorrServer dans Réglages > Streaming torrent.";
 "Set a torrserver address in settings > torrents and downloads." = "Indiquez une adresse TorrServer dans Réglages > Torrents et téléchargements.";
 "Settings" = "Réglages";
 "Shelves" = "Étagères";

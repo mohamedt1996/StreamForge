@@ -58,7 +58,9 @@
 "Add Server" = "إضافة خادم";
 "Add a channel" = "إضافة قناة";
 "Add or turn on an addon in Settings > Addons to find streams." = "أضف إضافة أو فعّلها من الإعدادات > الإضافات للعثور على مصادر.";
+"Add or turn on an addon in Settings > Stremio Addons to find streams." = "أضف إضافة أو فعّلها من الإعدادات > إضافات Stremio للعثور على مصادر.";
 "Add or turn on an addon in settings > addons to find streams." = "أضف إضافة أو فعّلها من الإعدادات > الإضافات للعثور على مصادر.";
+"Add or turn on an addon in settings > stremio addons to find streams." = "أضف إضافة أو فعّلها من الإعدادات > إضافات Stremio للعثور على مصادر.";
 "Add profile" = "إضافة ملف شخصي";
 "Add series and movies to My List, or start watching a series. New episodes and releases then show here." = "أضف مسلسلات وأفلامًا إلى قائمتي أو ابدأ مشاهدة مسلسل. ستظهر هنا الحلقات والإصدارات الجديدة.";
 "Add series and movies to my list, or start watching a series. new episodes and releases then show here." = "أضف مسلسلات وأفلامًا إلى قائمتي أو ابدأ مشاهدة مسلسل. ستظهر هنا الحلقات والإصدارات الجديدة.";
@@ -140,9 +142,11 @@
 "Check again" = "تحقق مجددًا";
 "Check for updates" = "البحث عن تحديثات";
 "Check that the server is on and that its address is right." = "تأكد من أن الخادم يعمل وأن عنوانه صحيح.";
+"Check that your TorrServer is on, and its address in Settings > Torrent Streaming." = "تأكد من أن TorrServer يعمل ومن عنوانه في الإعدادات > بث التورنت.";
 "Check that your TorrServer is on, and its address in Settings > Torrents and downloads." = "تأكد من أن TorrServer يعمل ومن عنوانه في الإعدادات > التورنت والتنزيلات.";
 "Check that your sync server is on. Changes made here are kept and sent when it is back." = "تأكد من أن خادم المزامنة يعمل. تُحفظ التغييرات هنا وتُرسل عند عودته.";
 "Check that your sync server is on. changes made here are kept and sent when it is back." = "تأكد من أن خادم المزامنة يعمل. تُحفظ التغييرات هنا وتُرسل عند عودته.";
+"Check that your torrserver is on, and its address in settings > torrent streaming." = "تأكد من أن TorrServer يعمل ومن عنوانه في الإعدادات > بث التورنت.";
 "Check that your torrserver is on, and its address in settings > torrents and downloads." = "تأكد من أن TorrServer يعمل ومن عنوانه في الإعدادات > التورنت والتنزيلات.";
 "Check the TMDB key in Settings > Artwork and Trakt." = "تحقق من مفتاح TMDB في الإعدادات > الصور وTrakt.";
 "Check the TMDB key in Settings > Metadata." = "تحقق من مفتاح TMDB في الإعدادات > البيانات الوصفية.";
@@ -572,7 +576,9 @@
 "Server" = "الخادم";
 "Server and Live TV" = "الخادم والبث المباشر";
 "Server and live tv" = "الخادم والبث المباشر";
+"Set a TorrServer address in Settings > Torrent Streaming." = "أدخل عنوان TorrServer في الإعدادات > بث التورنت.";
 "Set a TorrServer address in Settings > Torrents and downloads." = "أدخل عنوان TorrServer في الإعدادات > التورنت والتنزيلات.";
+"Set a torrserver address in settings > torrent streaming." = "أدخل عنوان TorrServer في الإعدادات > بث التورنت.";
 "Set a torrserver address in settings > torrents and downloads." = "أدخل عنوان TorrServer في الإعدادات > التورنت والتنزيلات.";
 "Settings" = "الإعدادات";
 "Shelves" = "رفوف";

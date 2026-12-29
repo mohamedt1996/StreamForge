@@ -14,6 +14,13 @@ extension PlayerScreen {
                             playing: request.source, onPick: { model.changeSource(to: $0) }, onClose: { self.panel = nil })
     }
 
+    @ViewBuilder
+    private var checkPanel: some View {
+        if let torrent = model.torrentSource {
+            TorrentCheck(torrent: torrent, minutes: model.request.episode?.runtimeMinutes ?? model.request.item.runtimeMinutes).padding(.horizontal, 6)
+        }
+    }
+
     func openSources() {
         // Nothing behind the menu may take the remote's focus.
         controlsVisible = false
@@ -41,6 +48,7 @@ extension PlayerScreen {
                         case .channels: channelPanel
                         case .chapters: chapterPanel
                         case .report: reportPanel
+                        case .check: checkPanel
                         case .sources: EmptyView()
                         }
                     }
@@ -71,6 +79,7 @@ extension PlayerScreen {
         case .channels: return "Channels"
         case .chapters: return "Chapters"
         case .report: return "Playback report"
+        case .check: return "What's wrong?"
         case .sources: return "Sources"
         }
     }
@@ -365,4 +374,15 @@ extension PlayerScreen {
         }
         .padding(.horizontal, 14).padding(.vertical, 6)
     }
+}
+
+/// Made once when the panel opens; the player's screen is redrawn many times meanwhile.
+private struct TorrentCheck: View {
+    @State private var check: SelfCheck
+
+    init(torrent: TorrentSource, minutes: Int?) {
+        _check = State(initialValue: SelfCheck(torrent: torrent, minutes: minutes))
+    }
+
+    var body: some View { SelfCheckLines(check: check) }
 }

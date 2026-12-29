@@ -25,6 +25,9 @@ extension PlayerScreen {
                 HStack(spacing: 14) { errorActions }
                 VStack(spacing: 12) { errorActions }
             }
+            if model.torrentSource != nil {
+                Button("What's wrong?") { panel = .check }.buttonStyle(.bordered)
+            }
             Button("Report a playback problem") { panel = .report }.buttonStyle(.bordered)
         }
         .padding(30)
