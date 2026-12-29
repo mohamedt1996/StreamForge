@@ -233,6 +233,12 @@ final class PlayerModel: MPVPlayerDelegate {
     @ObservationIgnored private var lastProgressPosition: Double = -1
     @ObservationIgnored private var healthyTicks = 0
     @ObservationIgnored private var recoveryAttempts = 0
+    /// Where playback last failed. The retry budget only resets once playback is well past it: reloading
+    /// starts a little earlier, so a spot that always fails would otherwise replay forever.
+    @ObservationIgnored private var failurePosition: Double?
+    /// When the engine last answered for this torrent, and when it last received data for it.
+    @ObservationIgnored private var torrentAnsweredAt = Date.distantPast
+    @ObservationIgnored private var torrentDataAt = Date.distantPast
     @ObservationIgnored private var recoveryTask: Task<Void, Never>?
     @ObservationIgnored private var foregroundTask: Task<Void, Never>?
     @ObservationIgnored private var lastFailure: String?
@@ -403,6 +409,7 @@ final class PlayerModel: MPVPlayerDelegate {
         recoveryTask?.cancel()
         recoveryTask = nil
         recoveryAttempts = 0
+        failurePosition = nil
         lastFailure = nil
         lastProgressAt = Date()
         lastProgressPosition = -1
@@ -586,6 +593,7 @@ final class PlayerModel: MPVPlayerDelegate {
         // about doubles the wait.
         let toKeyframe = !exact && request.source.isTorrent && abs(target - position) > 60
         position = target
+        failurePosition = nil
         player.command("seek", String(format: "%.3f", target),
                        isLive ? "absolute" : toKeyframe ? "absolute+keyframes" : "absolute+exact")
         updateNowPlaying()
@@ -1181,7 +1189,11 @@ final class PlayerModel: MPVPlayerDelegate {
         if showStats { refreshStats() }
         if let hash = resolvedTorrentHash {
             // Polled every second while a torrent plays: drives the top-bar chip and the stats overlay.
-            if let status = try? await TorrentEngine.shared.status(hash) { torrentStatus = status }
+            if let status = try? await TorrentEngine.shared.status(hash) {
+                torrentStatus = status
+                torrentAnsweredAt = Date()
+                if status.downloadSpeed > 10_000 { torrentDataAt = Date() }
+            }
             if let t = torrentStatus, isBuffering, !hasStarted {
                 statusText = "Buffering · \(t.activePeers) peers · \(t.speedText)"
             }
@@ -1362,8 +1374,9 @@ final class PlayerModel: MPVPlayerDelegate {
         let progressing = Date().timeIntervalSince(lastProgressAt) < 2.5
         if progressing && !isPaused {
             healthyTicks += 1
-            if healthyTicks >= 20 {
+            if healthyTicks >= 20, isPastFailure {
                 recoveryAttempts = 0
+                failurePosition = nil
                 lastFailure = nil
                 if !isInBackground { unhealthySinceBackground = false }
             }
@@ -1375,10 +1388,24 @@ final class PlayerModel: MPVPlayerDelegate {
         guard !isInBackground, recoveryTask == nil, !isFindingAlternative, !isResolving, !handoffActive, !pipBusy,
               !userPaused, !pausedByInterruption, !ended, errorText == nil, resolvedURL != nil,
               hasStarted || isLive else { return }
-        let limit: TimeInterval = isLive ? 15 : (resolvedTorrentHash != nil ? 30 : 20)
+        let limit: TimeInterval = isLive ? 15 : (resolvedTorrentHash != nil ? torrentStallLimit : 20)
         if Date().timeIntervalSince(lastProgressAt) > limit {
             scheduleRecovery(reason: "playback stalled")
         }
+    }
+
+    private var isPastFailure: Bool {
+        guard let failed = failurePosition else { return true }
+        return position > failed + 20
+    }
+
+    /// How long a torrent may stall before it is reloaded. mpv carries on by itself when peers come back,
+    /// while a reload throws the buffer away and repeats the last seconds, so be patient as long as the
+    /// engine answers, and more so while data still arrives.
+    private var torrentStallLimit: TimeInterval {
+        let now = Date()
+        if now.timeIntervalSince(torrentAnsweredAt) > 15 { return 30 }
+        return now.timeIntervalSince(torrentDataAt) < 15 ? 180 : 90
     }
 
     /// Reloads the current source behind the buffering UI: VOD/torrent/catch-up at the last position
@@ -1398,7 +1425,10 @@ final class PlayerModel: MPVPlayerDelegate {
         let wait = delay ?? [0.5, 2.0, 5.0][min(attempt - 1, 2)]
         let req = request
         let generation = loadGeneration
-        let resumeAt: Double? = req.isLive ? nil : (hasStarted ? max(0, position - 2) : (req.startPosition ?? resumePosition(for: req)))
+        // A reload that failed before reaching its start position can report 0: keep the real one.
+        let from = position < 5 ? max(position, failurePosition ?? 0) : position
+        if hasStarted, !req.isLive { failurePosition = max(from, failurePosition ?? 0) }
+        let resumeAt: Double? = req.isLive ? nil : (hasStarted ? max(0, from - 2) : (req.startPosition ?? resumePosition(for: req)))
         let stayPaused = userPaused
         errorText = nil
         ended = false
@@ -1429,7 +1459,8 @@ final class PlayerModel: MPVPlayerDelegate {
                 self.recoveryTask = nil
                 // mpv keeps `pause` across loadfile; keep-open set it at EOF. Restore the user's choice.
                 self.player.setFlag("pause", stayPaused)
-                self.player.setStartPrecision(exact: !req.source.isTorrent)
+                // Exact, also for torrents: starting at the keyframe would repeat more of what was just seen.
+                self.player.setStartPrecision(exact: true)
                 self.player.load(url, start: resumeAt, headers: headers, title: req.displayTitle, live: req.isLive, timeshift: timeshift)
                 self.updateNowPlaying()
             } catch {
