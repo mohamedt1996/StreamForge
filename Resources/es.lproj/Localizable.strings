@@ -45,7 +45,9 @@
 "All" = "Todo";
 "All Channels" = "Todos los canales";
 "All channels" = "Todos los canales";
+"All sources" = "Todas las fuentes";
 "Allowed channel groups" = "Grupos de canales permitidos";
+"Any" = "Cualquiera";
 "Any genre" = "Cualquier género";
 "Any year" = "Cualquier año";
 "Api key" = "Clave API";
@@ -67,6 +69,7 @@
 "Back 30 seconds" = "Retroceder 30 segundos";
 "Background" = "Fondo";
 "Backup" = "Copia de seguridad";
+"Best available" = "La mejor disponible";
 "Best match" = "Mejor opción";
 "Bold" = "Negrita";
 "Browse by Genre" = "Explorar por género";
@@ -80,6 +83,7 @@
 "Catch-up" = "Ver más tarde";
 "Change channel" = "Cambiar de canal";
 "Change password" = "Cambiar contraseña";
+"Change source" = "Cambiar de fuente";
 "Channels" = "Canales";
 "Chapters" = "Capítulos";
 "Check for updates" = "Buscar actualizaciones";
@@ -134,6 +138,7 @@
 "Favorite Channels" = "Canales favoritos";
 "Favorite channels" = "Canales favoritos";
 "Favorites" = "Favoritos";
+"Favourite quality" = "Calidad preferida";
 "Featured" = "DESTACADO";
 "Filmography" = "Filmografía";
 "Filter" = "Filtrar";
@@ -155,6 +160,7 @@
 "Hide Category" = "Ocultar categoría";
 "Hide adult content" = "Ocultar contenido para adultos";
 "Hide category" = "Ocultar categoría";
+"Hide this source" = "Ocultar esta fuente";
 "Home" = "Inicio";
 "Household" = "Hogar";
 "In My List" = "En mi lista";
@@ -174,6 +180,9 @@
 "Known For" = "Conocido por";
 "Known for" = "Conocido por";
 "LIVE" = "EN DIRECTO";
+"Language" = "Idioma";
+"Languages" = "Idiomas";
+"Largest file" = "Tamaño máximo";
 "Last channel" = "Último canal";
 "Last sync" = "Última sincronización";
 "Later" = "Más tarde";
@@ -215,6 +224,10 @@
 "NEW" = "NUEVO";
 "Name" = "Nombre";
 "Name (optional)" = "Nombre (opcional)";
+"Needs %@/s, about %@/s expected" = "Necesita %@/s, se esperan unos %@/s";
+"Needs %@/s, about %lld/s expected" = "Necesita %@/s, se esperan unos %lld/s";
+"Needs %lld/s, about %@/s expected" = "Necesita %lld/s, se esperan unos %@/s";
+"Needs %lld/s, about %lld/s expected" = "Necesita %lld/s, se esperan unos %lld/s";
 "Network" = "Red";
 "New" = "NUEVO";
 "New password" = "Nueva contraseña";
@@ -238,6 +251,7 @@
 "No favorites yet" = "Aún no hay favoritos";
 "No guide data" = "Sin datos de guía";
 "No guide data for this channel." = "No hay datos de guía para este canal.";
+"No limit" = "Sin límite";
 "No programme information" = "Sin información del programa";
 "No recordings yet" = "Aún no hay grabaciones";
 "No sources found. Add stream addons in Settings." = "No se encontraron fuentes. Añade complementos de streaming en Ajustes.";
@@ -250,6 +264,7 @@
 "Now" = "Ahora";
 "OK" = "Aceptar";
 "Off" = "Desactivado";
+"Offered by" = "Ofrecido por";
 "Ok" = "Aceptar";
 "On Your Server" = "En tu servidor";
 "On your server" = "En tu servidor";
@@ -268,10 +283,12 @@
 "Pause" = "Pausar";
 "Paused" = "En pausa";
 "Permissions" = "Permisos";
+"Picture" = "Imagen";
 "Picture in picture" = "Imagen en imagen";
 "Pin (4 digits, optional)" = "PIN (4 dígitos, opcional)";
 "Play" = "Reproducir";
 "Play Now" = "Reproducir ahora";
+"Play from the start" = "Reproducir desde el principio";
 "Play now" = "Reproducir ahora";
 "Play on" = "Reproducir en";
 "Play on a Chromecast" = "Reproducir en un Chromecast";
@@ -280,10 +297,13 @@
 "Play trailers on Home and title pages (never on mobile data)" = "Reproducir tráileres en Inicio y en las fichas (nunca con datos móviles)";
 "Play trailers on home and title pages (never on mobile data)" = "Reproducir tráileres en Inicio y en las fichas (nunca con datos móviles)";
 "Playback" = "Reproducción";
+"Played last" = "Última usada";
 "Player" = "Reproductor";
+"Playing" = "Reproduciendo";
 "Playing on %@" = "Reproduciendo en %@";
 "Playing on %lld" = "Reproduciendo en %lld";
 "Position" = "Posición";
+"Preferences" = "Preferencias";
 "Preferred audio language" = "Idioma de audio preferido";
 "Preferred subtitle language" = "Idioma de subtítulos preferido";
 "Preparing torrent…" = "Preparando el torrent…";
@@ -353,7 +373,12 @@
 "Server and live tv" = "Servidor y TV en directo";
 "Settings" = "Ajustes";
 "Shelves" = "Estantes";
+"Show %@ hidden" = "Mostrar %@ ocultas";
+"Show %@ more that may stall" = "Mostrar %@ más que pueden cortarse";
+"Show %lld hidden" = "Mostrar %lld ocultas";
+"Show %lld more that may stall" = "Mostrar %lld más que pueden cortarse";
 "Show channel numbers" = "Mostrar números de canal";
+"Show fewer" = "Mostrar menos";
 "Show statistics" = "Mostrar estadísticas";
 "Sign in" = "Iniciar sesión";
 "Sign out" = "Cerrar sesión";
@@ -404,6 +429,7 @@
 "Tap the clock next to a channel, then add to favorites." = "Toca el reloj junto a un canal y luego Añadir a favoritos.";
 "Tell me about new versions" = "Avisarme de nuevas versiones";
 "Text colour" = "Color del texto";
+"The best match follows these." = "La mejor opción sigue estas preferencias.";
 "The same library on every device" = "La misma biblioteca en todos";
 "This channel isn't responding" = "Este canal no responde";
 "This device" = "Este dispositivo";

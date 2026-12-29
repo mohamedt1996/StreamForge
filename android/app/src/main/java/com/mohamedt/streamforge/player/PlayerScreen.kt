@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
@@ -107,6 +108,7 @@ import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.ProgressLine
 import com.mohamedt.streamforge.ui.display
 import com.mohamedt.streamforge.ui.SfButton
+import com.mohamedt.streamforge.ui.screens.SourcesDialog
 import com.mohamedt.streamforge.ui.SfListRow
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isTv
@@ -164,6 +166,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
     // Live without a rewind buffer can't skip; the arrows then just bring up the controls.
     val canSkipHidden = !c.isLive || Settings.values.timeshiftMinutes > 0
 
+    var choosingSource by remember { mutableStateOf(false) }
     val openPanel: (Panel, FocusRequester?) -> Unit = { p, origin ->
         panelOrigin = origin
         shownPanel = p
@@ -364,6 +367,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                     Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         SfButton("Try again", { c.retry() }, kind = ButtonKind.PRIMARY, focusRequester = errorFocus)
                         if (c.isLive) SfButton("Next channel", { c.zap(1) })
+                        if (c.canChangeSource) SfButton("Change source", { choosingSource = true })
                         SfButton("Close", onClose)
                     }
                 } else {
@@ -371,6 +375,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                         TextButton(onClick = onClose) { Text(tr("Close")) }
                         TextButton(onClick = { c.retry() }, modifier = Modifier.focusRequester(errorFocus)) { Text(tr("Try again")) }
                         if (c.isLive) TextButton(onClick = { c.zap(1) }) { Text(tr("Next channel")) }
+                        if (c.canChangeSource) TextButton(onClick = { choosingSource = true }) { Text(tr("Change source")) }
                     }
                 }
             }
@@ -420,11 +425,13 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
 
             AnimatedVisibility(controls && c.error == null, enter = fadeIn(tween(180)), exit = fadeOut(tween(if (tv) 140 else 220))) {
                 if (tv) {
-                    TvControls(c, playFocus, seekFocus, onInteract = { lastTouch = System.currentTimeMillis() }, openPanel = openPanel)
+                    TvControls(c, playFocus, seekFocus, onInteract = { lastTouch = System.currentTimeMillis() }, onSources = { choosingSource = true }, openPanel = openPanel)
                 } else {
-                    Controls(c, onClose, onPip, playFocus) { openPanel(it, null) }
+                    Controls(c, onClose, onPip, playFocus, onSources = { choosingSource = true }) { openPanel(it, null) }
                 }
             }
+            if (choosingSource && c.canChangeSource) SourcesDialog(c.request.item, c.request.episode, onDismiss = { choosingSource = false },
+                accept = { it.kind !is SourceKind.External }, playing = c.request.source) { choosingSource = false; c.changeSource(it) }
             // Outside the controls, which hide by themselves.
             if (c.choosingCast) CastDialog(c, { c.choosingCast = false; c.casting = false }, onCast = onClose)
 
@@ -496,7 +503,7 @@ private fun ZapBanner(c: PlayerController, modifier: Modifier) {
 }
 
 @Composable
-private fun Controls(c: PlayerController, onClose: () -> Unit, onPip: () -> Unit, playFocus: FocusRequester, openPanel: (Panel) -> Unit) {
+private fun Controls(c: PlayerController, onClose: () -> Unit, onPip: () -> Unit, playFocus: FocusRequester, onSources: () -> Unit, openPanel: (Panel) -> Unit) {
     val step = Settings.values.seekStep * 1000L
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.85f))))) {
         // Inside the display cutout / gesture areas, so nothing sits under the notch in landscape.
@@ -568,7 +575,7 @@ private fun Controls(c: PlayerController, onClose: () -> Unit, onPip: () -> Unit
 
                     TextChipIcon(Icons.Filled.Audiotrack, "Audio") { openPanel(Panel.AUDIO) }
                     TextChipIcon(Icons.Filled.Subtitles, "Subtitles") { openPanel(Panel.SUBTITLES) }
-
+                    if (c.canChangeSource) TextChipIcon(Icons.Filled.Layers, "Sources", onSources)
                     Spacer(Modifier.weight(1f))
                     TextChipIcon(Icons.Filled.Tune, "More") { openPanel(Panel.SETTINGS) }
                 }
@@ -587,6 +594,7 @@ private fun TvControls(
     playFocus: FocusRequester,
     seekFocus: FocusRequester,
     onInteract: () -> Unit,
+    onSources: () -> Unit,
     openPanel: (Panel, FocusRequester?) -> Unit,
 ) {
     val step = Settings.values.seekStep * 1000L
@@ -649,6 +657,7 @@ private fun TvControls(
                 Spacer(Modifier.weight(1f))
                 SfButton("Audio", { openPanel(Panel.AUDIO, audioFocus) }, icon = Icons.Filled.Audiotrack, focusRequester = audioFocus)
                 SfButton("Subtitles", { openPanel(Panel.SUBTITLES, subsFocus) }, icon = Icons.Filled.Subtitles, focusRequester = subsFocus)
+                if (c.canChangeSource) SfButton(null, onSources, icon = Icons.Filled.Layers, contentDescription = "Change source")
                 SfButton(null, { openPanel(Panel.SETTINGS, settingsFocus) }, icon = Icons.Filled.Tune, contentDescription = "Playback settings",
                     focusRequester = settingsFocus)
             }

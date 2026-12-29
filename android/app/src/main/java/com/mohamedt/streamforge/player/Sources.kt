@@ -105,7 +105,7 @@ class SourcesModel(val item: MediaItem, val episode: Episode?) {
             val s = Settings.values
             return sources.filter { !(s.excludeCam && "CAM" in it.tags) && (it.resolution <= s.maxResolution || it.resolution == 0) }
                 .distinctBy { it.id }
-                .sortedByDescending { it.score }
+                .let { SourceChoices.rank(it, item, episode) }
         }
 
     val runtimeMinutes: Int? get() = episode?.runtimeMinutes ?: item.runtimeMinutes

@@ -45,7 +45,9 @@
 "All" = "الكل";
 "All Channels" = "كل القنوات";
 "All channels" = "كل القنوات";
+"All sources" = "كل المصادر";
 "Allowed channel groups" = "مجموعات القنوات المسموح بها";
+"Any" = "أي";
 "Any genre" = "أي نوع";
 "Any year" = "أي سنة";
 "Api key" = "مفتاح API";
@@ -67,6 +69,7 @@
 "Back 30 seconds" = "رجوع 30 ثانية";
 "Background" = "الخلفية";
 "Backup" = "النسخ الاحتياطي";
+"Best available" = "أفضل ما يتوفر";
 "Best match" = "الأنسب";
 "Bold" = "عريض";
 "Browse by Genre" = "تصفح حسب النوع";
@@ -80,6 +83,7 @@
 "Catch-up" = "المشاهدة اللاحقة";
 "Change channel" = "تغيير القناة";
 "Change password" = "تغيير كلمة المرور";
+"Change source" = "تغيير المصدر";
 "Channels" = "القنوات";
 "Chapters" = "الفصول";
 "Check for updates" = "البحث عن تحديثات";
@@ -134,6 +138,7 @@
 "Favorite Channels" = "القنوات المفضلة";
 "Favorite channels" = "القنوات المفضلة";
 "Favorites" = "المفضلة";
+"Favourite quality" = "الجودة المفضلة";
 "Featured" = "مختارات";
 "Filmography" = "الأعمال";
 "Filter" = "تصفية";
@@ -155,6 +160,7 @@
 "Hide Category" = "إخفاء الفئة";
 "Hide adult content" = "إخفاء محتوى البالغين";
 "Hide category" = "إخفاء الفئة";
+"Hide this source" = "إخفاء هذا المصدر";
 "Home" = "الرئيسية";
 "Household" = "أفراد المنزل";
 "In My List" = "في قائمتي";
@@ -174,6 +180,9 @@
 "Known For" = "اشتهر بـ";
 "Known for" = "اشتهر بـ";
 "LIVE" = "مباشر";
+"Language" = "اللغة";
+"Languages" = "اللغات";
+"Largest file" = "أكبر حجم للملف";
 "Last channel" = "القناة السابقة";
 "Last sync" = "آخر مزامنة";
 "Later" = "لاحقًا";
@@ -215,6 +224,10 @@
 "NEW" = "جديد";
 "Name" = "الاسم";
 "Name (optional)" = "الاسم (اختياري)";
+"Needs %@/s, about %@/s expected" = "يحتاج %@/ث، والمتوقع نحو %@/ث";
+"Needs %@/s, about %lld/s expected" = "يحتاج %@/ث، والمتوقع نحو %lld/ث";
+"Needs %lld/s, about %@/s expected" = "يحتاج %lld/ث، والمتوقع نحو %@/ث";
+"Needs %lld/s, about %lld/s expected" = "يحتاج %lld/ث، والمتوقع نحو %lld/ث";
 "Network" = "الشبكة";
 "New" = "جديد";
 "New password" = "كلمة مرور جديدة";
@@ -238,6 +251,7 @@
 "No favorites yet" = "لا توجد مفضلات بعد";
 "No guide data" = "لا توجد بيانات للدليل";
 "No guide data for this channel." = "لا توجد بيانات دليل لهذه القناة.";
+"No limit" = "بلا حد";
 "No programme information" = "لا توجد معلومات عن البرنامج";
 "No recordings yet" = "لا توجد تسجيلات بعد";
 "No sources found. Add stream addons in Settings." = "لم يتم العثور على مصادر. أضف إضافات البث من الإعدادات.";
@@ -250,6 +264,7 @@
 "Now" = "الآن";
 "OK" = "حسنًا";
 "Off" = "إيقاف";
+"Offered by" = "متوفر عبر";
 "Ok" = "حسنًا";
 "On Your Server" = "على خادمك";
 "On your server" = "على خادمك";
@@ -268,10 +283,12 @@
 "Pause" = "إيقاف مؤقت";
 "Paused" = "متوقف مؤقتًا";
 "Permissions" = "الأذونات";
+"Picture" = "الصورة";
 "Picture in picture" = "صورة داخل صورة";
 "Pin (4 digits, optional)" = "رمز (4 أرقام، اختياري)";
 "Play" = "تشغيل";
 "Play Now" = "تشغيل الآن";
+"Play from the start" = "التشغيل من البداية";
 "Play now" = "تشغيل الآن";
 "Play on" = "التشغيل على";
 "Play on a Chromecast" = "التشغيل على Chromecast";
@@ -280,10 +297,13 @@
 "Play trailers on Home and title pages (never on mobile data)" = "تشغيل الإعلانات في الرئيسية وصفحات العناوين (ليس على بيانات الجوال)";
 "Play trailers on home and title pages (never on mobile data)" = "تشغيل الإعلانات في الرئيسية وصفحات العناوين (ليس على بيانات الجوال)";
 "Playback" = "التشغيل";
+"Played last" = "آخر ما شُغّل";
 "Player" = "المشغّل";
+"Playing" = "قيد التشغيل";
 "Playing on %@" = "قيد التشغيل على %@";
 "Playing on %lld" = "قيد التشغيل على %lld";
 "Position" = "الموضع";
+"Preferences" = "التفضيلات";
 "Preferred audio language" = "لغة الصوت المفضلة";
 "Preferred subtitle language" = "لغة الترجمة المفضلة";
 "Preparing torrent…" = "جارٍ تجهيز التورنت…";
@@ -353,7 +373,12 @@
 "Server and live tv" = "الخادم والبث المباشر";
 "Settings" = "الإعدادات";
 "Shelves" = "رفوف";
+"Show %@ hidden" = "عرض %@ مخفية";
+"Show %@ more that may stall" = "عرض %@ أخرى قد تتقطع";
+"Show %lld hidden" = "عرض %lld مخفية";
+"Show %lld more that may stall" = "عرض %lld أخرى قد تتقطع";
 "Show channel numbers" = "إظهار أرقام القنوات";
+"Show fewer" = "عرض أقل";
 "Show statistics" = "إظهار الإحصاءات";
 "Sign in" = "تسجيل الدخول";
 "Sign out" = "تسجيل الخروج";
@@ -404,6 +429,7 @@
 "Tap the clock next to a channel, then add to favorites." = "اضغط على الساعة بجانب القناة، ثم إضافة إلى المفضلة.";
 "Tell me about new versions" = "أخبرني بالإصدارات الجديدة";
 "Text colour" = "لون النص";
+"The best match follows these." = "يعتمد الاختيار الأنسب على هذه.";
 "The same library on every device" = "المكتبة نفسها على كل جهاز";
 "This channel isn't responding" = "هذه القناة لا تستجيب";
 "This device" = "هذا الجهاز";

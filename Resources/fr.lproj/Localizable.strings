@@ -45,7 +45,9 @@
 "All" = "Tout";
 "All Channels" = "Toutes les chaînes";
 "All channels" = "Toutes les chaînes";
+"All sources" = "Toutes les sources";
 "Allowed channel groups" = "Groupes de chaînes autorisés";
+"Any" = "Indifférent";
 "Any genre" = "Tous les genres";
 "Any year" = "Toutes les années";
 "Api key" = "Clé API";
@@ -67,6 +69,7 @@
 "Back 30 seconds" = "Reculer de 30 secondes";
 "Background" = "Arrière-plan";
 "Backup" = "Sauvegarde";
+"Best available" = "La meilleure disponible";
 "Best match" = "Meilleur choix";
 "Bold" = "Gras";
 "Browse by Genre" = "Parcourir par genre";
@@ -80,6 +83,7 @@
 "Catch-up" = "Rattrapage";
 "Change channel" = "Changer de chaîne";
 "Change password" = "Changer le mot de passe";
+"Change source" = "Changer de source";
 "Channels" = "Chaînes";
 "Chapters" = "Chapitres";
 "Check for updates" = "Rechercher des mises à jour";
@@ -134,6 +138,7 @@
 "Favorite Channels" = "Chaînes favorites";
 "Favorite channels" = "Chaînes favorites";
 "Favorites" = "Favoris";
+"Favourite quality" = "Qualité préférée";
 "Featured" = "À LA UNE";
 "Filmography" = "Filmographie";
 "Filter" = "Filtrer";
@@ -155,6 +160,7 @@
 "Hide Category" = "Masquer la catégorie";
 "Hide adult content" = "Masquer le contenu pour adultes";
 "Hide category" = "Masquer la catégorie";
+"Hide this source" = "Masquer cette source";
 "Home" = "Accueil";
 "Household" = "Foyer";
 "In My List" = "Dans ma liste";
@@ -174,6 +180,9 @@
 "Known For" = "Connu pour";
 "Known for" = "Connu pour";
 "LIVE" = "DIRECT";
+"Language" = "Langue";
+"Languages" = "Langues";
+"Largest file" = "Taille maximale";
 "Last channel" = "Dernière chaîne";
 "Last sync" = "Dernière synchronisation";
 "Later" = "Plus tard";
@@ -215,6 +224,10 @@
 "NEW" = "NOUVEAU";
 "Name" = "Nom";
 "Name (optional)" = "Nom (facultatif)";
+"Needs %@/s, about %@/s expected" = "Nécessite %@/s, environ %@/s attendus";
+"Needs %@/s, about %lld/s expected" = "Nécessite %@/s, environ %lld/s attendus";
+"Needs %lld/s, about %@/s expected" = "Nécessite %lld/s, environ %@/s attendus";
+"Needs %lld/s, about %lld/s expected" = "Nécessite %lld/s, environ %lld/s attendus";
 "Network" = "Réseau";
 "New" = "NOUVEAU";
 "New password" = "Nouveau mot de passe";
@@ -238,6 +251,7 @@
 "No favorites yet" = "Aucun favori pour l'instant";
 "No guide data" = "Aucune donnée de guide";
 "No guide data for this channel." = "Aucune donnée de guide pour cette chaîne.";
+"No limit" = "Sans limite";
 "No programme information" = "Aucune information sur le programme";
 "No recordings yet" = "Aucun enregistrement pour l'instant";
 "No sources found. Add stream addons in Settings." = "Aucune source trouvée. Ajoutez des extensions de streaming dans les réglages.";
@@ -250,6 +264,7 @@
 "Now" = "Maintenant";
 "OK" = "OK";
 "Off" = "Désactivé";
+"Offered by" = "Proposé par";
 "Ok" = "OK";
 "On Your Server" = "Sur votre serveur";
 "On your server" = "Sur votre serveur";
@@ -268,10 +283,12 @@
 "Pause" = "Pause";
 "Paused" = "En pause";
 "Permissions" = "Autorisations";
+"Picture" = "Image";
 "Picture in picture" = "Image dans l'image";
 "Pin (4 digits, optional)" = "Code PIN (4 chiffres, facultatif)";
 "Play" = "Lecture";
 "Play Now" = "Lire maintenant";
+"Play from the start" = "Lire depuis le début";
 "Play now" = "Lire maintenant";
 "Play on" = "Lire sur";
 "Play on a Chromecast" = "Lire sur un Chromecast";
@@ -280,10 +297,13 @@
 "Play trailers on Home and title pages (never on mobile data)" = "Lire les bandes-annonces sur l'accueil et les fiches (jamais en données mobiles)";
 "Play trailers on home and title pages (never on mobile data)" = "Lire les bandes-annonces sur l'accueil et les fiches (jamais en données mobiles)";
 "Playback" = "Lecture";
+"Played last" = "Dernier lu";
 "Player" = "Lecteur";
+"Playing" = "En lecture";
 "Playing on %@" = "Lecture sur %@";
 "Playing on %lld" = "Lecture sur %lld";
 "Position" = "Position";
+"Preferences" = "Préférences";
 "Preferred audio language" = "Langue audio préférée";
 "Preferred subtitle language" = "Langue de sous-titres préférée";
 "Preparing torrent…" = "Préparation du torrent…";
@@ -353,7 +373,12 @@
 "Server and live tv" = "Serveur et TV en direct";
 "Settings" = "Réglages";
 "Shelves" = "Étagères";
+"Show %@ hidden" = "Afficher %@ masquées";
+"Show %@ more that may stall" = "Afficher %@ autres qui risquent de couper";
+"Show %lld hidden" = "Afficher %lld masquées";
+"Show %lld more that may stall" = "Afficher %lld autres qui risquent de couper";
 "Show channel numbers" = "Afficher les numéros de chaîne";
+"Show fewer" = "Afficher moins";
 "Show statistics" = "Afficher les statistiques";
 "Sign in" = "Se connecter";
 "Sign out" = "Se déconnecter";
@@ -404,6 +429,7 @@
 "Tap the clock next to a channel, then add to favorites." = "Touchez l'horloge à côté d'une chaîne, puis Ajouter aux favoris.";
 "Tell me about new versions" = "Me prévenir des nouvelles versions";
 "Text colour" = "Couleur du texte";
+"The best match follows these." = "Le meilleur choix en tient compte.";
 "The same library on every device" = "La même bibliothèque partout";
 "This channel isn't responding" = "Cette chaîne ne répond pas";
 "This device" = "Cet appareil";

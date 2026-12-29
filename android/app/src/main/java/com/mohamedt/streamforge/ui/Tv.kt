@@ -366,8 +366,6 @@ fun SfDialog(
     title: String,
     onDismiss: () -> Unit,
     subtitle: String? = null,
-    /** Share of the screen the panel takes on TV. */
-    tvWidth: Float = 0.48f,
     actions: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -393,7 +391,7 @@ fun SfDialog(
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.15f), Color.Black.copy(alpha = 0.7f)))))
             Column(
-                Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(tvWidth)
+                Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.48f)
                     .background(Palette.raised)
                     .padding(start = 36.dp, end = 48.dp, top = Dims.overscanY + 8.dp, bottom = Dims.overscanY),
             ) {

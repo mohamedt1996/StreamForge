@@ -95,7 +95,10 @@ import com.mohamedt.streamforge.metadata.Tmdb
 import com.mohamedt.streamforge.player.PlaybackRequest
 import com.mohamedt.streamforge.player.PlaybackSource
 import com.mohamedt.streamforge.player.Player
+import com.mohamedt.streamforge.player.SourceChoices
 import com.mohamedt.streamforge.player.SourceKind
+import com.mohamedt.streamforge.player.SourceRules
+import com.mohamedt.streamforge.player.signature
 import com.mohamedt.streamforge.player.SourcesModel
 import com.mohamedt.streamforge.ui.Artwork
 import com.mohamedt.streamforge.ui.Ambient
@@ -331,10 +334,11 @@ fun DetailScreen(initial: MediaItem, autoPlay: Boolean = false) {
     if (showTrailer) TrailerDialog(item.title, d.trailerKeys, item.imdbId, onYouTube = openYouTube?.let { { showTrailer = false; it() } }) { showTrailer = false }
 
     picker?.let { (ep, upcoming) ->
-        SourcesDialog(item, ep, onDismiss = { picker = null }) { src ->
+        fun start(src: PlaybackSource, startMs: Long? = null) {
             picker = null
-            Player.play(context, PlaybackRequest(item, ep, src, upcoming = upcoming))
+            Player.play(context, PlaybackRequest(item, ep, src, startMs = startMs, upcoming = upcoming))
         }
+        SourcesDialog(item, ep, onDismiss = { picker = null }, onDownload = { picker = null; startDownload(ep, it) }, onRestart = { start(it, 0) }) { start(it) }
     }
 }
 
@@ -495,7 +499,8 @@ private fun LazyListScope.phoneBody(
         episodes.distinctBy { it.id }.forEach { ep -> item(key = "ep-${ep.id}") { EpisodeRow(item, ep, onDownload = { onDownload(ep) }) { onPlayEpisode(ep) } } }
     }
     if (item.type == MediaType.MOVIE) {
-        val found = sources?.sorted.orEmpty()
+        val hidden = SourceChoices.hidden(item, null)
+        val found = SourceRules.group(sources?.sorted.orEmpty()).filter { it.source.signature !in hidden }
         item(key = "sources-head") {
             val s = sources
             Column(Modifier.padding(horizontal = Dims.gutter(), vertical = 10.dp)) {
@@ -509,9 +514,10 @@ private fun LazyListScope.phoneBody(
                 }
             }
         }
-        found.take(5).forEachIndexed { i, src ->
+        found.take(5).forEachIndexed { i, group ->
+            val src = group.source
             item(key = "src-${src.id}") {
-                SourceRow(src, sources?.estimate(src), Modifier.padding(horizontal = Dims.gutter(), vertical = 4.dp), best = i == 0) { onPlaySource(src) }
+                SourceRow(src, sources?.estimate(src), addons = group.addons, modifier = Modifier.padding(horizontal = Dims.gutter(), vertical = 4.dp), best = i == 0) { onPlaySource(src) }
             }
         }
         if (found.size > 5) item(key = "sources-all") {

@@ -10,6 +10,7 @@ import com.mohamedt.streamforge.PlayerActivity
 import com.mohamedt.streamforge.core.Episode
 import com.mohamedt.streamforge.core.Http
 import com.mohamedt.streamforge.core.MediaItem
+import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
@@ -687,7 +688,18 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         buffering = false
         status = null
         scrobble("start")
+        if (canChangeSource) SourceChoices.played(request.item, request.episode, request.source)
         scope.launch { loadSegments() }
+    }
+
+    /** Films and episodes; live TV and catch-up have one source. */
+    val canChangeSource: Boolean
+        get() = !request.isLive && request.catchup == null && (request.item.type == MediaType.MOVIE || request.item.type == MediaType.SERIES)
+
+    /** Plays the same title from another source, from the same moment. */
+    fun changeSource(source: PlaybackSource) {
+        val at = if (started) (positionMs - 2_000).coerceAtLeast(0) else request.startMs
+        open(request.copy(source = source, startMs = at))
     }
 
     private fun onEnded() {
