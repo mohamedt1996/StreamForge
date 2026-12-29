@@ -8,6 +8,7 @@ import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.core.TitleCleaner
+import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.sync.RemoteSync
 import java.security.SecureRandom
 import java.text.Normalizer
