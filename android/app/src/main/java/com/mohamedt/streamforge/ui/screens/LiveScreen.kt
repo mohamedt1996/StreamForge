@@ -60,6 +60,7 @@ import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
+import com.mohamedt.streamforge.dispatcharr.LiveMix
 import com.mohamedt.streamforge.dispatcharr.LoadState
 import com.mohamedt.streamforge.dispatcharr.Programme
 import com.mohamedt.streamforge.library.Library
@@ -244,15 +245,21 @@ private fun SourceButton() {
     val active = DispatcharrRepo.active ?: return
     if (servers.size < 2) return
     var open by remember { mutableStateOf(false) }
-    if (isTv()) SfButton(active.name, { open = true }, icon = Icons.Filled.LiveTv)
-    else HeaderAction(Icons.Filled.LiveTv, active.name, showLabel = true) { open = true }
+    val all = LiveMix.on
+    val label = if (all) "All sources" else active.name
+    if (isTv()) SfButton(label, { open = true }, icon = Icons.Filled.LiveTv)
+    else HeaderAction(Icons.Filled.LiveTv, label, showLabel = true) { open = true }
     if (!open) return
     val first = remember { FocusRequester() }
     SfDialog("Watch channels from", { open = false }) {
         LazyColumn {
+            item(key = "all") {
+                SfListRow("All sources together", { open = false; LiveMix.choose(true) }, detail = "Films and series stay those of ${active.name}",
+                    selected = all, focusRequester = if (all) first else null)
+            }
             items(servers, key = { it.id }) { server ->
-                val current = server.id == active.id
-                SfListRow(server.name, { open = false; if (!current) DispatcharrRepo.activate(server.id) },
+                val current = !all && server.id == active.id
+                SfListRow(server.name, { open = false; LiveMix.choose(false); if (server.id != active.id) DispatcharrRepo.activate(server.id) },
                     selected = current, focusRequester = if (current) first else null)
             }
         }
@@ -505,13 +512,16 @@ fun ChannelRow(ch: Channel, list: List<Channel>, onLongClick: () -> Unit) {
 // MARK: Schedule
 
 private fun canRecordOnServer() = DispatcharrRepo.restClient() != null || ServerSync.signedIn
+private fun canRecordOnServer(ch: Channel) = DispatcharrRepo.restClient(ch.id) != null || ServerSync.signedIn
 
 /** Dispatcharr records when it can; playlists and XC-only sign-ins are recorded by the sync server. */
 private suspend fun scheduleRecording(ch: Channel, p: Programme) {
-    val rest = DispatcharrRepo.restClient()
-    if (rest != null) { rest.scheduleRecording(ch.id, p); return }
-    ServerExtras.record(DispatcharrRepo.active?.id ?: throw java.io.IOException("No source is active"), ch, p)
+    val rest = DispatcharrRepo.restClient(ch.id)
+    if (rest != null) { rest.scheduleRecording(LiveMix.real(ch.id), p); return }
+    ServerExtras.record(sourceOf(ch), ch, p)
 }
+
+private fun sourceOf(ch: Channel) = LiveMix.server(ch.id)?.id ?: throw java.io.IOException("This channel's source is gone")
 
 /** Full schedule for one channel: watch, catch-up, record, favorite. */
 @Composable
@@ -533,6 +543,21 @@ fun ProgrammeDialog(ch: Channel, onDismiss: () -> Unit) {
                 .getOrElse { it.message ?: "Couldn't schedule" }
         }
     }
+    // Kept by the sync server, whichever source the channel is on.
+    val recordSeries: (Programme) -> Unit = { p ->
+        scope.launch {
+            message = runCatching { ServerExtras.recordSeries(sourceOf(ch), ch, p) }.fold(
+                { "Recording every “${p.title}” on ${ch.name}" + if (it.planned > 0) " · ${it.planned} planned" else "" },
+                { it.message ?: "Couldn't set up the series" })
+        }
+    }
+    var choosing by remember { mutableStateOf<Programme?>(null) }
+    choosing?.let { p ->
+        SfDialog(p.title, { choosing = null }, subtitle = "${ch.name} · ${timeText(p.start)}") {
+            SfListRow("Record", { choosing = null; record(p) }, detail = "Only this one")
+            SfListRow("Record series", { choosing = null; recordSeries(p) }, detail = "This and every new one on ${ch.name}")
+        }
+    }
 
     SfDialog(
         ch.name, onDismiss,
@@ -552,12 +577,12 @@ fun ProgrammeDialog(ch: Channel, onDismiss: () -> Unit) {
             if (programmes.isEmpty()) item { Text("No guide data for this channel.", color = Palette.secondary, fontSize = if (tv) 18.sp else 14.sp) }
             itemsIndexed(programmes) { i, p ->
                 val past = p.end < System.currentTimeMillis()
-                val canRecord = !past && !p.isLive && canRecordOnServer()
+                val canRecord = !past && !p.isLive && canRecordOnServer(ch)
                 if (tv) {
                     val action: (() -> Unit)? = when {
                         p.isLive -> watch
                         past && ch.hasArchive -> { { onDismiss(); Player.playCatchup(context, ch, p) } }
-                        canRecord -> { { record(p) } }
+                        canRecord -> { { if (ServerSync.signedIn) choosing = p else record(p) } }
                         else -> null
                     }
                     val label = when {
@@ -575,7 +600,7 @@ fun ProgrammeDialog(ch: Channel, onDismiss: () -> Unit) {
                         focusRequester = if (i == liveIndex) first else null,
                     )
                 } else {
-                    ProgrammeRow(ch, p, onWatch = watch, onCatchup = { onDismiss(); Player.playCatchup(context, ch, p) }, onRecord = { record(p) })
+                    ProgrammeRow(ch, p, onWatch = watch, onCatchup = { onDismiss(); Player.playCatchup(context, ch, p) }, onRecord = { record(p) }, onRecordSeries = { recordSeries(p) })
                 }
             }
         }
@@ -584,7 +609,7 @@ fun ProgrammeDialog(ch: Channel, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ProgrammeRow(ch: Channel, p: Programme, onWatch: () -> Unit, onCatchup: () -> Unit, onRecord: () -> Unit) {
+private fun ProgrammeRow(ch: Channel, p: Programme, onWatch: () -> Unit, onCatchup: () -> Unit, onRecord: () -> Unit, onRecordSeries: () -> Unit) {
     val past = p.end < System.currentTimeMillis()
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -596,7 +621,8 @@ private fun ProgrammeRow(ch: Channel, p: Programme, onWatch: () -> Unit, onCatch
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (p.isLive) TextButton(onClick = onWatch) { Text("Watch") }
             if (past && ch.hasArchive) TextButton(onClick = onCatchup) { Text("Catch-up") }
-            if (!past && !p.isLive && canRecordOnServer()) TextButton(onClick = onRecord) { Text("Record") }
+            if (!past && !p.isLive && canRecordOnServer(ch)) TextButton(onClick = onRecord) { Text("Record") }
+            if (!past && ServerSync.signedIn) TextButton(onClick = onRecordSeries) { Text("Record series") }
         }
     }
 }

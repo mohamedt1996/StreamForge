@@ -43,11 +43,11 @@ final class LiveRecorder {
     }
 
     func start(title: String, channel: XCChannel, url: URL) {
-        guard Self.isSupported, active == nil, let server = DispatcharrStore.shared.activeServer else { return }
+        guard Self.isSupported, active == nil, let server = LiveMix.server(channel.id) else { return }
         notice = nil
         guard hasSpace else { notice = Self.lowSpace; return }
         let r = Recording(id: UUID().uuidString, title: title, channel: channel.name, icon: channel.icon,
-                          origin: .dispatcharrChannel(serverID: server.id, channelID: channel.id), startedAt: Date())
+                          origin: .dispatcharrChannel(serverID: server.id, channelID: LiveMix.real(channel.id)), startedAt: Date())
         _ = FileManager.default.createFile(atPath: r.file.path, contents: nil)
         FileStore.save(r, Self.stateFile)
         active = r

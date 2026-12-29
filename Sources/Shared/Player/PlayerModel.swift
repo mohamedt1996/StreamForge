@@ -47,7 +47,8 @@ final class PlayerCoordinator {
 
     func playChannel(_ channel: XCChannel, in list: [XCChannel]) {
         let store = DispatcharrStore.shared
-        guard let server = store.activeServer, let url = store.client?.liveURL(channel.id) else { return }
+        guard let live = store.liveSource(channel.id), let url = live.client.liveURL(live.id) else { return }
+        let server = live.server
         let source = PlaybackSource(id: "live:\(channel.id)", kind: .direct(url, headers: [:]), title: channel.name, provider: server.name)
         current = PlaybackRequest(item: channel.mediaItem(serverID: server.id), source: source, channelID: channel.id,
                                   channelList: list.isEmpty ? store.channels : list)
@@ -56,8 +57,9 @@ final class PlayerCoordinator {
 
     func playCatchup(_ channel: XCChannel, programme: XCEPGListing) {
         let store = DispatcharrStore.shared
-        guard let server = store.activeServer,
-              let url = store.client?.catchupURL(channelID: channel.id, start: programme.start, end: programme.end) else { return }
+        guard let live = store.liveSource(channel.id),
+              let url = live.client.catchupURL(channelID: live.id, start: programme.start, end: programme.end) else { return }
+        let server = live.server
         let source = PlaybackSource(id: "catchup:\(channel.id):\(programme.id)", kind: .direct(url, headers: [:]),
                                     title: programme.title, provider: server.name)
         current = PlaybackRequest(item: channel.mediaItem(serverID: server.id), source: source, channelID: channel.id, catchup: programme)
@@ -832,7 +834,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         if let active = recorder.active {
             recorder.stop()
             showToast("Saved the recording of \(active.channel)")
-        } else if let channel = currentChannel, let url = DispatcharrStore.shared.client?.liveURL(channel.id) {
+        } else if let channel = currentChannel, let live = DispatcharrStore.shared.liveSource(channel.id),
+                  let url = live.client.liveURL(live.id) {
             recorder.start(title: currentProgramme?.title ?? channel.name, channel: channel, url: url)
             showToast(recorder.active != nil ? "Recording to this device" : recorder.notice ?? "Couldn't start recording")
         }
@@ -1081,7 +1084,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     func switchChannel(_ channel: XCChannel) {
         let store = DispatcharrStore.shared
-        guard let server = store.activeServer, let url = store.client?.liveURL(channel.id) else { return }
+        guard let live = store.liveSource(channel.id), let url = live.client.liveURL(live.id) else { return }
+        let server = live.server
         if let current = request.channelID, current != channel.id { previousChannelID = current }
         var req = request
         req.item = channel.mediaItem(serverID: server.id)
@@ -1548,7 +1552,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             // Pooled connections may be dead after a suspension.
             await HTTPClient.shared.flushConnections()
             var source = req.source
-            if req.isLive, let id = req.channelID, let url = DispatcharrStore.shared.client?.liveURL(id) {
+            if req.isLive, let id = req.channelID, let live = DispatcharrStore.shared.liveSource(id), let url = live.client.liveURL(live.id) {
                 source.kind = .direct(url, headers: [:])
             }
             do {

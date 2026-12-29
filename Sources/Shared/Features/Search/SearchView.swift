@@ -11,6 +11,7 @@ final class SearchModel {
 
     var query = ""
     private(set) var channels: [XCChannel] = []
+    private(set) var airings: [LiveProgrammeEntry] = []
     private(set) var groups: [ResultGroup] = []
     private(set) var searching = false
     private var task: Task<Void, Never>?
@@ -19,7 +20,7 @@ final class SearchModel {
         task?.cancel()
         let q = query.trimmed
         guard q.count >= 2 else {
-            channels = []; groups = []; searching = false
+            channels = []; airings = []; groups = []; searching = false
             return
         }
         searching = true
@@ -45,6 +46,9 @@ final class SearchModel {
         if !movies.isEmpty { newGroups.append(ResultGroup(id: "server-movies", title: "Movies on \(store.activeServer?.name ?? "your server")", items: Array(movies.prefix(40)))) }
         if !series.isEmpty { newGroups.append(ResultGroup(id: "server-series", title: "Series on \(store.activeServer?.name ?? "your server")", items: Array(series.prefix(40)))) }
         groups = newGroups
+        let found = await GuideStore.shared.search(q, in: store.channels)
+        guard !Task.isCancelled, q == query.trimmed else { return }
+        airings = found
 
         // Remote results stream in.
         let tmdb = MetadataService.shared.tmdb
@@ -94,13 +98,14 @@ struct SearchView: View {
     @Environment(PlayerCoordinator.self) private var player
     @Environment(AddonManager.self) private var addons
     @State private var model = SearchModel()
+    @State private var scheduleFor: XCChannel?
 
     var body: some View {
         @Bindable var model = model
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Theme.rowSpacing) {
                 #if os(tvOS)
-                TextField("Search movies, series, channels", text: $model.query)
+                TextField("Search movies, series, channels, programmes", text: $model.query)
                     .padding(.horizontal, Theme.gutter)
                 #endif
                 if model.query.trimmed.count < 2 {
@@ -112,6 +117,7 @@ struct SearchView: View {
                                 .cardButtonStyle()
                         }
                     }
+                    if !model.airings.isEmpty { airings }
                     ForEach(model.groups) { g in
                         Shelf(title: g.title, items: g.items) { item in
                             Button { router.push(.detail(item)) } label: { PosterCard(item: item) }
@@ -121,7 +127,7 @@ struct SearchView: View {
                     }
                     if model.searching {
                         ProgressView().frame(maxWidth: .infinity).padding()
-                    } else if model.groups.isEmpty && model.channels.isEmpty {
+                    } else if model.groups.isEmpty && model.channels.isEmpty && model.airings.isEmpty {
                         EmptyStateView(icon: "magnifyingglass", title: "No results", message: "Try another title, or add more addons with search catalogs.")
                     }
                 }
@@ -131,9 +137,39 @@ struct SearchView: View {
         .screenBackground()
         .navigationTitle("Search")
         #if os(iOS)
-        .searchable(text: $model.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Movies, series, channels")
+        .searchable(text: $model.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Movies, series, channels, programmes")
         #endif
         .onChange(of: model.query) { model.run() }
+        .sheet(item: $scheduleFor) { ChannelProgrammeSheet(channel: $0) }
+    }
+
+    /// Programmes on now play, later ones open the channel's schedule.
+    private var airings: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "In the TV Guide")
+            ForEach(Array(model.airings.enumerated()), id: \.offset) { _, a in
+                Button {
+                    if a.programme.isLive { player.playChannel(a.channel, in: []) } else { scheduleFor = a.channel }
+                } label: { airingRow(a) }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, Theme.gutter)
+        }
+    }
+
+    private func airingRow(_ a: LiveProgrammeEntry) -> some View {
+        let time = a.programme.isLive ? "On now" : a.programme.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
+        return HStack(spacing: 10) {
+            RemoteImage(url: a.channel.icon, contentMode: .fit, placeholderSymbol: "tv").frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(a.programme.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text("\(a.channel.name) · \(time)").font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if a.programme.isLive { LiveBadge() }
+        }
+        .padding(10)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     /// Shown before typing: addon catalogs to explore.

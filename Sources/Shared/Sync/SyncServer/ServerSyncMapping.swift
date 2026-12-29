@@ -61,7 +61,6 @@ extension ServerSync {
         let store = DispatcharrStore.shared
         let library = LibraryStore.shared
         let profileStore = ProfileStore.shared
-        let activeServer = store.activeServer?.id.uuidString.lowercased()
         let serverIDs = store.servers.map(\.id)
 
         // Profiles and their libraries
@@ -133,16 +132,16 @@ extension ServerSync {
                 ]))
             }
 
-            // Favorite channels belong to the active Dispatcharr server.
-            if let activeServer {
-                for channelID in lib.favoriteChannelIDs {
-                    add("channels", "\(pk)|\(activeServer)|\(channelID)", .object([
-                        "profile": .string(pk),
-                        "serverId": .string(activeServer),
-                        "channelId": .integer(channelID),
-                        "favorite": .bool(true),
-                    ]))
-                }
+            // Favorite channels belong to a server.
+            for id in lib.favoriteChannelIDs {
+                guard let server = LiveMix.server(id)?.id.uuidString.lowercased() else { continue }
+                let channelID = LiveMix.real(id)
+                add("channels", "\(pk)|\(server)|\(channelID)", .object([
+                    "profile": .string(pk),
+                    "serverId": .string(server),
+                    "channelId": .integer(channelID),
+                    "favorite": .bool(true),
+                ]))
             }
         }
         if secrets {
@@ -552,16 +551,10 @@ extension ServerSync {
 
             case "channels":
                 let parts = r.id.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-                guard parts.count == 3, let channelID = Int(parts[2]),
-                      parts[1] == DispatcharrStore.shared.activeServer?.id.uuidString.lowercased(),
-                      let b = batch(parts[0]) else { break }
-                let favorite = !r.deleted && (data["favorite"]?.boolValue ?? true)
-                if favorite {
-                    if !b.lib.favoriteChannelIDs.contains(channelID) { b.lib.favoriteChannelIDs.append(channelID); b.dirty = true }
-                } else if b.lib.favoriteChannelIDs.contains(channelID) {
-                    b.lib.favoriteChannelIDs.removeAll { $0 == channelID }
-                    b.dirty = true
-                }
+                guard parts.count == 3, let channelID = Int(parts[2]), let server = UUID(uuidString: parts[1]),
+                      let profile = profileID(forKey: parts[0]) else { break }
+                let id = server == DispatcharrStore.shared.activeServer?.id ? channelID : LiveMix.id(server, channelID)
+                LibraryStore.shared.syncFavoriteChannel(id, !r.deleted && (data["favorite"]?.boolValue ?? true), profile: profile)
 
             case "profiles":
                 applyProfile(r, data)
@@ -630,6 +623,7 @@ extension ServerSync {
         for id in reactivate where DispatcharrStore.shared.activeServer?.id == id {
             DispatcharrStore.shared.activate(id)
         }
+        for id in reactivate where DispatcharrStore.shared.activeServer?.id != id { LiveMix.shared.refresh(only: id) }
         rebaseline()
         if !batches.isEmpty || addonsChanged { SnapshotPublisher.schedule() }
 

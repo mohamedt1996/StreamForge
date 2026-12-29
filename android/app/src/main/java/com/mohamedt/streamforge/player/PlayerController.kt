@@ -67,21 +67,19 @@ object Player {
     }
 
     fun playChannel(context: Context, channel: Channel, list: List<Channel>) {
-        val server = DispatcharrRepo.active ?: return
-        val client = DispatcharrRepo.client ?: return
-        val url = client.liveUrl(channel.id) ?: return
+        val from = DispatcharrRepo.liveSource(channel.id) ?: return
+        val url = from.client.liveUrl(from.id) ?: return
         Library.recordChannel(channel.id)
-        play(context, PlaybackRequest(channel.toItem(server.id),
-            source = PlaybackSource("live:${channel.id}", SourceKind.Direct(url), channel.name, provider = server.name),
+        play(context, PlaybackRequest(channel.toItem(from.server.id),
+            source = PlaybackSource("live:${channel.id}", SourceKind.Direct(url), channel.name, provider = from.server.name),
             channelId = channel.id, channelList = list.ifEmpty { DispatcharrRepo.channels }))
     }
 
     fun playCatchup(context: Context, channel: Channel, p: Programme) {
-        val server = DispatcharrRepo.active ?: return
-        val client = DispatcharrRepo.client ?: return
-        val url = client.catchupUrl(channel.id, p.start, p.end) ?: return
-        play(context, PlaybackRequest(channel.toItem(server.id),
-            source = PlaybackSource("catchup:${channel.id}:${p.start}", SourceKind.Direct(url), p.title, provider = server.name),
+        val from = DispatcharrRepo.liveSource(channel.id) ?: return
+        val url = from.client.catchupUrl(from.id, p.start, p.end) ?: return
+        play(context, PlaybackRequest(channel.toItem(from.server.id),
+            source = PlaybackSource("catchup:${channel.id}:${p.start}", SourceKind.Direct(url), p.title, provider = from.server.name),
             channelId = channel.id, catchup = p))
     }
 }
@@ -611,7 +609,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 var source = r.source
                 val channelId = r.channelId
                 if (r.isLive && channelId != null) {
-                    DispatcharrRepo.client?.liveUrl(channelId)?.let { source = source.copy(kind = SourceKind.Direct(it)) }
+                    DispatcharrRepo.liveSource(channelId)?.let { it.client.liveUrl(it.id) }?.let { source = source.copy(kind = SourceKind.Direct(it)) }
                 }
                 val (url, headers) = resolve(source)
                 if (generation != loadGeneration) return@launch
@@ -656,13 +654,12 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     fun switchChannel(channel: Channel) {
-        val server = DispatcharrRepo.active ?: return
-        val client = DispatcharrRepo.client ?: return
-        val url = client.liveUrl(channel.id) ?: return
+        val from = DispatcharrRepo.liveSource(channel.id) ?: return
+        val url = from.client.liveUrl(from.id) ?: return
         previousChannel = request.channelId
         Library.recordChannel(channel.id)
-        load(request.copy(item = channel.toItem(server.id), channelId = channel.id, catchup = null, startMs = null,
-            source = PlaybackSource("live:${channel.id}", SourceKind.Direct(url), channel.name, provider = server.name)))
+        load(request.copy(item = channel.toItem(from.server.id), channelId = channel.id, catchup = null, startMs = null,
+            source = PlaybackSource("live:${channel.id}", SourceKind.Direct(url), channel.name, provider = from.server.name)))
     }
 
     fun lastChannel() {
@@ -840,7 +837,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             return
         }
         val channel = currentChannel ?: return
-        val url = DispatcharrRepo.client?.liveUrl(channel.id) ?: return
+        val url = DispatcharrRepo.liveSource(channel.id)?.let { it.client.liveUrl(it.id) } ?: return
         LiveRecorder.start(nowProgramme?.title?.ifBlank { null } ?: channel.name, channel.name, channel.icon, url)
         showToast(if (LiveRecorder.active != null) "Recording to this device" else LiveRecorder.notice ?: "Couldn't start recording")
     }

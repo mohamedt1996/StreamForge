@@ -179,6 +179,7 @@ struct RecordingsView: View {
     @Environment(PlayerCoordinator.self) private var player
     @State private var recordings: [DispatcharrRecording] = []
     @State private var synced: [ServerRecording] = []
+    @State private var rules: [RecordRule] = []
     @State private var loading = true
     @State private var error: String?
     @State private var syncedError: String?
@@ -186,6 +187,9 @@ struct RecordingsView: View {
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(Theme.live) }
+            if !rules.isEmpty {
+                Section("Series") { ForEach(rules) { ruleRow($0) } }
+            }
             if ServerSync.shared.isSignedIn {
                 Section("On your sync server") {
                     if let syncedError { Text(syncedError).foregroundStyle(Theme.secondaryText) }
@@ -266,6 +270,19 @@ struct RecordingsView: View {
         }
     }
 
+    private func ruleRow(_ r: RecordRule) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(r.title).font(.headline)
+                Text([r.channel, "\(r.planned) planned", r.error].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(Theme.secondaryText)
+            }
+            Spacer()
+            Button("Stop") { change { try await ServerExtras.shared.delete(r) } }
+                .buttonStyle(.bordered)
+        }
+    }
+
     private func syncedDetail(_ r: ServerRecording) -> String {
         var parts = [r.channel, r.start.formatted(date: .abbreviated, time: .shortened), "\(Int(r.end.timeIntervalSince(r.start) / 60)) min"]
         if r.bytes > 0 { parts.append(r.bytes.byteText) }
@@ -288,7 +305,8 @@ struct RecordingsView: View {
     }
 
     private func loadSynced() async {
-        guard ServerSync.shared.isSignedIn else { return }
+        guard ServerSync.shared.isSignedIn else { rules = []; return }
+        if let list = try? await ServerExtras.shared.rules() { rules = list } // an older server has none
         do {
             synced = try await ServerExtras.shared.recordings()
             syncedError = nil

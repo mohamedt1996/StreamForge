@@ -495,7 +495,8 @@ fun Series.toItem(serverId: String, cleaned: Pair<String, Int?>): MediaItem {
     )
 }
 
+/** [serverId] is the channel's own server, see LiveMix. */
 fun Channel.toItem(serverId: String) = MediaItem(
-    id = "xc:${serverId.take(8)}:live:$id", type = MediaType.CHANNEL, title = name, poster = icon,
-    origin = Origin("xc-channel", id, serverId = serverId), categoryId = categoryId,
+    id = "xc:${serverId.take(8)}:live:${LiveMix.real(id)}", type = MediaType.CHANNEL, title = name, poster = icon,
+    origin = Origin("xc-channel", LiveMix.real(id), serverId = serverId), categoryId = categoryId,
 )

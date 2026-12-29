@@ -374,6 +374,14 @@ struct ProgrammeDetailSheet: View {
                     }
                 }
             }
+            if programme.end > Date(), store.canRecordSeries {
+                Button {
+                    Task {
+                        do { message = try await store.recordSeries(channel: channel, programme: programme) } catch { message = error.localizedDescription }
+                    }
+                } label: { Label("Record Series", systemImage: "record.circle.fill").frame(maxWidth: .infinity) }
+                .buttonStyle(.bordered)
+            }
             if let message { Text(message).font(.footnote).foregroundStyle(Theme.secondaryText) }
         }
         .padding(24)

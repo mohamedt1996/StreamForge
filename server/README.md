@@ -198,6 +198,10 @@ Details: [PROTOCOL.md §7](PROTOCOL.md#7-playlists).
 channels* to find dead ones (also daily, if you like, and hidden from the apps). Admins can share a
 playlist with users. More than one link or file can go under one label.
 
+For the guide: up to five guide links in the order you want, a whole guide or one channel moved by some
+minutes, and in a channel's **Edit** the guide channel it belongs to when the automatic match is wrong, and
+its logo. Channels without a logo take the guide's.
+
 ## Record live TV
 
 **Recordings** records channels of your playlists, and of Dispatcharr servers with an XC sign-in, on this
@@ -205,6 +209,9 @@ server, with every app closed. Schedule from the guide in the apps or on the pag
 Apple TV included. Files are in `/data/recordings`: 50 GB in total unless you change it, always leaving
 2 GB free. Members can record once an admin allows it. DRM-protected channels can't be recorded; only
 record what you may.
+
+**Series** (next to a programme, there or in the apps) records every new episode on that channel. It leaves
+out episodes already recorded when the guide says which they are, and can keep only the newest few.
 
 ## Family and guests
 

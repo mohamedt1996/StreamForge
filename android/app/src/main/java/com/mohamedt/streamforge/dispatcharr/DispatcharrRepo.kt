@@ -131,6 +131,9 @@ object DispatcharrRepo {
     // Generations: a build that finishes after a newer load (or a server switch) is dropped. Cached data
     // never replaces data that already came from the network.
     private var liveGen = 0
+    /** The active source alone, without what "All sources" adds. */
+    private var ownLive: LiveBuild? = null
+    private var mixGen = 0
     private var liveFromNetwork = false
     private var vodGen = 0
     private var vodFromNetwork = false
@@ -140,6 +143,19 @@ object DispatcharrRepo {
     val active: Server? get() = servers.firstOrNull { it.id == activeId } ?: servers.firstOrNull()
     val client: XtreamClient? get() = active?.let { XtreamClient(it, if (it.usesRestStreaming) restClient() else null) }
     val isConfigured: Boolean get() = active != null
+
+    /** Where a channel plays from: the active source, or with "All sources" any other. */
+    fun liveSource(channelId: Long): LiveSource? {
+        val s = LiveMix.server(channelId) ?: return null
+        val c = if (s.id == active?.id) client else LiveMix.client(s)
+        return c?.let { LiveSource(s, it, LiveMix.real(channelId)) }
+    }
+
+    /** For recording a channel on Dispatcharr itself. */
+    fun restClient(channelId: Long): DispatcharrRest? {
+        val s = LiveMix.server(channelId) ?: return null
+        return if (s.id == active?.id) restClient() else if (s.hasRest) DispatcharrRest(s) else null
+    }
 
     /** Resolve retained/synced items against their origin, not the current browsing server. */
     fun playbackClient(item: MediaItem): XtreamClient? {
@@ -260,6 +276,7 @@ object DispatcharrRepo {
         if (activeId == null && servers.size == 1) activate(server.id)
         else if (isActive && (old == null || old.baseUrl != server.baseUrl || old.username != server.username || old.authMode != server.authMode)) activate(server.id)
         else if (isActive) rest = null
+        if (!isActive && old != server) LiveMix.refresh(force = true, only = server.id)
     }
 
     fun remove(server: Server) {
@@ -269,10 +286,13 @@ object DispatcharrRepo {
         Store.file(cacheName(server.id)).delete()
         DispatcharrUuids.remove(server.id)
         GuideRepo.forget(server.id)
+        LiveMix.forget(server.id)
+        if (activeId != server.id) lineupsChanged()
         if (activeId == server.id) activate(servers.firstOrNull()?.id)
     }
 
     fun activate(id: String?) {
+        Library.moveChannels(from = activeId, to = id)
         activeId = id
         Store.prefs.edit().putString("active.server", id).apply()
         rest = null
@@ -292,6 +312,7 @@ object DispatcharrRepo {
         moviesByCategory = emptyMap(); seriesByCategory = emptyMap(); channelIndex = emptyMap()
         movieCategoryNames = emptyMap(); seriesCategoryNames = emptyMap(); liveCategoryNames = emptyMap()
         movieIndex = MatchIndex(); seriesIndex = MatchIndex()
+        ownLive = null
         liveGen++; vodGen++
         liveFromNetwork = false; vodFromNetwork = false
         liveState = LoadState.Idle; vodState = LoadState.Idle
@@ -305,7 +326,8 @@ object DispatcharrRepo {
         scope.launch {
             syncCredentials(server)
             val c = client ?: return@launch
-            if (channels.isEmpty()) liveState = LoadState.Loading
+            if (ownLive == null) liveState = LoadState.Loading
+            LiveMix.refresh(force)
             if (movieItems.isEmpty() && seriesItems.isEmpty()) vodState = LoadState.Loading
             val live = async(Dispatchers.IO) { runCatching { c.liveCategories() to c.channels() } }
             val vod = async(Dispatchers.IO) {
@@ -314,7 +336,7 @@ object DispatcharrRepo {
             val liveResult = live.await()
             if (active?.id != server.id) return@launch
             liveResult.onSuccess { (cats, ch) -> if (applyLive(cats, ch)) liveState = LoadState.Loaded }
-                .onFailure { if (channels.isEmpty()) liveState = LoadState.Failed(loadError(it, c, "Couldn't load channels")) }
+                .onFailure { if (ownLive == null) liveState = LoadState.Failed(loadError(it, c, "Couldn't load channels")) }
             val vodResult = vod.await()
             if (active?.id != server.id) return@launch
             vodResult.onSuccess { (cats, data) -> if (applyVod(cats[0], data.first, cats[1], data.second)) vodState = LoadState.Loaded }
@@ -326,9 +348,12 @@ object DispatcharrRepo {
         }
     }
 
-    /** The sync server changed this playlist's channels. Another one than the active is loaded when it's switched to. */
+    /**
+     * The sync server changed this playlist's channels. Another one than the active is loaded when
+     * it's switched to, or now with "All sources".
+     */
     internal fun changedOnServer(server: String) {
-        if (active?.id == server) refreshAll(force = true)
+        if (active?.id == server) refreshAll(force = true) else LiveMix.refresh(force = true, only = server)
     }
 
     /** Streamer-level users can't use the REST API, only Xtream Codes. */
@@ -349,13 +374,36 @@ object DispatcharrRepo {
         val hideAdult = Settings.values.hideAdult
         val built = withContext(Dispatchers.Default) { buildLive(cats, list, hideAdult) }
         if (gen != liveGen || (fromCache && liveFromNetwork)) return false
-        channels = built.channels
-        channelsByCategory = built.byCategory
-        liveCategories = built.categories
-        channelIndex = built.index
-        liveCategoryNames = built.categories.associate { it.id to it.name }
+        ownLive = built
         if (!fromCache) liveFromNetwork = true
+        val others = LiveMix.lineups()
+        if (others.isEmpty()) showLive(built) else lineupsChanged()
         return true
+    }
+
+    private fun showLive(b: LiveBuild) {
+        mixGen++
+        channels = b.channels
+        channelsByCategory = b.byCategory
+        liveCategories = b.categories
+        channelIndex = b.index
+        liveCategoryNames = b.categories.associate { it.id to it.name }
+    }
+
+    /** Puts the active source and the others together again. */
+    internal fun lineupsChanged() {
+        val own = ownLive ?: LiveBuild(emptyList(), emptyMap(), emptyList(), emptyMap())
+        val others = LiveMix.lineups()
+        if (others.isEmpty()) { showLive(own); return }
+        val gen = ++mixGen
+        scope.launch {
+            val all = withContext(Dispatchers.Default) {
+                val list = own.channels + others.flatMap { it.channels }
+                LiveBuild(list, own.byCategory + others.flatMap { it.channels }.groupBy { it.categoryId },
+                    own.categories + others.flatMap { it.categories }, list.associateBy { it.id })
+            }
+            if (gen == mixGen) showLive(all)
+        }
     }
 
     private fun buildLive(cats: List<Category>, list: List<Channel>, hideAdult: Boolean): LiveBuild {
@@ -546,7 +594,7 @@ object DispatcharrRepo {
             val cache = withContext(Dispatchers.IO) { Store.loadLarge(DiskCache.serializer(), cacheName(id)) } ?: return@launch
             if (active?.id != id) return@launch
             // A network refresh that finished first wins (applyLive / applyVod also re-check after building).
-            if (channels.isEmpty() && applyLive(cache.liveCategories, cache.channels, fromCache = true)) {
+            if (ownLive == null && applyLive(cache.liveCategories, cache.channels, fromCache = true)) {
                 liveState = LoadState.Loaded
             }
             if (movieItems.isEmpty() && seriesItems.isEmpty() &&
@@ -559,8 +607,9 @@ object DispatcharrRepo {
 
     private fun saveDiskCache() {
         val id = active?.id ?: return
-        if (channels.isEmpty() && rawMovies.isEmpty() && rawSeries.isEmpty()) return
-        val cache = DiskCache(liveCategories.filter { it.id != "__other" }, channels, movieCategories, rawMovies,
+        val live = ownLive
+        if (live?.channels.isNullOrEmpty() && rawMovies.isEmpty() && rawSeries.isEmpty()) return
+        val cache = DiskCache(live?.categories.orEmpty().filter { it.id != "__other" }, live?.channels.orEmpty(), movieCategories, rawMovies,
             seriesCategories, rawSeries, System.currentTimeMillis())
         scope.launch(Dispatchers.IO) { Store.saveLarge(DiskCache.serializer(), cache, cacheName(id)) }
     }

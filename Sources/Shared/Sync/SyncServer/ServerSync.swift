@@ -100,7 +100,9 @@ final class ServerSync {
         /// Addons received from the server that couldn't be installed yet (offline…).
         var pendingAddons: [String: PendingAddon] = [:]
         /// Dispatcharr server whose favorite channels the known map describes.
+        /// Older versions: the server the favorite channels were for.
         var channelServer: String?
+        var channelsTagged: Bool?
         /// Record keys (collection + "\n" + id) the server admin manages for this user.
         var managed: Set<String> = []
         /// Values of managed settings (to put back when the user keeps the managed value).
@@ -119,7 +121,7 @@ final class ServerSync {
         init() {}
 
         enum CodingKeys: String, CodingKey {
-            case initialized, lastRev, known, legacyWatched, pendingAddons, channelServer
+            case initialized, lastRev, known, legacyWatched, pendingAddons, channelServer, channelsTagged
             case managed, managedSettings, dismissed, locallyRemoved, held, managedTracked, managedNames
         }
 
@@ -131,6 +133,7 @@ final class ServerSync {
             legacyWatched = (try? c.decodeIfPresent([String: String].self, forKey: .legacyWatched)) ?? [:]
             pendingAddons = (try? c.decodeIfPresent([String: PendingAddon].self, forKey: .pendingAddons)) ?? [:]
             channelServer = try? c.decodeIfPresent(String.self, forKey: .channelServer)
+            channelsTagged = try? c.decodeIfPresent(Bool.self, forKey: .channelsTagged)
             managed = (try? c.decodeIfPresent(Set<String>.self, forKey: .managed)) ?? []
             managedSettings = (try? c.decodeIfPresent([String: SyncJSON].self, forKey: .managedSettings)) ?? [:]
             dismissed = (try? c.decodeIfPresent([String: Int64].self, forKey: .dismissed)) ?? [:]
@@ -578,35 +581,10 @@ final class ServerSync {
     @discardableResult
     func scan(baseline: Bool = false, previous: [String: Known] = [:]) -> Int {
         guard isSignedIn else { return 0 }
+        adoptOtherChannels()
         let local = buildLocalRecords()
         let now = Self.nowMs()
         var queued = 0
-
-        // Switching the active Dispatcharr server must not push the old favorites as the new
-        // server's: adopt the current list silently.
-        let activeServer = DispatcharrStore.shared.activeServer?.id.uuidString.lowercased()
-        if state.channelServer != activeServer {
-            if !baseline {
-                for (key, rec) in local where rec.collection == "channels" {
-                    let h = Self.fingerprint(rec.data)
-                    let t = state.known[key]?.t ?? 0
-                    state.known[key] = Known(h: h, t: t, d: false)
-                }
-                // The newly active server's favorites that other devices synced aren't in this
-                // device's (single) list: that is not a removal, so never turn them into tombstones.
-                if let activeServer {
-                    for (key, known) in state.known where !known.d && local[key] == nil {
-                        let parts = Self.splitKey(key)
-                        guard parts.collection == "channels" else { continue }
-                        let p = parts.id.split(separator: "|", omittingEmptySubsequences: false)
-                        if p.count == 3, String(p[1]) == activeServer {
-                            state.known[key] = Known(h: "", t: known.t, d: true)
-                        }
-                    }
-                }
-            }
-            state.channelServer = activeServer
-        }
 
         for (key, rec) in local {
             let h = Self.fingerprint(rec.data)
@@ -651,6 +629,7 @@ final class ServerSync {
     /// After applying server records: adopt the resulting local state as "known" so nothing that
     /// came from the server is queued again. Pending local edits keep their timestamps.
     func rebaseline(only collections: Set<String>? = nil) {
+        adoptOtherChannels()
         let local = buildLocalRecords()
         for (key, rec) in local {
             if let collections, !collections.contains(rec.collection) { continue }
@@ -684,7 +663,7 @@ final class ServerSync {
     }
 
     /// Records this device is responsible for. Others (secrets without the scope, favorite
-    /// channels of a Dispatcharr server that isn't active here, settings this platform doesn't
+    /// channels of a server this device doesn't have, settings this platform doesn't
     /// sync) are never turned into tombstones just because they're missing locally.
     private func owns(_ key: String) -> Bool {
         let parts = Self.splitKey(key)
@@ -693,12 +672,28 @@ final class ServerSync {
             return hasSecretsScope
         case "channels":
             let p = parts.id.split(separator: "|", omittingEmptySubsequences: false)
-            guard p.count == 3, let active = DispatcharrStore.shared.activeServer?.id.uuidString.lowercased() else { return false }
-            return String(p[1]) == active
+            return p.count == 3 && DispatcharrStore.shared.servers.contains { $0.id.uuidString.lowercased() == p[1] }
         case "settings":
             return Self.syncedSettingKeys.contains(parts.id)
         default:
             return true
+        }
+    }
+
+    /// Older versions only kept the active server's favorite channels here: take over the others',
+    /// which this device knows of from syncing, so they aren't mistaken for removed ones.
+    private func adoptOtherChannels() {
+        guard state.channelsTagged != true else { return }
+        state.channelsTagged = true
+        let active = DispatcharrStore.shared.activeServer?.id
+        if let listed = state.channelServer.flatMap(UUID.init(uuidString:)) { LibraryStore.shared.moveChannels(from: listed, to: active) }
+        for (key, known) in state.known where !known.d {
+            let parts = Self.splitKey(key)
+            guard parts.collection == "channels" else { continue }
+            let p = parts.id.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+            guard p.count == 3, let server = UUID(uuidString: p[1]), server != active, let channel = Int(p[2]),
+                  let profile = profileID(forKey: p[0]) else { continue }
+            LibraryStore.shared.syncFavoriteChannel(LiveMix.id(server, channel), true, profile: profile)
         }
     }
 

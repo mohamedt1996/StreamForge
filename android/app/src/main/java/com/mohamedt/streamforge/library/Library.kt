@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.mohamedt.streamforge.core.Episode
 import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.Store
+import com.mohamedt.streamforge.dispatcharr.LiveMix
 import com.mohamedt.streamforge.sync.RemoteSync
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
@@ -50,9 +51,24 @@ object Library {
     private var snap by mutableStateOf(Store.load(LibrarySnapshot.serializer(), "library.json") ?: LibrarySnapshot())
 
     val favorites get() = snap.favorites
-    val favoriteChannels get() = snap.favoriteChannels
-    val recentChannels get() = snap.recentChannels
-    val lastChannel: Long? get() = snap.recentChannels.getOrNull(1)
+    /** The active source's, and with "All sources" the others' too. */
+    val favoriteChannels: List<Long> get() = shown(snap.favoriteChannels)
+    val recentChannels: List<Long> get() = shown(snap.recentChannels)
+    val lastChannel: Long? get() = recentChannels.getOrNull(1)
+    internal val allFavoriteChannels get() = snap.favoriteChannels
+
+    private fun shown(ids: List<Long>) = if (LiveMix.on) ids else ids.filter { !LiveMix.isOther(it) }
+
+    /** Another source becomes the active one: its channels lose their tag, those of the one before get theirs. */
+    internal fun moveChannels(from: String?, to: String?) {
+        if (from == to) return
+        fun moved(id: Long): Long = when {
+            !LiveMix.isOther(id) -> if (from == null) id else LiveMix.id(from, id)
+            to != null && LiveMix.id(to, id) == id -> LiveMix.real(id)
+            else -> id
+        }
+        update { s -> s.copy(favoriteChannels = s.favoriteChannels.map(::moved), recentChannels = s.recentChannels.map(::moved)) }
+    }
     val watched get() = snap.watched
 
     // library.json grows with every watched mark and position; it's written on one background thread

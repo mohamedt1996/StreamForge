@@ -413,11 +413,14 @@ Changes need the `write` and `secrets` scopes and are limited to 40 per 15 minut
 * `POST /api/playlists/{id}/refresh` → `Playlist`
 * `DELETE /api/playlists/{id}` → `204` (tombstones the records)
 * `PATCH` also takes `addUrl` / `addContent` (another playlist under the same label), `removeSource`
-  (an id from `extra`) and `checkDaily`.
+  (an id from `extra`) and `checkDaily`. For guides: `addGuide` (another link, at most 5), `removeGuide`
+  (an id from `guides`) and `guideOrder` (all ids, best first).
 * `GET /api/playlists/{id}/channels` → `{"channels": [{"id", "num", "name", "original", "group", "source",
-  "hidden", "state": ""|"ok"|"failing"|"dead"|"blocked", "guide"}], "groups": ["…"], "edits": Edits}`
+  "hidden", "state": ""|"ok"|"failing"|"dead"|"blocked", "guide", "logo", "guideRef", "guideName", "byHand"}], "groups": ["…"], "edits": Edits}`
 * `PUT /api/playlists/{id}/edits` `Edits` → `Playlist`. Replaces all edits; they are kept apart from the
   source, so a refresh keeps them.
+* `GET /api/playlists/{id}/guide-channels?q=` → `{"channels": [{"ref", "name", "host"}], "total"}`: the
+  channels of the playlist's guides, to match one by hand.
 * `POST /api/playlists/{id}/check` → tests every channel in the background, one at a time per host.
   A channel is `dead` after two failures in a row; `blocked` means it refused the server's location and
   may still play on a device.
@@ -425,23 +428,26 @@ Changes need the `write` and `secrets` scopes and are limited to 40 per 15 minut
   gets the playlist as a managed server with a password of their own.
 
 ```
-Playlist = {"id", "label", "address", "source": "<host of the link>"|"file", "guideLink": "<host>"|"",
+Playlist = {"id", "label", "address", "source": "<host of the link>"|"file", "guideLink": "<host>"|"", "guides": [{"id", "host"}],
             "guideSource": "link"|"playlist"|"", "order", "channels", "skipped", "guideChannels",
             "error", "guideError", "loading", "removed", "checkedAt", "loadedAt", "createdAt",
             "extra": [{"id", "host"}], "shared": ["<userId>"], "checkDaily", "hideDead", "healthAt",
             "dead", "blocked", "checking"}
-Edits = {"channels": {"<channel id>": {"hide", "name", "group", "num"}},
-         "groups": {"<group in the source>": {"hide", "name"}}, "order": ["<shown group>"], "hideDead"}
+Edits = {"channels": {"<channel id>": {"hide", "name", "group", "num", "logo", "guide", "shift"}},
+         "groups": {"<group in the source>": {"hide", "name"}}, "order": ["<shown group>"], "hideDead", "shift"}
 ```
+A channel's `guide` is a `ref` from `guide-channels`, `"-"` for no guide, or empty to match by itself.
+`shift` moves programmes by minutes (at most 720 either way); a channel's comes on top of the playlist's.
 Links are write-only: only their host is returned.
 
-* **Guide.** `guide` when set, otherwise up to 5 links from the `#EXTM3U` line (`url-tvg`, `x-tvg-url`,
+* **Guide.** The entered links when there are any, a channel taking the first one that covers it, otherwise up to 5 links from the `#EXTM3U` line (`url-tvg`, `x-tvg-url`,
   comma separated). Programmes match channels by `tvg-id`, then `tvg-id` without `@variant`, then name.
   From 1 day back to 8 days ahead is kept. A guide named by one of several playlists under a label goes to
   that playlist's channels first; others only borrow it while their own guide doesn't cover them.
 * **No overlaps.** On each channel programmes listed twice are kept once, one that runs into the next is cut
   at its start, and one without an end lasts until the next (at most 4 hours). The apps do the same with
   any other guide.
+* **Logos.** The edited one, then the playlist's, then the guide's `<icon>`.
 * **Channel ids** derive from `tvg-id` and name, so favourites survive changed stream addresses.
 * **Fetching.** Only `http(s)`, at most 5 redirects, 64 MB per playlist and 400 MB per guide
   (decompressed). The resolved address of every connection is checked: link-local and multicast
@@ -524,12 +530,18 @@ permission. DRM-protected streams are refused.
 * `PUT /api/admin/recordings` `{"members": bool, "limitGb"}`
 * `GET <path>` — the file, with ranges, also while it is still recording. `path` holds a secret and needs
   no token, so players can open it; it is only given to devices with the `read` scope.
+* `GET /api/record/rules` → `{"rules": [Rule]}`, `POST /api/record/rules` `{"serverId", "channelId",
+  "channel", "title", "keep"}` → `Rule`, `DELETE /api/record/rules/{id}` → `204` (planned ones are
+  cancelled, files stay). A rule records every airing of a title on a channel. The guide is checked hourly
+  for the next 7 days; an episode already recorded is left out when the guide gives its number or
+  subtitle. `keep` above 0 keeps only the newest ones.
 * `GET /api/record/sources`, `…/{server}/channels`, `…/{server}/channels/{channel}/guide` — for picking a
   channel on the web page.
 
 ```
 Recording = {"id", "serverId", "channelId", "channel", "title", "startAt", "stopAt",
-             "status": "scheduled"|"recording"|"done"|"partial"|"failed", "error", "bytes", "path"}
+             "status": "scheduled"|"recording"|"done"|"partial"|"failed", "error", "bytes", "path", "series": bool}
+Rule = {"id", "serverId", "channelId", "channel", "title", "keep", "error", "planned"}
 ```
 
 ---

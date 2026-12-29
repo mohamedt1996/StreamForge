@@ -19,6 +19,15 @@ struct ServerRecording: Decodable, Identifiable, Equatable {
     var isPending: Bool { status == "scheduled" || status == "recording" }
 }
 
+/// A series the sync server records (§11).
+struct RecordRule: Decodable, Identifiable, Equatable {
+    var id: String
+    var channel: String
+    var title: String
+    var error: String
+    var planned: Int
+}
+
 /// A watchlist several users add to (§13).
 struct SharedList: Decodable, Identifiable, Equatable {
     struct Entry: Decodable, Equatable {
@@ -66,6 +75,13 @@ final class ServerExtras {
     private struct Recordings: Decodable { var recordings: [ServerRecording] }
     private struct Lists: Decodable { var lists: [SharedList] }
     private struct Requests: Decodable { var requests: [TitleRequest] }
+    private struct Rules: Decodable { var rules: [RecordRule] }
+    private struct NewRule: Encodable {
+        var serverId: String
+        var channelId: Int
+        var channel: String
+        var title: String
+    }
     private struct NewRecording: Encodable {
         var serverId: String
         var channelId: Int
@@ -92,9 +108,23 @@ final class ServerExtras {
     }
 
     func record(serverID: UUID, channel: XCChannel, programme: XCEPGListing) async throws {
-        let body = NewRecording(serverId: serverID.uuidString.lowercased(), channelId: channel.id, channel: channel.name, title: programme.title,
+        let body = NewRecording(serverId: serverID.uuidString.lowercased(), channelId: LiveMix.real(channel.id), channel: channel.name, title: programme.title,
                                 startAt: Int64(programme.start.timeIntervalSince1970 * 1000), stopAt: Int64(programme.end.timeIntervalSince1970 * 1000))
         _ = try await ServerSync.shared.extraRequest("POST", "api/recordings", body: JSONEncoder().encode(body))
+    }
+
+    /// Every airing of this title on the channel from now on.
+    func recordSeries(serverID: UUID, channel: XCChannel, title: String) async throws -> RecordRule {
+        let body = NewRule(serverId: serverID.uuidString.lowercased(), channelId: LiveMix.real(channel.id), channel: channel.name, title: title)
+        return try Self.decode(RecordRule.self, await ServerSync.shared.extraRequest("POST", "api/record/rules", body: JSONEncoder().encode(body)))
+    }
+
+    func rules() async throws -> [RecordRule] {
+        try Self.decode(Rules.self, await ServerSync.shared.extraRequest("GET", "api/record/rules")).rules
+    }
+
+    func delete(_ r: RecordRule) async throws {
+        _ = try await ServerSync.shared.extraRequest("DELETE", "api/record/rules/\(r.id)")
     }
 
     func stop(_ r: ServerRecording) async throws {

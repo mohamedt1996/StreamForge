@@ -44,8 +44,13 @@ final class LibraryStore {
     }
 
     private(set) var favorites: [MediaItem] = []
-    private(set) var favoriteChannelIDs: [Int] = []
-    private(set) var recentChannelIDs: [Int] = []
+    /// Every source's; those of another source than the active one carry its tag, see LiveMix.
+    private var allFavoriteChannelIDs: [Int] = []
+    private var allRecentChannelIDs: [Int] = []
+    /// The active source's, and with "All sources" the others' too.
+    var favoriteChannelIDs: [Int] { Self.shown(allFavoriteChannelIDs) }
+    var recentChannelIDs: [Int] { Self.shown(allRecentChannelIDs) }
+    private static func shown(_ ids: [Int]) -> [Int] { LiveMix.shared.on ? ids : ids.filter { !LiveMix.isOther($0) } }
     private(set) var progress: [String: WatchProgress] = [:]
     private(set) var watched: Set<String> = []
     private(set) var lastChannelID: Int?
@@ -73,8 +78,8 @@ final class LibraryStore {
         }
         let s = loaded ?? Snapshot()
         favorites = s.favorites
-        favoriteChannelIDs = s.favoriteChannelIDs
-        recentChannelIDs = s.recentChannelIDs
+        allFavoriteChannelIDs = s.favoriteChannelIDs
+        allRecentChannelIDs = s.recentChannelIDs
         progress = s.progress
         watched = s.watched
         lastChannelID = s.lastChannelID
@@ -84,15 +89,15 @@ final class LibraryStore {
     }
 
     private func currentSnapshot() -> Snapshot {
-        Snapshot(favorites: favorites, favoriteChannelIDs: favoriteChannelIDs, recentChannelIDs: recentChannelIDs,
+        Snapshot(favorites: favorites, favoriteChannelIDs: allFavoriteChannelIDs, recentChannelIDs: allRecentChannelIDs,
                  progress: progress, watched: watched, lastChannelID: lastChannelID, hiddenCategoryIDs: hiddenCategoryIDs,
                  favoriteDates: favoriteDates, watchedCanonical: watchedCanonical)
     }
 
     private func apply(_ s: Snapshot) {
         favorites = s.favorites
-        favoriteChannelIDs = s.favoriteChannelIDs
-        recentChannelIDs = s.recentChannelIDs
+        allFavoriteChannelIDs = s.favoriteChannelIDs
+        allRecentChannelIDs = s.recentChannelIDs
         progress = s.progress
         watched = s.watched
         lastChannelID = s.lastChannelID
@@ -159,7 +164,8 @@ final class LibraryStore {
 
     func importLibraries(_ map: [String: Data]) {
         for (key, data) in map {
-            guard let id = UUID(uuidString: key), let snap = try? JSONDecoder().decode(Snapshot.self, from: data) else { continue }
+            guard let id = UUID(uuidString: key), var snap = try? JSONDecoder().decode(Snapshot.self, from: data) else { continue }
+            snap.favoriteChannelIDs = Self.keepingOthers(snap.favoriteChannelIDs, syncLibrary(for: id).favoriteChannelIDs)
             FileStore.save(snap, Self.fileName(id), mirrorToDefaults: true)
         }
         reloadActiveProfile()
@@ -181,7 +187,7 @@ final class LibraryStore {
             for k in local.watched { local.progress[k] = nil }
             if remoteIsNewer {
                 local.favorites = remote.favorites
-                local.favoriteChannelIDs = remote.favoriteChannelIDs
+                local.favoriteChannelIDs = Self.keepingOthers(remote.favoriteChannelIDs, local.favoriteChannelIDs)
                 local.hiddenCategoryIDs = remote.hiddenCategoryIDs
             }
             FileStore.save(local, Self.fileName(id), mirrorToDefaults: true)
@@ -238,22 +244,65 @@ final class LibraryStore {
         }
     }
 
-    func isFavoriteChannel(_ id: Int) -> Bool { favoriteChannelIDs.contains(id) }
+    func isFavoriteChannel(_ id: Int) -> Bool { allFavoriteChannelIDs.contains(id) }
 
     func toggleFavoriteChannel(_ id: Int) {
-        if let i = favoriteChannelIDs.firstIndex(of: id) { favoriteChannelIDs.remove(at: i) } else { favoriteChannelIDs.append(id) }
+        if let i = allFavoriteChannelIDs.firstIndex(of: id) { allFavoriteChannelIDs.remove(at: i) } else { allFavoriteChannelIDs.append(id) }
         scheduleSave()
     }
 
-    func moveFavoriteChannels(from: IndexSet, to: Int) {
-        favoriteChannelIDs.move(fromOffsets: from, toOffset: to)
-        scheduleSave()
+    /// Another source becomes the active one: its channels lose their tag, those of the one before get theirs.
+    func moveChannels(from: UUID?, to: UUID?) {
+        guard from != to else { return }
+        func moved(_ id: Int) -> Int {
+            if !LiveMix.isOther(id) { return from.map { LiveMix.id($0, id) } ?? id }
+            if let to, LiveMix.id(to, id) == id { return LiveMix.real(id) }
+            return id
+        }
+        editChannels { s in
+            s.favoriteChannelIDs = s.favoriteChannelIDs.map(moved)
+            s.recentChannelIDs = s.recentChannelIDs.map(moved)
+            s.lastChannelID = s.lastChannelID.map(moved)
+        }
+    }
+
+    /// A favorite channel that came from the sync server.
+    func syncFavoriteChannel(_ id: Int, _ on: Bool, profile: UUID) {
+        editChannels(only: profile) { s in
+            if !on { s.favoriteChannelIDs.removeAll { $0 == id } }
+            else if !s.favoriteChannelIDs.contains(id) { s.favoriteChannelIDs.append(id) }
+        }
+    }
+
+    /// The channel lists of every profile, or one.
+    private func editChannels(only: UUID? = nil, _ edit: (inout Snapshot) -> Void) {
+        for id in only.map({ [$0] }) ?? ProfileStore.shared.profiles.map(\.id) {
+            if id == profileID {
+                var snap = currentSnapshot()
+                edit(&snap)
+                guard snap.favoriteChannelIDs != allFavoriteChannelIDs || snap.recentChannelIDs != allRecentChannelIDs else { continue }
+                allFavoriteChannelIDs = snap.favoriteChannelIDs
+                allRecentChannelIDs = snap.recentChannelIDs
+                lastChannelID = snap.lastChannelID
+                scheduleSave()
+            } else {
+                var snap = FileStore.load(Snapshot.self, Self.fileName(id)) ?? Snapshot()
+                let before = (snap.favoriteChannelIDs, snap.recentChannelIDs)
+                edit(&snap)
+                if before != (snap.favoriteChannelIDs, snap.recentChannelIDs) { FileStore.save(snap, Self.fileName(id), mirrorToDefaults: true) }
+            }
+        }
+    }
+
+    /// A list from another device or a backup may only know the active source's channels.
+    private static func keepingOthers(_ incoming: [Int], _ mine: [Int]) -> [Int] {
+        incoming + mine.filter { LiveMix.isOther($0) && !incoming.contains($0) }
     }
 
     func recordChannel(_ id: Int) {
-        recentChannelIDs.removeAll { $0 == id }
-        recentChannelIDs.insert(id, at: 0)
-        if recentChannelIDs.count > 20 { recentChannelIDs.removeLast(recentChannelIDs.count - 20) }
+        allRecentChannelIDs.removeAll { $0 == id }
+        allRecentChannelIDs.insert(id, at: 0)
+        if allRecentChannelIDs.count > 20 { allRecentChannelIDs.removeLast(allRecentChannelIDs.count - 20) }
         lastChannelID = id
         scheduleSave()
     }
@@ -376,7 +425,7 @@ final class LibraryStore {
         s.favorites = lib.favorites
         let ids = Set(lib.favorites.map(\.id))
         s.favoriteDates = lib.favoriteDates.filter { ids.contains($0.key) }
-        s.favoriteChannelIDs = lib.favoriteChannelIDs
+        // Favorite channels go through syncFavoriteChannel: the active source may change while records are applied.
         s.progress = lib.progress
         s.watched = lib.watched
         s.watchedCanonical = lib.watchedCanonical.filter { lib.watched.contains($0.key) }

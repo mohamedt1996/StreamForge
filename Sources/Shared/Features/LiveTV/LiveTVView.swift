@@ -113,15 +113,20 @@ struct LiveTVView: View {
     private var sourceMenu: some View {
         if store.servers.count > 1, let active = store.activeServer {
             Menu {
+                let all = LiveMix.shared.on
+                Button { LiveMix.shared.choose(true) } label: {
+                    if all { Label("All sources together", systemImage: "checkmark") } else { Text("All sources together") }
+                }
                 ForEach(store.servers) { server in
                     Button {
+                        LiveMix.shared.choose(false)
                         if server.id != active.id { store.activate(server.id) }
                     } label: {
-                        if server.id == active.id { Label(server.name, systemImage: "checkmark") } else { Text(server.name) }
+                        if !all, server.id == active.id { Label(server.name, systemImage: "checkmark") } else { Text(server.name) }
                     }
                 }
             } label: {
-                Label(active.name, systemImage: "antenna.radiowaves.left.and.right").labelStyle(.titleAndIcon).lineLimit(1)
+                Label(LiveMix.shared.on ? "All sources" : active.name, systemImage: "antenna.radiowaves.left.and.right").labelStyle(.titleAndIcon).lineLimit(1)
             }
         }
     }
@@ -425,12 +430,21 @@ struct ChannelProgrammeSheet: View {
                         Button { record(p) } label: { Label("Record", systemImage: "record.circle") }
                             .tint(Theme.live)
                     }
+                    if !past, store.canRecordSeries {
+                        Button { recordSeries(p) } label: { Label("Record Series", systemImage: "record.circle.fill") }
+                    }
                 }
                 .buttonStyle(.bordered)
                 .font(.caption.weight(.semibold))
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private func recordSeries(_ p: XCEPGListing) {
+        Task {
+            do { message = try await store.recordSeries(channel: channel, programme: p) } catch { message = error.localizedDescription }
+        }
     }
 
     private func record(_ p: XCEPGListing) {

@@ -29,6 +29,7 @@ import com.mohamedt.streamforge.core.str
 import com.mohamedt.streamforge.core.strings
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
+import com.mohamedt.streamforge.dispatcharr.LiveMix
 import com.mohamedt.streamforge.stremio.Addons
 import java.io.File
 import java.io.IOException
@@ -199,7 +200,7 @@ object ServerSync {
         })
         watchNetwork()
         // Switching the active Dispatcharr server swaps the per-server channel favourites (activate() doesn't save anything).
-        scope.launch { snapshotFlow { DispatcharrRepo.active?.id }.collect { noteChange() } }
+        scope.launch { snapshotFlow { DispatcharrRepo.active?.id to LiveMix.on }.collect { noteChange() } }
         refreshManagedPrompts()
         noteChange()
     }

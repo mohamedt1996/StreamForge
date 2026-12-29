@@ -62,6 +62,9 @@ final class DispatcharrStore {
     @ObservationIgnored private var rawMovies: [XCMovie] = []
     @ObservationIgnored private var rawSeriesCategories: [XCCategory] = []
     @ObservationIgnored private var rawSeries: [XCSeries] = []
+    /// The active source alone, without what "All sources" adds.
+    @ObservationIgnored private var ownLiveCategories: [XCCategory] = []
+    @ObservationIgnored private var ownChannels: [XCChannel] = []
     @ObservationIgnored private var channelIndex: [Int: XCChannel] = [:]
     // O(1) lookups (matchMovie / matchSeries / categoryName), published together with the lists they index.
     @ObservationIgnored private var movieIndex = VODMatchIndex()
@@ -97,6 +100,17 @@ final class DispatcharrStore {
         return XtreamClient(server: server, rest: server.usesRESTStreaming ? restClient() : nil)
     }
 
+    func client(for server: DispatcharrServer) -> XtreamClient {
+        XtreamClient(server: server, rest: server.usesRESTStreaming ? DispatcharrREST(server: server) : nil)
+    }
+
+    /// Where a channel plays from: the active source, or with "All sources" any other. `id` is the channel's there.
+    func liveSource(_ channelID: Int) -> (server: DispatcharrServer, client: XtreamClient, id: Int)? {
+        guard let server = LiveMix.server(channelID) else { return nil }
+        let own = server.id == activeServer?.id ? client : nil
+        return (server, own ?? client(for: server), LiveMix.real(channelID))
+    }
+
     func playbackClient(for item: MediaItem) -> XtreamClient? {
         let id: UUID
         switch item.origin {
@@ -105,7 +119,7 @@ final class DispatcharrStore {
         default: return client
         }
         guard let server = servers.first(where: { $0.id == id }) else { return nil }
-        return XtreamClient(server: server, rest: server.usesRESTStreaming ? DispatcharrREST(server: server) : nil)
+        return client(for: server)
     }
 
     /// Shown in Settings when the active server streams without an XC password.
@@ -140,11 +154,15 @@ final class DispatcharrStore {
     }
 
     func remove(_ server: DispatcharrServer) {
+        let wasActive = activeServer?.id == server.id
         servers.removeAll { $0.id == server.id }
         server.clearSecrets()
         FileStore.save(servers, "dispatcharr-servers.json", mirrorToDefaults: true)
         FileStore.remove(cacheName(server.id))
         FileStore.remove("guide-\(server.id.uuidString).json")
+        LiveMix.shared.forget(server.id)
+        GuideStore.shared.forgetOther(server.id)
+        if wasActive { LibraryStore.shared.moveChannels(from: server.id, to: servers.first?.id) } else { publishLive() }
         ServerSync.shared.noteLocalChange()
         if activeServerID == server.id {
             activeServerID = servers.first?.id
@@ -156,6 +174,7 @@ final class DispatcharrStore {
     }
 
     func activate(_ id: UUID) {
+        LibraryStore.shared.moveChannels(from: activeServer?.id, to: id)
         activeServerID = id
         rest = nil
         channelProfiles = []
@@ -182,8 +201,10 @@ final class DispatcharrStore {
                 needsActivate = true
             }
             servers[i] = server
+            if server.id != activeServer?.id, old != server { LiveMix.shared.refresh(force: true, only: server.id) }
         } else {
             servers.append(server)
+            LiveMix.shared.refresh(only: server.id)
             if activeServerID == nil || servers.count == 1 { needsActivate = true }
         }
         if let order, let i = servers.firstIndex(where: { $0.id == server.id }) {
@@ -225,9 +246,20 @@ final class DispatcharrStore {
 
     /// Dispatcharr records when it can; playlists and XC-only sign-ins are recorded by the sync server.
     func scheduleRecording(channel: XCChannel, programme: XCEPGListing) async throws {
-        if let rest = restClient() { return try await rest.scheduleRecording(channelID: channel.id, programme: programme) }
-        guard let server = activeServer else { return }
+        guard let server = LiveMix.server(channel.id) else { return }
+        let rest = server.id == activeServer?.id ? restClient() : server.hasRESTAccess ? DispatcharrREST(server: server) : nil
+        if let rest { return try await rest.scheduleRecording(channelID: LiveMix.real(channel.id), programme: programme) }
         try await ServerExtras.shared.record(serverID: server.id, channel: channel, programme: programme)
+    }
+
+    /// The sync server records whole series, whichever source the channel is on.
+    var canRecordSeries: Bool { activeServer != nil && ServerSync.shared.isSignedIn }
+
+    /// Returns what to tell the user.
+    func recordSeries(channel: XCChannel, programme: XCEPGListing) async throws -> String {
+        guard let server = LiveMix.server(channel.id) else { return "This channel's source is gone." }
+        let rule = try await ServerExtras.shared.recordSeries(serverID: server.id, channel: channel, title: programme.title)
+        return "Recording every “\(rule.title)” on \(channel.name)." + (rule.planned > 0 ? " \(rule.planned) planned so far." : "")
     }
 
     /// REST client for DVR, /me and channel profiles: needs an API key or the web password.
@@ -286,6 +318,7 @@ final class DispatcharrStore {
         movieGenres = []; seriesGenres = []; movieSections = []; seriesSections = []
         rawLiveCategories = []; rawChannels = []; rawMovieCategories = []; rawMovies = []
         rawSeriesCategories = []; rawSeries = []; channelIndex = [:]
+        ownLiveCategories = []; ownChannels = []
         movieItems = []; seriesItems = []; movieItemsByCategory = [:]; seriesItemsByCategory = [:]
         recentMovieItems = []; recentSeriesItems = []; topMovieItems = []; topSeriesItems = []
         movieIndex = VODMatchIndex(); seriesIndex = VODMatchIndex()
@@ -317,6 +350,7 @@ final class DispatcharrStore {
         if channelProfiles.isEmpty, activeServer?.hasRESTAccess == true {
             Task { await loadChannelProfiles() }
         }
+        LiveMix.shared.refresh(force: force)
         async let live: Void = refreshLive(client)
         async let vod: Void = refreshVOD(client)
         _ = await (live, vod)
@@ -326,14 +360,15 @@ final class DispatcharrStore {
         SnapshotPublisher.schedule()
     }
 
-    /// The sync server changed this playlist's channels. Another one than the active is loaded when it's switched to.
+    /// The sync server changed this playlist's channels. Another one than the active is loaded
+    /// when it's switched to, or now with "All sources".
     func changedOnServer(_ id: UUID) {
-        guard activeServer?.id == id else { return }
+        guard activeServer?.id == id else { return LiveMix.shared.refresh(only: id) }
         Task { await refreshAll(force: true) }
     }
 
     private func refreshLive(_ client: XtreamClient) async {
-        if channels.isEmpty { liveState = .loading }
+        if ownChannels.isEmpty { liveState = .loading }
         do {
             async let cats = client.liveCategories()
             async let chans = client.liveChannels()
@@ -345,7 +380,7 @@ final class DispatcharrStore {
         } catch {
             let message = Self.loadErrorMessage(error, server: client.server)
             if client.server.usesRESTStreaming, case HTTPError.unauthorized = error { credentialWarning = message }
-            liveState = channels.isEmpty ? .failed(message) : .loaded
+            liveState = ownChannels.isEmpty ? .failed(message) : .loaded
         }
     }
 
@@ -408,7 +443,16 @@ final class DispatcharrStore {
                 allowed.contains(ch.categoryID) || KidsFilter.isKidsCategory(names[ch.categoryID] ?? "") || KidsFilter.isKidsCategory(ch.name)
             }
         }
-        channels = visible.sorted { ($0.number ?? Int.max, $0.name) < ($1.number ?? Int.max, $1.name) }
+        ownChannels = visible.sorted { ($0.number ?? Int.max, $0.name) < ($1.number ?? Int.max, $1.name) }
+        ownLiveCategories = categories
+        publishLive()
+    }
+
+    /// Shows the active source's channels, followed by the others' with "All sources".
+    func publishLive() {
+        let others = LiveMix.shared.shown()
+        let categories = ownLiveCategories
+        channels = ownChannels
         channelIndex = Dictionary(channels.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         channelsByCategory = Dictionary(grouping: channels, by: \.categoryID)
         liveCategories = categories.filter { $0.id != "__other" && channelsByCategory[$0.id]?.isEmpty == false }
@@ -418,6 +462,14 @@ final class DispatcharrStore {
             let orphans = channels.filter { !known.contains($0.categoryID) }
             channelsByCategory["__other"] = orphans
             liveCategories.append(XCCategory(id: "__other", name: "Other"))
+        }
+        for other in others {
+            channels += other.channels
+            liveCategories += other.categories
+            for ch in other.channels {
+                channelIndex[ch.id] = ch
+                channelsByCategory[ch.categoryID, default: []].append(ch)
+            }
         }
         liveCategoryNames = Dictionary(liveCategories.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
     }
@@ -569,9 +621,10 @@ final class DispatcharrStore {
             return list
         }
         if let running = epgInFlight[channelID] { return await running.value }
-        guard let client else { return [] }
+        guard let source = liveSource(channelID) else { return [] }
+        let client = source.client, realID = source.id
         let task = Task<[XCEPGListing], Never> {
-            let list = (try? await (full ? client.fullEPG(channelID: channelID) : client.shortEPG(channelID: channelID, limit: 12))) ?? []
+            let list = (try? await (full ? client.fullEPG(channelID: realID) : client.shortEPG(channelID: realID, limit: 12))) ?? []
             return GuideTidy.tidy(list)
         }
         epgInFlight[channelID] = task
@@ -895,8 +948,9 @@ extension XCSeries {
 }
 
 extension XCChannel {
+    /// `serverID` is the channel's own server, see LiveMix.
     func mediaItem(serverID: UUID) -> MediaItem {
-        MediaItem(id: "xc:\(serverID.uuidString.prefix(8)):live:\(id)", type: .channel, title: name, poster: icon,
-                  origin: .dispatcharrChannel(serverID: serverID, channelID: id), categoryID: categoryID)
+        MediaItem(id: "xc:\(serverID.uuidString.prefix(8)):live:\(LiveMix.real(id))", type: .channel, title: name, poster: icon,
+                  origin: .dispatcharrChannel(serverID: serverID, channelID: LiveMix.real(id)), categoryID: categoryID)
     }
 }

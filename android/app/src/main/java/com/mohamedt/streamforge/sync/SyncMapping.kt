@@ -14,6 +14,7 @@ import com.mohamedt.streamforge.core.normalizedBase
 import com.mohamedt.streamforge.core.str
 import com.mohamedt.streamforge.dispatcharr.AuthMode
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
+import com.mohamedt.streamforge.dispatcharr.LiveMix
 import com.mohamedt.streamforge.dispatcharr.Server
 import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.Progress
@@ -52,6 +53,8 @@ internal data class SyncState(
     /** Favourite channel ids per Dispatcharr server UUID (the local Library only keeps the active server's). */
     val channelFavs: MutableMap<String, List<Long>> = mutableMapOf(),
     var lastActiveServer: String? = null,
+    /** The Library also holds the other sources' favourite channels ("All sources" was on). */
+    var mixed: Boolean = false,
     /** First 8 chars of a server UUID → full UUID (local item ids only carry the prefix). */
     val serverIds: MutableMap<String, String> = mutableMapOf(),
     /** Canonical item key → when it was favourited. */
@@ -394,13 +397,26 @@ internal object SyncMapping {
         val serverIds = DispatcharrRepo.servers.map { it.id.lowercase() }.toSet()
         val active = DispatcharrRepo.active?.id?.lowercase()
         if (active != null) {
-            if (st.lastActiveServer != active) {
-                val saved = st.channelFavs[active]
-                if (saved != null && st.lastActiveServer != null) Library.syncReplaceFavoriteChannels(saved)
-                else st.channelFavs[active] = Library.favoriteChannels.toList()
+            val mixed = LiveMix.on
+            val others = if (mixed) DispatcharrRepo.servers.filter { it.id.lowercase() != active } else emptyList()
+            if (st.lastActiveServer == null) {
+                val (theirs, own) = Library.allFavoriteChannels.partition { LiveMix.isOther(it) }
+                st.channelFavs[active] = own
+                for ((s, ids) in theirs.groupBy { LiveMix.server(it)?.id?.lowercase() }) {
+                    if (s != null && s !in st.channelFavs) st.channelFavs[s] = ids.map { LiveMix.real(it) }
+                }
+            }
+            if (st.lastActiveServer != active || st.mixed != mixed) {
+                // Another source, or others next to it: show the favourites kept for those.
+                Library.syncReplaceFavoriteChannels(st.channelFavs[active].orEmpty() +
+                    others.flatMap { s -> st.channelFavs[s.id.lowercase()].orEmpty().map { LiveMix.id(s.id, it) } })
                 st.lastActiveServer = active
+                st.mixed = mixed
             } else {
-                st.channelFavs[active] = Library.favoriteChannels.toList()
+                val (theirs, own) = Library.allFavoriteChannels.partition { LiveMix.isOther(it) }
+                st.channelFavs[active] = own
+                val byServer = theirs.groupBy({ LiveMix.server(it)?.id }, { LiveMix.real(it) })
+                for (s in others) byServer[s.id].orEmpty().let { if (it.isNotEmpty() || s.id.lowercase() in st.channelFavs) st.channelFavs[s.id.lowercase()] = it }
             }
         }
         st.channelFavs.keys.retainAll(serverIds)
@@ -614,6 +630,7 @@ internal object SyncMapping {
         val current = st.channelFavs[sid] ?: emptyList()
         st.channelFavs[sid] = if (on) (current - ch) + ch else current - ch
         if (DispatcharrRepo.active?.id?.lowercase() == sid) Library.syncFavoriteChannel(ch, on)
+        else if (st.mixed) localServerId(sid)?.let { Library.syncFavoriteChannel(LiveMix.id(it, ch), on) }
         return true
     }
 
@@ -714,6 +731,7 @@ internal object SyncMapping {
     /** Reconnects the active server when its passwords arrived/changed and nothing is loaded yet. */
     fun afterSecrets(ctx: ApplyContext) {
         val active = DispatcharrRepo.active ?: return
+        for (id in ctx.secretsChangedFor) if (id != active.id) LiveMix.refresh(only = id)
         if (active.id in ctx.secretsChangedFor && DispatcharrRepo.channels.isEmpty() && DispatcharrRepo.movieItems.isEmpty()) {
             DispatcharrRepo.activate(active.id)
         }

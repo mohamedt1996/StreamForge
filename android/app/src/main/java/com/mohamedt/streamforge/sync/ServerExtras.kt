@@ -9,6 +9,7 @@ import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.dispatcharr.Channel
+import com.mohamedt.streamforge.dispatcharr.LiveMix
 import com.mohamedt.streamforge.dispatcharr.Programme
 import com.mohamedt.streamforge.metadata.Metadata
 import java.io.IOException
@@ -39,6 +40,10 @@ data class ServerRecording(
     val bytes: Long = 0,
     val path: String = "",
 )
+
+/** A series the sync server records (§11). */
+@Serializable
+data class RecordRule(val id: String, val channel: String = "", val title: String = "", val error: String = "", val planned: Int = 0)
 
 @Serializable
 data class SharedListItem(val key: String, val item: PartyItem, val addedBy: String = "")
@@ -74,6 +79,7 @@ object ServerExtras {
     private var loadedAt = 0L
 
     @Serializable private data class Recordings(val recordings: List<ServerRecording> = emptyList())
+    @Serializable private data class Rules(val rules: List<RecordRule> = emptyList())
     @Serializable private data class Lists(val lists: List<SharedList> = emptyList())
     @Serializable private data class Requests(val requests: List<TitleRequest> = emptyList())
 
@@ -96,7 +102,7 @@ object ServerExtras {
     suspend fun record(serverId: String, channel: Channel, p: Programme) {
         call<Unit>("POST", "/api/recordings", null, buildJsonObject {
             put("serverId", serverId)
-            put("channelId", channel.id)
+            put("channelId", LiveMix.real(channel.id))
             put("channel", channel.name)
             put("title", p.title)
             put("startAt", p.start)
@@ -104,6 +110,18 @@ object ServerExtras {
             put("pad", true)
         })
     }
+
+    /** Every airing of this programme on the channel from now on. */
+    suspend fun recordSeries(serverId: String, channel: Channel, p: Programme): RecordRule =
+        call("POST", "/api/record/rules", RecordRule.serializer(), buildJsonObject {
+            put("serverId", serverId)
+            put("channelId", LiveMix.real(channel.id))
+            put("channel", channel.name)
+            put("title", p.title)
+        })!!
+
+    suspend fun rules(): List<RecordRule> = call("GET", "/api/record/rules", Rules.serializer())!!.rules
+    suspend fun delete(r: RecordRule) { call<Unit>("DELETE", "/api/record/rules/${r.id}", null) }
 
     suspend fun stop(r: ServerRecording) { call<Unit>("POST", "/api/recordings/${r.id}/stop", null, buildJsonObject {}) }
     suspend fun delete(r: ServerRecording) { call<Unit>("DELETE", "/api/recordings/${r.id}", null) }

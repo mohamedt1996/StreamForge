@@ -29,6 +29,7 @@ import org.xmlpull.v1.XmlPullParser
  * channel numbers, which match the XC `epg_channel_id`.
  */
 object GuideRepo {
+    private const val STALE_MS = 4 * 3600_000L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     var programmes by mutableStateOf<Map<String, List<Programme>>>(emptyMap()); private set
@@ -38,6 +39,9 @@ object GuideRepo {
     var programmeCount by mutableStateOf(0); private set
 
     private val fallback = HashMap<Long, Pair<Long, List<Programme>>>()
+    /** The active source's guide, and with "All sources" the others' under keys of their own. */
+    private var own: Map<String, List<Programme>> = emptyMap()
+    private val others = HashMap<String, Map<String, List<Programme>>>()
     private var refreshJob: Job? = null
     /** The guide changed on the server while it was being downloaded. */
     private var outdated = false
@@ -57,7 +61,7 @@ object GuideRepo {
         updatedAt = Store.prefs.getLong(updatedKey(server), 0L)
         scope.launch {
             val loaded = withContext(Dispatchers.IO) { Store.load(serializer, cacheName(server)) }
-            if (loaded != null && programmes.isEmpty() && DispatcharrRepo.active?.id == server) applyProgrammes(loaded)
+            if (loaded != null && own.isEmpty() && DispatcharrRepo.active?.id == server) applyProgrammes(loaded)
         }
     }
 
@@ -75,19 +79,58 @@ object GuideRepo {
 
     internal fun forget(server: String) {
         Store.file(cacheName(server)).delete()
+        others.remove(server)
         Store.prefs.edit().remove(updatedKey(server)).apply()
     }
 
     private fun applyProgrammes(map: Map<String, List<Programme>>) {
-        programmes = map
-        programmeCount = map.values.sumOf { it.size }
+        own = map
+        DispatcharrRepo.active?.id?.let(others::remove) // read again from its file once another one is active
+        val rest = others.values
+        programmes = if (rest.isEmpty()) map else HashMap(map).apply { rest.forEach(::putAll) }
+        programmeCount = programmes.values.sumOf { it.size }
     }
 
-    private fun key(channel: Channel): String = channel.epgId?.takeIf { it.isNotEmpty() } ?: channel.number?.toString() ?: channel.id.toString()
+    internal fun dropOthers() {
+        others.clear()
+        applyProgrammes(own)
+    }
+
+    /** The guide of another source than the active, for "All sources". */
+    internal suspend fun loadOther(server: Server, cacheOnly: Boolean = false) {
+        val id = server.id
+        if (id !in others) {
+            withContext(Dispatchers.IO) { Store.load(serializer, cacheName(id)) }?.let { showOther(id, it) }
+        }
+        if (cacheOnly || (id in others && System.currentTimeMillis() - Store.prefs.getLong(updatedKey(id), 0L) < STALE_MS)) return
+        try {
+            val file = Store.cacheFile("guide-$id.xml")
+            Http.download(LiveMix.client(server).xmltvUrl(Settings.values.guideDays, 1), file)
+            val parsed = withContext(Dispatchers.Default) { parse(file, 1) }
+            file.delete()
+            if (parsed.isEmpty()) return
+            withContext(Dispatchers.IO) { Store.save(serializer, parsed, cacheName(id)) }
+            Store.prefs.edit().putLong(updatedKey(id), System.currentTimeMillis()).apply()
+            showOther(id, parsed)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Away, or no guide: the channels' own listings are asked for one by one.
+        }
+    }
+
+    private suspend fun showOther(server: String, map: Map<String, List<Programme>>) {
+        val tagged = withContext(Dispatchers.Default) { map.mapKeys { (k, _) -> LiveMix.guideKey(server, k) } }
+        if (!LiveMix.on) return
+        others[server] = tagged
+        applyProgrammes(own)
+    }
+
+    internal fun key(channel: Channel): String = channel.epgId?.takeIf { it.isNotEmpty() } ?: channel.number?.toString() ?: channel.id.toString()
 
     fun forChannel(channel: Channel): List<Programme> {
         programmes[key(channel)]?.let { return it }
-        programmes[channel.number?.toString() ?: ""]?.let { return it }
+        if (!LiveMix.isOther(channel.id)) programmes[channel.number?.toString() ?: ""]?.let { return it }
         return fallback[channel.id]?.second ?: emptyList()
     }
 
@@ -97,21 +140,37 @@ object GuideRepo {
         return forChannel(channel).filter { it.start > t }.minByOrNull { it.start }
     }
 
+    /** Airings that aren't over whose title has [text]: the first one of each title on each channel, by time. */
+    suspend fun search(text: String, channels: List<Channel>, limit: Int): List<Airing> {
+        val all = programmes
+        val now = System.currentTimeMillis()
+        return withContext(Dispatchers.Default) {
+            val found = ArrayList<Airing>()
+            for (ch in channels) {
+                val list = all[key(ch)] ?: (if (LiveMix.isOther(ch.id)) null else all[ch.number?.toString() ?: ""]) ?: continue
+                val titles = HashSet<String>()
+                for (p in list) if (p.end > now && p.title.contains(text, ignoreCase = true) && titles.add(p.title)) found += Airing(ch, p)
+            }
+            found.sortedBy { it.programme.start }.take(limit)
+        }
+    }
+
     /** Per-channel API fallback for channels the XMLTV export doesn't cover. */
     suspend fun ensure(channel: Channel) {
         if (programmes.containsKey(key(channel))) return
         val cached = fallback[channel.id]
         if (cached != null && System.currentTimeMillis() - cached.first < 10 * 60_000) return
-        val client = DispatcharrRepo.client ?: return
-        val list = runCatching { withContext(Dispatchers.IO) { client.channelGuide(channel.id) } }.getOrDefault(emptyList())
-        if (DispatcharrRepo.active?.id != client.server.id) return
+        val source = DispatcharrRepo.liveSource(channel.id) ?: return
+        val active = DispatcharrRepo.active?.id
+        val list = runCatching { withContext(Dispatchers.IO) { source.client.channelGuide(source.id) } }.getOrDefault(emptyList())
+        if (DispatcharrRepo.active?.id != active) return
         fallback[channel.id] = System.currentTimeMillis() to list
         // Nudge Compose to re-read.
         programmes = programmes.toMap()
     }
 
     fun refreshIfStale() {
-        if (System.currentTimeMillis() - updatedAt > 4 * 3600_000L || programmes.isEmpty()) refresh()
+        if (System.currentTimeMillis() - updatedAt > STALE_MS || own.isEmpty()) refresh()
     }
 
     /** The sync server has a new guide for this playlist. */
@@ -120,6 +179,7 @@ object GuideRepo {
             if (refreshJob?.isActive == true) outdated = true else refresh()
         } else {
             Store.prefs.edit().remove(updatedKey(server)).apply() // downloaded when it's switched to
+            LiveMix.refresh(only = server)
         }
     }
 
@@ -242,3 +302,5 @@ object GuideRepo {
             if (isEvent(now) || (isSportsChannel(ch) && now.title.isNotBlank())) ch to now else null
         }.sortedByDescending { isEvent(it.second) }.take(40)
 }
+
+class Airing(val channel: Channel, val programme: Programme)

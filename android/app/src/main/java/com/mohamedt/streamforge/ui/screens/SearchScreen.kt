@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mohamedt.streamforge.core.MediaItem
+import com.mohamedt.streamforge.dispatcharr.Airing
 import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
@@ -51,6 +52,9 @@ import com.mohamedt.streamforge.ui.Shelf
 import com.mohamedt.streamforge.ui.TvRowCardOffset
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isTv
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -62,6 +66,8 @@ fun SearchScreen() {
     val tv = isTv()
     var query by rememberSaveable { mutableStateOf("") }
     var channels by remember { mutableStateOf<List<Channel>>(emptyList()) }
+    var airings by remember { mutableStateOf<List<Airing>>(emptyList()) }
+    var schedule by remember { mutableStateOf<Channel?>(null) }
     var groups by remember { mutableStateOf<List<Pair<String, List<MediaItem>>>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     val fieldFocus = remember { FocusRequester() }
@@ -69,7 +75,7 @@ fun SearchScreen() {
     LaunchedEffect(query) {
         val q = query.trim()
         // Reset the spinner too: a cancelled previous search leaves `searching` true.
-        if (q.length < 2) { channels = emptyList(); groups = emptyList(); searching = false; return@LaunchedEffect }
+        if (q.length < 2) { channels = emptyList(); airings = emptyList(); groups = emptyList(); searching = false; return@LaunchedEffect }
         delay(350)
         searching = true
         val serverName = DispatcharrRepo.active?.name ?: "your server"
@@ -89,6 +95,7 @@ fun SearchScreen() {
         }
         channels = foundChannels
         groups = local
+        airings = GuideRepo.search(q, allChannels, 20)
         if (Tmdb.configured) runCatching { Tmdb.search(q) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { groups = groups + ("TMDB" to it) }
         for ((entry, metas) in runCatching { Addons.search(q) }.getOrDefault(emptyList())) {
             groups = groups + ("${entry.title} · ${entry.addon.name}" to metas.take(40).map { it.toItem(entry.addon.id) })
@@ -96,17 +103,18 @@ fun SearchScreen() {
         searching = false
     }
     InitialFocus(fieldFocus)
+    schedule?.let { ch -> ProgrammeDialog(ch) { schedule = null } }
 
     Column(Modifier.fillMaxSize().padding(top = if (tv) Dims.overscanY else 0.dp)) {
         if (tv) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter()), verticalAlignment = Alignment.CenterVertically) {
                 PageTitle("Search", Modifier.padding(end = 28.dp))
-                SfTextField(query, { query = it }, "Movies, series, channels — press OK to type or speak", Modifier.widthIn(max = 680.dp),
+                SfTextField(query, { query = it }, "Movies, series, channels, programmes — press OK to type or speak", Modifier.widthIn(max = 680.dp),
                     icon = Icons.Filled.Search, imeAction = ImeAction.Search, focusRequester = fieldFocus)
             }
             Spacer(Modifier.height(10.dp))
         } else {
-            SfTextField(query, { query = it }, "Movies, series, channels", Modifier.padding(Dims.gutter()), icon = Icons.Filled.Search,
+            SfTextField(query, { query = it }, "Movies, series, channels, programmes", Modifier.padding(Dims.gutter()), icon = Icons.Filled.Search,
                 imeAction = ImeAction.Search, focusRequester = fieldFocus)
         }
         KeylineScroll(TvRowCardOffset, enabled = tv) {
@@ -116,12 +124,26 @@ fun SearchScreen() {
                         ChannelTile(ch, GuideRepo.now(ch)) { Player.playChannel(context, ch, channels) }
                     }
                 }
+                if (airings.isNotEmpty()) {
+                    item(key = "guide") {
+                        Text("In the TV guide", fontSize = if (tv) 22.sp else 18.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = Dims.gutter(), vertical = 10.dp))
+                    }
+                    items(airings.size, key = { "a-${airings[it].channel.id}-${airings[it].programme.start}-$it" }) { i ->
+                        val a = airings[i]
+                        val live = a.programme.isLive
+                        SfListRow(a.programme.title,
+                            { if (live) Player.playChannel(context, a.channel, airings.filter { it.programme.isLive }.map { it.channel }.distinct()) else schedule = a.channel },
+                            Modifier.padding(horizontal = Dims.gutter() - (if (tv) 18.dp else 10.dp), vertical = 2.dp).widthIn(max = 760.dp),
+                            detail = a.channel.name + " · " + if (live) "On now" else airTime(a.programme.start), trailing = if (live) "Watch" else null)
+                    }
+                }
                 groups.forEachIndexed { i, (title, items) ->
                     // Two catalogs can share a display title: key by position to avoid duplicate-key crashes.
                     item(key = "g$i") { Shelf(title, items, key = { it.id }, rowKey = "g$i") { PosterCard(it, { nav.push(Screen.Detail(it)) }) } }
                 }
                 if (searching) item(key = "spinner") { CircularProgressIndicator(Modifier.padding(horizontal = Dims.gutter(), vertical = 24.dp), color = Color.White) }
-                if (!searching && query.trim().length >= 2 && channels.isEmpty() && groups.isEmpty()) item(key = "none") {
+                if (!searching && query.trim().length >= 2 && channels.isEmpty() && airings.isEmpty() && groups.isEmpty()) item(key = "none") {
                     Text("Nothing found for “${query.trim()}”. Try another title or check the spelling.", color = Palette.secondary,
                         fontSize = if (tv) 18.sp else 14.sp, modifier = Modifier.padding(horizontal = Dims.gutter(), vertical = 16.dp))
                 }
@@ -148,3 +170,5 @@ fun SearchScreen() {
         }
     }
 }
+
+private fun airTime(ms: Long): String = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(ms)) + ", " + timeText(ms)

@@ -596,7 +596,9 @@ fun RecordingsScreen() {
     val scope = rememberCoroutineScope()
     var synced by remember { mutableStateOf<List<com.mohamedt.streamforge.sync.ServerRecording>>(emptyList()) }
     var syncedError by remember { mutableStateOf<String?>(null) }
+    var rules by remember { mutableStateOf<List<com.mohamedt.streamforge.sync.RecordRule>>(emptyList()) }
     val reload: suspend () -> Unit = {
+        runCatching { com.mohamedt.streamforge.sync.ServerExtras.rules() }.onSuccess { rules = it } // an older server has none
         runCatching { com.mohamedt.streamforge.sync.ServerExtras.recordings() }.onSuccess { synced = it; syncedError = null }.onFailure { syncedError = it.message }
     }
     LaunchedEffect(ServerSync.signedIn, com.mohamedt.streamforge.sync.ServerExtras.recordingsRevision) {
@@ -607,6 +609,22 @@ fun RecordingsScreen() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = if (tv) PaddingValues(horizontal = Dims.gutter(), vertical = Dims.overscanY) else PaddingValues(Dims.gutter()),
         verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 8.dp)) {
         item { PageTitle("Recordings") }
+        if (rules.isNotEmpty()) item { Text("Series", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 20.sp else 16.sp) }
+        items(rules, key = { "rule-${it.id}" }) { r ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(12.dp)) {
+                    Text(r.title, fontWeight = FontWeight.SemiBold)
+                    Text("${r.channel} · ${r.planned} planned" + if (r.error.isEmpty()) "" else " · ${r.error}",
+                        fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary)
+                }
+                ActionText(onClick = {
+                    scope.launch {
+                        runCatching { com.mohamedt.streamforge.sync.ServerExtras.delete(r) }.onFailure { syncedError = it.message }
+                        reload()
+                    }
+                }) { Text("Stop") }
+            }
+        }
         if (synced.isNotEmpty() || syncedError != null) {
             item { Text("On your sync server", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 20.sp else 16.sp) }
             syncedError?.let { item { Text(it, color = Palette.secondary) } }
