@@ -8,7 +8,6 @@ import android.view.KeyEvent as NativeKeyEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,10 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -195,8 +194,10 @@ fun LiveScreen() {
                     }
                 }
             } else {
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    entries.forEach { (f, name, _) -> Chip(name, filter == f) { filter = f } }
+                // Opens on the chosen group: with favorites, recents and sports in front, it can be off screen.
+                val row = rememberLazyListState(initialFirstVisibleItemIndex = (entries.indexOfFirst { it.first == filter } - 1).coerceAtLeast(0))
+                LazyRow(state = row, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(entries) { (f, name, _) -> Chip(name, filter == f) { filter = f } }
                 }
             }
         }
@@ -362,7 +363,8 @@ private fun TvChannelRow(ch: Channel, list: List<Channel>, requester: FocusReque
                 Text(now.title, fontSize = 16.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(140.dp)) { ProgressLine(now.progress, height = 4.dp) }
+                    // Narrow enough to leave room for both times beside the preview panel.
+                    Box(Modifier.width(80.dp)) { ProgressLine(now.progress, height = 4.dp) }
                     Spacer(Modifier.width(10.dp))
                     Text("${timeText(now.start)} – ${timeText(now.end)}", fontSize = 14.sp, color = Palette.secondary, maxLines = 1)
                 }

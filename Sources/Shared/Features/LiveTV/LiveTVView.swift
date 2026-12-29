@@ -91,10 +91,15 @@ struct LiveTVView: View {
             .searchable(text: $query, prompt: "Filter channels")
         } else {
             VStack(spacing: 0) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) { filterButtons(vertical: false) }
-                        .padding(.horizontal, Theme.gutter)
-                        .padding(.vertical, 8)
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) { filterButtons(vertical: false) }
+                            .padding(.horizontal, Theme.gutter)
+                            .padding(.vertical, 8)
+                    }
+                    // The chosen group can be off screen behind Favorites, Recent and Sports.
+                    .onAppear { proxy.scrollTo(filter, anchor: .center) }
+                    .onChange(of: filter) { withAnimation { proxy.scrollTo(filter, anchor: .center) } }
                 }
                 channelList
             }
@@ -138,6 +143,7 @@ struct LiveTVView: View {
             .clipShape(RoundedRectangle(cornerRadius: vertical ? 10 : 20, style: .continuous))
         }
         .buttonStyle(.plain)
+        .id(f)
         .accessibilityAddTraits(selected ? .isSelected : [])
         #if os(iOS)
         .listRowBackground(Color.clear)
