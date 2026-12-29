@@ -3,11 +3,11 @@ package app
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"crypto/subtle"
 	"database/sql"
-	"encoding/base64"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -69,10 +69,23 @@ type recording struct {
 	Bytes     int64  `json:"bytes"`
 	Path      string `json:"path"` // on this server, plays without signing in; "" = nothing to play
 
+	// Set when a series rule planned it.
+	Series bool `json:"series,omitempty"`
+
 	userID, ext, secret string
+	rule, episode       string
 }
 
-const recordingCols = `id, user_id, server_id, channel_id, channel, title, start_at, stop_at, status, error, bytes, ext, secret`
+// guideStart is when the programme itself starts, for one planned by a rule.
+func (r recording) guideStart() int64 { return r.StartAt + recordPadBefore.Milliseconds() }
+
+func (a *App) insertRecording(r recording) error {
+	_, err := a.db.Exec(`INSERT INTO recordings(id, user_id, server_id, channel_id, channel, title, start_at, stop_at, status, secret, created_at, rule_id, episode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)`,
+		r.ID, r.userID, r.ServerID, r.ChannelID, r.Channel, r.Title, r.StartAt, r.StopAt, strings.TrimPrefix(newToken(), "sf_"), a.nowMs(), r.rule, r.episode)
+	return err
+}
+
+const recordingCols = `id, user_id, server_id, channel_id, channel, title, start_at, stop_at, status, error, bytes, ext, secret, rule_id, episode`
 
 func (a *App) loadRecordings(where string, args ...any) ([]recording, error) {
 	rows, err := a.db.Query(`SELECT `+recordingCols+` FROM recordings WHERE `+where, args...)
@@ -83,12 +96,13 @@ func (a *App) loadRecordings(where string, args ...any) ([]recording, error) {
 	out := []recording{}
 	for rows.Next() {
 		var r recording
-		if err := rows.Scan(&r.ID, &r.userID, &r.ServerID, &r.ChannelID, &r.Channel, &r.Title, &r.StartAt, &r.StopAt, &r.Status, &r.Error, &r.Bytes, &r.ext, &r.secret); err != nil {
+		if err := rows.Scan(&r.ID, &r.userID, &r.ServerID, &r.ChannelID, &r.Channel, &r.Title, &r.StartAt, &r.StopAt, &r.Status, &r.Error, &r.Bytes, &r.ext, &r.secret, &r.rule, &r.episode); err != nil {
 			return nil, err
 		}
 		if r.ext != "" && (r.Bytes > 0 || r.Status == "recording") {
 			r.Path = "/recordings/" + r.ID + "/" + r.secret + "/recording." + r.ext
 		}
+		r.Series = r.rule != ""
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -208,6 +222,7 @@ func (a *App) finishRecording(r recording, ext string, err error) {
 		_ = os.Remove(a.recordFile(r.ID))
 		return
 	}
+	a.ruleRecorded(r, status != "failed")
 	a.signal(topicRecordings, r.userID)
 	if status != "done" {
 		a.tell(r.userID, "problems", a.cfg.Name, "The recording of "+r.Title+" on "+r.Channel+map[string]string{"failed": " failed: ", "partial": " isn't complete: "}[status]+text+".")
@@ -753,8 +768,7 @@ func (a *App) handleScheduleRecording(w http.ResponseWriter, r *http.Request, p 
 		title = channel
 	}
 	id := newID("rec_")
-	if _, err := a.db.Exec(`INSERT INTO recordings(id, user_id, server_id, channel_id, channel, title, start_at, stop_at, status, secret, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?)`,
-		id, p.user.ID, in.ServerID, in.ChannelID, channel, title, in.StartAt, in.StopAt, strings.TrimPrefix(newToken(), "sf_"), now); err != nil {
+	if err := a.insertRecording(recording{ID: id, userID: p.user.ID, ServerID: in.ServerID, ChannelID: in.ChannelID, Channel: channel, Title: title, StartAt: in.StartAt, StopAt: in.StopAt}); err != nil {
 		writeInternal(w, a, "recording", err)
 		return
 	}
@@ -936,6 +950,8 @@ type programme struct {
 	Title string `json:"title"`
 	Start int64  `json:"startAt"`
 	Stop  int64  `json:"stopAt"`
+	// What tells episodes apart: a number or a subtitle. (Descriptions are often the same every day.)
+	Episode string `json:"episode"`
 }
 
 func (a *App) handleRecordGuide(w http.ResponseWriter, r *http.Request, p *principal) {
@@ -948,29 +964,10 @@ func (a *App) handleRecordGuide(w http.ResponseWriter, r *http.Request, p *princ
 		writeErr(w, http.StatusBadRequest, "cannot_record", err.Error())
 		return
 	}
-	out := []programme{}
-	if s.api == nil {
-		out = a.playlistProgrammes(s, id)
-	} else {
-		var res struct {
-			List []struct {
-				Title string      `json:"title"`
-				Start looseNumber `json:"start_timestamp"`
-				Stop  looseNumber `json:"stop_timestamp"`
-			} `json:"epg_listings"`
-		}
-		// No guide is no reason to fail: a time can be entered by hand.
-		if err := a.sourceJSON(r.Context(), s, url.Values{"action": {"get_short_epg"}, "stream_id": {strconv.FormatInt(id, 10)}, "limit": {"100"}}, &res); err == nil {
-			for _, e := range res.List {
-				title := e.Title
-				if b, err := base64.StdEncoding.DecodeString(title); err == nil {
-					title = string(b)
-				}
-				if int64(e.Stop)*1000 > a.nowMs() {
-					out = append(out, programme{cleanText(title, 300), int64(e.Start) * 1000, int64(e.Stop) * 1000})
-				}
-			}
-		}
+	// No guide is no reason to fail: a time can be entered by hand.
+	out, err := a.sourceGuide(r.Context(), s, id)
+	if err != nil {
+		out = []programme{}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"programmes": out})
 }
@@ -1010,7 +1007,9 @@ func (a *App) playlistProgrammes(s channelSource, channelID int64) []programme {
 			continue
 		}
 		var body struct {
-			Title string `xml:"title"`
+			Title    string `xml:"title"`
+			Subtitle string `xml:"sub-title"`
+			Number   string `xml:"episode-num"`
 		}
 		if d.DecodeElement(&body, &el) != nil {
 			return out
@@ -1018,7 +1017,7 @@ func (a *App) playlistProgrammes(s channelSource, channelID int64) []programme {
 		start, ok1 := parseXMLTVTime(at["start"])
 		stop, ok2 := parseXMLTVTime(at["stop"])
 		if ok1 && ok2 && stop.After(a.now()) && len(out) < 200 {
-			out = append(out, programme{cleanText(body.Title, 300), start.UnixMilli(), stop.UnixMilli()})
+			out = append(out, programme{cleanText(body.Title, 300), start.UnixMilli(), stop.UnixMilli(), cleanText(cmp.Or(strings.TrimSpace(body.Number), body.Subtitle), 300)})
 		}
 	}
 }

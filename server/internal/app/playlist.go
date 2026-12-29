@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -49,7 +50,9 @@ const (
 type playlistLinks struct {
 	URL     string `json:"url,omitempty"`
 	Content string `json:"content,omitempty"` // an uploaded file instead of a link
-	Guide   string `json:"guide,omitempty"`   // entered by the user; wins over the playlist's own
+	// Entered by the user, the first one first; they win over the playlist's own.
+	Guides []string `json:"guides,omitempty"`
+	Guide  string   `json:"guide,omitempty"` // the only one, as older versions saved it
 	// More playlists shown under the same label.
 	Extra []playlistSource `json:"extra,omitempty"`
 }
@@ -136,6 +139,9 @@ func (a *App) openLinks(p playlistRow) (playlistLinks, error) {
 	if err == nil {
 		err = json.Unmarshal(b, &l)
 	}
+	if l.Guide != "" {
+		l.Guides, l.Guide = append([]string{l.Guide}, l.Guides...), ""
+	}
 	return l, err
 }
 
@@ -204,7 +210,7 @@ func (a *App) readPlaylistFile(p playlistRow, kind string) ([]byte, error) {
 }
 
 func (a *App) removePlaylistFiles(id string) {
-	for _, kind := range []string{"channels", "guide"} {
+	for _, kind := range []string{"channels", "guide", "catalog"} {
 		_ = os.Remove(a.playlistFile(id, kind))
 	}
 }
@@ -565,18 +571,19 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 	}
 
 	// The guide link the user entered wins; otherwise the ones the playlist names itself.
-	guides, source := []string{links.Guide}, "link"
-	if links.Guide == "" {
+	guides, source := links.Guides, "link"
+	if len(guides) == 0 {
 		guides, source = parsed.Guides, "playlist"
 	}
 	if len(guides) == 0 {
 		source = ""
 	}
 	guideErr := ""
-	var guide []byte
+	edits := p.openEdits()
+	var guide, catalog []byte
 	covered := 0
 	if len(guides) > 0 {
-		b, err := newGuideBuilder(parsed.Channels, a.now(), filepath.Join(a.cfg.DataDir, "playlists"))
+		b, err := newGuideBuilder(parsed.Channels, a.now(), filepath.Join(a.cfg.DataDir, "playlists"), edits, guides)
 		if err != nil {
 			a.log.Printf("playlist %s: guide: %v", id, err)
 			return
@@ -595,13 +602,16 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 			if source == "playlist" {
 				b.own = parsed.guideOf[g]
 			}
-			err := a.download(ctx, g, host, guideTimeout, maxGuideBytes, errGuideSize, b.add)
+			err := a.download(ctx, g, host, guideTimeout, maxGuideBytes, errGuideSize, func(r io.Reader) error { return b.add(guideKey(g), r) })
 			if ctx.Err() != nil {
 				return
 			}
 			if err != nil && guideErr == "" {
 				guideErr = playlistError(err, "Couldn't read the whole guide.")
 			}
+		}
+		if len(b.catalog.Channels) > 0 {
+			catalog = []byte(mustJSON(b.catalog))
 		}
 		if b.count > 0 {
 			if guide, covered, err = b.finish(); err != nil {
@@ -617,17 +627,21 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 	}
 	if guide == nil {
 		for i := range parsed.Channels {
-			parsed.Channels[i].Guide = ""
+			parsed.Channels[i].Guide, parsed.Channels[i].GuideRef, parsed.Channels[i].GuideName = "", "", ""
 		}
 		// Keep the last guide that worked while its link has trouble.
 		if prev, err := a.readPlaylistFile(p, "guide"); err == nil && guideErr != "" && len(prev) > 0 {
-			byID := make(map[int64]string, len(old))
+			byID := make(map[int64]playlistChannel, len(old))
 			for _, c := range old {
-				byID[c.ID] = c.Guide
+				byID[c.ID] = c
 			}
 			for i := range parsed.Channels {
-				if g := byID[parsed.Channels[i].ID]; g != "" {
-					parsed.Channels[i].Guide = g
+				c := &parsed.Channels[i]
+				if was := byID[c.ID]; was.Guide != "" && edits.channel(*c).Guide != "-" {
+					c.Guide, c.GuideRef, c.GuideName = was.Guide, was.GuideRef, was.GuideName
+					if c.Logo == "" {
+						c.Logo = was.Logo
+					}
 					covered++
 				}
 			}
@@ -645,6 +659,12 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 	oldGuide = nil
 	if err = a.writePlaylistFile(p, "guide", guide); err == nil {
 		err = a.writePlaylistFile(p, "channels", chans)
+	}
+	if len(guides) == 0 {
+		_ = os.Remove(a.playlistFile(id, "catalog"))
+	}
+	if err == nil && catalog != nil {
+		err = a.writePlaylistFile(p, "catalog", catalog)
 	}
 	if err != nil {
 		a.log.Printf("playlist %s: save: %v", id, err)
@@ -689,9 +709,9 @@ func (a *App) reconcilePlaylist(p playlistRow) error {
 type playlistView struct {
 	ID            string `json:"id"`
 	Label         string `json:"label"`
-	Address       string `json:"address"` // of this server, as the apps reach it
-	Source        string `json:"source"`  // host of the link, or "file"
-	GuideLink     string `json:"guideLink"`
+	Address       string `json:"address"`     // of this server, as the apps reach it
+	Source        string `json:"source"`      // host of the link, or "file"
+	GuideLink     string `json:"guideLink"`   // host of the first of guides
 	GuideSource   string `json:"guideSource"` // link | playlist | ""
 	Order         int    `json:"order"`
 	Channels      int    `json:"channels"`
@@ -705,7 +725,8 @@ type playlistView struct {
 	LoadedAt      int64  `json:"loadedAt"`
 	CreatedAt     int64  `json:"createdAt"`
 
-	Extra      []sourceView `json:"extra"` // more playlists under the same label
+	Extra      []sourceView `json:"extra"`  // more playlists under the same label
+	Guides     []sourceView `json:"guides"` // the guide links entered, in the order they are used
 	Shared     []string     `json:"shared"`
 	CheckDaily bool         `json:"checkDaily"`
 	HideDead   bool         `json:"hideDead"`
@@ -724,13 +745,18 @@ func (a *App) playlistView(p playlistRow, loading map[string]bool, dismissed map
 	v := playlistView{
 		ID: p.id, Label: p.label, Address: p.address, Source: "file", GuideSource: p.guideSource, Order: p.order,
 		Channels: p.channels, Skipped: p.skipped, GuideChannels: p.guideChannels, Error: p.err, GuideError: p.guideErr,
-		Loading: loading[p.id], Extra: []sourceView{}, CheckedAt: p.checkedAt, LoadedAt: p.loadedAt, CreatedAt: p.createdAt,
+		Loading: loading[p.id], Extra: []sourceView{}, Guides: []sourceView{}, CheckedAt: p.checkedAt, LoadedAt: p.loadedAt, CreatedAt: p.createdAt,
 	}
 	if l, err := a.openLinks(p); err == nil {
 		if l.URL != "" {
 			v.Source = linkHost(l.URL)
 		}
-		v.GuideLink = linkHost(l.Guide)
+		for _, g := range l.Guides {
+			v.Guides = append(v.Guides, sourceView{guideKey(g), linkHost(g)})
+		}
+		if len(v.Guides) > 0 {
+			v.GuideLink = v.Guides[0].Host
+		}
 		for _, s := range l.Extra {
 			v.Extra = append(v.Extra, sourceView{s.id(), s.host()})
 		}
@@ -780,7 +806,11 @@ type playlistInput struct {
 	AddURL       string `json:"addUrl"`
 	AddContent   string `json:"addContent"`
 	RemoveSource string `json:"removeSource"`
-	CheckDaily   *bool  `json:"checkDaily"`
+	// One more guide link, the id of one to take out, and the ids in the order to use them.
+	AddGuide    string   `json:"addGuide"`
+	RemoveGuide string   `json:"removeGuide"`
+	GuideOrder  []string `json:"guideOrder"`
+	CheckDaily  *bool    `json:"checkDaily"`
 }
 
 // playlistChange checks what every change needs: the scopes and the per-user budget.
@@ -866,7 +896,36 @@ func (in playlistInput) apply(row *playlistRow, l *playlistLinks) string {
 		if !ok {
 			return "enter the guide's full link (https://…), or leave it empty"
 		}
-		l.Guide = link
+		l.Guides = nil
+		if link != "" {
+			l.Guides = []string{link}
+		}
+	}
+	if in.RemoveGuide != "" {
+		l.Guides = slices.DeleteFunc(slices.Clone(l.Guides), func(g string) bool { return guideKey(g) == in.RemoveGuide })
+	}
+	if in.AddGuide != "" {
+		link, ok := cleanLink(in.AddGuide)
+		if !ok || link == "" {
+			return "enter the guide's full link (https://…)"
+		}
+		if len(l.Guides) >= maxGuideLinks {
+			return fmt.Sprintf("at most %d guide links", maxGuideLinks)
+		}
+		if containsString(l.Guides, link) {
+			return "that guide link is already there"
+		}
+		l.Guides = append(slices.Clone(l.Guides), link)
+	}
+	if len(in.GuideOrder) > 0 {
+		at := func(g string) int {
+			if i := slices.Index(in.GuideOrder, guideKey(g)); i >= 0 {
+				return i
+			}
+			return len(in.GuideOrder)
+		}
+		l.Guides = slices.Clone(l.Guides)
+		slices.SortStableFunc(l.Guides, func(x, y string) int { return at(x) - at(y) })
 	}
 	if in.Address != nil {
 		addr, ok := normalizeServerURL(*in.Address)

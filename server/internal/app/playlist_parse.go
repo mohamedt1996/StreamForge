@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,6 +45,9 @@ type playlistChannel struct {
 	Radio bool   `json:"radio,omitempty"`
 	Src   string `json:"src,omitempty"`   // which of the playlist's sources it came from
 	Guide string `json:"guide,omitempty"` // channel id in the guide we serve, "" = no guide
+	// The guide channel it takes that from: "<guide>|<id>" as in guideCatalog, and its name.
+	GuideRef  string `json:"guideRef,omitempty"`
+	GuideName string `json:"guideName,omitempty"`
 }
 
 type parsedPlaylist struct {
@@ -282,15 +286,40 @@ type guideBuilder struct {
 	n        int             // current guide
 	own      map[string]bool // sources the current guide belongs to, nil = all
 	claimed  map[string]bool // ids handed out by claim
+	// By hand: a channel's guide ("" = by itself, "-" = none) and by how much its times move.
+	byRef    map[string][]int // "<guide>|<id>"
+	anyRef   map[string][]int // id, where that guide is gone (e.g. its link changed)
+	shift    []int64          // seconds
+	taken    []string         // the key in entries
+	key      string           // of the current guide
+	catalog  guideCatalog
 	from, to time.Time
 	// Programme texts wait in a file until finish: together they may be larger than the memory.
 	texts     *os.File
 	w         *bufio.Writer
 	size      int64
 	entries   map[string][]guideEntry
+	names     map[string]string // of the current guide: id → display name
+	icons     map[string]string // and its logo
 	count     int
 	truncated bool
 }
+
+// guideCatalog lists what the guides offer, for matching a channel by hand.
+type guideCatalog struct {
+	Hosts    map[string]string `json:"hosts"` // guide (guideKey) → host of its link
+	Channels []guideChannel    `json:"channels"`
+}
+
+type guideChannel struct {
+	Ref  string `json:"ref"` // "<guide>|<id>"
+	Name string `json:"name"`
+}
+
+const maxGuideCatalog = 60000
+
+// guideKey names a guide without giving its link away.
+func guideKey(link string) string { return strconv.FormatInt(stableID("guide", link), 36) }
 
 // guideEntry is a programme whose text is in guideBuilder.texts.
 type guideEntry struct {
@@ -349,7 +378,7 @@ func tidyGuide(list []guideEntry) []guideEntry {
 	return out
 }
 
-func newGuideBuilder(channels []playlistChannel, now time.Time, dir string) (*guideBuilder, error) {
+func newGuideBuilder(channels []playlistChannel, now time.Time, dir string, edits playlistEdits, guides []string) (*guideBuilder, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -363,9 +392,25 @@ func newGuideBuilder(channels []playlistChannel, now time.Time, dir string) (*gu
 		channels: channels, byID: map[string][]int{}, byBase: map[string][]int{}, byName: map[string][]int{}, claimed: map[string]bool{},
 		source: make([]int, len(channels)), from: now.Add(-24 * time.Hour), to: now.Add(8 * 24 * time.Hour),
 	}
+	b.byRef, b.anyRef = map[string][]int{}, map[string][]int{}
+	b.shift, b.taken = make([]int64, len(channels)), make([]string, len(channels))
+	b.catalog.Hosts = map[string]string{}
+	for _, g := range guides {
+		b.catalog.Hosts[guideKey(g)] = linkHost(g)
+	}
 	for i := range channels {
 		c := &channels[i]
-		c.Guide = ""
+		c.Guide, c.GuideRef, c.GuideName = "", "", ""
+		e := edits.channel(*c)
+		b.shift[i] = int64(edits.Shift+e.Shift) * 60
+		if e.Guide != "" {
+			if key, id, ok := strings.Cut(e.Guide, "|"); ok && b.catalog.Hosts[key] != "" {
+				b.byRef[e.Guide] = append(b.byRef[e.Guide], i)
+			} else if ok {
+				b.anyRef[id] = append(b.anyRef[id], i)
+			}
+			continue
+		}
 		if id := strings.ToLower(c.TvgID); id != "" {
 			b.byID[id] = append(b.byID[id], i)
 			base, _, _ := strings.Cut(id, "@")
@@ -393,23 +438,39 @@ func (b *guideBuilder) claim(list []int, id string, exact bool, declared map[str
 		if (b.source[i] != 0 && !(own && b.borrowed[i])) || (!exact && declared[strings.ToLower(b.channels[i].TvgID)]) {
 			continue
 		}
-		b.borrowed[i] = !own
-		b.source[i] = b.n
-		b.channels[i].Guide = b.guideID(id)
-		b.claimed[b.guideID(id)] = true
+		b.take(i, id, !own)
 	}
+}
+
+func (b *guideBuilder) take(i int, id string, borrowed bool) {
+	c := &b.channels[i]
+	b.source[i], b.borrowed[i], b.taken[i] = b.n, borrowed, b.guideID(id)
+	c.Guide, c.GuideRef = b.guideID(id), b.key+"|"+id
+	if b.shift[i] != 0 {
+		c.Guide += fmt.Sprintf("@%+d", b.shift[i]/60) // another channel may use the same guide unmoved
+	}
+	c.GuideName = b.names[id]
+	if c.GuideName == "" {
+		c.GuideName = cleanText(id, 200)
+	}
+	if c.Logo == "" {
+		c.Logo = b.icons[id]
+	}
+	b.claimed[b.guideID(id)] = true
 }
 
 // guideID is the id we serve. The prefix keeps guides apart, and keeps a guide id such as "5"
 // from being taken for channel number 5.
 func (b *guideBuilder) guideID(id string) string { return "g" + strconv.Itoa(b.n) + ":" + id }
 
-func (b *guideBuilder) add(r io.Reader) error {
+// add reads one guide; key is its guideKey.
+func (b *guideBuilder) add(key string, r io.Reader) error {
 	in, err := plainReader(r)
 	if err != nil {
 		return errNotXMLTV
 	}
 	b.n++
+	b.key, b.names, b.icons = key, map[string]string{}, map[string]string{}
 	dec := xml.NewDecoder(in)
 	dec.Strict = false
 	dec.Entity = xml.HTMLEntity
@@ -461,12 +522,36 @@ func (b *guideBuilder) add(r io.Reader) error {
 			id := attr("id")
 			var c struct {
 				Names []xmltvText `xml:"display-name"`
+				Icons []struct {
+					Src string `xml:"src,attr"`
+				} `xml:"icon"`
 			}
 			if err := dec.DecodeElement(&c, &el); err != nil {
 				return err
 			}
 			if key := strings.ToLower(id); key != "" && len(b.byID[key]) > 0 {
 				declared[key] = true
+			}
+			if id == "" {
+				continue
+			}
+			for _, n := range c.Names {
+				if n := cleanText(n.Text, 200); n != "" {
+					b.names[id] = n
+					break
+				}
+			}
+			for _, x := range c.Icons {
+				if webURL(x.Src) && len(x.Src) <= 2048 {
+					b.icons[id] = x.Src
+					break
+				}
+			}
+			if name := b.names[id]; len(b.catalog.Channels) < maxGuideCatalog && len(id) <= 200 {
+				if name == "" {
+					name = cleanText(id, 200)
+				}
+				b.catalog.Channels = append(b.catalog.Channels, guideChannel{key + "|" + id, name})
 			}
 			for _, n := range c.Names {
 				if k := guideName(n.Text); id != "" && len(b.byName[k]) > 0 {
@@ -477,6 +562,11 @@ func (b *guideBuilder) add(r io.Reader) error {
 			id := attr("channel")
 			use, known := wanted[id]
 			if !known && id != "" {
+				for _, i := range append(b.byRef[b.key+"|"+id], b.anyRef[id]...) {
+					if b.source[i] == 0 {
+						b.take(i, id, false)
+					}
+				}
 				key := strings.ToLower(id)
 				b.claim(b.byID[key], id, true, declared)
 				b.claim(b.byBase[key], id, false, declared)
@@ -604,7 +694,8 @@ func (b *guideBuilder) finish() ([]byte, int, error) {
 		done[id] = true
 		var name bytes.Buffer
 		_ = xml.EscapeText(&name, []byte(id))
-		for _, e := range tidyGuide(b.entries[id]) {
+		for _, e := range tidyGuide(slices.Clone(b.entries[b.taken[i]])) {
+			e.start, e.stop = e.start+b.shift[i], e.stop+b.shift[i]
 			if cap(text) < int(e.n) {
 				text = make([]byte, e.n)
 			}

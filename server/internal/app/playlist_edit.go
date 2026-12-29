@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -78,6 +79,9 @@ type channelEdit struct {
 	Name  string `json:"name,omitempty"`
 	Group string `json:"group,omitempty"` // moved to this group (its shown name)
 	Num   int    `json:"num,omitempty"`
+	Logo  string `json:"logo,omitempty"`
+	Guide string `json:"guide,omitempty"` // "<guide>|<id>" (guideCatalog), "-" = none, "" = found by itself
+	Shift int    `json:"shift,omitempty"` // minutes its guide is moved, on top of playlistEdits.Shift
 }
 
 type groupEdit struct {
@@ -91,6 +95,20 @@ type playlistEdits struct {
 	Groups   map[string]groupEdit   `json:"groups,omitempty"`   // by the source's group name
 	Order    []string               `json:"order,omitempty"`    // shown group names, first ones first
 	HideDead bool                   `json:"hideDead,omitempty"`
+	Shift    int                    `json:"shift,omitempty"` // minutes the whole guide is moved
+}
+
+const maxGuideShift = 12 * 60
+
+// guideEdits is the part of the edits the served guide depends on.
+func (e playlistEdits) guideEdits() string {
+	part := playlistEdits{Shift: e.Shift, Channels: map[string]channelEdit{}}
+	for id, c := range e.Channels {
+		if c.Guide != "" || c.Shift != 0 {
+			part.Channels[id] = channelEdit{Guide: c.Guide, Shift: c.Shift}
+		}
+	}
+	return mustJSON(part)
 }
 
 func (p playlistRow) openEdits() playlistEdits {
@@ -139,6 +157,9 @@ func (p playlistRow) edited(list []playlistChannel) ([]playlistChannel, []string
 			if x.Num > 0 {
 				c.Num = x.Num
 			}
+			if x.Logo != "" {
+				c.Logo = x.Logo
+			}
 		}
 		if !present[c.Group] {
 			present[c.Group] = true
@@ -183,6 +204,11 @@ func (a *App) handlePlaylistChannels(w http.ResponseWriter, r *http.Request, p *
 		Hidden   bool   `json:"hidden"`
 		State    string `json:"state"` // "" | ok | failing | dead | blocked
 		Guide    bool   `json:"guide"`
+		Logo     string `json:"logo"`
+		// The guide channel in use, and whether it was chosen by hand.
+		GuideRef  string `json:"guideRef"`
+		GuideName string `json:"guideName"`
+		ByHand    bool   `json:"byHand"`
 	}
 	e, h := row.openEdits(), row.openHealth()
 	out := make([]channelView, 0, len(list))
@@ -191,7 +217,11 @@ func (a *App) handlePlaylistChannels(w http.ResponseWriter, r *http.Request, p *
 	for _, c := range list {
 		id := strconv.FormatInt(c.ID, 10)
 		v := channelView{ID: id, Num: c.Num, Name: c.Name, Original: c.Name, Group: row.shownGroup(e, c), Source: row.group(c),
-			Hidden: e.channel(c).Hide, State: h[id].state(), Guide: c.Guide != ""}
+			Hidden: e.channel(c).Hide, State: h[id].state(), Guide: c.Guide != "",
+			Logo: c.Logo, GuideRef: c.GuideRef, GuideName: c.GuideName, ByHand: e.channel(c).Guide != ""}
+		if x := e.channel(c); x.Logo != "" {
+			v.Logo = x.Logo
+		}
 		if x := e.channel(c); x.Name != "" {
 			v.Name = x.Name
 		}
@@ -206,6 +236,34 @@ func (a *App) handlePlaylistChannels(w http.ResponseWriter, r *http.Request, p *
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Num < out[j].Num })
 	writeJSON(w, http.StatusOK, map[string]any{"channels": out, "groups": orderGroups(groups, e.Order), "edits": e})
+}
+
+// handleGuideChannels searches what the guides offer: ?q=<words>.
+func (a *App) handleGuideChannels(w http.ResponseWriter, r *http.Request, p *principal) {
+	row, ok := a.ownPlaylist(w, r, p)
+	if !ok {
+		return
+	}
+	type found struct {
+		guideChannel
+		Host string `json:"host"`
+	}
+	out := []found{}
+	var c guideCatalog
+	if b, err := a.readPlaylistFile(row, "catalog"); err == nil {
+		_ = json.Unmarshal(b, &c)
+	}
+	words := strings.Fields(strings.ToLower(r.URL.Query().Get("q")))
+	for _, x := range c.Channels {
+		key, id, _ := strings.Cut(x.Ref, "|")
+		text := strings.ToLower(x.Name + " " + id)
+		if !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) }) {
+			if out = append(out, found{x, c.Hosts[key]}); len(out) == 100 {
+				break
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"channels": out, "total": len(c.Channels)})
 }
 
 func (a *App) handlePlaylistEdits(w http.ResponseWriter, r *http.Request, p *principal) {
@@ -225,10 +283,26 @@ func (a *App) handlePlaylistEdits(w http.ResponseWriter, r *http.Request, p *pri
 		writeErr(w, http.StatusBadRequest, "invalid_edits", "too many changes")
 		return
 	}
-	clean := playlistEdits{Channels: map[string]channelEdit{}, Groups: map[string]groupEdit{}, HideDead: in.HideDead}
+	clean := playlistEdits{Channels: map[string]channelEdit{}, Groups: map[string]groupEdit{}, HideDead: in.HideDead, Shift: in.Shift}
+	if in.Shift < -maxGuideShift || in.Shift > maxGuideShift {
+		writeErr(w, http.StatusBadRequest, "invalid_edits", "a guide can be moved by up to 12 hours")
+		return
+	}
 	for id, c := range in.Channels {
 		if _, err := strconv.ParseInt(id, 10, 64); err != nil || c.Num < 0 || c.Num > 999999 {
 			writeErr(w, http.StatusBadRequest, "invalid_edits", "channel numbers go from 1 to 999999")
+			return
+		}
+		if c.Shift < -maxGuideShift || c.Shift > maxGuideShift {
+			writeErr(w, http.StatusBadRequest, "invalid_edits", "a guide can be moved by up to 12 hours")
+			return
+		}
+		if c.Logo != "" && (!webURL(c.Logo) || len(c.Logo) > 2048) {
+			writeErr(w, http.StatusBadRequest, "invalid_edits", "enter the logo's full link (https://…)")
+			return
+		}
+		if c.Guide != "" && c.Guide != "-" && (!strings.Contains(c.Guide, "|") || len(c.Guide) > 220) {
+			writeErr(w, http.StatusBadRequest, "invalid_edits", "choose the guide from the list")
 			return
 		}
 		c.Name, c.Group = cleanText(c.Name, 200), cleanText(c.Group, 100)
@@ -250,6 +324,9 @@ func (a *App) handlePlaylistEdits(w http.ResponseWriter, r *http.Request, p *pri
 		return
 	}
 	a.signalPlaylist(row, topicChannels)
+	if clean.guideEdits() != row.openEdits().guideEdits() {
+		a.refreshPlaylist(row.id) // the guide is put together again
+	}
 	a.audit(p.user.ID, p.user.Username, p.device.ID, "playlist.channels", row.label, p.ip)
 	a.writePlaylist(w, row.id)
 }

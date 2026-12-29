@@ -569,18 +569,31 @@
 
   // ---------- recordings ----------
   function viewRecordings() {
-    const plan = h("div", null), list = h("div", null, loadingCard()), space = h("div", null);
+    const plan = h("div", null), rules = h("div", null), list = h("div", null, loadingCard()), space = h("div", null);
     const isAdmin = state.me.user.role === "admin";
     let timer = null, planned = false;
     async function load() {
       clearTimeout(timer);
       try {
-        const r = await api("GET", "/api/recordings");
+        const [r, series] = await Promise.all([api("GET", "/api/recordings"), api("GET", "/api/record/rules")]);
+        fill(rules, series.rules.length ? h("div", { class: "card" }, h("h2", null, "Series"), series.rules.map(ruleRow)) : "");
         fill(list, ...(r.recordings.length ? r.recordings.map(row) : [messageCard("No recordings yet.")]));
         if (!planned) { planned = true; if (r.allowed) fill(plan, planCard()); else fill(plan, messageCard("The admin hasn't allowed recording for users.")); }
         fill(space, spaceCard(r));
         if (r.recordings.some((x) => x.status === "recording" || (x.status === "scheduled" && x.startAt < Date.now() + 60000))) timer = setTimeout(() => { if (list.isConnected) load(); }, 5000);
       } catch (e) { fill(list, messageCard(e.message)); }
+    }
+    function ruleRow(x) {
+      return h("div", { class: "edit-row" }, h("span", { class: "grow" }, h("b", null, x.title), " ", h("span", { class: "muted small" }, x.channel + " · " + (x.planned ? x.planned + " planned" : "none planned yet") + (x.keep ? " · keeps the newest " + x.keep : "")),
+        x.error ? h("div", { class: "form-error" }, "Not planning: " + x.error + ".") : null),
+        actBtn("Keep…", "sm", async () => {
+          const v = await formDialog(x.title, "When a new episode is recorded, older ones are deleted. 0 keeps all.", [{ key: "keep", label: "Newest episodes to keep", type: "number", value: x.keep }]);
+          if (v) { await api("POST", "/api/record/rules", { serverId: x.serverId, channelId: x.channelId, channel: x.channel, title: x.title, keep: v.keep || 0 }); load(); }
+        }),
+        actBtn("Stop", "sm danger", async () => {
+          if (!await confirmDialog("Stop recording " + x.title + "?", "Planned episodes are cancelled. Recorded ones stay.", "Stop", true)) return;
+          await api("DELETE", "/api/record/rules/" + enc(x.id)); load();
+        }));
     }
     function row(x) {
       const label = { scheduled: "Planned", recording: "Recording now", done: "Recorded", partial: "Not complete", failed: "Failed" }[x.status];
@@ -618,12 +631,16 @@
         const local = (ms) => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
         const from = h("input", { class: "input", type: "datetime-local", value: local(Date.now()) }), to = h("input", { class: "input", type: "datetime-local", value: local(Date.now() + 3600000) }), title = h("input", { class: "input", placeholder: c.name, maxlength: "200" });
         fill(step, h("h3", null, c.name),
-          list.length ? h("div", { class: "picker tall" }, list.map((p) => h("div", { class: "row invite-row" }, h("span", null, h("b", null, p.title || "Programme"), " ", h("span", { class: "muted small" }, clock(p.startAt))), actBtn("Record", "sm", () => save(p.title, p.startAt, p.stopAt, true))))) : h("p", { class: "muted small" }, "No guide for this channel."),
+          list.length ? h("div", { class: "picker tall" }, list.map((p) => h("div", { class: "row invite-row" }, h("span", null, h("b", null, p.title || "Programme"), " ", h("span", { class: "muted small" }, clock(p.startAt))), actBtn("Record", "sm", () => save(p.title, p.startAt, p.stopAt, true)),
+            p.title ? actBtn("Series", "sm", async () => {
+              const x = await api("POST", "/api/record/rules", { serverId: id, channelId: c.id, channel: c.name, title: p.title });
+              toast("Recording every " + p.title + ". " + x.planned + " planned so far.", "ok"); fill(step); load();
+            }) : null))) : h("p", { class: "muted small" }, "No guide for this channel."),
           h("details", null, h("summary", null, "Choose the times yourself"), h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "From"), from), h("label", { class: "field" }, h("span", null, "To"), to)),
             h("label", { class: "field" }, h("span", null, "Name"), title), actBtn("Plan recording", "primary", () => save(title.value.trim(), new Date(from.value).getTime(), new Date(to.value).getTime(), false))));
       }
       src.addEventListener("change", pick); find.addEventListener("input", show);
-      const card = h("div", { class: "card" }, h("h2", null, "Plan a recording"), h("p", { class: "sub" }, "It runs on this server, also when every app is closed. Programmes are recorded from a minute before until three minutes after."),
+      const card = h("div", { class: "card" }, h("h2", null, "Plan a recording"), h("p", { class: "sub" }, "It runs on this server, also when every app is closed. Programmes are recorded from a minute before until three minutes after. Series records every airing; repeats are left out when the guide names or numbers the episodes."),
         h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Source"), src), h("label", { class: "field" }, h("span", null, "Channel"), find)), chans, err, step);
       api("GET", "/api/record/sources").then((r) => {
         const ok = r.sources.filter((s) => s.ok), no = r.sources.filter((s) => !s.ok);
@@ -641,7 +658,7 @@
         h("div", { class: "btns" }, actBtn("Save", "primary", async () => { await api("PUT", "/api/admin/recordings", { limitGb: Number(limit.value), members: members.checked }); toast("Saved.", "ok"); load(); })));
     }
     load();
-    return h("div", null, pageHead("Recordings", "Live TV recorded on this server. Watch it in the app, on any device, under Recordings."), plan, list, space);
+    return h("div", null, pageHead("Recordings", "Live TV recorded on this server. Watch it in the app, on any device, under Recordings."), plan, rules, list, space);
   }
 
   // ---------- watch history and limits ----------
@@ -1409,8 +1426,16 @@
       const label = text("e.g. Free channels", { required: true, maxlength: "60", value: p ? p.label : "" });
       const url = text(p ? "saved, leave empty to keep it" : "https://…/playlist.m3u", { inputmode: "url", type: "url" });
       const file = h("input", { class: "input", type: "file", accept: ".m3u,.m3u8,.txt,audio/x-mpegurl,application/x-mpegurl,application/vnd.apple.mpegurl" });
-      const guide = text(p && p.guideLink ? "saved (" + p.guideLink + "), leave empty to keep it" : "found in the playlist when it names one", { inputmode: "url", type: "url" });
-      const dropGuide = p && p.guideLink ? h("input", { type: "checkbox", class: "chk" }) : null;
+      const guide = text(p && p.guides.length ? "https://…/another-guide.xml" : "found in the playlist when it names one", { inputmode: "url", type: "url" });
+      const guides = p ? p.guides.slice() : [], guideRows = h("div");
+      const drawGuides = () => fill(guideRows, ...guides.map((g, i) => {
+        const move = (d) => { [guides[i], guides[i + d]] = [guides[i + d], guides[i]]; drawGuides(); };
+        return h("div", { class: "edit-row" }, h("span", { class: "grow" }, h("span", { class: "muted small" }, "Guide " + (i + 1) + " "), g.host),
+          h("button", { class: "btn sm", type: "button", disabled: i === 0, "aria-label": "Use guide " + (i + 1) + " earlier", onclick: () => move(-1) }, "↑"),
+          h("button", { class: "btn sm", type: "button", disabled: i === guides.length - 1, "aria-label": "Use guide " + (i + 1) + " later", onclick: () => move(1) }, "↓"),
+          h("button", { class: "btn sm danger", type: "button", onclick: () => { guides.splice(i, 1); drawGuides(); } }, "Take out"));
+      }));
+      drawGuides();
       const more = p ? text("https://…/another.m3u", { inputmode: "url", type: "url" }) : null;
       const daily = p ? h("input", { type: "checkbox", class: "chk", checked: p.checkDaily }) : null;
       const extraRows = p ? p.extra.map((x) => {
@@ -1433,9 +1458,12 @@
           } else if (!p) throw new Error("Enter the playlist's link or choose a file.");
           if (more && more.value.trim()) body.addUrl = more.value.trim();
           if (daily) body.checkDaily = daily.checked;
-          if (guide.value.trim()) body.guide = guide.value.trim();
-          else if (dropGuide && dropGuide.checked) body.guide = "";
+          if (guide.value.trim()) body[p ? "addGuide" : "guide"] = guide.value.trim();
           if (/^https?:\/\/(localhost|127\.|\[::1\])/i.test(body.address)) throw new Error("Your phones and TVs can't open " + body.address + ". Enter this server's address on your network or on the internet.");
+          if (p) {
+            for (const g of p.guides) if (!guides.includes(g)) await api("PATCH", "/api/playlists/" + enc(p.id), { removeGuide: g.id });
+            if (guides.length > 1) body.guideOrder = guides.map((g) => g.id);
+          }
           await api(p ? "PATCH" : "POST", "/api/playlists" + (p ? "/" + enc(p.id) : ""), body);
           if (!p) { label.value = url.value = guide.value = ""; file.value = ""; }
           done();
@@ -1445,11 +1473,12 @@
         p ? h("h3", null, "Edit " + p.label) : null,
         field("Label", label, "The name shown in StreamForge."),
         h("div", { class: "row" }, field("M3U link", url, null, "grow2"), field("or an M3U file", file)),
-        field("Guide link, XMLTV (optional)", guide),
+        guideRows,
+        guides.length < 5 ? field(guides.length ? "Add another guide link, XMLTV" : "Guide link, XMLTV (optional)", guide,
+          guides.length ? "Each channel takes the first guide that has it. Take all links out to use the playlist's own." : null) : null,
         extraRows,
         p ? field("Add another playlist under this label", more, "Its channels are added to the ones above.") : null,
         p ? h("label", { class: "inline-check" }, daily, "Check the channels every day") : null,
-        dropGuide ? h("label", { class: "inline-check" }, dropGuide, "Forget the saved guide link and use the playlist's own") : null,
         field("This server's address", address, "Your phones and TVs must be able to open it. Change it if you use a different address away from home."),
         err,
         h("div", { class: "btns" }, p ? h("button", { class: "btn ghost", type: "button", onclick: () => done() }, "Cancel") : null, btn));
@@ -1482,7 +1511,7 @@
       const base = "/api/playlists/" + enc(p.id);
       const act = (label, cls, fn) => { const b = h("button", { class: "btn sm " + cls, type: "button" }, label); b.addEventListener("click", busy(b, async () => { try { await fn(); } catch (e) { toast(e.message, "error"); } })); return b; };
       let guide = "No guide: the playlist doesn't name one. Add a guide link to get programmes.";
-      if (p.guideSource) guide = "Guide for " + num(p.guideChannels) + " of " + plural(p.channels, "channel") + (p.guideSource === "playlist" ? ", found in the playlist" : ", from your guide link") + ".";
+      if (p.guideSource) guide = "Guide for " + num(p.guideChannels) + " of " + plural(p.channels, "channel") + (p.guideSource === "playlist" ? ", found in the playlist" : (p.guides.length > 1 ? ", from your " + p.guides.length + " guide links" : ", from your guide link")) + ".";
       return h("div", { class: "card" },
         h("div", { class: "card-head" },
           h("div", { class: "card-title" }, h("div", { class: "device-icon" }, icon("playlists")),
@@ -1529,7 +1558,7 @@
 
     const save = h("button", { class: "btn primary", type: "button" }, "Save changes");
     save.addEventListener("click", busy(save, async () => {
-      try { await api("PUT", base + "/edits", edits); dirty = false; toast("Saved. Pull down in Live TV to see it now.", "ok"); await load(); }
+      try { await api("PUT", base + "/edits", edits); dirty = false; toast("Saved. Open apps show it in a moment.", "ok"); await load(); }
       catch (e) { toast(e.message, "error"); }
     }));
     const change = (map, key, patch) => {
@@ -1541,12 +1570,54 @@
 
     async function load() {
       try { data = await api("GET", base + "/channels"); } catch (e) { fill(box, messageCard(e.message)); return; }
-      edits = { channels: data.edits.channels || {}, groups: data.edits.groups || {}, order: data.groups.slice(), hideDead: !!data.edits.hideDead };
+      edits = { channels: data.edits.channels || {}, groups: data.edits.groups || {}, order: data.groups.slice(), hideDead: !!data.edits.hideDead, shift: data.edits.shift || 0 };
       draw();
+    }
+
+    // Everything about one channel. Resolves to the values, or undefined when cancelled.
+    function channelDialog(c, had) {
+      return showDialog((close) => {
+        const inp = (value, extra) => h("input", Object.assign({ class: "input", autocomplete: "off", value: String(value) }, extra));
+        const row = (label, el, hint) => h("label", { class: "field" }, h("span", null, label), el, hint ? h("small", { class: "muted" }, hint) : null);
+        const name = inp(c.name, { required: true }), number = inp(c.num, { type: "number", min: "1" }), group = inp(c.group, { required: true });
+        const logo = inp(had.logo || "", { type: "url", inputmode: "url", placeholder: c.logo ? "has a logo, enter a link to replace it" : "https://…/logo.png" });
+        const shift = inp(had.shift || 0, { type: "number", min: "-720", max: "720" });
+        let guide = had.guide || "", guideName = had.guide ? c.guideName : "";
+        const now = h("p"), find = inp("", { type: "search", placeholder: "Search the guides", "aria-label": "Search the guides" }), hits = h("div", { class: "picker tall" });
+        const pick = (ref, label) => { guide = ref; guideName = label; show(); };
+        const show = () => fill(now, "Guide: ", h("b", null, guide === "-" ? "none" : guide ? guideName : had.guide || !c.guide ? "found by itself" : c.guideName + ", found by itself"), " ",
+          guide ? h("button", { class: "btn sm", type: "button", onclick: () => pick("", "") }, "Find by itself") : null, " ",
+          guide !== "-" ? h("button", { class: "btn sm", type: "button", onclick: () => pick("-", "") }, "No guide") : null);
+        let last = 0;
+        const search = async () => {
+          const mine = ++last;
+          await new Promise((ok) => setTimeout(ok, 250));
+          if (mine !== last) return;
+          try {
+            const r = await api("GET", base + "/guide-channels?q=" + enc(find.value.trim()));
+            if (mine !== last) return;
+            fill(hits, ...(r.channels.length ? r.channels.map((x) => h("button", { class: "btn sm", type: "button", onclick: () => pick(x.ref, x.name) }, x.name, " ", h("span", { class: "muted small" }, x.host)))
+              : [h("span", { class: "muted small" }, r.total ? "Nothing found." : "This playlist has no guide yet.")]));
+          } catch (e) { fill(hits, e.message); }
+        };
+        find.addEventListener("input", search);
+        find.addEventListener("focus", () => { if (!last) search(); });
+        find.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+        show();
+        return h("form", { class: "dlg", onsubmit: (e) => {
+          e.preventDefault();
+          close({ name: name.value.trim(), num: +number.value || 0, group: group.value.trim(), logo: logo.value.trim(), shift: Math.trunc(+shift.value) || 0, guide, guideName });
+        } },
+          h("h3", null, "Edit " + c.name), h("p", null, "In the playlist it's called " + c.original + "."),
+          row("Name", name), h("div", { class: "row" }, row("Number", number), row("Group", group)), row("Logo link", logo),
+          now, find, hits, row("Move its guide by minutes", shift, "Programmes show an hour early? Enter 60. An hour late? Enter -60."),
+          h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel"), h("button", { type: "submit", class: "btn primary" }, "Done")));
+      });
     }
 
     function draw() {
       const hideDead = h("input", { type: "checkbox", class: "chk", checked: edits.hideDead, onchange: () => { edits.hideDead = hideDead.checked; dirty = true; } });
+      const shift = h("input", { class: "input", type: "number", min: "-720", max: "720", step: "15", value: String(edits.shift), onchange: () => { edits.shift = Math.trunc(+shift.value) || 0; dirty = true; } });
       const search = h("input", { class: "input", type: "search", placeholder: "Find a channel", "aria-label": "Find a channel" });
       const groupList = h("div");
       const drawGroups = () => fill(groupList, ...edits.order.map((g, i) => {
@@ -1575,18 +1646,17 @@
           const show = h("input", { type: "checkbox", class: "chk", checked: !c.hidden, "aria-label": "Show " + c.name, onchange: () => { c.hidden = !show.checked; change(edits.channels, c.id, { hide: c.hidden }); } });
           const st = STATES[c.state];
           return h("div", { class: "edit-row" }, show, h("span", { class: "grow" }, h("span", { class: "muted small" }, c.num + " "), c.name, " ", h("span", { class: "muted small" }, c.group), " ",
+            h("div", { class: "muted small" }, c.guide ? "Guide: " + c.guideName + (c.byHand ? " (chosen by you)" : "") : "No guide"),
             st ? h("span", { class: "badge " + st[0] }, st[1]) : null),
             h("button", { class: "btn sm", type: "button", onclick: async () => {
-              const v = await formDialog("Edit " + c.name, "In the playlist it's called " + c.original + ".", [
-                { key: "name", label: "Name", value: c.name, required: true },
-                { key: "num", label: "Number", value: c.num, type: "number" },
-                { key: "group", label: "Group", value: c.group, required: true }]);
+              const v = await channelDialog(c, edits.channels[c.id] || {});
               if (!v) return;
-              const patch = {};
+              const patch = { logo: v.logo, guide: v.guide, shift: v.shift };
               if (v.name !== c.name) patch.name = v.name === c.original ? "" : v.name;
-              if (v.num && +v.num !== c.num) patch.num = +v.num;
+              if (v.num && v.num !== c.num) patch.num = v.num;
               if (v.group !== c.group) { patch.group = v.group; if (!edits.order.includes(v.group)) edits.order.push(v.group); }
-              change(edits.channels, c.id, patch); Object.assign(c, { name: v.name, num: +v.num || c.num, group: v.group });
+              change(edits.channels, c.id, patch);
+              Object.assign(c, { name: v.name, num: v.num || c.num, group: v.group, logo: v.logo || c.logo, guide: v.guide === "-" ? false : c.guide || !!v.guide, guideName: v.guide ? v.guideName : c.guideName, byHand: !!v.guide });
               drawChannels(); drawGroups();
             } }, "Edit"));
         }));
@@ -1595,11 +1665,12 @@
       search.addEventListener("input", drawChannels);
       const reset = h("button", { class: "btn ghost", type: "button", onclick: async () => {
         if (!await confirmDialog("Undo all changes?", "Names, groups, numbers and hidden channels go back to what the playlist says.", "Undo all", true)) return;
-        edits = { channels: {}, groups: {}, order: [], hideDead: false }; save.click();
+        edits = { channels: {}, groups: {}, order: [], hideDead: false, shift: 0 }; save.click();
       } }, "Undo all changes");
       fill(box, 
         h("div", { class: "card" }, h("label", { class: "inline-check" }, hideDead, "Hide channels that stopped working"),
-          h("p", { class: "sub" }, "Dead means two checks in a row failed. A channel comes back when it works again."), h("div", { class: "btns" }, save, reset)),
+          h("p", { class: "sub" }, "Dead means two checks in a row failed. A channel comes back when it works again."),
+          h("label", { class: "field" }, h("span", null, "Move the whole guide by minutes"), shift, h("small", { class: "muted" }, "For a guide in the wrong time zone, e.g. 60 or -120. One channel can be moved under Edit.")), h("div", { class: "btns" }, save, reset)),
         h("div", { class: "card" }, h("h2", null, "Groups"), groupList),
         h("div", { class: "card" }, h("h2", null, "Channels"), search, rows, more));
       drawGroups(); drawChannels();

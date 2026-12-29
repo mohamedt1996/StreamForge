@@ -80,6 +80,7 @@ type App struct {
 
 	notify    *notifyState
 	recorder  *recorder
+	ruleMu    sync.Mutex
 	releases  string // GitHub API of the repository (tests)
 	update    updateInfo
 	updateMu  sync.Mutex
@@ -176,6 +177,7 @@ func New(cfg Config) (*App, error) {
 	go a.playlistLoop()
 	// The first runs come late enough that a restart loop doesn't hammer anyone.
 	a.every(2*time.Second, 2*time.Second, a.recordTick)
+	a.every(time.Minute, time.Hour, a.checkRules)
 	a.every(20*time.Second, 20*time.Second, a.sendOutbox)
 	a.every(time.Minute, 5*time.Minute, a.checkProviders)
 	a.every(2*time.Minute, 3*time.Hour, a.checkEpisodes)
