@@ -118,6 +118,10 @@ struct PlayerScreen: View {
         .onChange(of: model.request.channelID) { showNumberPad = false }
         .onChange(of: panel) { _, value in
             if value != nil { hideTask?.cancel() } else { showControls() }
+            #if os(iOS)
+            // Closing a panel gives the keyboard back to the player.
+            if value == nil { keyboardFocused = true }
+            #endif
         }
         .onChange(of: showingTrailer) { _, value in
             if value { hideTask?.cancel() } else { scheduleHide() }
@@ -128,11 +132,17 @@ struct PlayerScreen: View {
         #if os(iOS)
         .statusBarHidden(!controlsVisible)
         .persistentSystemOverlays(.hidden)
-        // Hardware keyboards (iPad): number keys tune channels.
+        // Hardware keyboards (iPad): number keys tune channels; the others are in handleKey.
         .focusable()
         .focusEffectDisabled()
         .focused($keyboardFocused)
         .onKeyPress(characters: .decimalDigits, phases: .down) { press in handleDigitKey(press.characters) }
+        .onKeyPress(keys: [.space, .leftArrow, .rightArrow, .upArrow, .downArrow, .escape], phases: [.down, .repeat]) { press in handleKey(press) }
+        .onKeyPress(characters: CharacterSet(charactersIn: "nN"), phases: .down) { _ in
+            guard model.nextEpisode != nil else { return .ignored }
+            model.playNextEpisode()
+            return .handled
+        }
         .alert("AirPlay", isPresented: Binding(get: { airPlayExplanation != nil }, set: { if !$0 { airPlayExplanation = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -205,6 +215,41 @@ struct PlayerScreen: View {
         model.enterDigit(digit)
         return .handled
     }
+
+    #if os(iOS)
+    /// Space pauses, left and right seek, up and down change the channel, Escape closes.
+    private func handleKey(_ press: KeyPress) -> KeyPress.Result {
+        guard airPlayHandoff == nil, !showingTrailer else { return .ignored }
+        let held = press.phase == .repeat
+        if press.key == .escape {
+            if held { return .handled }
+            if showNumberPad { showNumberPad = false; model.cancelDigits() }
+            else if panel != nil { panel = nil }
+            else { close() }
+            return .handled
+        }
+        guard panel == nil, !showNumberPad, model.errorText == nil else { return .ignored }
+        let step = Double(AppSettings.shared.values.seekStep)
+        switch press.key {
+        case .space:
+            if !held { model.togglePause() }
+        case .leftArrow:
+            seek(-step)
+        case .rightArrow:
+            seek(step)
+        case .upArrow, .downArrow:
+            guard model.isLive else { return .ignored }
+            if !held {
+                let next = press.key == .downArrow
+                model.zap(next ? 1 : -1)
+                flash(next ? "Next channel" : "Previous channel")
+            }
+        default:
+            return .ignored
+        }
+        return .handled
+    }
+    #endif
 
     func openNumberPad() {
         panel = nil

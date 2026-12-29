@@ -61,6 +61,9 @@ struct RootView: View {
             Text(router.pendingAddonInstall ?? "")
         }
         .modifier(UpdateAlert())
+        #if os(iOS)
+        .background { TabShortcuts() }
+        #endif
         .task {
             // Keeps the Activity badge current without waking the embedded engine.
             while !Task.isCancelled {
@@ -87,6 +90,26 @@ struct RootView: View {
         }
     }
 }
+
+#if os(iOS)
+/// iPad keyboards: Command with 1 to 5 opens a tab, Command-F the search. Holding Command lists them.
+private struct TabShortcuts: View {
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(AppTab.visible.enumerated()), id: \.element) { index, tab in
+                Button(tab.title) { router.tab = tab }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+            }
+            Button("Find") { router.tab = .search }
+                .keyboardShortcut("f", modifiers: .command)
+        }
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+}
+#endif
 
 struct RouteView: View {
     var route: Route
