@@ -114,8 +114,16 @@ def go(direction, *labels):
     print("NOT REACHED", labels, "stopped on:", on)
 
 
+def alive():
+    """Whether the app still runs; prints what ended it when it doesn't."""
+    if adb("shell", "pidof", PKG, check=False).strip(): return True
+    print("APP ENDED\n" + adb("logcat", "-b", "crash,system,main", "-d", "-t", "3000", check=False).decode(errors="replace")[-200000:].replace("@@", "@ @"))
+    return False
+
+
 def shoot(name):
     time.sleep(1.5)
+    if not alive(): raise RuntimeError("the app closed before " + name)
     png = adb("exec-out", "screencap", "-p")
     (OUT / (name + ".png")).write_bytes(png)
     print("SHOT", name, "focus:", focused(), flush=True)
@@ -170,7 +178,6 @@ for run in (phone, tv):
     except Exception as e:  # the other one is still worth having
         failed = True
         print("FAILED", run.__name__, repr(e), getattr(e, "stderr", b""))
-print(adb("logcat", "-d", "-s", "AndroidRuntime:E").decode(errors="replace")[-3000:])
 for png in sorted(OUT.glob("*.png")):
     jpg = png.with_suffix(".jpg")
     subprocess.run(["convert", str(png), "-resize", "1280x1280>", "-quality", "80", str(jpg)], check=True)
