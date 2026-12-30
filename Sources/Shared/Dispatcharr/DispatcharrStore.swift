@@ -411,13 +411,16 @@ final class DispatcharrStore {
     /// so they also play later, when the home server can't be reached.
     private func renewAddresses(olderThan age: TimeInterval, only: UUID? = nil) {
         guard !LiveMix.shared.on else { return }
-        let clients = servers.filter { server in
-            server.id != activeServer?.id && (only == nil || server.id == only) && ChannelAddresses.isPlaylist(server)
-                && Date().timeIntervalSince(ChannelAddresses.shared.loadedAt(server.id)) >= age
-        }.map { client(for: $0) }
+        let shown = activeServer?.id
+        var clients: [XtreamClient] = []
+        for server in servers where server.id != shown && ChannelAddresses.isPlaylist(server) {
+            if let only, only != server.id { continue }
+            if Date().timeIntervalSince(ChannelAddresses.shared.loadedAt(server.id)) < age { continue }
+            clients.append(client(for: server))
+        }
         guard !clients.isEmpty else { return }
         Task(priority: .utility) {
-            for client in clients { _ = try? await client.liveChannels() }
+            for other in clients { _ = try? await other.liveChannels() }
         }
     }
 
