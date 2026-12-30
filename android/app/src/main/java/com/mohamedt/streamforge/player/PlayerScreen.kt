@@ -370,10 +370,11 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
         if (stuck && !tv) TextButton(onClick = { checking = true }, Modifier.align(Alignment.BottomCenter).padding(bottom = 90.dp)) { Text(tr("What's wrong?")) }
 
         c.error?.let { err ->
+            val context = androidx.compose.ui.platform.LocalContext.current
             Column(Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = if (tv) 640.dp else 480.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xE0101020))
                 .padding(if (tv) 32.dp else 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(tr("Can't play this"), fontSize = if (tv) 28.sp else 20.sp, fontWeight = FontWeight.Bold)
+                Text(tr(if (c.homeLost) "Can't see your server" else "Can't play this"), fontSize = if (tv) 28.sp else 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text(err, color = Palette.secondary, fontSize = if (tv) 18.sp else 14.sp, textAlign = TextAlign.Center)
                 c.controlDFinding?.let {
@@ -384,6 +385,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                     Spacer(Modifier.height(20.dp))
                     Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         SfButton("Try again", { c.retry() }, kind = ButtonKind.PRIMARY, focusRequester = errorFocus)
+                        if (c.homeLost) SfButton(tr("Open Tailscale"), { com.mohamedt.streamforge.ui.openTailscale(context) })
                         if (c.isLive) SfButton("Next channel", { c.zap(1) })
                         if (c.canChangeSource) SfButton("Change source", { choosingSource = true })
                         if (c.torrentSource != null) SfButton("What's wrong?", { checking = true })
@@ -397,6 +399,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                         if (c.isLive) TextButton(onClick = { c.zap(1) }) { Text(tr("Next channel")) }
                         if (c.canChangeSource) TextButton(onClick = { choosingSource = true }) { Text(tr("Change source")) }
                     }
+                    if (c.homeLost) TextButton(onClick = { com.mohamedt.streamforge.ui.openTailscale(context) }) { Text(tr("Open Tailscale"), fontWeight = FontWeight.Bold) }
                     if (c.torrentSource != null) TextButton(onClick = { checking = true }) { Text(tr("What's wrong?")) }
                     if (c.canPlayWithoutControlD) TextButton(onClick = { c.playWithoutControlD() }) { Text(tr("Play without Control D")) }
                 }

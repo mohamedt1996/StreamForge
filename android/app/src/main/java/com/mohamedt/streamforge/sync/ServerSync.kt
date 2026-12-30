@@ -597,7 +597,7 @@ object ServerSync {
         return address
     }
 
-    private fun online(): Boolean =
+    internal fun online(): Boolean =
         (Store.context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.activeNetwork != null
 
     fun closeHomePrompt() { homePrompt = false }

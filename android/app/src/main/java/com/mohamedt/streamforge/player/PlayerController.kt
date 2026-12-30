@@ -8,6 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mohamedt.streamforge.PlayerActivity
 import com.mohamedt.streamforge.core.ControlD
+import com.mohamedt.streamforge.core.tr
+import com.mohamedt.streamforge.sync.HomeServer
+import com.mohamedt.streamforge.sync.ServerSync
 import com.mohamedt.streamforge.core.Episode
 import com.mohamedt.streamforge.core.Http
 import com.mohamedt.streamforge.core.MediaItem
@@ -110,7 +113,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** What Control D has to do with the error, once that is known. */
     var controlDFinding by mutableStateOf<String?>(null); private set
     /** Torrents don't use a name of their own; everything else may be blocked or sent elsewhere by Control D. */
-    val canPlayWithoutControlD: Boolean get() = ControlD.isOn && torrentSource == null
+    val canPlayWithoutControlD: Boolean get() = ControlD.isOn && torrentSource == null && !homeLost
+    /** The error shown is that the home server can't be reached: Tailscale is needed. */
+    val homeLost: Boolean get() = error == tr(ServerSync.HOME_HELP)
+    private var homeJob: Job? = null
     var audioTracks by mutableStateOf<List<Track>>(emptyList()); private set
     var subtitleTracks by mutableStateOf<List<Track>>(emptyList()); private set
     /** The track shown at the top of the screen next to the main one (mpv marks both as selected). */
@@ -282,6 +288,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         if (newTitle) WatchParty.changed(this)
         positionMs = 0; durationMs = 0; cachedMs = 0; started = false; buffering = true; error = null; status = null
         controlDFinding = null
+        homeJob?.cancel(); homeJob = null
         fileStarted = false; fileLoaded = false
         segments = emptyList(); addonSubtitles = emptyList(); autoSkipped.clear()
         loadGeneration++
@@ -306,6 +313,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 playingUrl = url; playingHeaders = headers
                 mpv.load(url, start, headers, r.isLive, r.catchup?.title ?: r.item.title)
                 resolving = false
+                lookForHome(url)
                 if (r.isLive) refreshProgramme()
                 loadSubtitles(r)
             } catch (e: CancellationException) {
@@ -333,7 +341,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     private suspend fun resolve(source: PlaybackSource): Pair<String, Map<String, String>> = when (val k = source.kind) {
-        is SourceKind.Direct -> k.url to k.headers
+        is SourceKind.Direct -> (HomeServer.live(k.url) ?: k.url) to k.headers
         is SourceKind.External -> throw IllegalStateException("This source opens outside the app")
         is SourceKind.Recording -> {
             val rest = DispatcharrRepo.restClient() ?: throw IllegalStateException("Sign in with your Dispatcharr account to play recordings.")
@@ -501,7 +509,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     /** The current source is given up on: move to the next one when that's allowed, otherwise show the error. */
     private fun fail(message: String) {
-        if (findingAlternative) return
+        if (findingAlternative || homeLost) return
         // Never start something new while the user isn't watching.
         if (Settings.values.autoSwitchSource && canTryAnotherSource && autoSwitches < MAX_AUTO_SWITCHES &&
             !inBackground && !userPaused && !pausedForBackground) {
@@ -515,6 +523,33 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             error = message
             buffering = false
             askControlD()
+        }
+    }
+
+    /**
+     * For something on the home network that doesn't start: with the home server out of reach, say so
+     * (Tailscale is off) instead of retrying for nothing.
+     */
+    private fun lookForHome(url: String) {
+        if (homeJob?.isActive == true) return // Still looking since the last try.
+        val server = HomeServer.ADDRESSES.firstOrNull { url.startsWith("$it/") }
+        if (!HomeServer.isNear(url) || (server == null && !HomeServer.isHome(ServerSync.serverUrl))) return
+        val generation = loadGeneration
+        homeJob = scope.launch {
+            val up = HomeServer.answering().ifEmpty { delay(2_000); HomeServer.answering() }
+            val playing = started && error == null && lastProgressPos >= 0 && SystemClock.elapsedRealtime() - lastProgressAt < 2_500
+            if (generation != loadGeneration || playing || findingAlternative || inBackground || mpv.destroyed) return@launch
+            if (up.isNotEmpty()) {
+                if (server == null || server in up) return@launch
+                // It moved to its other address.
+                HomeServer.current = up.first()
+                recoveryJob?.cancel(); recoveryJob = null
+                scheduleRecovery("the server's address changed", delayMs = 0)
+            } else if (ServerSync.online()) {
+                homeJob = null
+                recoveryJob?.cancel(); recoveryJob = null
+                fail(tr(ServerSync.HOME_HELP))
+            }
         }
     }
 
@@ -631,6 +666,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         val nearEnd = durationMs > 0 && positionMs >= durationMs - 20_000
         if (error != null || (fileStarted && mpv.flag("idle-active")) || (eof && (isLive || !nearEnd))) {
             recoveryAttempts = 0
+            error = null
             scheduleRecovery(lastFailure ?: "returned from the background", delayMs = 0)
             return
         }
@@ -690,7 +726,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
      * row the error is shown.
      */
     private fun scheduleRecovery(reason: String, delayMs: Long? = null) {
-        if (recoveryJob != null || findingAlternative || mpv.destroyed) return
+        if (recoveryJob != null || findingAlternative || homeLost || mpv.destroyed) return
         recoveryAttempts++
         if (recoveryAttempts > MAX_RECOVERY_ATTEMPTS) {
             fail(lastFailure ?: if (isLive) "The channel isn't responding." else "Playback stopped: $reason")
@@ -734,6 +770,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 mpv.setFlag("pause", stayPaused)
                 playingUrl = url; playingHeaders = headers
                 mpv.load(url, resumeAt, headers, r.isLive, r.catchup?.title ?: r.item.title)
+                lookForHome(url)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

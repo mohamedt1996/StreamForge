@@ -171,6 +171,9 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     /// What Control D has to do with the error, once that is known.
     private(set) var controlDFinding: ControlDCheck.Finding?
     @ObservationIgnored private var controlDTask: Task<Void, Never>?
+    /// The error shown is that the home server can't be reached: Tailscale is needed.
+    var homeLost: Bool { errorText == HomeServer.help.localizedUI }
+    @ObservationIgnored private var homeTask: Task<Void, Never>?
     /// Why this profile may not watch now (limits set on the sync server), or nil.
     private(set) var limitText: String?
     private(set) var ended = false
@@ -477,6 +480,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
                 self.player.load(url, start: start, headers: headers, title: req.displayTitle, live: req.isLive, timeshift: timeshift)
                 self.isResolving = false
                 self.updateNowPlaying()
+                self.lookForHome(url)
                 await self.loadAddonSubtitles(for: req)
             } catch is CancellationError {
                 if generation == self.loadGeneration { self.isResolving = false }
@@ -525,6 +529,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         currentProgramme = nil; nextProgramme = nil
         resolvedURL = nil; resolvedHeaders = [:]
         controlDTask?.cancel(); controlDFinding = nil
+        homeTask?.cancel(); homeTask = nil
         skipSegments = []; aniSkipSegments = []; autoSkipped = []; seekChainOrigin = nil
         aniSkipTask?.cancel()
         introDBSegments = []; introDBTask?.cancel(); pendingIntroStart = nil
@@ -540,7 +545,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     private func resolve(_ source: PlaybackSource) async throws -> (URL, [String: String]) {
         switch source.kind {
         case .direct(let url, let headers):
-            return (url, headers)
+            return (HomeServer.live(url) ?? url, headers)
         case .external(let url):
             throw HTTPError.transport("This source opens outside the app: \(url.host ?? url.absoluteString)")
         case .dispatcharrRecording(let id):
@@ -1012,7 +1017,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     /// The current source is given up on: move to the next one when that's allowed, otherwise show the error.
     private func fail(_ message: String) {
-        guard !isFindingAlternative else { return }
+        guard !isFindingAlternative, !homeLost else { return }
         // Never start something new while the user isn't watching (paused, in the background, AirPlay / PiP).
         if AppSettings.shared.values.autoSwitchSource, canTryAnotherSource, autoSwitches < Self.maxAutoSwitches,
            !isInBackground, !userPaused, !pausedByInterruption, !handoffActive, !pipBusy {
@@ -1030,7 +1035,42 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     }
 
     /// Torrents don't use a name of their own; everything else may be blocked or sent elsewhere by Control D.
-    var canPlayWithoutControlD: Bool { ControlD.active != nil && torrentSource == nil }
+    var canPlayWithoutControlD: Bool { ControlD.active != nil && torrentSource == nil && !homeLost }
+
+    /// For something on the home network that doesn't start: with the home server out of reach, say so
+    /// (Tailscale is off) instead of retrying for nothing.
+    private func lookForHome(_ url: URL) {
+        guard homeTask == nil else { return } // Still looking since the last try.
+        let server = HomeServer.addresses.first { url.absoluteString.hasPrefix($0 + "/") }
+        guard HomeServer.isNear(url), server != nil || HomeServer.isHome(ServerSync.shared.serverURL) else { return }
+        let generation = loadGeneration
+        homeTask = Task { [weak self] in
+            var up = await HomeServer.answering()
+            if up.isEmpty {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if Task.isCancelled { return }
+                up = await HomeServer.answering()
+            }
+            if !Task.isCancelled { self?.homeTask = nil }
+            guard let self, !Task.isCancelled, generation == self.loadGeneration, !self.isPlayingOn, !self.isFindingAlternative,
+                  !self.isInBackground, !self.handoffActive, !self.pipBusy else { return }
+            if let other = up.first {
+                guard let server, !up.contains(server) else { return }
+                // It moved to its other address.
+                HomeServer.current = other
+                self.recoveryTask?.cancel()
+                self.recoveryTask = nil
+                self.scheduleRecovery(reason: "the server's address changed", delay: 0)
+            } else if NetworkStatus.shared.isOnline {
+                self.recoveryTask?.cancel()
+                self.recoveryTask = nil
+                self.fail(HomeServer.help.localizedUI)
+            }
+        }
+    }
+
+    /// Moving since it was last loaded.
+    private var isPlayingOn: Bool { hasStarted && errorText == nil && lastProgressPosition >= 0 && Date().timeIntervalSince(lastProgressAt) < 2.5 }
 
     private func askControlD() {
         controlDTask?.cancel()
@@ -1569,6 +1609,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         if errorText != nil || player.flag("idle-active") || (eof && (isLive || !nearEnd)) {
             // Failed while away (error shown, file unloaded, or the stream ran dry): reload now.
             recoveryAttempts = 0
+            errorText = nil
             scheduleRecovery(reason: lastFailure ?? "returned from the background", delay: 0)
             return
         }
@@ -1662,7 +1703,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     /// (a timeshift buffer starts over). Keeps the user's pause state. After
     /// `maxRecoveryAttempts` failures in a row the error is shown.
     private func scheduleRecovery(reason: String, delay: Double? = nil) {
-        guard recoveryTask == nil, !handoffActive, !isFindingAlternative else { return }
+        guard recoveryTask == nil, !handoffActive, !isFindingAlternative, !homeLost else { return }
         recoveryAttempts += 1
         guard recoveryAttempts <= Self.maxRecoveryAttempts else {
             fail(lastFailure ?? (isLive ? "The channel stopped responding." : "Playback stopped: \(reason)"))
@@ -1710,6 +1751,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
                 self.player.setStartPrecision(exact: true)
                 self.player.load(url, start: resumeAt, headers: headers, title: req.displayTitle, live: req.isLive, timeshift: timeshift)
                 self.updateNowPlaying()
+                self.lookForHome(url)
             } catch {
                 guard !Task.isCancelled, generation == self.loadGeneration else { return }
                 self.lastFailure = error.localizedDescription

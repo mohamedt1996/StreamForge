@@ -19,6 +19,12 @@ object HomeServer {
 
     fun isHome(url: String): Boolean = normalizedBase(url)?.lowercase() in ADDRESSES
 
+    /** On the home network: the sync server itself, or something next to it such as Dispatcharr. */
+    fun isNear(url: String): Boolean {
+        val host = url.substringAfter("://").substringBefore('/').substringAfter('@').substringBefore(':')
+        return host.count { it == '.' } == 3 && ADDRESSES.any { host.startsWith(it.substringAfter("://").substringBeforeLast('.') + ".") }
+    }
+
     /** The server's playlists carry the address they were made with: point them at the one that works. */
     fun live(url: String?): String? {
         if (url == null) return null
