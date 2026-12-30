@@ -93,6 +93,10 @@ final class ScreensTests: XCTestCase {
         AutoDownloads.shared.set(severance, true)
         await page("episodes", seconds: 3, AutoDownloadsView())
 
+        await page("watch-together", seconds: 3, WatchPartyView())
+        await page("media-servers", seconds: 3, MediaServersSettingsView())
+        await page("control-d", seconds: 3, ControlDSettingsView())
+
         func tv(_ name: String) -> RemotePhone.TV { .init(id: name, name: name, endpoint: .hostPort(host: "127.0.0.1", port: 9)) }
         remote.isOpen = true
         await wait(2)

@@ -1,0 +1,50 @@
+name: Release the server image
+
+# Publishes the sync server's Docker image for a release made with release-build.yml.
+# Change BUILD and COMMIT below; that push publishes it.
+on:
+  push:
+    branches: [claude/phone-remote]
+    paths: [".github/workflows/release-image.yml"]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  BUILD: "100"
+  COMMIT: 0cafcfd1a000e26350b77e8cd5842fd823678b54
+  IMAGE: ghcr.io/mohamedt1996/streamforge-sync
+
+jobs:
+  image:
+    name: Server image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: server
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VERSION=0.1.${{ env.BUILD }}
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:0.1.${{ env.BUILD }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ env.COMMIT }}
+            org.opencontainers.image.version=0.1.${{ env.BUILD }}
+            org.opencontainers.image.title=StreamForge Sync
+          cache-from: type=gha
