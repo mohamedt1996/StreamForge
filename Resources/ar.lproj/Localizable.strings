@@ -633,6 +633,8 @@
 "Play trailer" = "تشغيل الإعلان";
 "Play trailers on Home and title pages (never on mobile data)" = "تشغيل الإعلانات في الرئيسية وصفحات العناوين (ليس على بيانات الجوال)";
 "Play trailers on home and title pages (never on mobile data)" = "تشغيل الإعلانات في الرئيسية وصفحات العناوين (ليس على بيانات الجوال)";
+"Play without Control D" = "التشغيل بدون Control D";
+"Play without control d" = "التشغيل بدون Control D";
 "Playback" = "التشغيل";
 "Played last" = "آخر ما شُغّل";
 "Player" = "المشغّل";
@@ -924,7 +926,9 @@
 "Try again in a minute." = "أعد المحاولة بعد دقيقة.";
 "Try another mood or length." = "جرّب مزاجًا أو مدة أخرى.";
 "Try another title or fewer filters." = "جرّب عنوانًا آخر أو عوامل تصفية أقل.";
+"Turn Back On" = "إعادة التشغيل";
 "Turn Off" = "إيقاف";
+"Turn back on" = "إعادة التشغيل";
 "Turn off" = "إيقاف";
 "Turn on subtitles automatically" = "تشغيل الترجمة تلقائيًا";
 "Tv guide" = "دليل التلفاز";

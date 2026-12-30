@@ -168,6 +168,9 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     private(set) var hasStarted = false
     private(set) var statusText: String?
     private(set) var errorText: String?
+    /// What Control D has to do with the error, once that is known.
+    private(set) var controlDFinding: ControlDCheck.Finding?
+    @ObservationIgnored private var controlDTask: Task<Void, Never>?
     /// Why this profile may not watch now (limits set on the sync server), or nil.
     private(set) var limitText: String?
     private(set) var ended = false
@@ -521,6 +524,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         addonSubtitles = []; loadedAddonSubtitleIDs = []; lastSavedPosition = 0; didScrobbleStart = false
         currentProgramme = nil; nextProgramme = nil
         resolvedURL = nil; resolvedHeaders = [:]
+        controlDTask?.cancel(); controlDFinding = nil
         skipSegments = []; aniSkipSegments = []; autoSkipped = []; seekChainOrigin = nil
         aniSkipTask?.cancel()
         introDBSegments = []; introDBTask?.cancel(); pendingIntroStart = nil
@@ -967,6 +971,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     func retry() {
         errorText = nil
+        controlDFinding = nil
         if hasStarted {
             // Pick up where playback stopped (re-resolving the source), not from the original start.
             recoveryTask?.cancel()
@@ -1020,6 +1025,30 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             statusText = nil
             errorText = message
             isBuffering = false
+            askControlD()
+        }
+    }
+
+    /// Torrents don't use a name of their own; everything else may be blocked or sent elsewhere by Control D.
+    var canPlayWithoutControlD: Bool { ControlD.active != nil && torrentSource == nil }
+
+    private func askControlD() {
+        controlDTask?.cancel()
+        controlDFinding = nil
+        guard canPlayWithoutControlD, let resolver = ControlD.active, let url = resolvedURL else { return }
+        let generation = loadGeneration
+        controlDTask = Task { [weak self] in
+            let finding = await ControlDCheck.diagnose(url, with: resolver)
+            guard let self, !Task.isCancelled, generation == self.loadGeneration, self.errorText != nil else { return }
+            self.controlDFinding = finding
+        }
+    }
+
+    func playWithoutControlD() {
+        controlDFinding = nil
+        Task {
+            await ControlD.pause()
+            retry()
         }
     }
 
@@ -1050,6 +1079,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             }) else {
                 self.statusText = nil
                 self.isBuffering = false
+                self.askControlD()
                 self.errorText = failure ?? "No other playable source is available. Try again later or check your providers."
                 return
             }
@@ -1087,6 +1117,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         Position: \(position.isFinite ? String(format: "%.1f", position) : "unknown")
         Duration: \(duration.isFinite ? String(format: "%.1f", duration) : "unknown")
         Recovery attempts: \(recoveryAttempts)
+        Control D: \(ControlD.current == nil ? "off" : ControlD.paused ? "paused" : "on")\(controlDFinding.map { ", " + $0.label } ?? "")
         Video size: \(player.int("video-params/w") ?? 0) × \(player.int("video-params/h") ?? 0)
         Audio tracks: \(audioTracks.count), subtitle tracks: \(subtitleTracks.count)
         """

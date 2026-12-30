@@ -18,22 +18,25 @@ env:
   TORRSERVER_COMMIT: 98cdbacaddfac278a21a4a4d6424bd3a9dcd407f
 
 jobs:
-  torrserverkit:
-    name: TorrServerKit (gomobile)
-    runs-on: macos-15
-    timeout-minutes: 60
+  ios:
+    name: iOS / iPadOS
+    # Builds the torrent engine itself, almost always from the cache: a job of its own needed a second Mac,
+    # and GitHub often has none free for a quarter of an hour. Intel Macs are the ones that are free;
+    # they build the same files for the iPhone, only slower.
+    runs-on: macos-15-intel
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        if: runner.environment == 'github-hosted'
+        with:
+          xcode-version: latest-stable
       - name: Cache TorrServerKit
         id: cache
         uses: actions/cache@v4
         with:
           path: Frameworks/TorrServerKit.xcframework
           key: torrserverkit-${{ env.TORRSERVER_COMMIT }}-ios17-v1
-      - uses: maxim-lobanov/setup-xcode@v1
-        if: steps.cache.outputs.cache-hit != 'true' && runner.environment == 'github-hosted'
-        with:
-          xcode-version: latest-stable
       - uses: actions/setup-go@v5
         if: steps.cache.outputs.cache-hit != 'true'
         with:
@@ -48,27 +51,6 @@ jobs:
         run: |
           corepack enable || true
           bash scripts/build-torrserverkit.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TorrServerKit
-          path: Frameworks/TorrServerKit.xcframework
-          retention-days: 3
-
-  ios:
-    name: iOS / iPadOS
-    needs: torrserverkit
-    runs-on: macos-15
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: TorrServerKit
-          path: Frameworks/TorrServerKit.xcframework
-      - uses: maxim-lobanov/setup-xcode@v1
-        if: runner.environment == 'github-hosted'
-        with:
-          xcode-version: latest-stable
       - name: Generate project
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen

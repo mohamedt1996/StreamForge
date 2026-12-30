@@ -308,11 +308,14 @@ struct ServerSignUpView: View {
                     }
                 }
             }
+            .hiddenListBackground()
+            .screenBackground()
             .navigationTitle("Create an Account")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
+        .tint(Theme.accent)
         .task {
             do { setup = try await ServerSync.shared.setup(serverURL: url).setup } catch { self.error = error.localizedDescription }
         }

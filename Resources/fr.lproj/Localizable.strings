@@ -633,6 +633,8 @@
 "Play trailer" = "Lire la bande-annonce";
 "Play trailers on Home and title pages (never on mobile data)" = "Lire les bandes-annonces sur l'accueil et les fiches (jamais en données mobiles)";
 "Play trailers on home and title pages (never on mobile data)" = "Lire les bandes-annonces sur l'accueil et les fiches (jamais en données mobiles)";
+"Play without Control D" = "Lire sans Control D";
+"Play without control d" = "Lire sans Control D";
 "Playback" = "Lecture";
 "Played last" = "Dernier lu";
 "Player" = "Lecteur";
@@ -924,7 +926,9 @@
 "Try again in a minute." = "Réessayez dans une minute.";
 "Try another mood or length." = "Essayez une autre humeur ou durée.";
 "Try another title or fewer filters." = "Essayez un autre titre ou moins de filtres.";
+"Turn Back On" = "Réactiver";
 "Turn Off" = "Désactiver";
+"Turn back on" = "Réactiver";
 "Turn off" = "Désactiver";
 "Turn on subtitles automatically" = "Activer les sous-titres automatiquement";
 "Tv guide" = "Guide TV";
