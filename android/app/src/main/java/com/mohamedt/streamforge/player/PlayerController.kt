@@ -8,6 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mohamedt.streamforge.PlayerActivity
 import com.mohamedt.streamforge.core.ControlD
+import com.mohamedt.streamforge.core.tr
+import com.mohamedt.streamforge.sync.HomeServer
+import com.mohamedt.streamforge.sync.ServerSync
 import com.mohamedt.streamforge.core.Episode
 import com.mohamedt.streamforge.core.Http
 import com.mohamedt.streamforge.core.MediaItem
@@ -72,7 +75,7 @@ object Player {
     fun playChannel(context: Context, channel: Channel, list: List<Channel>) {
         if (com.mohamedt.streamforge.remote.RemotePhone.takes(channel)) return
         val from = DispatcharrRepo.liveSource(channel.id) ?: return
-        val url = from.client.liveUrl(from.id) ?: return
+        val url = from.client.playUrl(from.id) ?: return
         Library.recordChannel(channel.id)
         play(context, PlaybackRequest(channel.toItem(from.server.id),
             source = PlaybackSource("live:${channel.id}", SourceKind.Direct(url), channel.name, provider = from.server.name),
@@ -110,7 +113,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** What Control D has to do with the error, once that is known. */
     var controlDFinding by mutableStateOf<String?>(null); private set
     /** Torrents don't use a name of their own; everything else may be blocked or sent elsewhere by Control D. */
-    val canPlayWithoutControlD: Boolean get() = ControlD.isOn && torrentSource == null
+    val canPlayWithoutControlD: Boolean get() = ControlD.isOn && torrentSource == null && !homeLost
+    /** The error shown is that the home server can't be reached: Tailscale is needed. */
+    val homeLost: Boolean get() = error == tr(ServerSync.HOME_HELP)
+    private var homeJob: Job? = null
     var audioTracks by mutableStateOf<List<Track>>(emptyList()); private set
     var subtitleTracks by mutableStateOf<List<Track>>(emptyList()); private set
     /** The track shown at the top of the screen next to the main one (mpv marks both as selected). */
@@ -289,6 +295,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         if (newTitle) WatchParty.changed(this)
         positionMs = 0; durationMs = 0; cachedMs = 0; started = false; buffering = true; error = null; status = null
         controlDFinding = null
+        homeJob?.cancel(); homeJob = null
         fileStarted = false; fileLoaded = false
         segments = emptyList(); addonSubtitles = emptyList(); autoSkipped.clear()
         loadGeneration++
@@ -311,6 +318,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 if (generation != loadGeneration) return@launch
                 mpv.setStartPrecision(exact = !r.source.isTorrent)
                 val start = r.startMs?.let { it / 1000.0 } ?: resume(r)
+                // Before the plan: that asks the home server when no address is saved.
+                lookForHome(url)
                 val plan = if (r.isLive) LiveTuner.plan(r.channelId, url) else null
                 if (generation != loadGeneration) return@launch
                 lastProgressAt = SystemClock.elapsedRealtime()
@@ -345,7 +354,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     private suspend fun resolve(source: PlaybackSource): Pair<String, Map<String, String>> = when (val k = source.kind) {
-        is SourceKind.Direct -> k.url to k.headers
+        is SourceKind.Direct -> (HomeServer.live(k.url) ?: k.url) to k.headers
         is SourceKind.External -> throw IllegalStateException("This source opens outside the app")
         is SourceKind.Recording -> {
             val rest = DispatcharrRepo.restClient() ?: throw IllegalStateException("Sign in with your Dispatcharr account to play recordings.")
@@ -513,7 +522,13 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     /** The current source is given up on: move to the next one when that's allowed, otherwise show the error. */
     private fun fail(message: String) {
-        if (findingAlternative) return
+        if (findingAlternative || homeLost) return
+        if (recoveryAttempts == 0 && usesSavedAddress && !ServerSync.homeUnreachable) {
+            // The saved address may be out of date: straight to the try that asks the server.
+            recoveryAttempts = 1
+            scheduleRecovery(message, delayMs = 0)
+            return
+        }
         // Never start something new while the user isn't watching.
         if (Settings.values.autoSwitchSource && canTryAnotherSource && autoSwitches < MAX_AUTO_SWITCHES &&
             !inBackground && !userPaused && !pausedForBackground) {
@@ -530,10 +545,44 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         }
     }
 
+    /** A playlist channel whose own address is saved on this device. */
+    private val usesSavedAddress: Boolean
+        get() = request.isLive && request.channelId?.let { DispatcharrRepo.liveSource(it) }?.let { it.client.savedUrl(it.id) } != null
+
+    /**
+     * For something on the home network that doesn't start: with the home server out of reach, say so
+     * (Tailscale is off) instead of retrying for nothing.
+     */
+    private fun lookForHome(url: String) {
+        if (homeJob?.isActive == true) return // Still looking since the last try.
+        // A playlist channel plays without the server: its trouble is its own.
+        if (usesSavedAddress) return
+        val server = HomeServer.ADDRESSES.firstOrNull { url.startsWith("$it/") }
+        if (!HomeServer.isNear(url) || (server == null && !HomeServer.isHome(ServerSync.serverUrl))) return
+        val generation = loadGeneration
+        homeJob = scope.launch {
+            val up = HomeServer.answering().ifEmpty { delay(2_000); HomeServer.answering() }
+            val playing = started && error == null && lastProgressPos >= 0 && SystemClock.elapsedRealtime() - lastProgressAt < 2_500
+            if (generation != loadGeneration || playing || findingAlternative || inBackground || mpv.destroyed) return@launch
+            if (up.isNotEmpty()) {
+                if (server == null || server in up) return@launch
+                // It moved to its other address.
+                HomeServer.current = up.first()
+                // Still asking the address that is gone.
+                if (resolving) { resolveJob?.cancel(); resolving = false }
+                recoveryJob?.cancel(); recoveryJob = null
+                scheduleRecovery("the server's address changed", delayMs = 0)
+            } else if (ServerSync.online()) {
+                homeJob = null
+                recoveryJob?.cancel(); recoveryJob = null
+                fail(tr(ServerSync.HOME_HELP))
+            }
+        }
+    }
+
     private fun askControlD() {
         controlDFinding = null
-        // A channel may have been opened at its own address, without asking the home server on the way.
-        val url = livePlan?.takeIf { it.fromMemory }?.address ?: playingUrl
+        val url = playingUrl
         if (!canPlayWithoutControlD || url == null) return
         val generation = loadGeneration
         scope.launch {
@@ -644,6 +693,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         val nearEnd = durationMs > 0 && positionMs >= durationMs - 20_000
         if (error != null || (fileStarted && mpv.flag("idle-active")) || (eof && (isLive || !nearEnd))) {
             recoveryAttempts = 0
+            error = null
             scheduleRecovery(lastFailure ?: "returned from the background", delayMs = 0)
             return
         }
@@ -703,7 +753,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
      * row the error is shown.
      */
     private fun scheduleRecovery(reason: String, delayMs: Long? = null) {
-        if (recoveryJob != null || findingAlternative || mpv.destroyed) return
+        if (recoveryJob != null || findingAlternative || homeLost || mpv.destroyed) return
         recoveryAttempts++
         if (recoveryAttempts > MAX_RECOVERY_ATTEMPTS) {
             fail(lastFailure ?: if (isLive) "The channel isn't responding." else "Playback stopped: $reason")
@@ -722,6 +772,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             else -> r.startMs?.let { it / 1000.0 } ?: resume(r)
         }
         val stayPaused = userPaused || pausedForBackground
+        // The saved address may have changed: the second try asks the server, or already the first when nothing was
+        // seen yet from that address.
+        val asksServer = attempt == 2 || attempt == 1 && !started && livePlan?.fromMemory == true
         error = null
         buffering = true
         status = if (attempt == 1) "Reconnecting…" else "Reconnecting… (try $attempt of $MAX_RECOVERY_ATTEMPTS)"
@@ -734,11 +787,15 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 var source = r.source
                 val channelId = r.channelId
                 if (r.isLive && channelId != null) {
-                    DispatcharrRepo.liveSource(channelId)?.let { it.client.liveUrl(it.id) }?.let { source = source.copy(kind = SourceKind.Direct(it)) }
+                    DispatcharrRepo.liveSource(channelId)?.let {
+                        if (asksServer && !ServerSync.homeUnreachable) it.client.liveUrl(it.id) else it.client.playUrl(it.id)
+                    }?.let { source = source.copy(kind = SourceKind.Direct(it)) }
                 }
                 val (url, headers) = resolve(source)
-                // The saved address may be what failed.
-                val plan = if (r.isLive) LiveTuner.plan(channelId, url, fresh = true) else null
+                if (generation != loadGeneration) return@launch
+                lastProgressPos = -1
+                lookForHome(url)
+                val plan = if (r.isLive) LiveTuner.plan(channelId, url) else null
                 if (generation != loadGeneration) return@launch
                 // Exact, also for torrents: starting at the keyframe would repeat more of what was just seen.
                 mpv.setStartPrecision(exact = true)
@@ -818,7 +875,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     fun switchChannel(channel: Channel) {
         val from = DispatcharrRepo.liveSource(channel.id) ?: return
-        val url = from.client.liveUrl(from.id) ?: return
+        val url = from.client.playUrl(from.id) ?: return
         previousChannel = request.channelId
         Library.recordChannel(channel.id)
         load(request.copy(item = channel.toItem(from.server.id), channelId = channel.id, catchup = null, startMs = null,
@@ -921,7 +978,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             }
             // END_FILE of the file being replaced (channel zap, next episode) arrives before START_FILE of the new one: ignore it.
             Mpv.EVENT_END_FILE -> if (fileStarted && recoveryJob == null && !findingAlternative && error == null) {
-                if (started || unhealthySinceBackground || livePlan?.fromMemory == true) {
+                if (started || unhealthySinceBackground) {
                     // Failed mid-playback or right after a background trip (dead connection): retry with
                     // backoff before showing anything. keep-open means a normal end never sends END_FILE.
                     lastFailure = if (isLive) "The channel isn't responding." else "Playback failed."
@@ -1041,7 +1098,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             return
         }
         val channel = currentChannel ?: return
-        val url = DispatcharrRepo.liveSource(channel.id)?.let { it.client.liveUrl(it.id) } ?: return
+        val url = DispatcharrRepo.liveSource(channel.id)?.let { it.client.playUrl(it.id) } ?: return
         LiveRecorder.start(nowProgramme?.title?.ifBlank { null } ?: channel.name, channel.name, channel.icon, url)
         showToast(if (LiveRecorder.active != null) "Recording to this device" else LiveRecorder.notice ?: "Couldn't start recording")
     }

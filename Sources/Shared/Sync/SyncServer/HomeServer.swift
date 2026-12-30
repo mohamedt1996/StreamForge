@@ -21,6 +21,15 @@ enum HomeServer {
         return addresses.contains(base.absoluteString.lowercased())
     }
 
+    /// On the home network: the sync server itself, or something next to it such as Dispatcharr.
+    static func isNear(_ url: URL) -> Bool {
+        guard let host = url.host else { return false }
+        return addresses.contains { address in
+            guard let home = URL(string: address)?.host, let dot = home.lastIndex(of: ".") else { return false }
+            return host.hasPrefix(home[...dot]) && host.split(separator: ".").count == 4
+        }
+    }
+
     /// The server's playlists carry the address they were made with: point them at the one that works.
     static func live(_ url: URL?) -> URL? {
         guard let text = url?.absoluteString,
@@ -55,6 +64,17 @@ enum HomeServer {
         }
     }
     #endif
+}
+
+/// For the player's error panel.
+struct OpenTailscaleButton: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        #if os(iOS)
+        Button("Open Tailscale") { HomeServer.openTailscale(openURL) }.buttonStyle(.borderedProminent).tint(Theme.accent)
+        #endif
+    }
 }
 
 /// Shown when the home server answers on neither of its addresses. Closes by itself once it does.

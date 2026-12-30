@@ -8,6 +8,7 @@ import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.dispatcharr.ChannelAddresses
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
+import com.mohamedt.streamforge.sync.ServerSync
 import com.mohamedt.streamforge.torrent.StartEstimator
 import java.io.File
 import java.io.IOException
@@ -32,8 +33,6 @@ class LivePlan(
     val master: HlsMaster? = null,
     val index: Int = 0,
     val slow: Boolean = false,
-    /** Where the channel is, also when [url] is a list. */
-    val address: String = url,
 )
 
 /** Finds out what a playlist channel offers before the player opens it. See [HlsMaster] for why. */
@@ -44,21 +43,27 @@ object LiveTuner {
     private const val CAREFUL = 4_000_000.0
 
     /**
-     * [homeUrl] is the channel's address on the sync server. [fresh]: ask it again, the saved address failed.
-     * [tile]: one of several channels on screen. Dispatcharr's channels are one stream each and come back unchanged.
+     * [url] is the channel's saved address ([ChannelAddresses]), or the one on the sync server to ask for the
+     * address of today. [tile]: one of several channels on screen. Dispatcharr's channels are one stream each and
+     * come back unchanged.
      */
-    suspend fun plan(channelId: Long?, homeUrl: String, fresh: Boolean = false, tile: Boolean = false): LivePlan {
+    suspend fun plan(channelId: Long?, url: String, tile: Boolean = false): LivePlan {
         val source = channelId?.let { DispatcharrRepo.liveSource(it) }
-        if (source == null || !source.server.isPlaylist) return LivePlan(homeUrl)
+        if (source == null || !ChannelAddresses.isPlaylist(source.server)) return LivePlan(url)
+        val home = source.client.liveUrl(source.id)
+        val canAsk = !ServerSync.homeUnreachable
         return runInterruptible(Dispatchers.IO) {
             val began = System.nanoTime()
-            val saved = ChannelAddresses.of(source.server, source.id)
-            val now = if (fresh || saved == null) ask(homeUrl, saved) else null
-            val first = now ?: saved ?: return@runInterruptible LivePlan(homeUrl)
-            read(first, now == null, tile, began) ?: run {
+            if (url == home) {
+                val saved = source.client.savedUrl(source.id)
+                val now = ask(url, saved)
+                val first = now ?: saved ?: return@runInterruptible LivePlan(url)
+                return@runInterruptible read(first, now == null, tile, began) ?: LivePlan(first, fromMemory = now == null)
+            }
+            read(url, true, tile, began) ?: run {
                 // The saved address didn't answer: the server may know a newer one.
-                val newer = if (now == null) ask(homeUrl, saved)?.takeIf { it != saved } else null
-                newer?.let { read(it, false, tile, began) } ?: LivePlan(newer ?: first, fromMemory = now == null && newer == null)
+                val newer = if (canAsk && home != null) ask(home, url)?.takeIf { it != url } else null
+                if (newer == null) LivePlan(url, fromMemory = true) else read(newer, false, tile, began) ?: LivePlan(newer)
             }
         }
     }
@@ -70,7 +75,7 @@ object LiveTuner {
         val page = look(address) ?: return null
         return when (val found = page.text?.let { HlsMaster.parse(it, page.url) }) {
             null -> asIs.also { streams += address }
-            HlsMaster.Found.Single -> write(HlsMaster.wrap(page.url))?.let { LivePlan(it, page.headers, ownList = true, fromMemory = saved, address = address) } ?: asIs
+            HlsMaster.Found.Single -> write(HlsMaster.wrap(page.url))?.let { LivePlan(it, page.headers, ownList = true, fromMemory = saved) } ?: asIs
             is HlsMaster.Found.Master -> {
                 val far = System.nanoTime() - began > 600_000_000L
                 val speed = if (tile) minOf(expected(far) ?: CAREFUL, CAREFUL) else expected(far)
@@ -100,7 +105,7 @@ object LiveTuner {
     fun open(plan: LivePlan, index: Int): LivePlan? {
         val master = plan.master ?: return null
         val file = write(master.only(index, Settings.values.audioLanguage, plan.slow)) ?: return null
-        return LivePlan(file, plan.headers, ownList = true, plan.fromMemory, master, index, plan.slow, plan.address)
+        return LivePlan(file, plan.headers, ownList = true, plan.fromMemory, master, index, plan.slow)
     }
 
     /** Addresses that turned out to be no list, so they aren't opened twice again. */

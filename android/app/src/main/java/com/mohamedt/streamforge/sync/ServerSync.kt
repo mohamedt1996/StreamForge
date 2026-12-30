@@ -28,6 +28,7 @@ import com.mohamedt.streamforge.core.objects
 import com.mohamedt.streamforge.core.str
 import com.mohamedt.streamforge.core.strings
 import com.mohamedt.streamforge.core.tr
+import com.mohamedt.streamforge.dispatcharr.ChannelAddresses
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.dispatcharr.LiveMix
@@ -126,6 +127,8 @@ object ServerSync {
     /** Ask the user to open Tailscale. */
     var homePrompt by mutableStateOf(false); private set
     private var homePromptSnoozedUntil = 0L
+    /** The user asked for something from the server itself. */
+    private var homeAsked = false
     const val HOME_HELP = "StreamForge can't see your server. Open Tailscale and connect to it, then come back here. If you are at home, check that the server is on."
 
     /** A TV waiting for its code to be approved. */
@@ -554,8 +557,10 @@ object ServerSync {
             homePromptSnoozedUntil = 0L
         } else if (online()) {
             homeUnreachable = true
-            if (SystemClock.elapsedRealtime() >= homePromptSnoozedUntil) homePrompt = true
+            // With playlists saved here there is something to watch: don't ask just because the app opened.
+            if (homeAsked || (SystemClock.elapsedRealtime() >= homePromptSnoozedUntil && !ChannelAddresses.any())) homePrompt = true
         }
+        homeAsked = false
         return found
     }
 
@@ -599,7 +604,7 @@ object ServerSync {
         return address
     }
 
-    private fun online(): Boolean =
+    internal fun online(): Boolean =
         (Store.context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.activeNetwork != null
 
     fun closeHomePrompt() { homePrompt = false }
@@ -613,6 +618,7 @@ object ServerSync {
     fun retryHome() {
         homePrompt = false
         if (!signedIn) return
+        homeAsked = true
         stopLoop()
         startLoop()
     }
@@ -1277,7 +1283,8 @@ object ServerSync {
         if (!signedIn) return
         scope.launch {
             runDiff(full = false)
-            pushAll()
+            // At home the loop looks for the server first, then uploads.
+            if (HomeServer.isHome(serverUrl) && foreground) homeAsked = true else pushAll()
             stopLoop()
             startLoop()
             if (!foreground) {

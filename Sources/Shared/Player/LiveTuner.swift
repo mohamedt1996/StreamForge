@@ -24,21 +24,21 @@ enum LiveTuner {
 
     /// - Parameters:
     ///   - channel: as the app numbers it, also those of other sources.
-    ///   - home: the channel's address on the sync server.
-    ///   - fresh: ask the server again, the saved address failed.
+    ///   - url: its saved address (`ChannelAddresses`), or the one on the sync server to ask for the address of today.
     ///   - tile: one of several channels on screen.
     ///
     /// Dispatcharr's channels are one stream each and come back unchanged.
     @MainActor
-    static func plan(channel: Int?, home: URL, fresh: Bool = false, tile: Bool = false) async throws -> LivePlan {
-        guard let source = channel.flatMap({ DispatcharrStore.shared.liveSource($0) }), source.server.isPlaylist else {
-            return LivePlan(address: home.absoluteString)
+    static func plan(channel: Int?, url: URL, tile: Bool = false) async throws -> LivePlan {
+        guard let source = channel.flatMap({ DispatcharrStore.shared.liveSource($0) }), ChannelAddresses.isPlaylist(source.server) else {
+            return LivePlan(address: url.absoluteString)
         }
         let settings = AppSettings.shared.values
         let link = NetworkStatus.shared.liveLink
         let look = Look(agent: settings.customUserAgent.nilIfEmpty ?? "StreamForge/1.0 (mpv)", language: settings.preferredAudioLanguage,
                         best: settings.bestLiveQuality, link: link, tile: tile)
-        return try await look.plan(server: source.server.id, id: source.id, home: home, fresh: fresh)
+        let saved = source.client.savedURL(source.id)?.absoluteString
+        return try await look.plan(url, home: source.client.liveURL(source.id), saved: saved, canAsk: !ServerSync.shared.homeUnreachable)
     }
 
     /// The same channel in another quality.
@@ -58,17 +58,22 @@ enum LiveTuner {
         var link: String
         var tile: Bool
 
-        func plan(server: UUID, id: Int, home: URL, fresh: Bool) async throws -> LivePlan {
+        func plan(_ url: URL, home: URL?, saved: String?, canAsk: Bool) async throws -> LivePlan {
             let began = Date()
-            let saved = ChannelAddresses.address(server, channel: id)
-            let now = try await (fresh || saved == nil ? ask(home, saved: saved) : nil)
-            guard let first = now ?? saved else { return LivePlan(address: home.absoluteString) }
-            if let plan = await read(first, saved: now == nil, began: began) { return plan }
+            if url == home {
+                if let now = try await ask(url, saved: saved) {
+                    return await read(now, saved: false, began: began) ?? LivePlan(address: now)
+                }
+                guard let saved else { return LivePlan(address: url.absoluteString) }
+                return await read(saved, saved: true, began: began) ?? LivePlan(address: saved, fromMemory: true)
+            }
+            let address = url.absoluteString
+            if let plan = await read(address, saved: true, began: began) { return plan }
             // The saved address didn't answer: the server may know a newer one.
-            if now == nil, let newer = try await ask(home, saved: saved), newer != saved {
+            if canAsk, let home, let newer = try await ask(home, saved: address), newer != address {
                 return await read(newer, saved: false, began: began) ?? LivePlan(address: newer)
             }
-            return LivePlan(address: first, fromMemory: now == nil)
+            return LivePlan(address: address, fromMemory: true)
         }
 
         /// Nil when the address didn't answer.

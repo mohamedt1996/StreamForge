@@ -56,9 +56,6 @@ struct DispatcharrServer: Codable, Hashable, Identifiable {
 
     var url: URL? { HomeServer.live(URL.normalizedBase(baseURL)) }
 
-    /// A playlist of the sync server, not a Dispatcharr of its own.
-    var isPlaylist: Bool { baseURL.contains("/playlists/") }
-
     /// Whether the REST API (DVR, profiles, /me) can be used.
     var hasRESTAccess: Bool {
         switch authMode {
@@ -74,7 +71,6 @@ struct DispatcharrServer: Codable, Hashable, Identifiable {
 
     func clearSecrets() {
         DispatcharrUUIDs.shared.remove(server: id)
-        ChannelAddresses.forget(id)
         xcPassword = ""
         webPassword = ""
         apiKey = ""
@@ -152,13 +148,17 @@ struct XtreamClient {
             let all = try await catalog.liveChannels()
             return categoryID.map { id in all.filter { $0.categoryID == id } } ?? all
         }
-        let list = try await http.get(LossyArray<XCChannel>.self, try api("get_live_streams", ["category_id": categoryID]), timeout: 120).elements
-        if let url = addressesURL { ChannelAddresses.refresh(server.id, from: url) }
-        return list
+        var channels = try await http.get(LossyArray<XCChannel>.self, try api("get_live_streams", ["category_id": categoryID]), timeout: 120).elements
+        if categoryID == nil, ChannelAddresses.isPlaylist(server) {
+            var addresses: [Int: String] = [:]
+            for c in channels {
+                if let a = c.directSource, a.hasPrefix("http://") || a.hasPrefix("https://") { addresses[c.id] = a }
+            }
+            ChannelAddresses.shared.replace(server.id, addresses)
+        }
+        for i in channels.indices { channels[i].directSource = nil }
+        return channels
     }
-
-    /// Where a playlist's channels really are, see `ChannelAddresses`.
-    var addressesURL: URL? { server.isPlaylist ? try? api("get_live_addresses") : nil }
 
     func shortEPG(channelID: Int, limit: Int = 8) async throws -> [XCEPGListing] {
         if let catalog { return try await catalog.programmes(channelID: channelID, limit: limit, includePast: false) }
@@ -249,6 +249,13 @@ struct XtreamClient {
             return server.url?.appendingRawPath("proxy/ts/stream/\(uuid)")
         }
         return server.url?.appendingRawPath("live/\(esc(server.username))/\(esc(server.xcPassword))/\(channelID)")
+    }
+
+    /// Where to play a channel from: its own address when it is saved here, so its server isn't needed.
+    func playURL(_ channelID: Int) -> URL? { savedURL(channelID) ?? liveURL(channelID) }
+
+    func savedURL(_ channelID: Int) -> URL? {
+        ChannelAddresses.isPlaylist(server) ? ChannelAddresses.shared.get(server.id, channelID) : nil
     }
 
     func movieURL(_ streamID: Int, ext: String) -> URL? {

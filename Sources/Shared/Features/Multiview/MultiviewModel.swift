@@ -28,7 +28,7 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
     }
 
     func load() {
-        guard let live = DispatcharrStore.shared.liveSource(channel.id), let url = live.client.liveURL(live.id) else {
+        guard let live = DispatcharrStore.shared.liveSource(channel.id), let url = live.client.playURL(live.id) else {
             errorText = "No Dispatcharr server"
             isBuffering = false
             return
@@ -37,18 +37,18 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
         isBuffering = true
         hasStarted = false
         plan = nil
-        open(url, fresh: false)
+        open(url)
     }
 
     private var plan: LivePlan?
     private var opening: Task<Void, Never>?
 
-    private func open(_ url: URL, fresh: Bool) {
+    private func open(_ url: URL) {
         opening?.cancel()
         let channel = self.channel
         opening = Task { [weak self] in
             do {
-                let plan = try await LiveTuner.plan(channel: channel.id, home: url, fresh: fresh, tile: true)
+                let plan = try await LiveTuner.plan(channel: channel.id, url: url, tile: true)
                 guard let self, !Task.isCancelled else { return }
                 self.plan = plan
                 self.player.load(url, title: channel.name, live: true, plan: plan)
@@ -104,10 +104,10 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
 
     func mpvEndFile(error: String?) {
         if let error {
-            if plan?.fromMemory == true, !hasStarted, let live = DispatcharrStore.shared.liveSource(channel.id), let url = live.client.liveURL(live.id) {
+            if plan?.fromMemory == true, !hasStarted, !ServerSync.shared.homeUnreachable, let live = DispatcharrStore.shared.liveSource(channel.id), let url = live.client.liveURL(live.id) {
                 // The saved address may be what failed.
                 plan = nil
-                return open(url, fresh: true)
+                return open(url)
             }
             errorText = error
             isBuffering = false

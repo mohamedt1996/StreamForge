@@ -477,14 +477,11 @@ Links are write-only: only their host is returned.
 
 * `GET /playlists/{id}/player_api.php` — sign-in, `get_live_categories`, `get_live_streams`; film and
   series lists are empty.
+  Each stream's `direct_source` is the channel's own address; the apps save it (encrypted) and play from
+  it, so a playlist also works while this server can't be reached. They ask `/live/…` when an address fails.
+  Links can hold sign-ins: only devices with the `secrets` scope get this password.
 * `GET /playlists/{id}/xmltv.php` — the guide, only for channels of this playlist.
 * `GET /playlists/{id}/live/{username}/{password}/{streamId}` — `302` to the channel's own address.
-* `GET /playlists/{id}/player_api.php?…&action=get_live_addresses` — `{"addresses": {"<streamId>": "<url>"}}`,
-  the same addresses for every channel at once. The apps fetch them with the channel list and keep them
-  encrypted, so starting a channel needs no trip to this server, and channels also play while it can't
-  be reached. They ask `/live/…` again when an address fails or is older than a week. Links can hold
-  sign-ins: this is behind the same password as `/live/…`, which only devices with the `secrets` scope
-  get. Older servers answer `404`.
 
 ---
 

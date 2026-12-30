@@ -163,6 +163,7 @@ final class DispatcharrStore {
         let wasActive = activeServer?.id == server.id
         servers.removeAll { $0.id == server.id }
         server.clearSecrets()
+        ChannelAddresses.shared.forget(server.id)
         FileStore.save(servers, "dispatcharr-servers.json", mirrorToDefaults: true)
         FileStore.remove(cacheName(server.id))
         FileStore.remove("guide-\(server.id.uuidString).json")
@@ -376,7 +377,7 @@ final class DispatcharrStore {
     /// when it's switched to, or now with "All sources".
     func changedOnServer(_ id: UUID) {
         guard activeServer?.id == id else {
-            if !LiveMix.shared.on { renewAddresses(olderThan: 0, only: id) }
+            renewAddresses(olderThan: 0, only: id)
             return LiveMix.shared.refresh(only: id)
         }
         Task { await refreshAll(force: true) }
@@ -388,9 +389,9 @@ final class DispatcharrStore {
         renewTriedAt = .distantPast
     }
 
-    /// Loads what went old or failed while the app was away: the channels of every source shown, and where the
-    /// channels of all playlists really are. ServerSync calls it each time the home server answered, so at
-    /// home it happens by itself; most calls have nothing to do.
+    /// Loads what went old or failed while the app was away: the channels of every source shown, and the addresses
+    /// of the playlists that aren't. ServerSync calls it each time the home server answered, so at home it
+    /// happens by itself; most calls have nothing to do.
     func renewChannels() async {
         guard hasLoaded, loading == 0, Date().timeIntervalSince(renewTriedAt) > 300 else { return }
         renewTriedAt = Date()
@@ -406,10 +407,17 @@ final class DispatcharrStore {
         renewAddresses(olderThan: 6 * 3600)
     }
 
+    /// The playlists that aren't shown: their lists are loaded only for the channels' addresses (`ChannelAddresses`),
+    /// so they also play later, when the home server can't be reached.
     private func renewAddresses(olderThan age: TimeInterval, only: UUID? = nil) {
-        for server in servers where server.isPlaylist && (only == nil || server.id == only) {
-            guard let url = XtreamClient(server: server).addressesURL else { continue }
-            ChannelAddresses.renew(server.id, from: url, olderThan: age)
+        guard !LiveMix.shared.on else { return }
+        let clients = servers.filter { server in
+            server.id != activeServer?.id && (only == nil || server.id == only) && ChannelAddresses.isPlaylist(server)
+                && Date().timeIntervalSince(ChannelAddresses.shared.loadedAt(server.id)) >= age
+        }.map { client(for: $0) }
+        guard !clients.isEmpty else { return }
+        Task(priority: .utility) {
+            for client in clients { _ = try? await client.liveChannels() }
         }
     }
 

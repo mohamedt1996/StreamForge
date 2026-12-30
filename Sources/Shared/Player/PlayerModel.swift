@@ -55,7 +55,7 @@ final class PlayerCoordinator {
         if RemotePhone.shared.takes(channel) { return }
         #endif
         let store = DispatcharrStore.shared
-        guard let live = store.liveSource(channel.id), let url = live.client.liveURL(live.id) else { return }
+        guard let live = store.liveSource(channel.id), let url = live.client.playURL(live.id) else { return }
         let server = live.server
         let source = PlaybackSource(id: "live:\(channel.id)", kind: .direct(url, headers: [:]), title: channel.name, provider: server.name)
         current = PlaybackRequest(item: channel.mediaItem(serverID: server.id), source: source, channelID: channel.id,
@@ -171,6 +171,9 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     /// What Control D has to do with the error, once that is known.
     private(set) var controlDFinding: ControlDCheck.Finding?
     @ObservationIgnored private var controlDTask: Task<Void, Never>?
+    /// The error shown is that the home server can't be reached: Tailscale is needed.
+    var homeLost: Bool { errorText == HomeServer.help.localizedUI }
+    @ObservationIgnored private var homeTask: Task<Void, Never>?
     /// Why this profile may not watch now (limits set on the sync server), or nil.
     private(set) var limitText: String?
     private(set) var ended = false
@@ -477,7 +480,9 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             guard let self else { return }
             do {
                 let (url, headers) = try await self.resolve(req.source)
-                let plan = req.isLive ? try await LiveTuner.plan(channel: req.channelID, home: url) : nil
+                // Before the plan: that asks the home server when no address is saved.
+                self.lookForHome(url)
+                let plan = req.isLive ? try await LiveTuner.plan(channel: req.channelID, url: url) : nil
                 guard !Task.isCancelled, generation == self.loadGeneration else { return }
                 let start = req.startPosition ?? self.resumePosition(for: req)
                 self.resolvedURL = url
@@ -540,6 +545,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         resolvedURL = nil; resolvedHeaders = [:]
         livePlan = nil; liveJudge = nil
         controlDTask?.cancel(); controlDFinding = nil
+        homeTask?.cancel(); homeTask = nil
         skipSegments = []; aniSkipSegments = []; autoSkipped = []; seekChainOrigin = nil
         aniSkipTask?.cancel()
         introDBSegments = []; introDBTask?.cancel(); pendingIntroStart = nil
@@ -555,7 +561,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     private func resolve(_ source: PlaybackSource) async throws -> (URL, [String: String]) {
         switch source.kind {
         case .direct(let url, let headers):
-            return (url, headers)
+            return (HomeServer.live(url) ?? url, headers)
         case .external(let url):
             throw HTTPError.transport("This source opens outside the app: \(url.host ?? url.absoluteString)")
         case .dispatcharrRecording(let id):
@@ -888,7 +894,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             recorder.stop()
             showToast("Saved the recording of \(active.channel)")
         } else if let channel = currentChannel, let live = DispatcharrStore.shared.liveSource(channel.id),
-                  let url = live.client.liveURL(live.id) {
+                  let url = live.client.playURL(live.id) {
             recorder.start(title: currentProgramme?.title ?? channel.name, channel: channel, url: url)
             showToast(recorder.active != nil ? "Recording to this device" : recorder.notice ?? "Couldn't start recording")
         }
@@ -1027,7 +1033,13 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     /// The current source is given up on: move to the next one when that's allowed, otherwise show the error.
     private func fail(_ message: String) {
-        guard !isFindingAlternative else { return }
+        guard !isFindingAlternative, !homeLost else { return }
+        if recoveryAttempts == 0, usesSavedAddress, !ServerSync.shared.homeUnreachable {
+            // The saved address may be out of date: straight to the try that asks the server.
+            recoveryAttempts = 1
+            scheduleRecovery(reason: message, delay: 0)
+            return
+        }
         // Never start something new while the user isn't watching (paused, in the background, AirPlay / PiP).
         if AppSettings.shared.values.autoSwitchSource, canTryAnotherSource, autoSwitches < Self.maxAutoSwitches,
            !isInBackground, !userPaused, !pausedByInterruption, !handoffActive, !pipBusy {
@@ -1045,14 +1057,60 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     }
 
     /// Torrents don't use a name of their own; everything else may be blocked or sent elsewhere by Control D.
-    var canPlayWithoutControlD: Bool { ControlD.active != nil && torrentSource == nil }
+    var canPlayWithoutControlD: Bool { ControlD.active != nil && torrentSource == nil && !homeLost }
+
+    /// For something on the home network that doesn't start: with the home server out of reach, say so
+    /// (Tailscale is off) instead of retrying for nothing.
+    private func lookForHome(_ url: URL) {
+        guard homeTask == nil else { return } // Still looking since the last try.
+        // A playlist channel plays without the server: its trouble is its own.
+        if usesSavedAddress { return }
+        let server = HomeServer.addresses.first { url.absoluteString.hasPrefix($0 + "/") }
+        guard HomeServer.isNear(url), server != nil || HomeServer.isHome(ServerSync.shared.serverURL) else { return }
+        let generation = loadGeneration
+        homeTask = Task { [weak self] in
+            var up = await HomeServer.answering()
+            if up.isEmpty {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if Task.isCancelled { return }
+                up = await HomeServer.answering()
+            }
+            if !Task.isCancelled { self?.homeTask = nil }
+            guard let self, !Task.isCancelled, generation == self.loadGeneration, !self.isPlayingOn, !self.isFindingAlternative,
+                  !self.isInBackground, !self.handoffActive, !self.pipBusy else { return }
+            if let other = up.first {
+                guard let server, !up.contains(server) else { return }
+                // It moved to its other address.
+                HomeServer.current = other
+                if self.isResolving {
+                    // Still asking the address that is gone.
+                    self.resolveTask?.cancel()
+                    self.isResolving = false
+                }
+                self.recoveryTask?.cancel()
+                self.recoveryTask = nil
+                self.scheduleRecovery(reason: "the server's address changed", delay: 0)
+            } else if NetworkStatus.shared.isOnline {
+                self.recoveryTask?.cancel()
+                self.recoveryTask = nil
+                self.fail(HomeServer.help.localizedUI)
+            }
+        }
+    }
+
+    /// A playlist channel whose own address is saved on this device.
+    private var usesSavedAddress: Bool {
+        guard isLive, let id = request.channelID, let live = DispatcharrStore.shared.liveSource(id) else { return false }
+        return live.client.savedURL(live.id) != nil
+    }
+
+    /// Moving since it was last loaded.
+    private var isPlayingOn: Bool { hasStarted && errorText == nil && lastProgressPosition >= 0 && Date().timeIntervalSince(lastProgressAt) < 2.5 }
 
     private func askControlD() {
         controlDTask?.cancel()
         controlDFinding = nil
-        // A channel may have been opened at its own address, without asking the home server on the way.
-        let played = livePlan.flatMap { $0.fromMemory ? URL(string: $0.address) : nil } ?? resolvedURL
-        guard canPlayWithoutControlD, let resolver = ControlD.active, let url = played else { return }
+        guard canPlayWithoutControlD, let resolver = ControlD.active, let url = resolvedURL else { return }
         let generation = loadGeneration
         controlDTask = Task { [weak self] in
             let finding = await ControlDCheck.diagnose(url, with: resolver)
@@ -1212,7 +1270,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     func switchChannel(_ channel: XCChannel) {
         let store = DispatcharrStore.shared
-        guard let live = store.liveSource(channel.id), let url = live.client.liveURL(live.id) else { return }
+        guard let live = store.liveSource(channel.id), let url = live.client.playURL(live.id) else { return }
         let server = live.server
         if let current = request.channelID, current != channel.id { previousChannelID = current }
         var req = request
@@ -1422,7 +1480,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             lastFailure = isLive ? "The channel stopped responding (\(error))." : "Playback failed: \(error)"
             // Network errors during/right after a background period, or after playback had started,
             // are retried (with backoff) before anything is shown.
-            if (unhealthySinceBackground || hasStarted || livePlan?.fromMemory == true) && !handoffActive {
+            if (unhealthySinceBackground || hasStarted) && !handoffActive {
                 scheduleRecovery(reason: error)
                 return
             }
@@ -1669,6 +1727,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         if errorText != nil || player.flag("idle-active") || (eof && (isLive || !nearEnd)) {
             // Failed while away (error shown, file unloaded, or the stream ran dry): reload now.
             recoveryAttempts = 0
+            errorText = nil
             scheduleRecovery(reason: lastFailure ?? "returned from the background", delay: 0)
             return
         }
@@ -1770,7 +1829,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     /// (a timeshift buffer starts over). Keeps the user's pause state. After
     /// `maxRecoveryAttempts` failures in a row the error is shown.
     private func scheduleRecovery(reason: String, delay: Double? = nil) {
-        guard recoveryTask == nil, !handoffActive, !isFindingAlternative else { return }
+        guard recoveryTask == nil, !handoffActive, !isFindingAlternative, !homeLost else { return }
         recoveryAttempts += 1
         guard recoveryAttempts <= Self.maxRecoveryAttempts else {
             fail(lastFailure ?? (isLive ? "The channel stopped responding." : "Playback stopped: \(reason)"))
@@ -1785,6 +1844,9 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         if hasStarted, !req.isLive { failurePosition = max(from, failurePosition ?? 0) }
         let resumeAt: Double? = req.isLive ? nil : (hasStarted ? max(0, from - 2) : (req.startPosition ?? resumePosition(for: req)))
         let stayPaused = userPaused
+        // The saved address may have changed: the second try asks the server, or already the first when nothing was
+        // seen yet from that address.
+        let asksServer = attempt == 2 || (attempt == 1 && !hasStarted && livePlan?.fromMemory == true)
         errorText = nil
         ended = false
         isBuffering = true
@@ -1795,13 +1857,14 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             // Pooled connections may be dead after a suspension.
             await HTTPClient.shared.flushConnections()
             var source = req.source
-            if req.isLive, let id = req.channelID, let live = DispatcharrStore.shared.liveSource(id), let url = live.client.liveURL(live.id) {
+            if req.isLive, let id = req.channelID, let live = DispatcharrStore.shared.liveSource(id), let url = asksServer && !ServerSync.shared.homeUnreachable ? live.client.liveURL(live.id) : live.client.playURL(live.id) {
                 source.kind = .direct(url, headers: [:])
             }
             do {
                 let (url, headers) = try await self.resolve(source)
-                // The saved address may be what failed.
-                let plan = req.isLive ? try await LiveTuner.plan(channel: req.channelID, home: url, fresh: true) : nil
+                self.lastProgressPosition = -1
+                self.lookForHome(url)
+                let plan = req.isLive ? try await LiveTuner.plan(channel: req.channelID, url: url) : nil
                 guard !Task.isCancelled, generation == self.loadGeneration else { return }
                 self.resolvedURL = url
                 self.resolvedHeaders = headers
