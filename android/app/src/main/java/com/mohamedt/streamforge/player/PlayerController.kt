@@ -291,6 +291,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         // New content always plays: mpv keeps `pause` across loadfile (and keep-open pauses at EOF).
         userPaused = false; pausedForBackground = false; asleep = false
         mpv.setFlag("pause", false)
+        // Finding out what a channel offers takes a moment: the one before must not play on under its name.
+        if (r.isLive) mpv.command("stop")
         // Track numbers belong to one file: the next one could show a random language.
         mpv.set("secondary-sid", "no")
         resolveJob?.cancel()

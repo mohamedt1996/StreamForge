@@ -463,6 +463,9 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         userPaused = false
         pausedByInterruption = false
         player.setFlag("pause", false)
+        // Finding out what a channel offers takes a moment: the one before must not play on under its name.
+        if req.isLive { player.command("stop") }
+        opening()
         // Track numbers belong to one file: the next one could show a random language.
         player.set("secondary-sid", "no")
         resolveTask?.cancel()
@@ -1314,7 +1317,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
                     lastProgressPosition = v
                     lastProgressAt = Date()
                 }
-                if v > 0.3 && !hasStarted { didStart() }
+                if v > 0.3 && !hasStarted && (isFileLoaded || !isLive) { didStart() }
                 if !skipSegments.isEmpty { autoSkipIfNeeded(at: v) }
             }
         case "duration":
