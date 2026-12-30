@@ -109,6 +109,7 @@ def go(direction, *labels):
     for _ in range(12):
         on = focused() or ""
         if any(on.startswith(l) for l in labels): return
+        print("  on:", on, "->", direction)
         key(direction)
     print("NOT REACHED", labels, "stopped on:", on)
 
@@ -144,9 +145,12 @@ def tv(id, password):
     install("tv", id, password)
     start("1920x1080", 320, True)
     shoot("tv-0-start")
-    tap("Live TV", wait=6); shoot("tv-1-live")
-    # Into the page, left to the groups, and up to the filter on top of them.
-    key("DPAD_RIGHT"); go("DPAD_LEFT", "All Channels", "Filter", "News"); go("DPAD_UP", "Filter"); shoot("tv-2-row")
+    # The menu on the left, Live TV, into the page, left to the groups, and up to the filter on top of them.
+    menu = ("Home", "Search", "Live TV", "Settings")
+    go("DPAD_LEFT", *menu); go("DPAD_UP", "Search"); go("DPAD_DOWN", "Live TV"); key("DPAD_CENTER", wait=6)
+    if (focused() or "").startswith(menu): key("DPAD_RIGHT")
+    shoot("tv-1-live")
+    go("DPAD_LEFT", "All Channels", "Filter", "News", "Movies"); go("DPAD_UP", "Filter"); shoot("tv-2-row")
     key("DPAD_CENTER", wait=2); shoot("tv-3-filter")
     go("DPAD_DOWN", "Country"); key("DPAD_CENTER", wait=1.5); shoot("tv-4-country")
     go("DPAD_DOWN", "Egypt"); key("DPAD_CENTER", wait=1.5); shoot("tv-5-chosen")
