@@ -47,8 +47,12 @@ struct RemoteSettingsView: View {
             Section {
                 Toggle("Let phones control this TV", isOn: Binding(get: { remote.enabled }, set: { remote.enable($0) }))
             } footer: {
-                Text("On the phone, open StreamForge and tap the remote on Home. Both need to be on the same Wi-Fi.")
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("On the phone, open StreamForge and tap the remote on Home. Both need to be on the same Wi-Fi.")
+                    if let address = remote.address { Text(String(format: "If the phone doesn't find this TV, enter this address there: %@".localizedUI, address)) }
+                }
             }
+            .onAppear { remote.readAddress() }
             if !remote.paired.isEmpty {
                 Section("Paired") {
                     ForEach(remote.paired) { phone in
@@ -193,6 +197,9 @@ struct RemoteSheet: View {
 
 private struct TVList: View {
     private var remote: RemotePhone { .shared }
+    @State private var typing = false
+    @State private var address = ""
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(spacing: 14) {
@@ -232,6 +239,23 @@ private struct TVList: View {
             .hairline(18)
             .padding(.top, 8)
             Text("Open StreamForge on the TV. Both need to be on the same Wi-Fi.").font(.footnote).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
+            if remote.denied {
+                Text("StreamForge can't look for devices on your network. Turn on Local Network for it in the iPhone's Settings.").font(.footnote).foregroundStyle(Theme.gold).multilineTextAlignment(.center)
+                Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(.bordered)
+            }
+            if typing {
+                TextField("192.168.1.20", text: $address)
+                    .keyboardType(.numbersAndPunctuation).autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.go)
+                    .onSubmit { remote.connect(address: address) }
+                    .padding(14).background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).hairline(14)
+                Text("On the TV, Settings > Phone as TV remote shows it.").font(.footnote).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
+                Button("Connect") { remote.connect(address: address) }.buttonStyle(ProminentButtonStyle()).frame(maxWidth: 280)
+            } else {
+                Button("Enter the TV's address") {
+                    address = remote.typed
+                    typing = true
+                }.buttonStyle(.bordered)
+            }
         }
     }
 }

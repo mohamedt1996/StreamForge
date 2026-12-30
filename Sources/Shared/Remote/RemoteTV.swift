@@ -27,6 +27,8 @@ final class RemoteTV {
     private(set) var request: Request?
     private(set) var connected: [String] = []
     private(set) var paired: [RemotePairs.Device] = []
+    /// What to type on the phone when it doesn't find this TV.
+    private(set) var address: String?
     private(set) var enabled = UserDefaults.standard.object(forKey: "remote.enabled") as? Bool ?? true
 
     /// The open player, set by PlayerView.
@@ -40,6 +42,8 @@ final class RemoteTV {
     @ObservationIgnored private var pusher: Task<Void, Never>?
     @ObservationIgnored private var starting: Task<Void, Never>?
     @ObservationIgnored private var foreground = false
+    /// The usual port, unless another app has it.
+    @ObservationIgnored private var usualPort = true
 
     private init() { paired = pairs.all }
 
@@ -65,7 +69,7 @@ final class RemoteTV {
     // MARK: Listening
 
     private func start() {
-        guard enabled, listener == nil, let listener = try? NWListener(using: .tcp) else { return }
+        guard enabled, listener == nil, let listener = newListener() else { return }
         refusals = 0
         // No name: Bonjour uses the one from the Apple TV's settings, such as "Living Room".
         listener.service = NWListener.Service(type: Self.service, txtRecord: NWTXTRecord(["id": RemotePairs.myID, "v": "1"]))
@@ -73,8 +77,13 @@ final class RemoteTV {
             Task { @MainActor in await RemoteTV.shared.serve(connection) }
         }
         listener.stateUpdateHandler = { state in
-            guard case .failed = state else { return }
+            if case .ready = state {
+                Task { @MainActor in RemoteTV.shared.readAddress() }
+                return
+            }
+            guard case .failed(let error) = state else { return }
             Task { @MainActor in
+                if case .posix(.EADDRINUSE) = error { RemoteTV.shared.usualPort = false }
                 // The network went away; try again when it may be back.
                 RemoteTV.shared.stop()
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
@@ -86,7 +95,22 @@ final class RemoteTV {
         pusher = Task { [weak self] in await self?.pushStates() }
     }
 
+    private func newListener() -> NWListener? {
+        guard usualPort, let port = NWEndpoint.Port(rawValue: RemoteAddress.port) else { return try? NWListener(using: .tcp) }
+        let tcp = NWParameters.tcp
+        // The app was left and opened again a moment later.
+        tcp.allowLocalEndpointReuse = true
+        return (try? NWListener(using: tcp, on: port)) ?? (try? NWListener(using: .tcp))
+    }
+
+    /// Also when the settings open: the network may have changed.
+    func readAddress() {
+        guard let port = listener?.port?.rawValue, let mine = RemoteAddress.mine() else { return address = nil }
+        address = port == RemoteAddress.port ? mine : "\(mine):\(port)"
+    }
+
     private func stop() {
+        address = nil
         listener?.cancel()
         listener = nil
         pusher?.cancel()
@@ -109,6 +133,10 @@ final class RemoteTV {
             try await link.open()
             let first = try await link.read()
             switch first["t"]?.stringValue {
+            case "who":
+                // Says no more than the announcement on the network does.
+                link.finish(["t": .string("who"), "v": .integer(1), "id": .string(RemotePairs.myID), "name": .string(SyncService.deviceName)])
+                try? await Task.sleep(nanoseconds: 500_000_000)
             case "pair":
                 try await pair(link, first)
             case "hello":

@@ -9,6 +9,12 @@ Nothing goes through a server.
 The TV app advertises `_sfremote._tcp` with Bonjour while it is open. TXT record: `id` (random id of
 this install), `v` (`1`). The service name is what the phone shows.
 
+It listens on TCP port 47180, or on any other port when that one is taken. When the phone finds nothing
+by name for 3 seconds (some routers and TV boxes drop multicast), it asks every address of its own /24
+network on that port: `{"t":"who","v":1}`, answered with `{"t":"who","v":1,"id":…,"name":…}`. The person can
+also type the address that the TV shows in Settings > Phone as TV remote. Older TV apps answer `who`
+with `bye`; the phone then learns the id while pairing.
+
 ## Frames
 
 Every message is a 4-byte big-endian length followed by that many bytes, at most 1 MiB (4 KiB before

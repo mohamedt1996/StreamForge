@@ -1,6 +1,7 @@
 package com.mohamedt.streamforge
 
 import com.mohamedt.streamforge.core.str
+import com.mohamedt.streamforge.remote.RemoteAddress
 import com.mohamedt.streamforge.remote.RemoteCrypto
 import com.mohamedt.streamforge.remote.RemoteLink
 import com.mohamedt.streamforge.remote.RemoteSeal
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.put
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,6 +67,22 @@ class RemoteTests {
         })
         assertEquals("pong", fromTv)
         assertEquals("ping", fromPhone)
+    }
+
+    @Test fun readsATypedAddress() {
+        assertEquals("192.168.1.20" to 47180, RemoteAddress.parse(" 192.168.1.20 "))
+        assertEquals("10.0.0.5" to 5000, RemoteAddress.parse("10.0.0.5:5000"))
+        assertEquals("192.168.1.20" to 47180, RemoteAddress.parse("١٩٢٫١٦٨٫١٫٢٠"))
+        for (bad in listOf("", "192.168.1", "192.168.1.256", "192.168.1.2:0", "192.168.1.2:x", "tv.local", "1.2.3.4.5")) assertNull(bad, RemoteAddress.parse(bad))
+        assertEquals(253, RemoteAddress.neighbours("192.168.1.20").size)
+    }
+
+    @Test fun saysWhoItIs() {
+        val (who, first) = talk({ it.phoneWho() }) { tv -> tv.read().also { tv.finish(buildJsonObject { put("t", "who"); put("id", "abc"); put("name", "Living room") }) } }
+        assertEquals("abc" to "Living room", who)
+        assertEquals("who", first.str("t"))
+        // A TV app from before the question existed.
+        assertEquals(null to null, talk({ it.phoneWho() }) { tv -> tv.read(); tv.finish(buildJsonObject { put("t", "bye") }) }.first)
     }
 
     @Test fun refusesAnotherKey() {
