@@ -27,9 +27,9 @@ final class RemoteLink {
     init(_ connection: NWConnection) { self.connection = connection }
 
     /// Waits until the other side can be reached.
-    func open() async throws {
+    func open(within seconds: Double = 8) async throws {
         connection.start(queue: .main)
-        waitAtMost(8)
+        waitAtMost(seconds)
         while true {
             switch connection.state {
             case .ready:
@@ -102,6 +102,14 @@ final class RemoteLink {
                 if let data, data.count == count { continuation.resume(returning: data) } else { continuation.resume(throwing: Failure.closed) }
             }
         }
+    }
+
+    /// Id and name of whoever listens there; the id is nil for a TV app that doesn't know the question yet.
+    func phoneWho() async throws -> (id: String?, name: String?) {
+        send(["t": .string("who"), "v": .integer(1)])
+        let answer = try await read()
+        guard ["who", "bye"].contains(answer["t"]?.stringValue) else { throw Failure.bad }
+        return (answer["id"]?.stringValue.map { String($0.prefix(64)) }, answer["name"]?.stringValue.map { String($0.prefix(60)) })
     }
 
     struct Pairing {
@@ -222,5 +230,55 @@ struct RemotePairs {
         let id = UUID().uuidString.lowercased()
         UserDefaults.standard.set(id, forKey: "remote.id")
         return id
+    }
+}
+
+/// Where phones find a TV without searching by name (docs/REMOTE.md).
+enum RemoteAddress {
+    static let port: UInt16 = 47180
+
+    /// This device's own address on the home network.
+    static func mine() -> String? {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return nil }
+        defer { freeifaddrs(list) }
+        var found: [String: String] = [:]
+        var next = list
+        while let i = next?.pointee {
+            next = i.ifa_next
+            guard let address = i.ifa_addr, address.pointee.sa_family == UInt8(AF_INET), i.ifa_flags & UInt32(IFF_UP) != 0 else { continue }
+            let name = String(cString: i.ifa_name)
+            guard name.hasPrefix("en") else { continue }
+            var text = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(address, socklen_t(address.pointee.sa_len), &text, socklen_t(text.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            let host = String(cString: text)
+            if !host.hasPrefix("169.254.") { found[name] = host }
+        }
+        return found.min { $0.key < $1.key }?.value
+    }
+
+    /// The other addresses of a home network: the last number differs.
+    static func neighbours(_ mine: String) -> [String] {
+        let base = mine.split(separator: ".").dropLast().joined(separator: ".")
+        return (1...254).map { "\(base).\($0)" }.filter { $0 != mine }
+    }
+
+    /// "192.168.1.20" or "192.168.1.20:47180", as typed; nil when it can't be an address.
+    static func parse(_ text: String) -> (host: String, port: UInt16)? {
+        // Arabic keyboards type their own digits, and a comma where the number pad has no period.
+        let plain = String(text.trimmingCharacters(in: .whitespacesAndNewlines).map { c -> Character in
+            if let n = c.wholeNumberValue, n < 10 { return Character(String(n)) }
+            return c == "," || c == "٫" ? "." : c
+        })
+        let parts = plain.split(separator: ":", omittingEmptySubsequences: false)
+        guard let first = parts.first, parts.count <= 2 else { return nil }
+        let numbers = first.split(separator: ".", omittingEmptySubsequences: false).map { UInt8($0) }
+        guard numbers.count == 4, !numbers.contains(nil) else { return nil }
+        var port = Self.port
+        if parts.count == 2 {
+            guard let typed = UInt16(parts[1]), typed > 0 else { return nil }
+            port = typed
+        }
+        return (numbers.compactMap { $0 }.map(String.init).joined(separator: "."), port)
     }
 }

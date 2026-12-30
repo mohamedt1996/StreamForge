@@ -6,6 +6,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.view.KeyEvent
 import androidx.compose.runtime.getValue
@@ -56,7 +57,6 @@ import kotlinx.serialization.json.put
 /** Android TV: listens for paired phones while the app is open and does what they say (docs/REMOTE.md). */
 object RemoteTv {
     const val SERVICE = "_sfremote._tcp"
-    private const val PORT = 47180
 
     /** A phone wants to pair: the same number is on its screen. */
     class Request internal constructor(val name: String, val code: String, private val answer: (Boolean) -> Unit) {
@@ -75,6 +75,8 @@ object RemoteTv {
     var connected by mutableStateOf<List<String>>(emptyList()); private set
     var paired by mutableStateOf<List<Pair<String, String>>>(emptyList()); private set
     var enabled by mutableStateOf(true); private set
+    /** What to type on the phone when it doesn't find this TV. */
+    var address by mutableStateOf<String?>(null); private set
 
     /** What the shell shows, for the phone's screen. */
     internal var tab = Tab.HOME
@@ -89,6 +91,8 @@ object RemoteTv {
     private lateinit var app: Context
     private var server: ServerSocket? = null
     private var registration: NsdManager.RegistrationListener? = null
+    private var multicast: WifiManager.MulticastLock? = null
+    private var announcing: Job? = null
     private var pusher: Job? = null
     private var starting: Job? = null
     private var refusals = 0
@@ -126,7 +130,7 @@ object RemoteTv {
     private fun start() {
         if (!enabled || server != null) return
         refusals = 0
-        val socket = runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(PORT)) } }.getOrNull()
+        val socket = runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(RemoteAddress.PORT)) } }.getOrNull()
             ?: runCatching { ServerSocket(0) }.getOrNull() ?: return
         server = socket
         thread(name = "remote-listen", isDaemon = true) {
@@ -137,21 +141,46 @@ object RemoteTv {
                 thread(name = "remote-phone", isDaemon = true) { try { serve(s) } finally { busy.release() } }
             }
         }
+        // Without this lock the Wi-Fi chip of many TV boxes drops the question "which TVs are there?".
+        multicast = runCatching {
+            (app.getSystemService(Context.WIFI_SERVICE) as WifiManager).createMulticastLock("streamforge-remote").apply { setReferenceCounted(false); acquire() }
+        }.getOrNull()
+        announce(socket.localPort)
+        pusher = scope.launch { pushStates() }
+        scope.launch {
+            while (server === socket) {
+                address = withContext(Dispatchers.IO) { RemoteAddress.mine() }?.let { if (socket.localPort == RemoteAddress.PORT) it else "$it:${socket.localPort}" }
+                delay(10_000)
+            }
+        }
+    }
+
+    private fun announce(at: Int) {
         val info = NsdServiceInfo().apply {
-            serviceName = deviceName.take(60)
+            // At most 63 bytes, and Arabic letters take two each.
+            var name = deviceName
+            while (name.toByteArray().size > 60) name = name.dropLast(1)
+            serviceName = name.trim().ifEmpty { "TV" }
             serviceType = SERVICE
-            port = socket.localPort
+            port = at
             setAttribute("id", RemotePairs.myId())
             setAttribute("v", "1")
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) = Unit
-            override fun onRegistrationFailed(info: NsdServiceInfo, code: Int) = Unit
+            override fun onRegistrationFailed(info: NsdServiceInfo, code: Int) { scope.launch { if (registration != null) again(at) } }
             override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
             override fun onUnregistrationFailed(info: NsdServiceInfo, code: Int) = Unit
         }
-        if (runCatching { nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener) }.isSuccess) registration = listener
-        pusher = scope.launch { pushStates() }
+        registration = listener
+        if (runCatching { nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener) }.isFailure) again(at)
+    }
+
+    /** The network wasn't there yet, or Android was busy. */
+    private fun again(at: Int) {
+        registration = null
+        announcing?.cancel()
+        announcing = scope.launch { delay(5000); if (server?.localPort == at) announce(at) }
     }
 
     private val nsd get() = app.getSystemService(Context.NSD_SERVICE) as NsdManager
@@ -159,8 +188,12 @@ object RemoteTv {
     private fun stop() {
         registration?.let { runCatching { nsd.unregisterService(it) } }
         registration = null
+        announcing?.cancel()
+        multicast?.let { runCatching { it.release() } }
+        multicast = null
         runCatching { server?.close() }
         server = null
+        address = null
         pusher?.cancel()
         phones.forEach { it.link.finish(buildJsonObject { put("t", "bye") }) }
         request = null
@@ -172,6 +205,8 @@ object RemoteTv {
         try {
             val first = link.read()
             when (first.str("t")) {
+                // Says no more than the announcement on the network does.
+                "who" -> link.finish(buildJsonObject { put("t", "who"); put("v", 1); put("id", RemotePairs.myId()); put("name", deviceName.take(60)) })
                 "pair" -> pair(link, first)
                 "hello" -> {
                     val known = pairs.find(first.str("id"))

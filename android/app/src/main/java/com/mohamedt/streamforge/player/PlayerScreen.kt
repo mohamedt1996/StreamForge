@@ -356,7 +356,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
         }
 
         if (!c.started && !c.isLive && c.error == null) {
-            LoadingArtwork(c)
+            LoadingArtwork(c.request, c.status)
         } else if ((c.buffering || !c.started) && c.error == null) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(color = Color.White)
@@ -982,8 +982,8 @@ private fun Option(text: String, selected: Boolean, modifier: Modifier = Modifie
 
 /** Stremio-style start screen: the artwork drifts and zooms slowly behind the title while the stream connects. */
 @Composable
-private fun LoadingArtwork(c: PlayerController) {
-    val r = c.request
+internal fun LoadingArtwork(r: PlaybackRequest, status: String?) {
+    val tv = isTv()
     // Clock-driven Ken Burns (continuous zoom + slow pan, 40 s loop) and a breathing logo, like Stremio.
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "loading")
     val clock by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(
@@ -994,9 +994,9 @@ private fun LoadingArtwork(c: PlayerController) {
         androidx.compose.animation.core.RepeatMode.Reverse), label = "breath")
     val pulse = 0.55f + 0.45f * breathRaw
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        com.mohamedt.streamforge.ui.Artwork(
-            r.episode?.still ?: r.item.backdrop ?: r.item.poster,
-            Modifier.fillMaxSize().graphicsLayer {
+        coil3.compose.AsyncImage(
+            r.episode?.still ?: r.item.backdrop ?: r.item.poster, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
                 val a = clock * 2f * Math.PI.toFloat()
                 val phase = (1f - kotlin.math.cos(a)) / 2f
                 val s = 1.12f + 0.22f * phase
@@ -1008,19 +1008,22 @@ private fun LoadingArtwork(c: PlayerController) {
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.2f), Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.9f)))))
         Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (r.item.logo != null) {
-                com.mohamedt.streamforge.ui.Artwork(r.item.logo, Modifier.width(360.dp).height(130.dp).graphicsLayer { alpha = pulse; scaleX = 0.95f + 0.07f * breathRaw; scaleY = scaleX },
-                    androidx.compose.ui.layout.ContentScale.Fit)
+            // The logo alone, never on a card's background: it is a cut-out and would stand in a box.
+            var noLogo by remember(r.item.logo) { mutableStateOf(r.item.logo == null) }
+            val breathing = Modifier.graphicsLayer { alpha = pulse; scaleX = 0.95f + 0.07f * breathRaw; scaleY = scaleX }
+            if (!noLogo) {
+                coil3.compose.AsyncImage(r.item.logo, r.item.title, Modifier.width(if (tv) 420.dp else 300.dp).height(130.dp).then(breathing),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit, onError = { noLogo = true })
             } else {
-                Text(r.item.title, fontSize = 34.sp, fontWeight = FontWeight.Black, maxLines = 3,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.graphicsLayer { alpha = pulse; scaleX = 0.95f + 0.07f * breathRaw; scaleY = scaleX })
+                Text(r.item.title, fontSize = if (tv) 44.sp else 34.sp, lineHeight = if (tv) 50.sp else 40.sp, fontWeight = FontWeight.Black, maxLines = 3,
+                    color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = breathing)
             }
-            r.episode?.let { Spacer(Modifier.height(8.dp)); Text("${it.code} · ${it.title}", color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.SemiBold) }
+            r.episode?.let { Spacer(Modifier.height(8.dp)); Text("${it.code} · ${it.title}", color = Color.White.copy(alpha = 0.8f), fontSize = if (tv) 20.sp else 16.sp, fontWeight = FontWeight.SemiBold) }
         }
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(10.dp))
-            Text(tr(c.status ?: "Starting…"), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+            Text(tr(status ?: "Starting…"), color = Color.White.copy(alpha = 0.8f), fontSize = if (tv) 17.sp else 13.sp)
         }
     }
 }

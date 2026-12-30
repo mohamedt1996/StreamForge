@@ -227,6 +227,7 @@
 "Collections" = "المجموعات";
 "Colour" = "اللون";
 "Comedy" = "كوميديا";
+"Connect" = "اتصال";
 "Connect to a TV" = "الاتصال بتلفزيون";
 "Connect to a tv" = "الاتصال بتلفزيون";
 "Connected" = "متصل";
@@ -300,6 +301,8 @@
 "Engine" = "المحرك";
 "Engine, cache, start times" = "المحرك والتخزين المؤقت ووقت البدء";
 "Enter channel number" = "أدخل رقم القناة";
+"Enter the TV's address" = "أدخل عنوان التلفزيون";
+"Enter the tv's address" = "أدخل عنوان التلفزيون";
 "Episodes to keep" = "عدد الحلقات المحفوظة";
 "Everything works" = "كل شيء يعمل";
 "Exciting" = "مشوّق";
@@ -359,6 +362,10 @@
 "Home network or vpn" = "الشبكة المنزلية أو VPN";
 "Horror" = "رعب";
 "Household" = "أفراد المنزل";
+"If the phone doesn't find this TV, enter this address there: %@" = "إذا لم يجد الهاتف هذا التلفزيون، فأدخل هذا العنوان عليه: %@";
+"If the phone doesn't find this TV, enter this address there: %lld" = "إذا لم يجد الهاتف هذا التلفزيون، فأدخل هذا العنوان عليه: %lld";
+"If the phone doesn't find this tv, enter this address there: %@" = "إذا لم يجد الهاتف هذا التلفزيون، فأدخل هذا العنوان عليه: %@";
+"If the phone doesn't find this tv, enter this address there: %lld" = "إذا لم يجد الهاتف هذا التلفزيون، فأدخل هذا العنوان عليه: %lld";
 "Import" = "استيراد";
 "Import lists" = "استيراد القوائم";
 "Imported" = "تم الاستيراد";
@@ -556,8 +563,10 @@
 "On a series page, tap Auto-download. The next unwatched episodes are then kept here, and new ones arrive after they come out. Torrents only download while StreamForge is open, unless you use a remote TorrServer." = "في صفحة المسلسل اضغط «تنزيل تلقائي». تُحفظ الحلقات التالية غير المُشاهَدة هنا، وتصل الجديدة بعد صدورها. لا تُنزَّل ملفات التورنت إلا أثناء فتح StreamForge، ما لم تستخدم TorrServer بعيدًا.";
 "On a series page, tap auto-download. the next unwatched episodes are then kept here, and new ones arrive after they come out. torrents can't be downloaded this way on android." = "في صفحة المسلسل اضغط «تنزيل تلقائي». تُحفظ الحلقات التالية غير المُشاهَدة هنا، وتصل الجديدة بعد صدورها. لا يمكن تنزيل التورنت بهذه الطريقة على Android.";
 "On a series page, tap auto-download. the next unwatched episodes are then kept here, and new ones arrive after they come out. torrents only download while streamforge is open, unless you use a remote torrserver." = "في صفحة المسلسل اضغط «تنزيل تلقائي». تُحفظ الحلقات التالية غير المُشاهَدة هنا، وتصل الجديدة بعد صدورها. لا تُنزَّل ملفات التورنت إلا أثناء فتح StreamForge، ما لم تستخدم TorrServer بعيدًا.";
+"On the TV, Settings > Phone as TV remote shows it." = "يظهر على التلفزيون في الإعدادات > الهاتف كجهاز تحكم للتلفزيون.";
 "On the phone, open StreamForge and tap the remote on Home. Both need to be on the same Wi-Fi." = "على الهاتف، افتح StreamForge وانقر على جهاز التحكم في الرئيسية. يجب أن يكونا على شبكة Wi-Fi نفسها.";
 "On the phone, open streamforge and tap the remote on home. both need to be on the same wi-fi." = "على الهاتف، افتح StreamForge وانقر على جهاز التحكم في الرئيسية. يجب أن يكونا على شبكة Wi-Fi نفسها.";
+"On the tv, settings > phone as tv remote shows it." = "يظهر على التلفزيون في الإعدادات > الهاتف كجهاز تحكم للتلفزيون.";
 "On this device" = "على هذا الجهاز";
 "On your server" = "على خادمك";
 "On your sync server" = "على خادم المزامنة";
@@ -792,7 +801,9 @@
 "Stop casting" = "إيقاف الإرسال";
 "Stop recording" = "إيقاف التسجيل";
 "Storage" = "التخزين";
+"StreamForge can't look for devices on your network. Turn on Local Network for it in the iPhone's Settings." = "لا يستطيع StreamForge البحث عن الأجهزة على شبكتك. فعّل \"الشبكة المحلية\" له في إعدادات iPhone.";
 "StreamForge can't see your server. Open Tailscale and connect to it, then come back here. If you are at home, check that the server is on." = "لا يستطيع StreamForge العثور على خادمك. افتح Tailscale واتصل به، ثم عد إلى هنا. إذا كنت في المنزل، فتأكد من أن الخادم يعمل.";
+"Streamforge can't look for devices on your network. turn on local network for it in the iphone's settings." = "لا يستطيع StreamForge البحث عن الأجهزة على شبكتك. فعّل \"الشبكة المحلية\" له في إعدادات iPhone.";
 "Streamforge can't see your server. open tailscale and connect to it, then come back here. if you are at home, check that the server is on." = "لا يستطيع StreamForge العثور على خادمك. افتح Tailscale واتصل به، ثم عد إلى هنا. إذا كنت في المنزل، فتأكد من أن الخادم يعمل.";
 "Stremio addons" = "إضافات Stremio";
 "Stremio catalogs and streams" = "كتالوجات وبث Stremio";
@@ -905,6 +916,10 @@
 "Turn on subtitles automatically" = "تشغيل الترجمة تلقائيًا";
 "Tv guide" = "دليل التلفاز";
 "Tv remote" = "جهاز تحكم التلفزيون";
+"Type the address as the TV shows it, such as %@" = "اكتب العنوان كما يظهر على التلفزيون، مثل %@";
+"Type the address as the TV shows it, such as %lld" = "اكتب العنوان كما يظهر على التلفزيون، مثل %lld";
+"Type the address as the tv shows it, such as %@" = "اكتب العنوان كما يظهر على التلفزيون، مثل %@";
+"Type the address as the tv shows it, such as %lld" = "اكتب العنوان كما يظهر على التلفزيون، مثل %lld";
 "Under 2 hours" = "أقل من ساعتين";
 "Undo" = "تراجع";
 "Unmute trailer" = "تشغيل صوت الإعلان";

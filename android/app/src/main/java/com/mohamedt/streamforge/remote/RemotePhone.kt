@@ -25,15 +25,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** Phones and tablets: finds TVs that have StreamForge open, and is their remote (docs/REMOTE.md). */
 object RemotePhone {
-    data class Tv(val id: String, val name: String, val host: java.net.InetAddress, val port: Int)
+    /** [id] starts with "?" while only the address is known. */
+    data class Tv(val id: String, val name: String, val host: java.net.InetAddress, val port: Int) {
+        val unknown get() = id.startsWith("?")
+    }
 
     /** Numbers to compare; [confirmed] is this side's yes, [allowed] the TV's. */
     data class Pairing(val tv: Tv, val code: String, val confirmed: Boolean = false, val allowed: Boolean = false)
@@ -72,8 +80,10 @@ object RemotePhone {
     private val found = LinkedHashMap<String, Tv>()
     private val waiting = ArrayDeque<NsdServiceInfo>()
     private var resolving = false
+    private var sweeper: Job? = null
 
     private const val LAST = "remote.last"
+    private const val ADDRESS = "remote.address"
     private const val LAST_AT = "remote.last.at"
     /** Reconnecting by itself is for a phone that went to sleep during a film, not for the next day. */
     private const val RECONNECT_MS = 2 * 60 * 60_000L
@@ -111,6 +121,7 @@ object RemotePhone {
         if (!want) {
             discovery?.let { runCatching { nsd.stopServiceDiscovery(it) } }
             discovery = null
+            sweeper?.cancel()
             return
         }
         found.clear(); tvs = emptyList(); waiting.clear(); resolving = false
@@ -124,6 +135,55 @@ object RemotePhone {
         }
         discovery = listener
         if (runCatching { nsd.discoverServices(RemoteTv.SERVICE, NsdManager.PROTOCOL_DNS_SD, listener) }.isFailure) discovery = null
+        sweep()
+    }
+
+    /** Some routers and TV boxes keep the search by name from arriving: then ask every address of the home network. */
+    private fun sweep() {
+        sweeper?.cancel()
+        sweeper = scope.launch {
+            delay(3000)
+            while (isActive && link == null && pairing == null) {
+                if (tvs.isEmpty()) {
+                    val near = withContext(Dispatchers.IO) {
+                        val mine = RemoteAddress.mine() ?: return@withContext emptyList()
+                        val gate = Semaphore(48)
+                        RemoteAddress.neighbours(mine).map { host -> async { gate.withPermit { ask(host) } } }.awaitAll().filterNotNull()
+                    }
+                    if (found.isEmpty() && near.isNotEmpty() && link == null) {
+                        tvs = near
+                        near.firstOrNull { it.id == returning }?.let { connect(it) }
+                    }
+                }
+                if (!looking) break
+                delay(8000)
+            }
+        }
+    }
+
+    /** The TV at this address, if there is one with StreamForge open. */
+    private fun ask(host: String, port: Int = RemoteAddress.PORT): Tv? {
+        val socket = Socket()
+        return try {
+            socket.connect(InetSocketAddress(host, port), 700)
+            val l = RemoteLink(socket)
+            try {
+                l.waitLonger(3000)
+                val (id, name) = l.phoneWho()
+                Tv(id ?: "?$host", name ?: "TV ($host)", socket.inetAddress, port)
+            } finally { l.close() }
+        } catch (_: Exception) { null } finally { runCatching { socket.close() } }
+    }
+
+    /** What was typed the last time. */
+    val typed: String get() = Store.prefs.getString(ADDRESS, null) ?: ""
+
+    /** Connects to the address that the TV shows in its settings. */
+    fun connect(address: String) {
+        val (host, port) = RemoteAddress.parse(address) ?: run { error = tr("Type the address as the TV shows it, such as %s", "192.168.1.20"); return }
+        Store.prefs.edit().putString(ADDRESS, address.trim()).apply()
+        // Numbers only: this asks no name server.
+        connect(Tv("?$host", host, java.net.InetAddress.getByName(host), port))
     }
 
     /** Android resolves one service at a time. */
@@ -158,16 +218,18 @@ object RemotePhone {
     private fun me() = RemoteSelf(RemotePairs.myId(),
         android.provider.Settings.Global.getString(app.contentResolver, android.provider.Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: Build.MODEL)
 
-    fun connect(tv: Tv) {
+    fun connect(to: Tv) {
         close()
         val mine = ++attempt
         error = null
-        connecting = tv.name
+        connecting = to.name
         val me = me()
         thread(name = "remote-tv", isDaemon = true) {
             var l: RemoteLink? = null
             fun ui(block: () -> Unit) { scope.launch { if (attempt == mine) block() } }
+            var tv = to
             try {
+                if (tv.unknown) ask(tv.host.hostAddress ?: "", tv.port)?.let { tv = it }
                 val socket = Socket().apply { connect(InetSocketAddress(tv.host, tv.port), 6000) }
                 l = RemoteLink(socket)
                 val opened = l
@@ -203,7 +265,7 @@ object RemotePhone {
             ui { lost(if (e.message == "busy") tr("The TV can't pair right now. Close what it plays, or open StreamForge on it again.") else tr("Couldn't connect to %s", tv.name)) }
             return
         }
-        ui { connecting = null; pendingKey = p.key; pairing = Pairing(tv.copy(id = p.otherId), p.code) }
+        ui { connecting = null; pendingKey = p.key; pairing = Pairing(tv.copy(id = p.otherId, name = if (tv.unknown) p.otherName else tv.name), p.code) }
         l.waitLonger(120_000)
         val answer = l.read().str("t")
         ui {

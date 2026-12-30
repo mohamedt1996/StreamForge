@@ -1,4 +1,5 @@
 import SwiftUI
+import NukeUI
 
 /// Buffering/error states, skip button, next-episode card, stats, and live-TV number entry.
 extension PlayerScreen {
@@ -286,6 +287,10 @@ struct LoadingArtworkView: View {
     var status: String?
     @State private var startDate = Date()
 
+    private var name: some View {
+        Text(request.item.title).font(.app(34, .heavy)).multilineTextAlignment(.center).lineLimit(3)
+    }
+
     var body: some View {
         // Driven by the clock rather than implicit animations, so the motion is continuous and
         // can't be swallowed by the cover's presentation transition.
@@ -313,13 +318,19 @@ struct LoadingArtworkView: View {
                         Spacer()
                         Group {
                             if let logo = request.item.logo {
-                                RemoteImage(url: logo, contentMode: .fit)
-                                    .frame(maxWidth: min(geo.size.width * 0.6, 520), maxHeight: 140)
+                                // Not RemoteImage: its card background would stand as a box behind the cut-out logo.
+                                LazyImage(url: logo) { state in
+                                    if let image = state.image {
+                                        image.resizable().aspectRatio(contentMode: .fit)
+                                    } else if state.error != nil {
+                                        name
+                                    } else {
+                                        Color.clear
+                                    }
+                                }
+                                .frame(maxWidth: min(geo.size.width * 0.6, 520), maxHeight: 140)
                             } else {
-                                Text(request.item.title)
-                                    .font(.app(34, .heavy))
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(3)
+                                name
                             }
                         }
                         .scaleEffect(0.95 + 0.07 * breath)

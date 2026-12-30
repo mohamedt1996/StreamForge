@@ -227,6 +227,7 @@
 "Collections" = "Collections";
 "Colour" = "Couleur";
 "Comedy" = "Comédie";
+"Connect" = "Se connecter";
 "Connect to a TV" = "Se connecter à une TV";
 "Connect to a tv" = "Se connecter à une TV";
 "Connected" = "Connecté";
@@ -300,6 +301,8 @@
 "Engine" = "Moteur";
 "Engine, cache, start times" = "Moteur, cache, démarrage";
 "Enter channel number" = "Saisir le numéro de chaîne";
+"Enter the TV's address" = "Saisir l'adresse de la TV";
+"Enter the tv's address" = "Saisir l'adresse de la TV";
 "Episodes to keep" = "Épisodes à garder";
 "Everything works" = "Tout fonctionne";
 "Exciting" = "Palpitant";
@@ -359,6 +362,10 @@
 "Home network or vpn" = "Réseau domestique ou VPN";
 "Horror" = "Horreur";
 "Household" = "Foyer";
+"If the phone doesn't find this TV, enter this address there: %@" = "Si le téléphone ne trouve pas cette TV, saisissez-y cette adresse : %@";
+"If the phone doesn't find this TV, enter this address there: %lld" = "Si le téléphone ne trouve pas cette TV, saisissez-y cette adresse : %lld";
+"If the phone doesn't find this tv, enter this address there: %@" = "Si le téléphone ne trouve pas cette TV, saisissez-y cette adresse : %@";
+"If the phone doesn't find this tv, enter this address there: %lld" = "Si le téléphone ne trouve pas cette TV, saisissez-y cette adresse : %lld";
 "Import" = "Importer";
 "Import lists" = "Importer des listes";
 "Imported" = "Importation terminée";
@@ -556,8 +563,10 @@
 "On a series page, tap Auto-download. The next unwatched episodes are then kept here, and new ones arrive after they come out. Torrents only download while StreamForge is open, unless you use a remote TorrServer." = "Sur la page d'une série, touchez Téléch. auto. Les prochains épisodes non vus sont gardés ici, et les nouveaux arrivent après leur sortie. Les torrents ne se téléchargent que lorsque StreamForge est ouvert, sauf avec un TorrServer distant.";
 "On a series page, tap auto-download. the next unwatched episodes are then kept here, and new ones arrive after they come out. torrents can't be downloaded this way on android." = "Sur la page d'une série, touchez Téléch. auto. Les prochains épisodes non vus sont gardés ici, et les nouveaux arrivent après leur sortie. Les torrents ne peuvent pas être téléchargés ainsi sur Android.";
 "On a series page, tap auto-download. the next unwatched episodes are then kept here, and new ones arrive after they come out. torrents only download while streamforge is open, unless you use a remote torrserver." = "Sur la page d'une série, touchez Téléch. auto. Les prochains épisodes non vus sont gardés ici, et les nouveaux arrivent après leur sortie. Les torrents ne se téléchargent que lorsque StreamForge est ouvert, sauf avec un TorrServer distant.";
+"On the TV, Settings > Phone as TV remote shows it." = "La TV l'affiche dans Réglages > Téléphone comme télécommande.";
 "On the phone, open StreamForge and tap the remote on Home. Both need to be on the same Wi-Fi." = "Sur le téléphone, ouvrez StreamForge et touchez la télécommande sur l'accueil. Les deux doivent être sur le même Wi-Fi.";
 "On the phone, open streamforge and tap the remote on home. both need to be on the same wi-fi." = "Sur le téléphone, ouvrez StreamForge et touchez la télécommande sur l'accueil. Les deux doivent être sur le même Wi-Fi.";
+"On the tv, settings > phone as tv remote shows it." = "La TV l'affiche dans Réglages > Téléphone comme télécommande.";
 "On this device" = "Sur cet appareil";
 "On your server" = "Sur votre serveur";
 "On your sync server" = "Sur votre serveur de synchronisation";
@@ -792,7 +801,9 @@
 "Stop casting" = "Arrêter la diffusion";
 "Stop recording" = "Arrêter l'enregistrement";
 "Storage" = "Stockage";
+"StreamForge can't look for devices on your network. Turn on Local Network for it in the iPhone's Settings." = "StreamForge ne peut pas chercher d'appareils sur votre réseau. Activez Réseau local pour l'app dans les Réglages de l'iPhone.";
 "StreamForge can't see your server. Open Tailscale and connect to it, then come back here. If you are at home, check that the server is on." = "StreamForge ne trouve pas votre serveur. Ouvrez Tailscale et connectez-vous, puis revenez ici. Si vous êtes chez vous, vérifiez que le serveur est allumé.";
+"Streamforge can't look for devices on your network. turn on local network for it in the iphone's settings." = "StreamForge ne peut pas chercher d'appareils sur votre réseau. Activez Réseau local pour l'app dans les Réglages de l'iPhone.";
 "Streamforge can't see your server. open tailscale and connect to it, then come back here. if you are at home, check that the server is on." = "StreamForge ne trouve pas votre serveur. Ouvrez Tailscale et connectez-vous, puis revenez ici. Si vous êtes chez vous, vérifiez que le serveur est allumé.";
 "Stremio addons" = "Extensions Stremio";
 "Stremio catalogs and streams" = "Catalogues et flux Stremio";
@@ -905,6 +916,10 @@
 "Turn on subtitles automatically" = "Activer les sous-titres automatiquement";
 "Tv guide" = "Guide TV";
 "Tv remote" = "Télécommande TV";
+"Type the address as the TV shows it, such as %@" = "Saisissez l'adresse telle que la TV l'affiche, par exemple %@";
+"Type the address as the TV shows it, such as %lld" = "Saisissez l'adresse telle que la TV l'affiche, par exemple %lld";
+"Type the address as the tv shows it, such as %@" = "Saisissez l'adresse telle que la TV l'affiche, par exemple %@";
+"Type the address as the tv shows it, such as %lld" = "Saisissez l'adresse telle que la TV l'affiche, par exemple %lld";
 "Under 2 hours" = "Moins de 2 heures";
 "Undo" = "Annuler";
 "Unmute trailer" = "Activer le son de la bande-annonce";
