@@ -2,6 +2,7 @@ package com.mohamedt.streamforge.dispatcharr
 
 import com.mohamedt.streamforge.core.AppJson
 import com.mohamedt.streamforge.core.Store
+import com.mohamedt.streamforge.sync.HomeServer
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.Executors
@@ -24,6 +25,18 @@ object ChannelAddresses {
 
     /** Only the sync server's playlists tell them. */
     fun isPlaylist(server: Server) = "/playlists/" in server.baseUrl
+
+    /**
+     * An address on the home network is no help away from it: such a channel goes on asking the server, so the
+     * player can say that it can't be reached.
+     */
+    fun isUseful(address: String) = (address.startsWith("http://") || address.startsWith("https://")) && !HomeServer.isPrivate(address)
+
+    @Synchronized
+    fun count(server: String): Int {
+        get(server, 0) // Reads the file.
+        return maps[server]?.size ?: 0
+    }
 
     @Synchronized
     fun get(server: String, channel: Long): String? = maps.getOrPut(server) {

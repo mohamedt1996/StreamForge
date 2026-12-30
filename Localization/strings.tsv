@@ -759,3 +759,8 @@ From the last check on your sync server. A channel that refused your server may 
 Country, quality…	البلد، الجودة…	Pays, qualité…	País, calidad…
 Play without Control D	التشغيل بدون Control D	Lire sans Control D	Reproducir sin Control D
 Turn Back On	إعادة التشغيل	Réactiver	Volver a activar
+Channels without your server	القنوات بدون خادمك	Chaînes sans votre serveur	Canales sin tu servidor
+These channels come through Dispatcharr, so they need your server.	تأتي هذه القنوات عبر Dispatcharr، لذلك تحتاج إلى خادمك.	Ces chaînes passent par Dispatcharr et ont donc besoin de votre serveur.	Estos canales llegan a través de Dispatcharr, así que necesitan tu servidor.
+%s channels saved on this device	%s قناة محفوظة على هذا الجهاز	%s chaînes enregistrées sur cet appareil	%s canales guardados en este dispositivo
+No channels are saved on this device.	لا توجد قنوات محفوظة على هذا الجهاز.	Aucune chaîne n'est enregistrée sur cet appareil.	No hay canales guardados en este dispositivo.
+Update your sync server, then open StreamForge once at home or with Tailscale connected. Channels with an address on your home network always need the server.	حدّث خادم المزامنة، ثم افتح StreamForge مرة واحدة في المنزل أو مع اتصال Tailscale. القنوات التي عنوانها على شبكتك المنزلية تحتاج دائمًا إلى الخادم.	Mettez à jour votre serveur de synchronisation, puis ouvrez StreamForge une fois à la maison ou avec Tailscale connecté. Les chaînes dont l'adresse est sur votre réseau domestique ont toujours besoin du serveur.	Actualiza tu servidor de sincronización y abre StreamForge una vez en casa o con Tailscale conectado. Los canales con una dirección en tu red doméstica siempre necesitan el servidor.

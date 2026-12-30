@@ -37,7 +37,7 @@ final class SelfCheck {
 
     var problems: Int { lines.filter { $0.state == .bad || $0.state == .weak }.count }
 
-    private static let parts = [("internet", "Internet"), ("server", "Your Dispatcharr server"), ("addons", "Addons"), ("engine", "Torrent engine"),
+    private static let parts = [("internet", "Internet"), ("server", "Your Dispatcharr server"), ("away", "Channels without your server"), ("addons", "Addons"), ("engine", "Torrent engine"),
                                 ("tmdb", "Artwork and details"), ("sync", "Sync server"), ("space", "Free space"), ("speed", "Connection speed")]
 
     func run() async {
@@ -48,6 +48,7 @@ final class SelfCheck {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.put(self.internet()) }
             group.addTask { await self.put(self.server()) }
+            group.addTask { await self.put(self.away()) }
             group.addTask { await self.put(self.addons()) }
             group.addTask { await self.put(self.tmdb()) }
             group.addTask { await self.put(self.sync()) }
@@ -117,6 +118,18 @@ final class SelfCheck {
         }
         return line("server", .good, Self.text("%@ channels, %@ movies, %@ series", String(store.channels.count), String(store.movieItems.count), String(store.seriesItems.count))
             + " · \(Int(Date().timeIntervalSince(began) * 1000)) ms")
+    }
+
+    /// Whether channels play while the home server can't be reached.
+    private func away() -> CheckLine {
+        guard let server = DispatcharrStore.shared.activeServer else { return line("away", .unused, "Not set up".localizedUI) }
+        guard ChannelAddresses.isPlaylist(server) else {
+            return line("away", .unused, "These channels come through Dispatcharr, so they need your server.".localizedUI)
+        }
+        let saved = ChannelAddresses.shared.count(server.id)
+        if saved > 0 { return line("away", .good, Self.text("%@ channels saved on this device", String(saved))) }
+        return line("away", .weak, "No channels are saved on this device.".localizedUI,
+                    "Update your sync server, then open StreamForge once at home or with Tailscale connected. Channels with an address on your home network always need the server.")
     }
 
     private func addons() async -> CheckLine {

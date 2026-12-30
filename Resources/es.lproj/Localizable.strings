@@ -1,6 +1,7 @@
 /* Made by Localization/generate.py */
 "%@ active" = "%@ activos";
 "%@ channels" = "%@ canales";
+"%@ channels saved on this device" = "%@ canales guardados en este dispositivo";
 "%@ channels, %@ movies, %@ series" = "%@ canales, %@ películas, %@ series";
 "%@ channels, %@ movies, %lld series" = "%@ canales, %@ películas, %lld series";
 "%@ channels, %lld movies, %@ series" = "%@ canales, %lld películas, %@ series";
@@ -30,6 +31,7 @@
 "%@'s pin" = "PIN de %@";
 "%lld active" = "%lld activos";
 "%lld channels" = "%lld canales";
+"%lld channels saved on this device" = "%lld canales guardados en este dispositivo";
 "%lld channels, %@ movies, %@ series" = "%lld canales, %@ películas, %@ series";
 "%lld channels, %@ movies, %lld series" = "%lld canales, %@ películas, %lld series";
 "%lld channels, %lld movies, %@ series" = "%lld canales, %lld películas, %@ series";
@@ -185,6 +187,7 @@
 "Change password" = "Cambiar contraseña";
 "Change source" = "Cambiar de fuente";
 "Channels" = "Canales";
+"Channels without your server" = "Canales sin tu servidor";
 "Chapters" = "Capítulos";
 "Check again" = "Comprobar de nuevo";
 "Check for updates" = "Buscar actualizaciones";
@@ -517,6 +520,7 @@
 "No answer from %@" = "Sin respuesta de %@";
 "No answer from %lld" = "Sin respuesta de %lld";
 "No audio tracks" = "No hay pistas de audio";
+"No channels are saved on this device." = "No hay canales guardados en este dispositivo.";
 "No channels here" = "No hay canales aquí";
 "No channels match." = "Ningún canal coincide.";
 "No channels yet" = "Aún no hay canales";
@@ -877,6 +881,8 @@
 "There is no account called %lld yet" = "Todavía no hay ninguna cuenta llamada %lld";
 "There is no account called %lld yet. Check the spelling, or create it." = "Todavía no hay ninguna cuenta llamada %lld. Revisa cómo está escrito o créala.";
 "There is no account called %lld yet. check the spelling, or create it." = "Todavía no hay ninguna cuenta llamada %lld. Revisa cómo está escrito o créala.";
+"These channels come through Dispatcharr, so they need your server." = "Estos canales llegan a través de Dispatcharr, así que necesitan tu servidor.";
+"These channels come through dispatcharr, so they need your server." = "Estos canales llegan a través de Dispatcharr, así que necesitan tu servidor.";
 "These channels don't say their country, language or quality." = "Estos canales no indican su país, idioma ni calidad.";
 "This TV doesn't let apps be its screensaver. The one above still works inside StreamForge." = "Esta TV no admite salvapantallas de otras apps. El de arriba sigue funcionando dentro de StreamForge.";
 "This TV's voice service didn't start. Press OK on the search field and use the keyboard's microphone." = "El servicio de voz de esta TV no se inició. Pulsa OK en el campo de búsqueda y usa el micrófono del teclado.";
@@ -952,6 +958,8 @@
 "Update" = "Actualizar";
 "Update available" = "Actualización disponible";
 "Update now" = "Actualizar ahora";
+"Update your sync server, then open StreamForge once at home or with Tailscale connected. Channels with an address on your home network always need the server." = "Actualiza tu servidor de sincronización y abre StreamForge una vez en casa o con Tailscale conectado. Los canales con una dirección en tu red doméstica siempre necesitan el servidor.";
+"Update your sync server, then open streamforge once at home or with tailscale connected. channels with an address on your home network always need the server." = "Actualiza tu servidor de sincronización y abre StreamForge una vez en casa o con Tailscale conectado. Los canales con una dirección en tu red doméstica siempre necesitan el servidor.";
 "Use it as the TV's screensaver" = "Usarlo como salvapantallas de la TV";
 "Use it as the tv's screensaver" = "Usarlo como salvapantallas de la TV";
 "Use this phone as a remote?" = "¿Usar este teléfono como control?";

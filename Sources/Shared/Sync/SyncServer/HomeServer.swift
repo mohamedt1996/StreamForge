@@ -30,6 +30,17 @@ enum HomeServer {
         }
     }
 
+    /// Only reachable from inside a home network (or through Tailscale).
+    static func isPrivate(_ address: String) -> Bool {
+        guard let host = URL(string: address)?.host else { return false }
+        let n = host.split(separator: ".").compactMap { Int($0) }
+        guard n.count == 4 else { return !host.contains(".") || host.hasSuffix(".local") || host.hasSuffix(".lan") }
+        switch (n[0], n[1]) {
+        case (10, _), (127, _), (192, 168), (172, 16...31), (100, 64...127): return true
+        default: return false
+        }
+    }
+
     /// The server's playlists carry the address they were made with: point them at the one that works.
     static func live(_ url: URL?) -> URL? {
         guard let text = url?.absoluteString,

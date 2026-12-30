@@ -152,7 +152,7 @@ struct XtreamClient {
         if categoryID == nil, ChannelAddresses.isPlaylist(server) {
             var addresses: [Int: String] = [:]
             for c in channels {
-                if let a = c.directSource, a.hasPrefix("http://") || a.hasPrefix("https://") { addresses[c.id] = a }
+                if let a = c.directSource, ChannelAddresses.isUseful(a) { addresses[c.id] = a }
             }
             ChannelAddresses.shared.replace(server.id, addresses)
         }

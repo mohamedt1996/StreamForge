@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.mohamedt.streamforge.dispatcharr.ChannelAddresses
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.metadata.Tmdb
 import com.mohamedt.streamforge.stremio.Addons
@@ -61,12 +62,13 @@ class SelfCheck(private val context: Context, private val torrent: TorrentSource
         lines.clear()
         // The torrent that stopped comes first: that is the question being asked.
         if (torrent != null) lines += CheckLine("torrent", "This torrent")
-        listOf("internet" to "Internet", "server" to "Your Dispatcharr server", "addons" to "Addons", "engine" to "Torrent engine", "tmdb" to "Artwork and details", "sync" to "Sync server", "space" to "Free space", "speed" to "Connection speed")
+        listOf("internet" to "Internet", "server" to "Your Dispatcharr server", "away" to "Channels without your server", "addons" to "Addons", "engine" to "Torrent engine", "tmdb" to "Artwork and details", "sync" to "Sync server", "space" to "Free space", "speed" to "Connection speed")
             .forEach { (id, title) -> lines += CheckLine(id, title) }
         try {
             coroutineScope {
                 launch { check("internet") { internet() } }
                 launch { check("server") { server() } }
+                launch { check("away") { away() } }
                 launch { check("addons") { addons() } }
                 launch { check("tmdb") { tmdb() } }
                 launch { check("sync") { sync() } }
@@ -124,6 +126,16 @@ class SelfCheck(private val context: Context, private val torrent: TorrentSource
             CheckLine("server", "", CheckState.WEAK, tr("It answers, but this account has no channels or movies."), "Give your user a channel profile in Dispatcharr, or refresh the playlist there.")
         } else CheckLine("server", "", CheckState.GOOD, tr("%s channels, %s movies, %s series", DispatcharrRepo.channels.size, DispatcharrRepo.movieItems.size, DispatcharrRepo.seriesItems.size) + " · $ms ms")
         return serverProblem(failure, host, isLocal(host))
+    }
+
+    /** Whether channels play while the home server can't be reached. */
+    private fun away(): CheckLine {
+        val server = DispatcharrRepo.client?.server ?: return CheckLine("away", "", CheckState.UNUSED, tr("Not set up"))
+        if (!ChannelAddresses.isPlaylist(server)) return CheckLine("away", "", CheckState.UNUSED, tr("These channels come through Dispatcharr, so they need your server."))
+        val saved = ChannelAddresses.count(server.id)
+        return if (saved > 0) CheckLine("away", "", CheckState.GOOD, tr("%s channels saved on this device", saved))
+        else CheckLine("away", "", CheckState.WEAK, tr("No channels are saved on this device."),
+            "Update your sync server, then open StreamForge once at home or with Tailscale connected. Channels with an address on your home network always need the server.")
     }
 
     private suspend fun addons(): CheckLine = coroutineScope {

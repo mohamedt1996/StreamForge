@@ -25,6 +25,14 @@ object HomeServer {
         return host.count { it == '.' } == 3 && ADDRESSES.any { host.startsWith(it.substringAfter("://").substringBeforeLast('.') + ".") }
     }
 
+    /** Only reachable from inside a home network (or through Tailscale). */
+    fun isPrivate(url: String): Boolean {
+        val host = url.substringAfter("://").substringBefore('/').substringAfterLast('@').substringBefore(':')
+        val n = host.split('.').mapNotNull { it.toIntOrNull() }
+        if (n.size != 4) return '.' !in host || host.endsWith(".local") || host.endsWith(".lan")
+        return n[0] == 10 || n[0] == 127 || (n[0] == 192 && n[1] == 168) || (n[0] == 172 && n[1] in 16..31) || (n[0] == 100 && n[1] in 64..127)
+    }
+
     /** The server's playlists carry the address they were made with: point them at the one that works. */
     fun live(url: String?): String? {
         if (url == null) return null

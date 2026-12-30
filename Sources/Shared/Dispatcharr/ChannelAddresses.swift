@@ -16,6 +16,17 @@ final class ChannelAddresses: @unchecked Sendable {
     /// Only the sync server's playlists tell them.
     static func isPlaylist(_ server: DispatcharrServer) -> Bool { server.baseURL.contains("/playlists/") }
 
+    /// An address on the home network is no help away from it: such a channel goes on asking the server, so the
+    /// player can say that it can't be reached.
+    static func isUseful(_ address: String) -> Bool {
+        (address.hasPrefix("http://") || address.hasPrefix("https://")) && !HomeServer.isPrivate(address)
+    }
+
+    func count(_ server: UUID) -> Int {
+        _ = get(server, 0) // Reads the file.
+        return lock.withLock { maps[server]?.count ?? 0 }
+    }
+
     func get(_ server: UUID, _ channel: Int) -> URL? {
         lock.withLock {
             if maps[server] == nil { maps[server] = Self.read(server) ?? [:] }

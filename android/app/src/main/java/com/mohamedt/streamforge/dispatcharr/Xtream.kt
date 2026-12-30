@@ -215,7 +215,7 @@ class XtreamClient(val server: Server, private val rest: DispatcharrRest? = null
         if (ChannelAddresses.isPlaylist(server)) {
             ChannelAddresses.replace(server.id, buildMap {
                 for (o in list) {
-                    val address = o.str("direct_source")?.takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: continue
+                    val address = o.str("direct_source")?.takeIf(ChannelAddresses::isUseful) ?: continue
                     put(o.long("stream_id") ?: continue, address)
                 }
             })

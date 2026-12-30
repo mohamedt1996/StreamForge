@@ -1,6 +1,7 @@
 /* Made by Localization/generate.py */
 "%@ active" = "%@ نشط";
 "%@ channels" = "%@ قناة";
+"%@ channels saved on this device" = "%@ قناة محفوظة على هذا الجهاز";
 "%@ channels, %@ movies, %@ series" = "%@ قناة، %@ فيلم، %@ مسلسل";
 "%@ channels, %@ movies, %lld series" = "%@ قناة، %@ فيلم، %lld مسلسل";
 "%@ channels, %lld movies, %@ series" = "%@ قناة، %lld فيلم، %@ مسلسل";
@@ -30,6 +31,7 @@
 "%@'s pin" = "رمز %@";
 "%lld active" = "%lld نشط";
 "%lld channels" = "%lld قناة";
+"%lld channels saved on this device" = "%lld قناة محفوظة على هذا الجهاز";
 "%lld channels, %@ movies, %@ series" = "%lld قناة، %@ فيلم، %@ مسلسل";
 "%lld channels, %@ movies, %lld series" = "%lld قناة، %@ فيلم، %lld مسلسل";
 "%lld channels, %lld movies, %@ series" = "%lld قناة، %lld فيلم، %@ مسلسل";
@@ -185,6 +187,7 @@
 "Change password" = "تغيير كلمة المرور";
 "Change source" = "تغيير المصدر";
 "Channels" = "القنوات";
+"Channels without your server" = "القنوات بدون خادمك";
 "Chapters" = "الفصول";
 "Check again" = "تحقق مجددًا";
 "Check for updates" = "البحث عن تحديثات";
@@ -517,6 +520,7 @@
 "No answer from %@" = "لا رد من %@";
 "No answer from %lld" = "لا رد من %lld";
 "No audio tracks" = "لا توجد مسارات صوتية";
+"No channels are saved on this device." = "لا توجد قنوات محفوظة على هذا الجهاز.";
 "No channels here" = "لا توجد قنوات هنا";
 "No channels match." = "لا توجد قنوات مطابقة.";
 "No channels yet" = "لا توجد قنوات بعد";
@@ -877,6 +881,8 @@
 "There is no account called %lld yet" = "لا يوجد حساب باسم %lld بعد";
 "There is no account called %lld yet. Check the spelling, or create it." = "لا يوجد حساب باسم %lld بعد. تحقق من الكتابة أو أنشئه.";
 "There is no account called %lld yet. check the spelling, or create it." = "لا يوجد حساب باسم %lld بعد. تحقق من الكتابة أو أنشئه.";
+"These channels come through Dispatcharr, so they need your server." = "تأتي هذه القنوات عبر Dispatcharr، لذلك تحتاج إلى خادمك.";
+"These channels come through dispatcharr, so they need your server." = "تأتي هذه القنوات عبر Dispatcharr، لذلك تحتاج إلى خادمك.";
 "These channels don't say their country, language or quality." = "لا تذكر هذه القنوات بلدها أو لغتها أو جودتها.";
 "This TV doesn't let apps be its screensaver. The one above still works inside StreamForge." = "لا يسمح هذا التلفاز للتطبيقات بأن تكون شاشة التوقف. الخيار أعلاه يعمل داخل StreamForge.";
 "This TV's voice service didn't start. Press OK on the search field and use the keyboard's microphone." = "لم تبدأ خدمة الصوت في هذا التلفاز. اضغط موافق على حقل البحث واستخدم ميكروفون لوحة المفاتيح.";
@@ -952,6 +958,8 @@
 "Update" = "تحديث";
 "Update available" = "يتوفر تحديث";
 "Update now" = "التحديث الآن";
+"Update your sync server, then open StreamForge once at home or with Tailscale connected. Channels with an address on your home network always need the server." = "حدّث خادم المزامنة، ثم افتح StreamForge مرة واحدة في المنزل أو مع اتصال Tailscale. القنوات التي عنوانها على شبكتك المنزلية تحتاج دائمًا إلى الخادم.";
+"Update your sync server, then open streamforge once at home or with tailscale connected. channels with an address on your home network always need the server." = "حدّث خادم المزامنة، ثم افتح StreamForge مرة واحدة في المنزل أو مع اتصال Tailscale. القنوات التي عنوانها على شبكتك المنزلية تحتاج دائمًا إلى الخادم.";
 "Use it as the TV's screensaver" = "استخدامها كشاشة توقف للتلفاز";
 "Use it as the tv's screensaver" = "استخدامها كشاشة توقف للتلفاز";
 "Use this phone as a remote?" = "استخدام هذا الهاتف كجهاز تحكم؟";
