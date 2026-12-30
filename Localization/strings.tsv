@@ -681,8 +681,8 @@ Can't open the dashboard	تعذّر فتح لوحة التحكم	Impossible d'ou
 Only for admins	للمشرفين فقط	Réservé aux administrateurs	Solo para administradores
 Sign in with an admin account to see the dashboard.	سجّل الدخول بحساب مشرف لرؤية لوحة التحكم.	Connectez-vous avec un compte administrateur pour voir le tableau de bord.	Inicia sesión con una cuenta de administrador para ver el panel.
 Users, new accounts, addons, servers and backups. Only admins see this.	المستخدمون والحسابات الجديدة والإضافات والخوادم والنسخ الاحتياطية. يراها المشرفون فقط.	Utilisateurs, nouveaux comptes, extensions, serveurs et sauvegardes. Visible par les administrateurs seulement.	Usuarios, cuentas nuevas, complementos, servidores y copias de seguridad. Solo lo ven los administradores.
-Create an account	إنشاء حساب	Créer un compte	Crear una cuenta
-Create account	إنشاء الحساب	Créer le compte	Crear cuenta
+Create an Account	إنشاء حساب	Créer un compte	Crear una cuenta
+Create Account	إنشاء الحساب	Créer le compte	Crear cuenta
 Create it	إنشاؤه	Le créer	Crearla
 Repeat the password	أعد كتابة كلمة المرور	Répétez le mot de passe	Repite la contraseña
 The passwords don't match.	كلمتا المرور غير متطابقتين.	Les mots de passe ne correspondent pas.	Las contraseñas no coinciden.
@@ -694,7 +694,7 @@ This server has no accounts yet. Yours will be its admin account.	لا توجد 
 At least 8 characters. Your account has its own library, progress and settings.	8 أحرف على الأقل. لحسابك مكتبته وتقدمه وإعداداته الخاصة.	8 caractères au minimum. Votre compte a sa propre bibliothèque, sa progression et ses réglages.	Al menos 8 caracteres. Tu cuenta tiene su propia biblioteca, progreso y ajustes.
 This server doesn't take new accounts from here. Its admin can allow them in the dashboard, under Users, or add you there.	لا يقبل هذا الخادم حسابات جديدة من هنا. يمكن للمشرف السماح بها في لوحة التحكم ضمن المستخدمين أو إضافتك هناك.	Ce serveur n'accepte pas de nouveaux comptes d'ici. Son administrateur peut les autoriser dans le tableau de bord, sous Utilisateurs, ou vous y ajouter.	Este servidor no acepta cuentas nuevas desde aquí. Su administrador puede permitirlas en el panel, en Usuarios, o añadirte allí.
 Users	المستخدمون	Utilisateurs	Usuarios
-Add a user	إضافة مستخدم	Ajouter un utilisateur	Añadir un usuario
+Add a User	إضافة مستخدم	Ajouter un utilisateur	Añadir un usuario
 Admin	مشرف	Administrateur	Administrador
 Member	عضو	Membre	Miembro
 Disabled	معطّل	Désactivé	Desactivado
@@ -720,7 +720,7 @@ Ready to watch	جاهز للمشاهدة	Prêt à regarder	Listo para ver
 Backups	النسخ الاحتياطية	Sauvegardes	Copias de seguridad
 Last backup	آخر نسخة احتياطية	Dernière sauvegarde	Última copia
 Daily backups	نسخ احتياطي يومي	Sauvegardes quotidiennes	Copias diarias
-Back up now	النسخ الاحتياطي الآن	Sauvegarder maintenant	Hacer copia ahora
+Back Up Now	النسخ الاحتياطي الآن	Sauvegarder maintenant	Hacer copia ahora
 Backup ready.	النسخة الاحتياطية جاهزة.	Sauvegarde prête.	Copia lista.
 None	لا يوجد	Aucune	Ninguna
 Show activity	عرض النشاط	Afficher l'activité	Ver la actividad
@@ -728,7 +728,7 @@ The dashboard on a phone or tablet has everything the server's web page has, suc
 Press again to sign it out	اضغط مرة أخرى لتسجيل خروجه	Appuyez encore pour le déconnecter	Pulsa otra vez para cerrar su sesión
 No devices.	لا توجد أجهزة.	Aucun appareil.	No hay dispositivos.
 For all users	لكل المستخدمين	Pour tous les utilisateurs	Para todos los usuarios
-Reset password	إعادة تعيين كلمة المرور	Réinitialiser le mot de passe	Restablecer contraseña
+Reset Password	إعادة تعيين كلمة المرور	Réinitialiser le mot de passe	Restablecer contraseña
 Password changed.	تم تغيير كلمة المرور.	Mot de passe modifié.	Contraseña cambiada.
 At least 8 characters for the password.	8 أحرف على الأقل لكلمة المرور.	Au moins 8 caractères pour le mot de passe.	Al menos 8 caracteres para la contraseña.
 At least 8 characters.	8 أحرف على الأقل.	Au moins 8 caractères.	Al menos 8 caracteres.

@@ -73,6 +73,7 @@
 "Activity" = "Activité";
 "Add Plex" = "Ajouter Plex";
 "Add Server" = "Ajouter un serveur";
+"Add a User" = "Ajouter un utilisateur";
 "Add a channel" = "Ajouter une chaîne";
 "Add a user" = "Ajouter un utilisateur";
 "Add or turn on an addon in Settings > Addons to find streams." = "Ajoutez ou activez un addon dans Réglages > Addons pour trouver des flux.";
@@ -154,6 +155,7 @@
 "Back %lld seconds" = "Reculer de %lld secondes";
 "Back 10 seconds" = "Reculer de 10 secondes";
 "Back 30 seconds" = "Reculer de 30 secondes";
+"Back Up Now" = "Sauvegarder maintenant";
 "Back up now" = "Sauvegarder maintenant";
 "Background" = "Arrière-plan";
 "Backup" = "Sauvegarde";
@@ -246,8 +248,10 @@
 "Couldn't load this list" = "Impossible de charger cette liste";
 "Couldn't look for TVs on this network" = "Impossible de chercher des TV sur ce réseau";
 "Couldn't look for tvs on this network" = "Impossible de chercher des TV sur ce réseau";
+"Create Account" = "Créer le compte";
 "Create Backup" = "Créer une sauvegarde";
 "Create account" = "Créer le compte";
+"Create an Account" = "Créer un compte";
 "Create an account" = "Créer un compte";
 "Create backup" = "Créer une sauvegarde";
 "Create it" = "Le créer";
@@ -678,6 +682,7 @@
 "Replay" = "Relire";
 "Replay trailer" = "Relire la bande-annonce";
 "Requests" = "Demandes";
+"Reset Password" = "Réinitialiser le mot de passe";
 "Reset password" = "Réinitialiser le mot de passe";
 "Reset to defaults" = "Rétablir les valeurs par défaut";
 "Resolver ID or link, e.g. abcd1234" = "ID ou lien du résolveur, par ex. abcd1234";

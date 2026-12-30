@@ -73,6 +73,7 @@
 "Activity" = "النشاط";
 "Add Plex" = "إضافة Plex";
 "Add Server" = "إضافة خادم";
+"Add a User" = "إضافة مستخدم";
 "Add a channel" = "إضافة قناة";
 "Add a user" = "إضافة مستخدم";
 "Add or turn on an addon in Settings > Addons to find streams." = "أضف إضافة أو فعّلها من الإعدادات > الإضافات للعثور على مصادر.";
@@ -154,6 +155,7 @@
 "Back %lld seconds" = "رجوع %lld ثانية";
 "Back 10 seconds" = "رجوع 10 ثوانٍ";
 "Back 30 seconds" = "رجوع 30 ثانية";
+"Back Up Now" = "النسخ الاحتياطي الآن";
 "Back up now" = "النسخ الاحتياطي الآن";
 "Background" = "الخلفية";
 "Backup" = "النسخ الاحتياطي";
@@ -246,8 +248,10 @@
 "Couldn't load this list" = "تعذر تحميل هذه القائمة";
 "Couldn't look for TVs on this network" = "تعذّر البحث عن أجهزة التلفزيون على هذه الشبكة";
 "Couldn't look for tvs on this network" = "تعذّر البحث عن أجهزة التلفزيون على هذه الشبكة";
+"Create Account" = "إنشاء الحساب";
 "Create Backup" = "إنشاء نسخة احتياطية";
 "Create account" = "إنشاء الحساب";
+"Create an Account" = "إنشاء حساب";
 "Create an account" = "إنشاء حساب";
 "Create backup" = "إنشاء نسخة احتياطية";
 "Create it" = "إنشاؤه";
@@ -678,6 +682,7 @@
 "Replay" = "إعادة التشغيل";
 "Replay trailer" = "إعادة الإعلان";
 "Requests" = "الطلبات";
+"Reset Password" = "إعادة تعيين كلمة المرور";
 "Reset password" = "إعادة تعيين كلمة المرور";
 "Reset to defaults" = "استعادة الإعدادات الافتراضية";
 "Resolver ID or link, e.g. abcd1234" = "معرّف المحلل أو الرابط، مثل abcd1234";
