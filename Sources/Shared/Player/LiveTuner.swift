@@ -1,0 +1,204 @@
+import Foundation
+
+/// How a live channel is opened: at its address, or through a list of the app's own with one quality of it.
+struct LivePlan: Sendable {
+    var address: String
+    var headers: [String: String] = [:]
+    /// What the player gets instead of the address, see `HLSMaster`.
+    var list: String?
+    /// Found without asking the home server. When it fails, the server may know a newer address.
+    var fromMemory = false
+    var master: HLSMaster?
+    var index = 0
+    var slow = false
+}
+
+/// Finds out what a playlist channel offers before the player opens it. See `HLSMaster` for why.
+enum LiveTuner {
+    /// Only for the lists the app writes itself, which are files that point to the network.
+    static let listOptions = "protocol_whitelist=[file,crypto,data,http,https,tcp,tls,httpproxy],http_multiple=0"
+    /// Until a connection's speed is known: enough for 720p.
+    private static let careful = 4_000_000.0
+
+    @MainActor static var adapts: Bool { !AppSettings.shared.values.bestLiveQuality }
+
+    /// - Parameters:
+    ///   - channel: as the app numbers it, also those of other sources.
+    ///   - home: the channel's address on the sync server.
+    ///   - fresh: ask the server again, the saved address failed.
+    ///   - tile: one of several channels on screen.
+    ///
+    /// Dispatcharr's channels are one stream each and come back unchanged.
+    @MainActor
+    static func plan(channel: Int?, home: URL, fresh: Bool = false, tile: Bool = false) async throws -> LivePlan {
+        guard let source = channel.flatMap({ DispatcharrStore.shared.liveSource($0) }), source.server.isPlaylist else {
+            return LivePlan(address: home.absoluteString)
+        }
+        let settings = AppSettings.shared.values
+        let link = NetworkStatus.shared.liveLink
+        let look = Look(agent: settings.customUserAgent.nilIfEmpty ?? "StreamForge/1.0 (mpv)", language: settings.preferredAudioLanguage,
+                        best: settings.bestLiveQuality, link: link, tile: tile)
+        return try await look.plan(server: source.server.id, id: source.id, home: home, fresh: fresh)
+    }
+
+    /// The same channel in another quality.
+    @MainActor
+    static func change(_ plan: LivePlan, to index: Int) -> LivePlan? {
+        guard let master = plan.master, master.variants.indices.contains(index) else { return nil }
+        var next = plan
+        next.index = index
+        next.list = master.only(index, language: AppSettings.shared.values.preferredAudioLanguage, slow: plan.slow)
+        return next
+    }
+
+    private struct Look: Sendable {
+        var agent: String
+        var language: String
+        var best: Bool
+        var link: String
+        var tile: Bool
+
+        func plan(server: UUID, id: Int, home: URL, fresh: Bool) async throws -> LivePlan {
+            let saved = ChannelAddresses.address(server, channel: id)
+            let now = try await (fresh || saved == nil ? ask(home, saved: saved) : nil)
+            guard let first = now ?? saved else { return LivePlan(address: home.absoluteString) }
+            if let plan = await read(first, saved: now == nil) { return plan }
+            // The saved address didn't answer: the server may know a newer one.
+            if now == nil, let newer = try await ask(home, saved: saved), newer != saved {
+                return await read(newer, saved: false) ?? LivePlan(address: newer)
+            }
+            return LivePlan(address: first, fromMemory: now == nil)
+        }
+
+        /// Nil when the address didn't answer.
+        private func read(_ address: String, saved: Bool) async -> LivePlan? {
+            var plan = LivePlan(address: address, fromMemory: saved)
+            guard HLSMaster.mayBeList(address), let url = URL(string: address) else { return plan }
+            let began = Date()
+            guard let page = await open(url) else { return nil }
+            switch page.text.flatMap({ HLSMaster.parse($0, base: page.url) }) {
+            case nil:
+                break
+            case .single:
+                plan.headers = page.headers
+                plan.list = HLSMaster.wrap(page.url.absoluteString)
+            case .master(let master):
+                let far = Date().timeIntervalSince(began) > 0.6
+                var speed = LiveTuner.expected(link, far: far, best: best)
+                if tile { speed = min(speed ?? LiveTuner.careful, LiveTuner.careful) }
+                plan.headers = page.headers
+                plan.master = master
+                plan.slow = far || speed.map { $0 <= LiveTuner.careful } ?? false
+                plan.index = master.choose(speed)
+                plan.list = master.only(plan.index, language: language, slow: plan.slow)
+            }
+            return plan
+        }
+
+        /// The channel's own address, from the sync server. Nil when it answers something else. Without a
+        /// saved address to fall back on there is time to wait, and nothing to play when it can't be reached.
+        private func ask(_ home: URL, saved: String?) async throws -> String? {
+            var request = URLRequest(url: home)
+            request.timeoutInterval = saved == nil ? 20 : 5
+            do {
+                let (_, response) = try await HTTPClient.shared.session.data(for: request, delegate: StayHere())
+                guard let http = response as? HTTPURLResponse, (300..<400).contains(http.statusCode),
+                      let to = http.value(forHTTPHeaderField: "Location") else { return nil }
+                return URL(string: to, relativeTo: home)?.absoluteString ?? to
+            } catch {
+                try Task.checkCancellation()
+                if saved == nil { throw HTTPError.transport("The channel stopped responding.") }
+                return nil
+            }
+        }
+
+        private struct Page { var url: URL; var text: String?; var headers: [String: String] = [:] }
+
+        /// Nil when nothing usable answered. A page without text is something else than a list.
+        private func open(_ url: URL) async -> Page? {
+            let config = URLSessionConfiguration.ephemeral
+            config.timeoutIntervalForRequest = 8
+            config.timeoutIntervalForResource = 12
+            config.requestCachePolicy = .reloadIgnoringLocalCacheData
+            let session = URLSession(configuration: config)
+            defer { session.invalidateAndCancel() }
+            var request = URLRequest(url: url)
+            request.setValue(agent, forHTTPHeaderField: "User-Agent")
+            do {
+                let (bytes, response) = try await session.bytes(for: request)
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode), let at = http.url else { return nil }
+                let type = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
+                if type.hasPrefix("video/") || type.hasPrefix("audio/"), !type.contains("mpegurl") { return Page(url: at) }
+                var data: [UInt8] = []
+                var line: [UInt8] = []
+                for try await byte in bytes {
+                    data.append(byte)
+                    if data.count == 7 {
+                        let head = data.starts(with: [0xEF, 0xBB, 0xBF]) ? Array(data.dropFirst(3)) : data
+                        if !head.starts(with: Array("#EXT".utf8)) { return Page(url: at) }
+                    }
+                    if byte == 0x0A {
+                        // One stream's list: the player reads the rest itself.
+                        if line.starts(with: Array("#EXTINF".utf8)) || line.starts(with: Array("#EXT-X-TARGETDURATION".utf8)) { break }
+                        line.removeAll(keepingCapacity: true)
+                    } else {
+                        line.append(byte)
+                    }
+                    if data.count >= 512 * 1024 { break }
+                }
+                // Some channels hand out their pass here, as a cookie.
+                let cookies = config.httpCookieStorage?.cookies(for: at) ?? []
+                return Page(url: at, text: String(decoding: data, as: UTF8.self),
+                            headers: cookies.isEmpty ? [:] : HTTPCookie.requestHeaderFields(with: cookies))
+            } catch {
+                return nil
+            }
+        }
+    }
+
+    /// The server's answer is where to go, not what is there.
+    private final class StayHere: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? { nil }
+    }
+
+    // MARK: The app's own lists
+
+    /// Writes a list for the player and returns its path.
+    static func write(_ list: String) -> String? {
+        let files = FileManager.default
+        let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("live-lists", isDirectory: true)
+        try? files.createDirectory(at: folder, withIntermediateDirectories: true)
+        // The player reads a list once, when it opens it.
+        for old in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
+            let date = (try? old.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+            if Date().timeIntervalSince(date) > 600 { try? files.removeItem(at: old) }
+        }
+        let file = folder.appendingPathComponent("\(UUID().uuidString).m3u8")
+        guard (try? Data(list.utf8).write(to: file)) != nil else { return nil }
+        return file.path
+    }
+
+    // MARK: Speed
+
+    /// Bits per second, learned on this kind of connection within half a day; nil when there's no reason for care.
+    private static func expected(_ link: String, far: Bool, best: Bool) -> Double? {
+        if best { return nil }
+        if let known = remembered(link) { return known }
+        return far || link.hasPrefix("cellular") || link.hasSuffix("-vpn") ? careful : nil
+    }
+
+    private static func remembered(_ link: String) -> Double? {
+        guard let saved = UserDefaults.standard.array(forKey: "live.speed.\(link)") as? [Double], saved.count == 2, saved[0] > 0,
+              (0...(12 * 3600)).contains(Date().timeIntervalSince1970 - saved[1]) else { return nil }
+        return saved[0]
+    }
+
+    /// `isLimit`: the connection gave no more than this. Otherwise it only shows what is possible at least.
+    @MainActor
+    static func learn(_ speed: Double, isLimit: Bool) {
+        let link = NetworkStatus.shared.liveLink
+        if !isLimit, (remembered(link) ?? 0) >= speed { return }
+        UserDefaults.standard.set([speed, Date().timeIntervalSince1970], forKey: "live.speed.\(link)")
+    }
+}

@@ -95,6 +95,7 @@ final class AppSettings {
         var refreshGuideAutomaticallyStored: Bool?
         var invidiousInstanceStored: String?
         var autoSwitchSourceStored: Bool?
+        var bestLiveQualityStored: Bool?
 
         /// Days of programme guide to download from Dispatcharr's XMLTV (1–14).
         var guideDays: Int {
@@ -115,6 +116,11 @@ final class AppSettings {
         var autoSwitchSource: Bool {
             get { autoSwitchSourceStored ?? true }
             set { autoSwitchSourceStored = newValue }
+        }
+        /// Playlist channels with several qualities: always take the highest instead of what fits the connection.
+        var bestLiveQuality: Bool {
+            get { bestLiveQualityStored ?? false }
+            set { bestLiveQualityStored = newValue }
         }
         /// Re-download the bulk guide every 6 hours.
         var refreshGuideAutomatically: Bool {

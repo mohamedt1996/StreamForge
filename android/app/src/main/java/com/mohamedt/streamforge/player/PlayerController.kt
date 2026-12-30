@@ -172,6 +172,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private var liveJudge: LiveJudge? = null
     private var liveSpeed = 0.0
     private var liveStalls = 0
+    private var playedFile = false
     private var foregroundJob: Job? = null
     private var lastFailure: String? = null
     // Falling back to other sources of the same movie / episode.
@@ -748,6 +749,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         livePlan = plan
         liveJudge = plan?.master?.takeIf { LiveTuner.adapts }?.let { LiveJudge(it, plan.index) }
         liveStalls = 0
+        playedFile = false
     }
 
     /** Once a second: another quality when this one doesn't fit the connection. */
@@ -760,6 +762,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         val plan = livePlan?.let { LiveTuner.open(it, next) } ?: return
         judge.opened(next)
         livePlan = plan
+        playedFile = false
         // Events of the file being replaced must not count for the new one.
         fileStarted = false; fileLoaded = false
         lastProgressAt = SystemClock.elapsedRealtime(); lastProgressPos = -1; healthyTicks = 0
@@ -863,10 +866,13 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             }
             "paused-for-cache" -> {
                 val now = value as? Boolean ?: false
-                if (now && !buffering && started && isLive) ranDry()
+                if (now && !buffering && playedFile && isLive) ranDry()
                 buffering = now
             }
-            "core-idle" -> if (value == false && started) buffering = false
+            "core-idle" -> if (value == false) {
+                if (fileLoaded) playedFile = true
+                if (started) buffering = false
+            }
             "demuxer-cache-time" -> cachedMs = ((value as? Double) ?: 0.0).times(1000).toLong()
             "eof-reached" -> if (value == true) handleEndOfStream()
             "track-list" -> refreshTracks()

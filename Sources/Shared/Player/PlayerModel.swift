@@ -271,6 +271,15 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     @ObservationIgnored private var recoveryTask: Task<Void, Never>?
     @ObservationIgnored private var foregroundTask: Task<Void, Never>?
     @ObservationIgnored private var lastFailure: String?
+    // Live: how the channel was opened, whether its quality fits, how often it ran dry and when it last got data.
+    @ObservationIgnored private(set) var livePlan: LivePlan?
+    @ObservationIgnored private var liveJudge: LiveJudge?
+    @ObservationIgnored private var liveSpeed = 0.0
+    @ObservationIgnored private var liveStalls = 0
+    @ObservationIgnored private var liveDataAt = Date.distantPast
+    @ObservationIgnored private var liveDataUntil = 0.0
+    @ObservationIgnored private var isFileLoaded = false
+    @ObservationIgnored private var hasPlayedFile = false
     /// Bumped by every `load`, so a recovery started for an older load never touches a newer one.
     @ObservationIgnored private var loadGeneration = 0
     @ObservationIgnored private var isResolving = false
@@ -462,6 +471,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             guard let self else { return }
             do {
                 let (url, headers) = try await self.resolve(req.source)
+                let plan = req.isLive ? try await LiveTuner.plan(channel: req.channelID, home: url) : nil
                 guard !Task.isCancelled, generation == self.loadGeneration else { return }
                 let start = req.startPosition ?? self.resumePosition(for: req)
                 self.resolvedURL = url
@@ -471,7 +481,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
                 if timeshift != nil { self.usedTimeshift = true }
                 self.lastProgressAt = Date()
                 self.player.setStartPrecision(exact: !req.source.isTorrent)
-                self.player.load(url, start: start, headers: headers, title: req.displayTitle, live: req.isLive, timeshift: timeshift)
+                self.follow(plan)
+                self.player.load(url, start: start, headers: headers, title: req.displayTitle, live: req.isLive, timeshift: timeshift, plan: plan)
                 self.isResolving = false
                 self.updateNowPlaying()
                 await self.loadAddonSubtitles(for: req)
@@ -1087,9 +1098,28 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         Position: \(position.isFinite ? String(format: "%.1f", position) : "unknown")
         Duration: \(duration.isFinite ? String(format: "%.1f", duration) : "unknown")
         Recovery attempts: \(recoveryAttempts)
+        Connection: \(NetworkStatus.shared.liveLink)\(liveReport)
         Video size: \(player.int("video-params/w") ?? 0) × \(player.int("video-params/h") ?? 0)
         Audio tracks: \(audioTracks.count), subtitle tracks: \(subtitleTracks.count)
         """
+    }
+
+    /// How a playlist channel was opened, without its address.
+    private var liveReport: String {
+        guard isLive, let plan = livePlan else { return "" }
+        var lines = ["", "Channel address: \(plan.fromMemory ? "saved on this device" : "from the server"), \(Self.isAtHome(plan.address) ? "home network" : "internet")"]
+        if let m = plan.master {
+            lines.append("Quality: \(m.variants[plan.index].height ?? 0)p, \(m.variants[plan.index].bandwidth / 1000) kbps, one of \(m.variants.count)")
+        }
+        lines.append("Speed seen: \(Int(liveSpeed / 1000)) kbps, ran dry: \(liveStalls)")
+        return lines.joined(separator: "\n")
+    }
+
+    private static func isAtHome(_ address: String) -> Bool {
+        guard let host = URL(string: address)?.host else { return false }
+        let n = host.split(separator: ".").compactMap { Int($0) }
+        guard n.count == 4 else { return !host.contains(".") || host.hasSuffix(".local") || host.hasSuffix(".lan") }
+        return n[0] == 10 || n[0] == 127 || (n[0] == 192 && n[1] == 168) || (n[0] == 172 && (16...31).contains(n[1])) || (n[0] == 100 && (64...127).contains(n[1]))
     }
 
     // MARK: Episodes / channels
@@ -1158,6 +1188,57 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     }
 
     var currentChannel: XCChannel? { request.channelID.flatMap { id in request.channelList.first { $0.id == id } ?? DispatcharrStore.shared.channel(id) } }
+
+    // MARK: Live quality
+
+    private func follow(_ plan: LivePlan?) {
+        livePlan = plan
+        liveJudge = LiveTuner.adapts ? plan?.master.map { LiveJudge(master: $0, index: plan?.index ?? 0) } : nil
+        liveStalls = 0
+        opening()
+    }
+
+    /// What the player reports from here on is about another file.
+    private func opening() {
+        isFileLoaded = false
+        hasPlayedFile = false
+        liveDataAt = .distantPast
+        liveDataUntil = 0
+    }
+
+    /// Once a second: another quality when this one doesn't fit the connection.
+    private func checkQuality() {
+        if isFileLoaded, cachedUntil > liveDataUntil + 0.05 {
+            liveDataUntil = cachedUntil
+            liveDataAt = Date()
+        }
+        guard isFileLoaded, liveJudge != nil, recoveryTask == nil, !isResolving, !handoffActive, !pipBusy, !isInBackground,
+              !userPaused, !pausedByInterruption, errorText == nil, let url = resolvedURL else { return }
+        let speed = (player.double("cache-speed") ?? 0) * 8
+        let next = liveJudge?.tick(speed: speed, waiting: !hasStarted || isBuffering, started: hasStarted)
+        if let learned = liveJudge?.learned, learned != liveSpeed {
+            liveSpeed = learned
+            LiveTuner.learn(learned, isLimit: liveJudge?.isLimit == true)
+        }
+        guard let next, let plan = livePlan.flatMap({ LiveTuner.change($0, to: next) }) else { return }
+        liveJudge?.opened(next)
+        livePlan = plan
+        opening()
+        lastProgressAt = Date()
+        lastProgressPosition = -1
+        healthyTicks = 0
+        isBuffering = true
+        liveRangeStart = 0
+        liveRangeEnd = 0
+        player.load(url, headers: resolvedHeaders, title: request.displayTitle, live: true, timeshift: timeshiftConfig(for: request), plan: plan)
+    }
+
+    /// A live channel ran dry: each time, gather a little more before going on, so it stops less often.
+    private func ranDry() {
+        liveStalls += 1
+        let base = AppSettings.shared.values.liveBufferSeconds
+        player.set("cache-pause-wait", "\(max(base, min(10, base + 2 * liveStalls)))")
+    }
 
     // MARK: Number entry / last channel
 
@@ -1250,8 +1331,11 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             pipSync?()
             if hasStarted { scrobble(isPaused ? .pause : .start) }
         case "paused-for-cache":
-            isBuffering = (value as? Bool) ?? false
+            let waiting = (value as? Bool) ?? false
+            if waiting, !isBuffering, hasPlayedFile, isLive { ranDry() }
+            isBuffering = waiting
         case "core-idle":
+            if (value as? Bool) == false, isFileLoaded { hasPlayedFile = true }
             if (value as? Bool) == false, hasStarted { isBuffering = false }
         case "cache-buffering-state":
             bufferPercent = value as? Int
@@ -1272,6 +1356,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     }
 
     func mpvFileLoaded() {
+        isFileLoaded = true
         statusText = nil
         errorText = nil
         // A recovery reload that keeps the user's pause never reports "playing": drop the spinner here.
@@ -1295,7 +1380,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             lastFailure = isLive ? "The channel stopped responding (\(error))." : "Playback failed: \(error)"
             // Network errors during/right after a background period, or after playback had started,
             // are retried (with backoff) before anything is shown.
-            if (unhealthySinceBackground || hasStarted) && !handoffActive {
+            if (unhealthySinceBackground || hasStarted || livePlan?.fromMemory == true) && !handoffActive {
                 scheduleRecovery(reason: error)
                 return
             }
@@ -1378,6 +1463,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     private func tick() async {
         saveProgress(force: false)
         trackHealth()
+        if isLive { checkQuality() }
         if case .at(let date) = sleepTimer, Date() >= date { fallAsleep() }
         commitSeekChain()
         WatchParty.shared.tick(self)
@@ -1448,6 +1534,9 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         if let a = s("audio-codec-name") { rows.append(("Audio", a + (s("audio-params/channels").map { " · \($0)" } ?? ""))) }
         if let d = player.int("frame-drop-count") { rows.append(("Dropped frames", "\(d)")) }
         if let c = player.double("demuxer-cache-duration") { rows.append(("Buffer", String(format: "%.1fs", c))) }
+        if isLive, let plan = livePlan, let m = plan.master {
+            rows.append(("Quality", "\(m.variants[plan.index].height ?? 0)p of \(m.variants.count)" + (liveSpeed > 0 ? " · \(Int(liveSpeed / 1000)) kbps seen" : "")))
+        }
         if let t = torrentStatus {
             rows.append(("Torrent", t.statText.isEmpty ? "Active" : t.statText))
             rows.append(("Peers", "\(t.activePeers) active / \(t.totalPeers) total · \(t.seeders) seeders"))
@@ -1606,7 +1695,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         guard !isInBackground, recoveryTask == nil, !isFindingAlternative, !isResolving, !handoffActive, !pipBusy,
               !userPaused, !pausedByInterruption, !ended, errorText == nil, resolvedURL != nil,
               hasStarted || isLive else { return }
-        let limit: TimeInterval = isLive ? 15 : (resolvedTorrentHash != nil ? torrentStallLimit : 20)
+        let limit: TimeInterval = isLive ? liveStallLimit : (resolvedTorrentHash != nil ? torrentStallLimit : 20)
         if Date().timeIntervalSince(lastProgressAt) > limit {
             scheduleRecovery(reason: "playback stalled")
         }
@@ -1615,6 +1704,14 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     private var isPastFailure: Bool {
         guard let failed = failurePosition else { return true }
         return position > failed + 20
+    }
+
+    /// How long a live channel may show nothing new before it is tuned again. On a slow link opening one takes a
+    /// while, and as long as data arrives a reload would only start over (the player itself gives up on an
+    /// address that doesn't answer for 30 s).
+    private var liveStallLimit: TimeInterval {
+        if !isFileLoaded { return 35 }
+        return Date().timeIntervalSince(liveDataAt) < 10 ? 45 : 15
     }
 
     /// How long a torrent may stall before it is reloaded. mpv carries on by itself when peers come back,
@@ -1661,6 +1758,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             }
             do {
                 let (url, headers) = try await self.resolve(source)
+                // The saved address may be what failed.
+                let plan = req.isLive ? try await LiveTuner.plan(channel: req.channelID, home: url, fresh: true) : nil
                 guard !Task.isCancelled, generation == self.loadGeneration else { return }
                 self.resolvedURL = url
                 self.resolvedHeaders = headers
@@ -1677,7 +1776,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
                 self.player.setFlag("pause", stayPaused)
                 // Exact, also for torrents: starting at the keyframe would repeat more of what was just seen.
                 self.player.setStartPrecision(exact: true)
-                self.player.load(url, start: resumeAt, headers: headers, title: req.displayTitle, live: req.isLive, timeshift: timeshift)
+                self.follow(plan)
+                self.player.load(url, start: resumeAt, headers: headers, title: req.displayTitle, live: req.isLive, timeshift: timeshift, plan: plan)
                 self.updateNowPlaying()
             } catch {
                 guard !Task.isCancelled, generation == self.loadGeneration else { return }

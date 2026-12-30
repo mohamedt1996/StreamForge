@@ -14,6 +14,10 @@ final class NetworkStatus {
     private(set) var isOnline = true
     /// "wifi", "cellular", "wired" or "other" — used to keep separate learned speeds per network type.
     private(set) var linkType = "wifi"
+    /// Everything goes through a VPN, such as a Tailscale exit node.
+    private(set) var isTunneled = false
+    /// The same for live channels' speed: a VPN is a connection of its own.
+    var liveLink: String { linkType + (isTunneled ? "-vpn" : "") }
 
     @ObservationIgnored private let monitor = NWPathMonitor()
 
@@ -28,11 +32,13 @@ final class NetworkStatus {
             let link = path.usesInterfaceType(.wiredEthernet) ? "wired"
                 : path.usesInterfaceType(.wifi) ? "wifi"
                 : path.usesInterfaceType(.cellular) ? "cellular" : "other"
+            let tunneled = path.usesInterfaceType(.other)
             Task { @MainActor in
                 let status = NetworkStatus.shared
                 let returned = online && (!status.isOnline || status.linkType != link)
                 status.update(expensive: expensive, constrained: constrained, online: online)
                 if status.linkType != link { status.linkType = link }
+                if status.isTunneled != tunneled { status.isTunneled = tunneled }
                 if returned { ServerSync.shared.networkReturned() }
             }
         }

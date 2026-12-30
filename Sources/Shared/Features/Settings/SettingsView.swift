@@ -921,6 +921,10 @@ struct LiveSettingsView: View {
         Form {
             Section("Live TV") {
                 Toggle("Show channel numbers", isOn: $settings.values.showChannelNumbers)
+                Picker("Live quality", selection: $settings.values.bestLiveQuality) {
+                    Text("Automatic").tag(false)
+                    Text("Highest").tag(true)
+                }
                 #if os(tvOS)
                 Picker("Live buffer", selection: $settings.values.liveBufferSeconds) {
                     ForEach(1...20, id: \.self) { Text("\($0)s").tag($0) }

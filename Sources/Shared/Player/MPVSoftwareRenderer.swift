@@ -98,13 +98,12 @@ final class MPVSoftwareRenderer: @unchecked Sendable {
 
     // MARK: Control
 
-    func load(_ url: URL, start: Double?, headers: [String: String], live: Bool) {
+    func load(_ url: URL, start: Double?, headers: [String: String], live: Bool, plan: LivePlan? = nil) {
         guard let mpv = handle else { return }
-        let headerValue = headers.map { "\($0.key): \($0.value)" }.joined(separator: ",")
-        mpv_set_property_string(mpv, "http-header-fields", headerValue)
+        let target = MPVPlayer.prepare(mpv, url, headers: headers, plan: plan)
         mpv_set_property_string(mpv, "start", start.map { String(format: "%.2f", max(0, $0)) } ?? "none")
         mpv_set_property_string(mpv, "cache-pause-initial", live ? "yes" : "no")
-        command(["loadfile", url.absoluteString, "replace"])
+        command(["loadfile", target, "replace"])
     }
 
     func setPaused(_ paused: Bool) {

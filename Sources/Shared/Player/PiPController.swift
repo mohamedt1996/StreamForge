@@ -115,7 +115,7 @@ final class PiPController {
             hostView.sampleLayer.flush()
             hostView.sampleLayer.controlTimebase = nil
             let wasPlaying = !model.isPaused
-            renderer.load(url, start: model.isLive ? nil : model.position, headers: model.resolvedHeaders, live: model.isLive)
+            renderer.load(url, start: model.isLive ? nil : model.position, headers: model.resolvedHeaders, live: model.isLive, plan: model.livePlan)
             renderer.setPaused(!wasPlaying)
             model.pauseForHandoff()
             self.renderer = renderer

@@ -56,6 +56,9 @@ struct DispatcharrServer: Codable, Hashable, Identifiable {
 
     var url: URL? { HomeServer.live(URL.normalizedBase(baseURL)) }
 
+    /// A playlist of the sync server, not a Dispatcharr of its own.
+    var isPlaylist: Bool { baseURL.contains("/playlists/") }
+
     /// Whether the REST API (DVR, profiles, /me) can be used.
     var hasRESTAccess: Bool {
         switch authMode {
@@ -71,6 +74,7 @@ struct DispatcharrServer: Codable, Hashable, Identifiable {
 
     func clearSecrets() {
         DispatcharrUUIDs.shared.remove(server: id)
+        ChannelAddresses.forget(id)
         xcPassword = ""
         webPassword = ""
         apiKey = ""
@@ -148,7 +152,9 @@ struct XtreamClient {
             let all = try await catalog.liveChannels()
             return categoryID.map { id in all.filter { $0.categoryID == id } } ?? all
         }
-        return try await http.get(LossyArray<XCChannel>.self, try api("get_live_streams", ["category_id": categoryID]), timeout: 120).elements
+        let list = try await http.get(LossyArray<XCChannel>.self, try api("get_live_streams", ["category_id": categoryID]), timeout: 120).elements
+        if server.isPlaylist, let url = try? api("get_live_addresses") { ChannelAddresses.refresh(server.id, from: url) }
+        return list
     }
 
     func shortEPG(channelID: Int, limit: Int = 8) async throws -> [XCEPGListing] {

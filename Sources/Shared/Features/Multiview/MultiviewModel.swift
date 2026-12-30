@@ -36,7 +36,27 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
         errorText = nil
         isBuffering = true
         hasStarted = false
-        player.load(url, title: channel.name, live: true)
+        plan = nil
+        open(url, fresh: false)
+    }
+
+    private var plan: LivePlan?
+    private var opening: Task<Void, Never>?
+
+    private func open(_ url: URL, fresh: Bool) {
+        opening?.cancel()
+        let channel = channel
+        opening = Task { [weak self] in
+            do {
+                let plan = try await LiveTuner.plan(channel: channel.id, home: url, fresh: fresh, tile: true)
+                guard let self, !Task.isCancelled else { return }
+                self.plan = plan
+                self.player.load(url, title: channel.name, live: true, plan: plan)
+            } catch {
+                guard let self, !Task.isCancelled else { return }
+                self.mpvEndFile(error: error.localizedDescription)
+            }
+        }
     }
 
     func replace(with channel: XCChannel) {
@@ -56,6 +76,7 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
     }
 
     func shutdown() {
+        opening?.cancel()
         player.delegate = nil
         player.command("stop")
         player.shutdown()
@@ -83,6 +104,11 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
 
     func mpvEndFile(error: String?) {
         if let error {
+            if plan?.fromMemory == true, !hasStarted, let live = DispatcharrStore.shared.liveSource(channel.id), let url = live.client.liveURL(live.id) {
+                // The saved address may be what failed.
+                plan = nil
+                return open(url, fresh: true)
+            }
             errorText = error
             isBuffering = false
         }

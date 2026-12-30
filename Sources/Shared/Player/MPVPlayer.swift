@@ -237,10 +237,9 @@ final class MPVPlayer {
 
     @MainActor
     func load(_ url: URL, start: Double? = nil, headers: [String: String] = [:], title: String? = nil, live: Bool = false,
-              timeshift: Timeshift? = nil) {
+              timeshift: Timeshift? = nil, plan: LivePlan? = nil) {
         guard let mpv = handle else { return }
-        let headerValue = headers.map { "\($0.key): \($0.value)" }.joined(separator: ",")
-        mpv_set_property_string(mpv, "http-header-fields", headerValue)
+        let target = Self.prepare(mpv, url, headers: headers, plan: plan)
         mpv_set_property_string(mpv, "start", start.map { String(format: "%.2f", $0) } ?? "none")
         mpv_set_property_string(mpv, "force-media-title", title ?? "")
         // Live streams: small cache, no back-buffer, don't cache forever.
@@ -267,7 +266,18 @@ final class MPVPlayer {
             mpv_set_property_string(mpv, "demuxer-max-bytes", "\(options.cacheMB)MiB")
             mpv_set_property_string(mpv, "demuxer-max-back-bytes", "\(max(32, options.cacheMB / 3))MiB")
         }
-        command("loadfile", url.absoluteString, "replace")
+        command("loadfile", target, "replace")
+    }
+
+    /// Sets what belongs to one address, and returns what to open: with a plan for a live channel, that.
+    static func prepare(_ mpv: OpaquePointer, _ url: URL, headers: [String: String], plan: LivePlan?) -> String {
+        // The fields are told apart by commas, which values may hold too.
+        let fields = headers.merging(plan?.headers ?? [:]) { $1 }
+            .map { "\($0.key): \($0.value.replacingOccurrences(of: ",", with: "\\,"))" }.joined(separator: ",")
+        mpv_set_property_string(mpv, "http-header-fields", fields)
+        let list = plan?.list.flatMap { LiveTuner.write($0) }
+        mpv_set_property_string(mpv, "demuxer-lavf-o", list == nil ? "" : LiveTuner.listOptions)
+        return list ?? plan?.address ?? url.absoluteString
     }
 
     /// Carries on with the normal in-memory buffer (a shorter rewind window) without interrupting playback.
