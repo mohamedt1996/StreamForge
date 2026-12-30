@@ -75,7 +75,7 @@ object Player {
     fun playChannel(context: Context, channel: Channel, list: List<Channel>) {
         if (com.mohamedt.streamforge.remote.RemotePhone.takes(channel)) return
         val from = DispatcharrRepo.liveSource(channel.id) ?: return
-        val url = from.client.liveUrl(from.id) ?: return
+        val url = from.client.playUrl(from.id) ?: return
         Library.recordChannel(channel.id)
         play(context, PlaybackRequest(channel.toItem(from.server.id),
             source = PlaybackSource("live:${channel.id}", SourceKind.Direct(url), channel.name, provider = from.server.name),
@@ -510,6 +510,12 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** The current source is given up on: move to the next one when that's allowed, otherwise show the error. */
     private fun fail(message: String) {
         if (findingAlternative || homeLost) return
+        if (recoveryAttempts == 0 && usesSavedAddress && !ServerSync.homeUnreachable) {
+            // The saved address may be out of date: straight to the try that asks the server.
+            recoveryAttempts = 1
+            scheduleRecovery(message, delayMs = 0)
+            return
+        }
         // Never start something new while the user isn't watching.
         if (Settings.values.autoSwitchSource && canTryAnotherSource && autoSwitches < MAX_AUTO_SWITCHES &&
             !inBackground && !userPaused && !pausedForBackground) {
@@ -526,12 +532,18 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         }
     }
 
+    /** A playlist channel whose own address is saved on this device. */
+    private val usesSavedAddress: Boolean
+        get() = request.isLive && request.channelId?.let { DispatcharrRepo.liveSource(it) }?.let { it.client.savedUrl(it.id) } != null
+
     /**
      * For something on the home network that doesn't start: with the home server out of reach, say so
      * (Tailscale is off) instead of retrying for nothing.
      */
     private fun lookForHome(url: String) {
         if (homeJob?.isActive == true) return // Still looking since the last try.
+        // A playlist channel plays without the server: its trouble is its own.
+        if (usesSavedAddress) return
         val server = HomeServer.ADDRESSES.firstOrNull { url.startsWith("$it/") }
         if (!HomeServer.isNear(url) || (server == null && !HomeServer.isHome(ServerSync.serverUrl))) return
         val generation = loadGeneration
@@ -757,7 +769,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 var source = r.source
                 val channelId = r.channelId
                 if (r.isLive && channelId != null) {
-                    DispatcharrRepo.liveSource(channelId)?.let { it.client.liveUrl(it.id) }?.let { source = source.copy(kind = SourceKind.Direct(it)) }
+                    DispatcharrRepo.liveSource(channelId)?.let {
+                        // The saved address may have changed: the second try asks the server, when it can be reached.
+                        if (attempt == 2 && !ServerSync.homeUnreachable) it.client.liveUrl(it.id) else it.client.playUrl(it.id)
+                    }?.let { source = source.copy(kind = SourceKind.Direct(it)) }
                 }
                 val (url, headers) = resolve(source)
                 if (generation != loadGeneration) return@launch
@@ -807,7 +822,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     fun switchChannel(channel: Channel) {
         val from = DispatcharrRepo.liveSource(channel.id) ?: return
-        val url = from.client.liveUrl(from.id) ?: return
+        val url = from.client.playUrl(from.id) ?: return
         previousChannel = request.channelId
         Library.recordChannel(channel.id)
         load(request.copy(item = channel.toItem(from.server.id), channelId = channel.id, catchup = null, startMs = null,
@@ -1021,7 +1036,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             return
         }
         val channel = currentChannel ?: return
-        val url = DispatcharrRepo.liveSource(channel.id)?.let { it.client.liveUrl(it.id) } ?: return
+        val url = DispatcharrRepo.liveSource(channel.id)?.let { it.client.playUrl(it.id) } ?: return
         LiveRecorder.start(nowProgramme?.title?.ifBlank { null } ?: channel.name, channel.name, channel.icon, url)
         showToast(if (LiveRecorder.active != null) "Recording to this device" else LiveRecorder.notice ?: "Couldn't start recording")
     }

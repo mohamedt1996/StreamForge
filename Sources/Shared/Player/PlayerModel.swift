@@ -55,7 +55,7 @@ final class PlayerCoordinator {
         if RemotePhone.shared.takes(channel) { return }
         #endif
         let store = DispatcharrStore.shared
-        guard let live = store.liveSource(channel.id), let url = live.client.liveURL(live.id) else { return }
+        guard let live = store.liveSource(channel.id), let url = live.client.playURL(live.id) else { return }
         let server = live.server
         let source = PlaybackSource(id: "live:\(channel.id)", kind: .direct(url, headers: [:]), title: channel.name, provider: server.name)
         current = PlaybackRequest(item: channel.mediaItem(serverID: server.id), source: source, channelID: channel.id,
@@ -878,7 +878,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             recorder.stop()
             showToast("Saved the recording of \(active.channel)")
         } else if let channel = currentChannel, let live = DispatcharrStore.shared.liveSource(channel.id),
-                  let url = live.client.liveURL(live.id) {
+                  let url = live.client.playURL(live.id) {
             recorder.start(title: currentProgramme?.title ?? channel.name, channel: channel, url: url)
             showToast(recorder.active != nil ? "Recording to this device" : recorder.notice ?? "Couldn't start recording")
         }
@@ -1018,6 +1018,12 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     /// The current source is given up on: move to the next one when that's allowed, otherwise show the error.
     private func fail(_ message: String) {
         guard !isFindingAlternative, !homeLost else { return }
+        if recoveryAttempts == 0, usesSavedAddress, !ServerSync.shared.homeUnreachable {
+            // The saved address may be out of date: straight to the try that asks the server.
+            recoveryAttempts = 1
+            scheduleRecovery(reason: message, delay: 0)
+            return
+        }
         // Never start something new while the user isn't watching (paused, in the background, AirPlay / PiP).
         if AppSettings.shared.values.autoSwitchSource, canTryAnotherSource, autoSwitches < Self.maxAutoSwitches,
            !isInBackground, !userPaused, !pausedByInterruption, !handoffActive, !pipBusy {
@@ -1041,6 +1047,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     /// (Tailscale is off) instead of retrying for nothing.
     private func lookForHome(_ url: URL) {
         guard homeTask == nil else { return } // Still looking since the last try.
+        // A playlist channel plays without the server: its trouble is its own.
+        if usesSavedAddress { return }
         let server = HomeServer.addresses.first { url.absoluteString.hasPrefix($0 + "/") }
         guard HomeServer.isNear(url), server != nil || HomeServer.isHome(ServerSync.shared.serverURL) else { return }
         let generation = loadGeneration
@@ -1067,6 +1075,12 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
                 self.fail(HomeServer.help.localizedUI)
             }
         }
+    }
+
+    /// A playlist channel whose own address is saved on this device.
+    private var usesSavedAddress: Bool {
+        guard isLive, let id = request.channelID, let live = DispatcharrStore.shared.liveSource(id) else { return false }
+        return live.client.savedURL(live.id) != nil
     }
 
     /// Moving since it was last loaded.
@@ -1213,7 +1227,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     func switchChannel(_ channel: XCChannel) {
         let store = DispatcharrStore.shared
-        guard let live = store.liveSource(channel.id), let url = live.client.liveURL(live.id) else { return }
+        guard let live = store.liveSource(channel.id), let url = live.client.playURL(live.id) else { return }
         let server = live.server
         if let current = request.channelID, current != channel.id { previousChannelID = current }
         var req = request
@@ -1728,7 +1742,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             // Pooled connections may be dead after a suspension.
             await HTTPClient.shared.flushConnections()
             var source = req.source
-            if req.isLive, let id = req.channelID, let live = DispatcharrStore.shared.liveSource(id), let url = live.client.liveURL(live.id) {
+            if req.isLive, let id = req.channelID, let live = DispatcharrStore.shared.liveSource(id), let url = attempt == 2 && !ServerSync.shared.homeUnreachable ? live.client.liveURL(live.id) : live.client.playURL(live.id) {
+                // The saved address may have changed: the second try asks the server, when it can be reached.
                 source.kind = .direct(url, headers: [:])
             }
             do {

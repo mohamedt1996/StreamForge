@@ -1175,6 +1175,8 @@ func (a *App) handlePlaylistAPI(w http.ResponseWriter, r *http.Request) {
 			out = append(out, map[string]any{
 				"num": c.Num, "name": c.Name, "stream_type": kind, "stream_id": c.ID, "stream_icon": c.Logo,
 				"epg_channel_id": c.Guide, "category_id": gid, "is_adult": 0, "tv_archive": 0, "tv_archive_duration": 0,
+				// So the apps can play it while they can't reach this server; handlePlaylistLive gives the same.
+				"direct_source": c.URL,
 			})
 		}
 		sort.SliceStable(out, func(i, j int) bool { return out[i]["num"].(int) < out[j]["num"].(int) })

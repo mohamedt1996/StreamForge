@@ -91,7 +91,7 @@ class Multiview(private val context: Context, private val limit: Int) {
             failed = false
             buffering = true
             fileStarted = false
-            val url = DispatcharrRepo.client?.liveUrl(channel.id)
+            val url = DispatcharrRepo.client?.playUrl(channel.id)
             if (url == null) { failed = true; buffering = false } else mpv.load(url, live = true, title = channel.name)
         }
 

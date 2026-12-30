@@ -205,9 +205,17 @@ class XtreamClient(val server: Server, private val rest: DispatcharrRest? = null
 
     suspend fun channels(): List<Channel> = catalog?.channels() ?: xcChannels()
 
-    private suspend fun xcChannels(): List<Channel> =
-        Http.json(api("get_live_streams"), timeoutSeconds = 120).arr()?.mapNotNull { e ->
-            val o = e.obj() ?: return@mapNotNull null
+    private suspend fun xcChannels(): List<Channel> {
+        val list = Http.json(api("get_live_streams"), timeoutSeconds = 120).arr()?.mapNotNull { it.obj() } ?: return emptyList()
+        if (ChannelAddresses.isPlaylist(server)) {
+            ChannelAddresses.replace(server.id, buildMap {
+                for (o in list) {
+                    val address = o.str("direct_source")?.takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: continue
+                    put(o.long("stream_id") ?: continue, address)
+                }
+            })
+        }
+        return list.mapNotNull { o ->
             val id = o.long("stream_id") ?: return@mapNotNull null
             Channel(
                 id = id,
@@ -220,7 +228,8 @@ class XtreamClient(val server: Server, private val rest: DispatcharrRest? = null
                 hasArchive = o.bool("tv_archive"),
                 archiveDays = o.int("tv_archive_duration") ?: 0,
             )
-        } ?: emptyList()
+        }
+    }
 
     suspend fun movies(): List<Movie> = catalog?.vodLibrary()?.movies ?: xcMovies()
 
@@ -354,6 +363,11 @@ class XtreamClient(val server: Server, private val rest: DispatcharrRest? = null
 
     fun liveUrl(channelId: Long): String? =
         if (server.usesRestStreaming) proxyUrl(DispatcharrUuids.CHANNEL, channelId, "proxy/ts/stream") else "${base}/live/$u/$p/$channelId"
+
+    /** Where to play a channel from: its own address when it is saved here, so its server isn't needed. */
+    fun playUrl(channelId: Long): String? = savedUrl(channelId) ?: liveUrl(channelId)
+
+    fun savedUrl(channelId: Long): String? = if (ChannelAddresses.isPlaylist(server)) ChannelAddresses.get(server.id, channelId) else null
 
     fun movieUrl(id: Long, ext: String): String? =
         if (server.usesRestStreaming) proxyUrl(DispatcharrUuids.MOVIE, id, "proxy/vod/movie") else "${base}/movie/$u/$p/$id.$ext"

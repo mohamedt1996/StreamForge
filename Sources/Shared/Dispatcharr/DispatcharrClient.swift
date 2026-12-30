@@ -148,7 +148,16 @@ struct XtreamClient {
             let all = try await catalog.liveChannels()
             return categoryID.map { id in all.filter { $0.categoryID == id } } ?? all
         }
-        return try await http.get(LossyArray<XCChannel>.self, try api("get_live_streams", ["category_id": categoryID]), timeout: 120).elements
+        var channels = try await http.get(LossyArray<XCChannel>.self, try api("get_live_streams", ["category_id": categoryID]), timeout: 120).elements
+        if categoryID == nil, ChannelAddresses.isPlaylist(server) {
+            var addresses: [Int: String] = [:]
+            for c in channels {
+                if let a = c.directSource, a.hasPrefix("http://") || a.hasPrefix("https://") { addresses[c.id] = a }
+            }
+            ChannelAddresses.shared.replace(server.id, addresses)
+        }
+        for i in channels.indices { channels[i].directSource = nil }
+        return channels
     }
 
     func shortEPG(channelID: Int, limit: Int = 8) async throws -> [XCEPGListing] {
@@ -240,6 +249,13 @@ struct XtreamClient {
             return server.url?.appendingRawPath("proxy/ts/stream/\(uuid)")
         }
         return server.url?.appendingRawPath("live/\(esc(server.username))/\(esc(server.xcPassword))/\(channelID)")
+    }
+
+    /// Where to play a channel from: its own address when it is saved here, so its server isn't needed.
+    func playURL(_ channelID: Int) -> URL? { savedURL(channelID) ?? liveURL(channelID) }
+
+    func savedURL(_ channelID: Int) -> URL? {
+        ChannelAddresses.isPlaylist(server) ? ChannelAddresses.shared.get(server.id, channelID) : nil
     }
 
     func movieURL(_ streamID: Int, ext: String) -> URL? {

@@ -157,6 +157,7 @@ final class DispatcharrStore {
         let wasActive = activeServer?.id == server.id
         servers.removeAll { $0.id == server.id }
         server.clearSecrets()
+        ChannelAddresses.shared.forget(server.id)
         FileStore.save(servers, "dispatcharr-servers.json", mirrorToDefaults: true)
         FileStore.remove(cacheName(server.id))
         FileStore.remove("guide-\(server.id.uuidString).json")

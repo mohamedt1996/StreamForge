@@ -81,8 +81,11 @@ struct XCChannel: Codable, Hashable, Identifiable {
     var isAdult: Bool
     var hasArchive: Bool
     var archiveDays: Int
+    /// Its own address, only while a list is being loaded: ChannelAddresses keeps it, encrypted.
+    var directSource: String?
 
     enum CodingKeys: String, CodingKey {
+        case direct_source
         case num, name, stream_type, stream_id, stream_icon, epg_channel_id, category_id
         case tv_archive, tv_archive_duration, is_adult
     }
@@ -101,6 +104,7 @@ struct XCChannel: Codable, Hashable, Identifiable {
         isAdult = c.flexBool(.is_adult)
         hasArchive = c.flexBool(.tv_archive)
         archiveDays = c.flexInt(.tv_archive_duration) ?? 0
+        directSource = c.flexString(.direct_source)
     }
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)

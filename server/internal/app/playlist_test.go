@@ -121,6 +121,7 @@ func TestPlaylistEndToEnd(t *testing.T) {
 	if one["name"] != "One, the channel" || one["epg_channel_id"] != "g1:one.tv" {
 		t.Fatalf("first channel: %v", one)
 	}
+
 	guide := string(e.expect(e.do("GET", base+"/xmltv.php"+auth, "", nil), 200).body)
 	for _, want := range []string{"Café &amp; news", `channel="g1:one.tv"`, `channel="g1:7"`, "Two show", "<live/>", `system="onscreen"`} {
 		if !strings.Contains(guide, want) {
@@ -139,7 +140,7 @@ func TestPlaylistEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	res.Body.Close()
-	if loc := res.Header.Get("Location"); res.StatusCode != 302 || loc != src.URL+"/live/one.m3u8?token=a" {
+	if loc := res.Header.Get("Location"); res.StatusCode != 302 || loc != src.URL+"/live/one.m3u8?token=a" || one["direct_source"] != loc {
 		t.Fatalf("live: %d %s", res.StatusCode, loc)
 	}
 

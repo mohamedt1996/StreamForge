@@ -477,6 +477,8 @@ Links are write-only: only their host is returned.
 
 * `GET /playlists/{id}/player_api.php` — sign-in, `get_live_categories`, `get_live_streams`; film and
   series lists are empty.
+  Each stream's `direct_source` is the channel's own address; the apps save it (encrypted) and play from
+  it, so a playlist also works while this server can't be reached.
 * `GET /playlists/{id}/xmltv.php` — the guide, only for channels of this playlist.
 * `GET /playlists/{id}/live/{username}/{password}/{streamId}` — `302` to the channel's own address.
 

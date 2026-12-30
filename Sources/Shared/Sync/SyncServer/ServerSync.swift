@@ -157,6 +157,8 @@ final class ServerSync {
     @ObservationIgnored private var seen: Int64 = -1
     @ObservationIgnored private var addonsTriedAt = Date.distantPast
     @ObservationIgnored private var homePromptSnoozedUntil = Date.distantPast
+    /// The user asked for something from the server itself.
+    @ObservationIgnored private var homeAsked = false
     /// The server tells this app right away what changed, so nothing needs to be asked for regularly.
     @ObservationIgnored private(set) var tellsChanges = false
     @ObservationIgnored private var scanTask: Task<Void, Never>?
@@ -332,6 +334,14 @@ final class ServerSync {
         loopTask?.cancel()
         loopTask = nil
         scan()
+        if HomeServer.isHome(serverURL) {
+            homeAsked = true
+            guard await reachHome() else {
+                phase = .offline("no answer")
+                if isSignedIn, foreground { startLoop() }
+                return
+            }
+        }
         await pushNow()
         do {
             _ = try await pullOnce(wait: 0)
@@ -421,8 +431,10 @@ final class ServerSync {
             homePromptSnoozedUntil = .distantPast
         } else if NetworkStatus.shared.isOnline {
             homeUnreachable = true
-            if Date() >= homePromptSnoozedUntil { homePrompt = true }
+            // With playlists saved here there is something to watch: don't ask just because the app opened.
+            if homeAsked || (Date() >= homePromptSnoozedUntil && !ChannelAddresses.shared.any(of: DispatcharrStore.shared.servers)) { homePrompt = true }
         }
+        homeAsked = false
         return found
     }
 
@@ -468,6 +480,7 @@ final class ServerSync {
 
     func retryHome() {
         homePrompt = false
+        homeAsked = true
         if isSignedIn, foreground { startLoop() }
     }
 
