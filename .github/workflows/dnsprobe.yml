@@ -1,0 +1,24 @@
+name: DNS probe
+# Temporary, on a side branch: does the video player's own name lookup follow the app's Control D setting?
+on:
+  push:
+    branches: ["claude/channel-start-4g-probe"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: iOS simulator
+        run: |
+          cd scripts/dnsprobe
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          swiftc -sdk "$SDK" -target $(uname -m)-apple-ios17.0-simulator main.swift -o probe-ios
+          swiftc main.swift -o probe-mac
+          ID=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" >/dev/null
+          xcrun simctl spawn "$ID" "$PWD/probe-ios" > out-ios.txt 2>&1 || true
+          ./probe-mac > out-mac.txt 2>&1 || true
+          for f in out-ios.txt out-mac.txt; do cat $f; echo "::notice title=$f::$(python3 -c 'import sys;print(open(sys.argv[1]).read()[:3500].replace("%","%25").replace("\n","%0A"))' $f)"; done
