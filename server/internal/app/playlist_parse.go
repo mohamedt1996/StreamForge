@@ -43,8 +43,11 @@ type playlistChannel struct {
 	Alt   string `json:"alt,omitempty"` // tvg-name, a second name to find the guide by
 	URL   string `json:"url"`
 	Radio bool   `json:"radio,omitempty"`
-	Src   string `json:"src,omitempty"`   // which of the playlist's sources it came from
-	Guide string `json:"guide,omitempty"` // channel id in the guide we serve, "" = no guide
+	// As the playlist has them; country() and languages() make sense of them.
+	Country string `json:"country,omitempty"`
+	Lang    string `json:"lang,omitempty"`
+	Src     string `json:"src,omitempty"`   // which of the playlist's sources it came from
+	Guide   string `json:"guide,omitempty"` // channel id in the guide we serve, "" = no guide
 	// The guide channel it takes that from: "<guide>|<id>" as in guideCatalog, and its name.
 	GuideRef  string `json:"guideRef,omitempty"`
 	GuideName string `json:"guideName,omitempty"`
@@ -192,7 +195,7 @@ func parseM3U(r io.Reader, base string) (parsedPlaylist, error) {
 			ch := playlistChannel{
 				Num: len(out.Channels) + 1, Name: cleanText(m3uTitle(entry), 200), Alt: cleanText(attrs["tvg-name"], 200),
 				TvgID: cleanText(attrs["tvg-id"], 200), Group: cleanText(attrs["group-title"], 100), URL: stream,
-				Radio: strings.EqualFold(attrs["radio"], "true"),
+				Radio: strings.EqualFold(attrs["radio"], "true"), Country: cleanText(attrs["tvg-country"], 200), Lang: cleanText(attrs["tvg-language"], 200),
 			}
 			if n, err := strconv.Atoi(attrs["tvg-chno"]); err == nil && n > 0 && n < 1000000 {
 				ch.Num = n

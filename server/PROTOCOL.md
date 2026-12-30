@@ -434,7 +434,9 @@ Changes need the `write` and `secrets` scopes and are limited to 40 per 15 minut
   (an id from `extra`) and `checkDaily`. For guides: `addGuide` (another link, at most 5), `removeGuide`
   (an id from `guides`) and `guideOrder` (all ids, best first).
 * `GET /api/playlists/{id}/channels` → `{"channels": [{"id", "num", "name", "original", "group", "source",
-  "hidden", "state": ""|"ok"|"failing"|"dead"|"blocked", "guide", "logo", "guideRef", "guideName", "byHand"}], "groups": ["…"], "edits": Edits}`
+  "hidden", "state": ""|"ok"|"failing"|"dead"|"blocked", "guide", "logo", "guideRef", "guideName", "byHand",
+  "country", "languages": ["…"], "quality", "from"}], "groups": ["…"], "edits": Edits}`. `from` names the playlist a
+  channel is in when there are several under the label.
 * `PUT /api/playlists/{id}/edits` `Edits` → `Playlist`. Replaces all edits; they are kept apart from the
   source, so a refresh keeps them.
 * `GET /api/playlists/{id}/guide-channels?q=` → `{"channels": [{"ref", "name", "host"}], "total"}`: the
@@ -477,6 +479,11 @@ Links are write-only: only their host is returned.
 
 * `GET /playlists/{id}/player_api.php` — sign-in, `get_live_categories`, `get_live_streams`; film and
   series lists are empty.
+  To filter by, `get_live_streams` adds to a channel, where it is known: `sf_state` (the last check: `ok`,
+  `failing`, `dead`, `blocked`), `sf_country` (ISO 3166, `"GB"`), `sf_languages` (`["Arabic", "en"]`, as the playlist
+  has them) and `sf_quality` (`4k`, `fhd`, `hd`, `sd`). They come from `tvg-country`, `tvg-language`, the end of the
+  `tvg-id` (`BBCOne.uk`), a prefix (`UK: …`) and the name (`(1080p)`, `HD`). Other servers don't send them: apps then
+  read the quality from the name and offer no filter for the rest. A check that changes a result signals `channels:<id>`.
 * `GET /playlists/{id}/xmltv.php` — the guide, only for channels of this playlist.
 * `GET /playlists/{id}/live/{username}/{password}/{streamId}` — `302` to the channel's own address.
 * `GET /playlists/{id}/player_api.php?…&action=get_live_addresses` — `{"addresses": {"<streamId>": "<url>"}}`,

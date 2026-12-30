@@ -176,15 +176,17 @@ class RestCatalog(private val server: Server, private val rest: DispatcharrRest)
             val number = r.dbl("channel_number")
             val group = r.long("channel_group_id") ?: r.child("channel_group")?.long("id") ?: r.long("channel_group")
             val logo = r.long("logo_id") ?: r.child("logo")?.long("id") ?: r.long("logo")
+            val name = r.str("name") ?: "Channel $id"
             Channel(
                 id = id,
                 number = number?.toInt(),
-                name = r.str("name") ?: "Channel $id",
+                name = name,
                 icon = logo?.let { buildUrl(base, "api/channels/logos/$it/cache/") },
                 // /output/epg names channels by number (or by id when there's none).
                 epgId = number?.let { n -> if (n % 1.0 == 0.0) n.toLong().toString() else n.toString() } ?: id.toString(),
                 categoryId = group?.toString() ?: "0",
                 isAdult = r.bool("is_adult"),
+                quality = ChannelQuality.of(name),
             )
         }
         DispatcharrUuids.record(DispatcharrUuids.CHANNEL, uuids, server.id)

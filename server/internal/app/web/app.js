@@ -1578,8 +1578,8 @@
             }))),
         p.loading ? h("p", { role: "status" }, "Loading channels and guide…") : null,
         p.checking ? h("p", { role: "status" }, "Checking every channel…") : null,
-        p.healthAt ? h("p", null, p.dead ? plural(p.dead, "channel") + " stopped working" + (p.hideDead ? " and hidden" : "") + ". " : "No dead channels. ",
-          p.blocked ? plural(p.blocked, "channel") + " refused this server but may still work for you. " : null, h("span", { class: "muted small" }, "Checked ", timeEl(p.healthAt), ".")) : null,
+        p.healthAt ? h("p", null, p.dead ? [h("a", { href: "#/channels?id=" + enc(p.id) + "&state=dead" }, plural(p.dead, "channel")), " stopped working" + (p.hideDead ? " and hidden" : "") + ". "] : "No dead channels. ",
+          p.blocked ? [h("a", { href: "#/channels?id=" + enc(p.id) + "&state=blocked" }, plural(p.blocked, "channel")), " refused this server but may still work for you. "] : null, h("span", { class: "muted small" }, "Checked ", timeEl(p.healthAt), ".")) : null,
         p.shared.length ? h("p", { class: "muted small" }, "Shared with " + plural(p.shared.length, "user") + ".") : null,
         p.channels ? h("p", null, plural(p.channels, "channel"), ". ", guide) : null,
         p.skipped ? h("p", { class: "muted small" }, plural(p.skipped, "entry").replace("entrys", "entries") + " left out (films, episodes or addresses StreamForge can't open).") : null,
@@ -1600,11 +1600,35 @@
 
   // Hide, rename, renumber and regroup the channels of one playlist.
   function viewChannels() {
-    const id = new URLSearchParams(location.hash.split("?")[1] || "").get("id") || "";
+    const asked = new URLSearchParams(location.hash.split("?")[1] || ""), id = asked.get("id") || "";
     const base = "/api/playlists/" + enc(id);
     const box = h("div", null, loadingCard());
     const STATES = { ok: ["ok", "Works"], failing: ["", "Failed once"], dead: ["danger", "Dead"], blocked: ["", "Refused this server"] };
     let data, edits, dirty = false;
+
+    // What the channels can be narrowed by. `of` gives a channel's values, `name` what to call one.
+    const picks = { state: asked.get("state") || "" }; // survive saving
+    let jump = !!picks.state;
+    let words = "";
+    const off = (c) => c.hidden || (!(edits.channels[c.id] || {}).group && !!(edits.groups[c.source] || {}).hide) || (edits.hideDead && c.state === "dead");
+    const regions = typeof Intl !== "undefined" && Intl.DisplayNames ? new Intl.DisplayNames(undefined, { type: "region" }) : null;
+    const tongues = regions ? new Intl.DisplayNames(undefined, { type: "language" }) : null;
+    const QUALITIES = { "4k": "4K", fhd: "Full HD", hd: "HD", sd: "SD" };
+    const FILTERS = [
+      { id: "group", label: "Group", of: (c) => [c.group], order: () => edits.order },
+      { id: "state", label: "Check result", of: (c) => [c.state || "none"], name: (v) => v === "none" ? "Not checked" : STATES[v][1], order: () => [...Object.keys(STATES), "none"] },
+      { id: "country", label: "Country", of: (c) => [c.country], name: (v) => regions ? regions.of(v) : v },
+      { id: "language", label: "Language", of: (c) => c.languages, name: (v) => tongues && /^[a-z]{2,3}$/.test(v) ? tongues.of(v) : v },
+      { id: "quality", label: "Quality", of: (c) => [c.quality], name: (v) => QUALITIES[v], order: () => Object.keys(QUALITIES) },
+      { id: "guide", label: "TV guide", of: (c) => [c.guide ? "yes" : "no"], name: (v) => v === "yes" ? "With guide" : "No guide", order: () => ["yes", "no"] },
+      { id: "shown", label: "On your devices", of: (c) => [off(c) ? "no" : "yes"], name: (v) => v === "yes" ? "Shown" : "Hidden", order: () => ["yes", "no"] },
+      { id: "from", label: "From", of: (c) => [c.from] },
+    ];
+    // The channels left by the words and every filter, or every filter but one.
+    const matching = (except) => {
+      const q = words.trim().toLowerCase(), on = FILTERS.filter((f) => f !== except && picks[f.id]);
+      return data.channels.filter((c) => (!q || c.name.toLowerCase().includes(q) || c.group.toLowerCase().includes(q) || String(c.num) === q) && on.every((f) => f.of(c).includes(picks[f.id])));
+    };
 
     const save = h("button", { class: "btn primary", type: "button" }, "Save changes");
     save.addEventListener("click", busy(save, async () => {
@@ -1666,15 +1690,15 @@
     }
 
     function draw() {
-      const hideDead = h("input", { type: "checkbox", class: "chk", checked: edits.hideDead, onchange: () => { edits.hideDead = hideDead.checked; dirty = true; } });
+      const hideDead = h("input", { type: "checkbox", class: "chk", checked: edits.hideDead, onchange: () => { edits.hideDead = hideDead.checked; dirty = true; drawChannels(); } });
       const shift = h("input", { class: "input", type: "number", min: "-720", max: "720", step: "15", value: String(edits.shift), onchange: () => { edits.shift = Math.trunc(+shift.value) || 0; dirty = true; } });
-      const search = h("input", { class: "input", type: "search", placeholder: "Find a channel", "aria-label": "Find a channel" });
+      const search = h("input", { class: "input", type: "search", placeholder: "Name, number or group", value: words });
       const groupList = h("div");
       const drawGroups = () => fill(groupList, ...edits.order.map((g, i) => {
         const inside = data.channels.filter((c) => c.group === g);
         const sources = [...new Set(inside.filter((c) => !(edits.channels[c.id] || {}).group).map((c) => c.source))];
         const show = h("input", { type: "checkbox", class: "chk", disabled: !sources.length, checked: !sources.length || sources.some((s) => !(edits.groups[s] || {}).hide), "aria-label": "Show " + g,
-          onchange: () => sources.forEach((s) => change(edits.groups, s, { hide: !show.checked })) });
+          onchange: () => { sources.forEach((s) => change(edits.groups, s, { hide: !show.checked })); drawChannels(); } });
         const move = (d) => { const o = edits.order; [o[i], o[i + d]] = [o[i + d], o[i]]; dirty = true; drawGroups(); };
         return h("div", { class: "edit-row" }, show, h("span", { class: "grow" }, g, " ", h("span", { class: "muted small" }, plural(inside.length, "channel"))),
           h("button", { class: "btn sm", type: "button", disabled: i === 0, "aria-label": "Move " + g + " up", onclick: () => move(-1) }, "↑"),
@@ -1684,16 +1708,51 @@
             if (!n || !n.trim() || n.trim() === g) return;
             sources.forEach((s) => change(edits.groups, s, { name: n.trim() === s ? "" : n.trim() }));
             inside.forEach((c) => { if ((edits.channels[c.id] || {}).group) change(edits.channels, c.id, { group: n.trim() }); c.group = n.trim(); });
-            edits.order[i] = n.trim(); edits.order = [...new Set(edits.order)]; drawGroups(); drawChannels();
+            edits.order[i] = n.trim(); edits.order = [...new Set(edits.order)]; if (picks.group === g) picks.group = n.trim(); drawGroups(); drawChannels();
           } }, "Rename"));
       }));
 
-      const rows = h("div"), more = h("p", { class: "muted small" });
+      const rows = h("div"), more = h("p", { class: "muted small" }), found = h("div", { class: "found" });
+      const boxes = FILTERS.map((f) => {
+        const el = h("select", { class: "input", onchange: () => { picks[f.id] = el.value; drawChannels(); } });
+        return { f, el, row: h("label", { class: "field" }, h("span", null, f.label), el) };
+      });
+      const count = (f, list) => {
+        const counts = new Map();
+        for (const c of list) for (const v of f.of(c)) if (v) counts.set(v, (counts.get(v) || 0) + 1);
+        return counts;
+      };
+      // Each filter offers only what is left by the others, with how many. One that can't narrow this playlist isn't shown.
+      const drawFilters = () => boxes.forEach(({ f, el, row }) => {
+        const counts = count(f, matching(f)), whole = [...count(f, data.channels).values()];
+        const picked = picks[f.id] || "";
+        if (picked && !counts.has(picked)) counts.set(picked, 0);
+        const name = (v) => (f.name && f.name(v)) || v, order = f.order ? f.order() : null;
+        const values = [...counts.keys()].sort((a, b) => order ? order.indexOf(a) - order.indexOf(b) : name(a).localeCompare(name(b)));
+        fill(el, h("option", { value: "" }, "Any"), values.map((v) => h("option", { value: v }, name(v) + " (" + num(counts.get(v)) + ")")));
+        el.value = picked;
+        row.hidden = !picked && (!whole.length || (whole.length === 1 && whole[0] === data.channels.length));
+      });
+      const drawFound = (hits) => {
+        const narrowed = words.trim() || FILTERS.some((f) => picks[f.id]);
+        const all = (hide) => {
+          const list = hits.filter((c) => c.hidden !== hide);
+          return list.length ? h("button", { class: "btn sm", type: "button", onclick: () => {
+            for (const c of list) { c.hidden = hide; change(edits.channels, c.id, { hide }); }
+            drawChannels(); toast(plural(list.length, "channel") + (hide ? " hidden" : " shown") + ". Save to keep it.");
+          } }, (hide ? "Hide " : "Show ") + (list.length === hits.length ? "all " : "") + num(list.length)) : null;
+        };
+        fill(found, h("span", { class: "grow" }, narrowed ? h("b", null, num(hits.length)) : null, narrowed ? " of " + plural(data.channels.length, "channel") : plural(data.channels.length, "channel")),
+          narrowed ? [all(true), all(false), h("button", { class: "btn ghost sm", type: "button", onclick: () => {
+            for (const k of Object.keys(picks)) picks[k] = "";
+            words = search.value = ""; drawChannels();
+          } }, "Clear filters")] : null);
+      };
       const drawChannels = () => {
-        const q = search.value.trim().toLowerCase();
-        const hits = data.channels.filter((c) => !q || c.name.toLowerCase().includes(q) || c.group.toLowerCase().includes(q));
-        fill(rows, ...hits.slice(0, 200).map((c) => {
-          const show = h("input", { type: "checkbox", class: "chk", checked: !c.hidden, "aria-label": "Show " + c.name, onchange: () => { c.hidden = !show.checked; change(edits.channels, c.id, { hide: c.hidden }); } });
+        const hits = matching();
+        drawFilters(); drawFound(hits);
+        fill(rows, hits.length ? null : h("div", { class: "empty" }, "No channels match."), ...hits.slice(0, 200).map((c) => {
+          const show = h("input", { type: "checkbox", class: "chk", checked: !c.hidden, "aria-label": "Show " + c.name, onchange: () => { c.hidden = !show.checked; change(edits.channels, c.id, { hide: c.hidden }); drawFound(matching()); } });
           const st = STATES[c.state];
           return h("div", { class: "edit-row" }, show, h("span", { class: "grow" }, h("span", { class: "muted small" }, c.num + " "), c.name, " ", h("span", { class: "muted small" }, c.group), " ",
             h("div", { class: "muted small" }, c.guide ? "Guide: " + c.guideName + (c.byHand ? " (chosen by you)" : "") : "No guide"),
@@ -1710,20 +1769,25 @@
               drawChannels(); drawGroups();
             } }, "Edit"));
         }));
-        more.textContent = hits.length > 200 ? "Showing the first 200 of " + num(hits.length) + ". Search to find the rest." : "";
+        more.textContent = hits.length > 200 ? "Showing the first 200 of " + num(hits.length) + ". Filter or search to find the rest." : "";
       };
-      search.addEventListener("input", drawChannels);
+      search.addEventListener("input", () => { words = search.value; drawChannels(); });
       const reset = h("button", { class: "btn ghost", type: "button", onclick: async () => {
         if (!await confirmDialog("Undo all changes?", "Names, groups, numbers and hidden channels go back to what the playlist says.", "Undo all", true)) return;
         edits = { channels: {}, groups: {}, order: [], hideDead: false, shift: 0 }; save.click();
       } }, "Undo all changes");
-      fill(box, 
+      const channels = h("div", { class: "card jump" }, h("h2", null, "Channels"),
+        h("div", { class: "row filters" }, h("label", { class: "field grow2" }, h("span", null, "Find a channel"), search), boxes.map((b) => b.row)), found, rows, more);
+      fill(box,
         h("div", { class: "card" }, h("label", { class: "inline-check" }, hideDead, "Hide channels that stopped working"),
           h("p", { class: "sub" }, "Dead means two checks in a row failed. A channel comes back when it works again."),
           h("label", { class: "field" }, h("span", null, "Move the whole guide by minutes"), shift, h("small", { class: "muted" }, "For a guide in the wrong time zone, e.g. 60 or -120. One channel can be moved under Edit.")), h("div", { class: "btns" }, save, reset)),
-        h("div", { class: "card" }, h("h2", null, "Groups"), groupList),
-        h("div", { class: "card" }, h("h2", null, "Channels"), search, rows, more));
+        // Folded when long, so that the channels aren't far below.
+        h("details", { class: "card fold", open: edits.order.length <= 12 }, h("summary", null, h("h2", null, "Groups"), h("span", { class: "muted small" }, num(edits.order.length))), groupList),
+        channels);
       drawGroups(); drawChannels();
+      // Opened from "4 channels refused this server": straight to them.
+      if (jump) { jump = false; channels.scrollIntoView(); }
     }
     load();
     return h("div", null, pageHead("Channels", "Changes stay when the playlist refreshes.", h("a", { class: "btn", href: "#/playlists", onclick: async (e) => {

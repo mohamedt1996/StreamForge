@@ -14,4 +14,9 @@ targets:
       - target: StreamForgeWidgets
   StreamForgeTests:
     sources:REPLACE:
+      - path: scripts/screens/ScreensCase.swift
       - path: scripts/screens/ScreensTests.swift
+  StreamForgeTVTests:
+    sources:REPLACE:
+      - path: scripts/screens/ScreensCase.swift
+      - path: scripts/screens/ScreensTVTests.swift

@@ -86,6 +86,11 @@ data class Channel(
     val isAdult: Boolean = false,
     val hasArchive: Boolean = false,
     val archiveDays: Int = 0,
+    // To filter by, see ChannelFacet. state is what the sync server's last check found: ok, failing, dead or blocked.
+    val state: String? = null,
+    val country: String? = null,
+    val languages: List<String> = emptyList(),
+    val quality: String? = null,
 )
 
 @Serializable
@@ -215,16 +220,21 @@ class XtreamClient(val server: Server, private val rest: DispatcharrRest? = null
         Http.json(api("get_live_streams"), timeoutSeconds = 120).also { ChannelAddresses.refresh(server, addressesUrl) }.arr()?.mapNotNull { e ->
             val o = e.obj() ?: return@mapNotNull null
             val id = o.long("stream_id") ?: return@mapNotNull null
+            val name = o.str("name") ?: "Channel $id"
             Channel(
                 id = id,
                 number = o.int("num"),
-                name = o.str("name") ?: "Channel $id",
+                name = name,
                 icon = o.str("stream_icon"),
                 epgId = o.str("epg_channel_id"),
                 categoryId = o.str("category_id") ?: "0",
                 isAdult = o.bool("is_adult"),
                 hasArchive = o.bool("tv_archive"),
                 archiveDays = o.int("tv_archive_duration") ?: 0,
+                state = o.str("sf_state"),
+                country = o.str("sf_country"),
+                languages = o.strings("sf_languages"),
+                quality = o.str("sf_quality") ?: ChannelQuality.of(name),
             )
         } ?: emptyList()
 

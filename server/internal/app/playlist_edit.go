@@ -25,15 +25,26 @@ func mustJSON(v any) string {
 	return string(b)
 }
 
-// shownIDs lists the channels the apps would see with these edits and check results.
-func shownIDs(p playlistRow, edits, health string, list []playlistChannel) []int64 {
+// shownStates lists the channels the apps would see with these edits and check results, each with
+// its result.
+func shownStates(p playlistRow, edits, health string, list []playlistChannel) string {
 	p.edits, p.health = edits, health
+	h := p.openHealth()
 	shown, _ := p.edited(list)
-	ids := make([]int64, 0, len(shown))
+	out := make([]string, 0, len(shown))
 	for _, c := range shown {
-		ids = append(ids, c.ID)
+		id := strconv.FormatInt(c.ID, 10)
+		out = append(out, id+h[id].state())
 	}
-	return ids
+	return strings.Join(out, ",")
+}
+
+func channelsByID(list []playlistChannel) map[int64]playlistChannel {
+	out := make(map[int64]playlistChannel, len(list))
+	for _, c := range list {
+		out[c.ID] = c
+	}
+	return out
 }
 
 // merge adds another source's channels, keeping channel ids unique and as stable as they can be.
@@ -185,6 +196,25 @@ func orderGroups(groups, order []string) []string {
 	return groups
 }
 
+// sourceNames gives each playlist under a label its host as a name, by playlistChannel.Src. It is
+// empty when there is only one.
+func (a *App) sourceNames(p playlistRow) map[string]string {
+	out := map[string]string{}
+	l, err := a.openLinks(p)
+	if err != nil || len(l.Extra) == 0 {
+		return out
+	}
+	used := map[string]int{}
+	for _, s := range l.sources() {
+		name := s.host()
+		if used[name]++; used[name] > 1 {
+			name += " (" + strconv.Itoa(used[name]) + ")"
+		}
+		out[s.id()] = name
+	}
+	return out
+}
+
 func (a *App) handlePlaylistChannels(w http.ResponseWriter, r *http.Request, p *principal) {
 	row, ok := a.ownPlaylist(w, r, p)
 	if !ok {
@@ -209,7 +239,13 @@ func (a *App) handlePlaylistChannels(w http.ResponseWriter, r *http.Request, p *
 		GuideRef  string `json:"guideRef"`
 		GuideName string `json:"guideName"`
 		ByHand    bool   `json:"byHand"`
+		// To filter by; "" and [] where the playlist doesn't say.
+		Country   string   `json:"country"`
+		Languages []string `json:"languages"`
+		Quality   string   `json:"quality"`
+		From      string   `json:"from"` // the playlist it is in, when there are several under this label
 	}
+	from := a.sourceNames(row)
 	e, h := row.openEdits(), row.openHealth()
 	out := make([]channelView, 0, len(list))
 	seen := map[string]bool{}
@@ -218,7 +254,8 @@ func (a *App) handlePlaylistChannels(w http.ResponseWriter, r *http.Request, p *
 		id := strconv.FormatInt(c.ID, 10)
 		v := channelView{ID: id, Num: c.Num, Name: c.Name, Original: c.Name, Group: row.shownGroup(e, c), Source: row.group(c),
 			Hidden: e.channel(c).Hide, State: h[id].state(), Guide: c.Guide != "",
-			Logo: c.Logo, GuideRef: c.GuideRef, GuideName: c.GuideName, ByHand: e.channel(c).Guide != ""}
+			Logo: c.Logo, GuideRef: c.GuideRef, GuideName: c.GuideName, ByHand: e.channel(c).Guide != "",
+			Country: c.country(), Languages: append([]string{}, c.languages()...), Quality: c.quality(), From: from[c.Src]}
 		if x := e.channel(c); x.Logo != "" {
 			v.Logo = x.Logo
 		}
@@ -511,7 +548,7 @@ func (a *App) runCheck(ctx context.Context, id string) {
 		return
 	}
 	// The check may take most of an hour: compare with the edits as they are now.
-	if now, err := a.loadPlaylist(id); err == nil && mustJSON(shownIDs(now, now.edits, p.health, list)) != mustJSON(shownIDs(now, now.edits, now.health, list)) {
+	if now, err := a.loadPlaylist(id); err == nil && shownStates(now, now.edits, p.health, list) != shownStates(now, now.edits, now.health, list) {
 		a.signalPlaylist(now, topicChannels)
 	}
 }

@@ -3,44 +3,13 @@ import SwiftUI
 import Network
 @testable import StreamForge
 
-/// Opens the app's pages one after the other with sample titles; run.sh photographs the simulator.
+/// Opens the iPhone app's pages one after the other with sample titles.
 @MainActor
-final class ScreensTests: XCTestCase {
-    private let shots = URL(fileURLWithPath: "/tmp/sf-shots")
-
-    private func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
-
-    /// Asks run.sh for a picture and waits until it was taken.
-    private func shoot(_ name: String, after seconds: Double) async {
-        await wait(seconds)
-        let ask = shots.appendingPathComponent(name + ".ask")
-        try? Data().write(to: ask)
-        for _ in 0..<240 where FileManager.default.fileExists(atPath: ask.path) { await wait(0.5) }
-        print("SHOT \(name) remote open: \(RemotePhone.shared.isOpen) missed: \(FileManager.default.fileExists(atPath: ask.path))")
-    }
-
+final class ScreensTests: ScreensCase {
     private func title(_ id: String, _ tmdb: Int, _ name: String, _ year: Int, _ type: MediaType, _ genres: [String]) -> MediaItem {
         func art(_ kind: String) -> URL? { URL(string: "https://images.metahub.space/\(kind)/medium/\(id)/img") }
         return MediaItem(id: "stremio:" + id, type: type, title: name, year: year, poster: art("poster"), backdrop: art("background"), logo: art("logo"),
                          genres: genres, imdbID: id, tmdbID: tmdb, origin: .stremio(addonID: "com.linvo.cinemeta", metaID: id))
-    }
-
-    private var presenter: UIViewController? {
-        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController
-    }
-
-    private func page<V: View>(_ name: String, seconds: Double, _ view: V) async {
-        let host = UIHostingController(rootView: NavigationStack { view.navigationBarTitleDisplayMode(.inline) }
-            .environment(AppSettings.shared).environment(DispatcharrStore.shared).environment(AddonManager.shared).environment(LibraryStore.shared)
-            .environment(TorrentEngine.shared).environment(TraktService.shared).environment(PlayerCoordinator.shared).environment(AppRouter.shared)
-            .environment(ProfileStore.shared).environment(GuideStore.shared).environment(ReminderCenter.shared).environment(DownloadManager.shared)
-            .preferredColorScheme(.dark).tint(Theme.accent))
-        host.modalPresentationStyle = UIModalPresentationStyle.fullScreen
-        host.overrideUserInterfaceStyle = .dark
-        presenter?.present(host, animated: false)
-        await shoot(name, after: seconds)
-        host.dismiss(animated: false)
-        await wait(1)
     }
 
     /// Against the real sync server that run.sh starts: a first account, then the dashboard signed in with it.
@@ -62,6 +31,7 @@ final class ScreensTests: XCTestCase {
         // The page signs in by itself only when the hand-over worked: the server then saw this device open it.
         let web = try await ServerAdmin.users()
         XCTAssertEqual(web.count, 2)
+        try await channelFilter(server)
         await ServerSync.shared.signOut()
     }
 
