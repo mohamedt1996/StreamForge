@@ -12,9 +12,9 @@ permissions:
   actions: read
 
 env:
-  RUN_ID: "52609339822"
-  BUILD: "97"
-  COMMIT: 3ea70c04085357e1ed876f53a44856748563bce7
+  RUN_ID: "52660802143"
+  BUILD: "100"
+  COMMIT: 0cafcfd1a000e26350b77e8cd5842fd823678b54
 
 jobs:
   release:
@@ -44,14 +44,17 @@ jobs:
             Built from ${{ env.COMMIT }}. The iPhone and Apple TV files are unsigned: sign and sideload them with AltStore, SideStore, Sideloadly or similar.
 
             **New**
-            - New look, font and sources menu on every device; film trailers on Android
-            - Use a phone or tablet as the TV's remote: search, pick and play on the TV
-            - Release calendar, "Pick something for me", list import from Letterboxd, IMDb and Trakt
-            - Automatic episode downloads (phones and tablets) and preview pictures while seeking (not on Apple TV)
-            - "Is everything working?" check in Settings and when a stream stops
-            - Android TV: voice search, screensaver, larger text
-            - Android: profiles, multiview, widgets, downloads, reminders, Trakt, Chromecast
-            - TV guide and live rewind upgrades, sleep timer, in-app update notice, Arabic, French and Spanish
+            - Your own M3U playlists: add a link or file with its guide on the sync server's web page, and its channels appear in Live TV. Several guide links, guide time shift, channel logos and matching by hand
+            - *All sources together*: one Live TV and guide for every server and playlist; search the guide; guides no longer overlap
+            - Record a series, and record live TV on the server or the device
+            - Jellyfin and Plex titles on Home and in the sources menu
+            - Watch together, two subtitles at once, automatic switch to another source when one fails
+            - Control D DNS for the app only
+            - Faster torrent start, and torrents that recover instead of looping
+            - Changes on the server appear in open apps right away
+            - Sync server: channel editor, dead channel check, shared lists, requests, invite links, guest access, kids' limits, alerts, two-step sign-in, backups and watch history
+
+            Playlists, recording, watch together, shared lists and requests need the sync server updated to this version.
 
             Checked by automatic builds and tests, not yet on real devices.
 
@@ -60,7 +63,7 @@ jobs:
             - `StreamForgeTV-unsigned.ipa`: Apple TV (tvOS 17+)
             - Android TV / Google TV (Android 8+): `StreamForge-tv-armeabi-v7a.apk` for Chromecast with Google TV and most TV boxes; `StreamForge-tv-arm64-v8a.apk` for 64-bit TV devices; `StreamForge-tv-universal.apk` if unsure
             - Android phones and tablets (Android 8+): `StreamForge-mobile-arm64-v8a.apk` for most devices, `StreamForge-mobile-armeabi-v7a.apk` for older ones, `StreamForge-mobile-universal.apk` if unsure
-            - `streamforge-sync-*`: self-hosted sync server (no changes since 0.1.57)
+            - `streamforge-sync-*`: self-hosted sync server; the Docker image is `ghcr.io/mohamedt1996/streamforge-sync:0.1.100`
           files: |
             StreamForge-unsigned.ipa
             StreamForgeTV-unsigned.ipa

@@ -12,8 +12,8 @@ permissions:
   packages: write
 
 env:
-  BUILD: "97"
-  COMMIT: 3ea70c04085357e1ed876f53a44856748563bce7
+  BUILD: "100"
+  COMMIT: 0cafcfd1a000e26350b77e8cd5842fd823678b54
   IMAGE: ghcr.io/mohamedt1996/streamforge-sync
 
 jobs:
