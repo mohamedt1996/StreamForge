@@ -172,7 +172,6 @@
 "Browse by genre" = "Parcourir par genre";
 "Buffering %@%%" = "Mise en mémoire tampon %@%%";
 "Buffering %lld%%" = "Mise en mémoire tampon %lld%%";
-"By country, quality and more" = "Par pays, qualité, etc.";
 "Cache" = "Cache";
 "Can't open the dashboard" = "Impossible d'ouvrir le tableau de bord";
 "Can't play this" = "Lecture impossible";
@@ -255,6 +254,7 @@
 "Couldn't look for TVs on this network" = "Impossible de chercher des TV sur ce réseau";
 "Couldn't look for tvs on this network" = "Impossible de chercher des TV sur ce réseau";
 "Country" = "Pays";
+"Country, quality…" = "Pays, qualité…";
 "Create Account" = "Créer le compte";
 "Create Backup" = "Créer une sauvegarde";
 "Create account" = "Créer le compte";

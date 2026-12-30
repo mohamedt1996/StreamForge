@@ -16,7 +16,7 @@ concurrency:
 jobs:
   screens:
     name: iPhone screens
-    runs-on: macos-15
+    runs-on: macos-26 # macos-15 is often taken for hours
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4

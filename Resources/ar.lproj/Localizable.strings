@@ -172,7 +172,6 @@
 "Browse by genre" = "تصفح حسب النوع";
 "Buffering %@%%" = "جارٍ التحميل %@%%";
 "Buffering %lld%%" = "جارٍ التحميل %lld%%";
-"By country, quality and more" = "حسب البلد والجودة والمزيد";
 "Cache" = "الذاكرة المؤقتة";
 "Can't open the dashboard" = "تعذّر فتح لوحة التحكم";
 "Can't play this" = "تعذّر التشغيل";
@@ -255,6 +254,7 @@
 "Couldn't look for TVs on this network" = "تعذّر البحث عن أجهزة التلفزيون على هذه الشبكة";
 "Couldn't look for tvs on this network" = "تعذّر البحث عن أجهزة التلفزيون على هذه الشبكة";
 "Country" = "البلد";
+"Country, quality…" = "البلد، الجودة…";
 "Create Account" = "إنشاء الحساب";
 "Create Backup" = "إنشاء نسخة احتياطية";
 "Create account" = "إنشاء الحساب";
