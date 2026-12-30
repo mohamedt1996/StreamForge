@@ -45,7 +45,7 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
 
     private func open(_ url: URL, fresh: Bool) {
         opening?.cancel()
-        let channel = channel
+        let channel = self.channel
         opening = Task { [weak self] in
             do {
                 let plan = try await LiveTuner.plan(channel: channel.id, home: url, fresh: fresh, tile: true)

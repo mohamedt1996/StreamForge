@@ -61,7 +61,9 @@ struct HLSMaster: Sendable {
             sound = sound.indices.filter { $0 == wanted || $0 == normal }.map { sound[$0] }
         }
         let others = renditions.filter { ($0.type == "SUBTITLES" || $0.type == "VIDEO") && $0.group == v.groups[$0.type] }
-        let lines = ["#EXTM3U", "#EXT-X-VERSION:6"] + (sound + others).map(\.line) + [v.line, v.url]
+        var lines = ["#EXTM3U", "#EXT-X-VERSION:6"]
+        lines += (sound + others).map(\.line)
+        lines += [v.line, v.url]
         return lines.joined(separator: "\n") + "\n"
     }
 

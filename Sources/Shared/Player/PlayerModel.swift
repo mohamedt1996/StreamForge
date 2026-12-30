@@ -1122,7 +1122,10 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         guard let host = URL(string: address)?.host else { return false }
         let n = host.split(separator: ".").compactMap { Int($0) }
         guard n.count == 4 else { return !host.contains(".") || host.hasSuffix(".local") || host.hasSuffix(".lan") }
-        return n[0] == 10 || n[0] == 127 || (n[0] == 192 && n[1] == 168) || (n[0] == 172 && (16...31).contains(n[1])) || (n[0] == 100 && (64...127).contains(n[1]))
+        switch (n[0], n[1]) {
+        case (10, _), (127, _), (192, 168), (172, 16...31), (100, 64...127): return true
+        default: return false
+        }
     }
 
     // MARK: Episodes / channels

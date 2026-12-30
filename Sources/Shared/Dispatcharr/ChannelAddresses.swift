@@ -51,18 +51,18 @@ enum ChannelAddresses {
         lock.lock()
         defer { lock.unlock() }
         loaded[server] = saved
-        guard let json = try? JSONEncoder().encode(saved), let key = key(create: true),
+        guard let json = try? JSONEncoder().encode(saved), let key = secret(create: true),
               let sealed = try? AES.GCM.seal(json, using: key).combined else { return FileStore.remove(file(server)) }
         try? sealed.write(to: FileStore.url(file(server)), options: .atomic)
     }
 
     private static func read(_ server: UUID) -> Saved? {
-        guard let data = try? Data(contentsOf: FileStore.url(file(server))), let key = key(create: false),
+        guard let data = try? Data(contentsOf: FileStore.url(file(server))), let key = secret(create: false),
               let box = try? AES.GCM.SealedBox(combined: data), let json = try? AES.GCM.open(box, using: key) else { return nil }
         return try? JSONDecoder().decode(Saved.self, from: json)
     }
 
-    private static func key(create: Bool) -> SymmetricKey? {
+    private static func secret(create: Bool) -> SymmetricKey? {
         let name = "live.addresses.key"
         if let data = Keychain.get(name).flatMap({ Data(base64Encoded: $0) }) { return SymmetricKey(data: data) }
         guard create else { return nil }
