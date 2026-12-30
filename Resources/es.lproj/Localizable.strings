@@ -625,6 +625,8 @@
 "Play trailer" = "Reproducir tráiler";
 "Play trailers on Home and title pages (never on mobile data)" = "Reproducir tráileres en Inicio y en las fichas (nunca con datos móviles)";
 "Play trailers on home and title pages (never on mobile data)" = "Reproducir tráileres en Inicio y en las fichas (nunca con datos móviles)";
+"Play without Control D" = "Reproducir sin Control D";
+"Play without control d" = "Reproducir sin Control D";
 "Playback" = "Reproducción";
 "Played last" = "Última usada";
 "Player" = "Reproductor";
@@ -913,7 +915,9 @@
 "Try again in a minute." = "Inténtalo de nuevo en un minuto.";
 "Try another mood or length." = "Prueba otro ánimo u otra duración.";
 "Try another title or fewer filters." = "Prueba con otro título o menos filtros.";
+"Turn Back On" = "Volver a activar";
 "Turn Off" = "Desactivar";
+"Turn back on" = "Volver a activar";
 "Turn off" = "Desactivar";
 "Turn on subtitles automatically" = "Activar subtítulos automáticamente";
 "Tv guide" = "Guía de TV";

@@ -6,6 +6,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.dnsoverhttps.DnsOverHttps
 
@@ -66,7 +67,21 @@ object ControlD : Dns {
     private val proxy by lazy { DnsProxy(::lookup) }
 
     /** The saved resolver as the user can type it, or "". Stays on this device (not synced). */
-    val current: String get() = active?.resolver?.url ?: ""
+    val current: String get() = (active ?: paused)?.resolver?.url ?: ""
+
+    /** "Play without Control D": off until the app starts again or it is turned back on in Settings. */
+    @Volatile private var paused: Active? = null
+    val isPaused: Boolean get() = paused != null
+    val isOn: Boolean get() = active != null
+
+    fun pause() { active?.let { paused = it; active = null; forget() } }
+    fun resume() { paused?.let { active = it; paused = null; forget() } }
+
+    /** Open connections and saved answers still point at addresses from the previous DNS. */
+    private fun forget() {
+        cache.clear()
+        Http.client.connectionPool.evictAll()
+    }
 
     /** For mpv's `http-proxy`; "" when Control D is off. */
     val playerProxy: String get() = if (active == null) "" else proxy.url
@@ -93,10 +108,63 @@ object ControlD : Dns {
 
     private fun switchTo(next: Active?) {
         active = next
+        paused = null
         Store.setSecret(KEY, next?.resolver?.url ?: "")
-        cache.clear()
-        // Open connections still point at addresses from the previous DNS.
-        Http.client.connectionPool.evictAll()
+        forget()
+    }
+
+    /**
+     * Why something doesn't play while Control D is on: follows [url] like the player does (redirects, then
+     * an HLS playlist to its first stream and segment) and compares each answer with Control D's unfiltered
+     * resolver. Null when nothing can be said. Blocking.
+     */
+    fun diagnose(url: String): Finding? {
+        val a = active ?: return null
+        val plain = dns(ControlDResolver.parse("p0")!!)
+        val client = Http.client.newBuilder().followRedirects(false).followSslRedirects(false)
+            .connectTimeout(6, TimeUnit.SECONDS).callTimeout(10, TimeUnit.SECONDS).build()
+        var next = url.toHttpUrlOrNull() ?: return null
+        val seen = HashSet<String>()
+        repeat(8) {
+            val host = next.host
+            if (!isLocal(host) && seen.add("$host:${next.port}")) {
+                val own = try { a.dns.lookup(host) } catch (_: UnknownHostException) { emptyList() }
+                val others = try { usable(plain.lookup(host)) } catch (_: Exception) { emptyList() }
+                val mine = usable(own)
+                // Without any answer the resolver may just be out of reach, or the name exists for nobody.
+                if (mine.isEmpty()) return if (own.isEmpty() && others.isEmpty()) null else Finding("Your Control D profile blocks $host. Add it there as a Bypass rule, or play without Control D.")
+                if (others.isNotEmpty() && mine.none { it in others } && !answers(mine, next.port) && answers(others, next.port)) {
+                    return Finding("Your Control D profile sends $host to an address that doesn't answer. Add it there as a Bypass rule, or play without Control D.")
+                }
+            }
+            val step = try {
+                client.newCall(okhttp3.Request.Builder().url(next).build()).execute().use { r ->
+                    when {
+                        r.isRedirect -> r.header("Location")?.let { next.resolve(it) } ?: return null
+                        r.code in listOf(401, 403, 451) -> return Finding("$host refused this device (error ${r.code}).")
+                        !r.isSuccessful -> null
+                        else -> {
+                            val source = r.body.source()
+                            if (!source.request(7) || source.peek().readUtf8(7) != "#EXTM3U") null else {
+                                source.request(64 * 1024)
+                                source.buffer.readUtf8().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") }?.let { next.resolve(it) }
+                            }
+                        }
+                    }
+                }
+            } catch (_: java.io.IOException) {
+                return null
+            }
+            next = step ?: return CLEAN
+        }
+        return CLEAN
+    }
+
+    class Finding(val text: String)
+    private val CLEAN = Finding("Control D doesn't block this address, so the problem is likely elsewhere.")
+
+    private fun answers(list: List<InetAddress>, port: Int) = list.take(3).any { address ->
+        runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress(address, port), 3_000) } }.isSuccess
     }
 
     override fun lookup(hostname: String): List<InetAddress> {

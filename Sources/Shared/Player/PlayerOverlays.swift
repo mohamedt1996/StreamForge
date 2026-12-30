@@ -22,9 +22,15 @@ extension PlayerScreen {
             Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 42)).foregroundStyle(Theme.gold)
             Text("Can't play this").font(.title3.weight(.bold))
             Text(error).font(.subheadline).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center).frame(maxWidth: 520)
+            if let finding = model.controlDFinding {
+                Text(finding.text).font(.subheadline.weight(.medium)).multilineTextAlignment(.center).frame(maxWidth: 520)
+            }
             ViewThatFits {
                 HStack(spacing: 14) { errorActions }
                 VStack(spacing: 12) { errorActions }
+            }
+            if model.canPlayWithoutControlD {
+                Button("Play without Control D") { model.playWithoutControlD() }.buttonStyle(.bordered)
             }
             if model.torrentSource != nil {
                 Button("What's wrong?") { panel = .check }.buttonStyle(.bordered)

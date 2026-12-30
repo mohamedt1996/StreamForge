@@ -14,6 +14,7 @@ struct ServerDashboardView: View {
                 DashboardWebView(page: page, base: signIn.base, token: signIn.token)
                     // The server moved to its other address, or someone else signed in.
                     .id(signIn.base.absoluteString + signIn.token)
+                    .ignoresSafeArea(.container, edges: .bottom)
                     .overlay { overlay }
             } else {
                 ContentUnavailableView("Only for admins", systemImage: "lock", description: Text("Sign in with an admin account to see the dashboard."))

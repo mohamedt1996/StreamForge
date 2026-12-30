@@ -757,6 +757,7 @@ fun MediaServerScreen(accountId: String) {
 private fun ControlDSection() {
     val scope = rememberCoroutineScope()
     var saved by remember { mutableStateOf(ControlD.current) }
+    var paused by remember { mutableStateOf(ControlD.isPaused) }
     var text by remember { mutableStateOf(saved) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -771,18 +772,25 @@ private fun ControlDSection() {
                     message = runCatching { withContext(Dispatchers.IO) { ControlD.enable(text) } }
                         .fold({ "Control D is on" }, { it.message ?: "Couldn't turn on Control D" })
                     saved = ControlD.current
+                    paused = ControlD.isPaused
                     busy = false
                 }
             }) { Text(if (busy) "Checking…" else if (saved.isEmpty()) "Check and turn on" else "Check and update") }
+            if (paused) ActionText(enabled = !busy, onClick = {
+                ControlD.resume()
+                paused = false
+                message = "Control D is on"
+            }) { Text("Turn back on") }
             if (saved.isNotEmpty()) ActionText(enabled = !busy, onClick = {
                 scope.launch {
                     withContext(Dispatchers.IO) { ControlD.disable() }
+                    paused = false
                     saved = ""
                     message = "Control D is off"
                 }
             }) { Text("Turn off") }
         }
-        (message ?: if (saved.isNotEmpty()) "On: $saved" else null)?.let { Text(it, color = Palette.accent, fontSize = if (isTv()) 16.sp else 13.sp) }
+        (message ?: if (paused) "Off until StreamForge starts again" else if (saved.isNotEmpty()) "On: $saved" else null)?.let { Text(it, color = Palette.accent, fontSize = if (isTv()) 16.sp else 13.sp) }
     }
 }
 
