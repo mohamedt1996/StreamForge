@@ -7,7 +7,8 @@ enum Theme {
     static let gutter: CGFloat = 16
 }
 enum F: Hashable { case favorites, recents, sports, all, category(String) }
-let variant = Int(ProcessInfo.processInfo.environment["V"] ?? "0") ?? 0
+// Tens: how the page is shown (0 in a tab, 1 presented like the picture tour, 2 presented over a tab). Ones: its layout.
+let asked = Int(ProcessInfo.processInfo.environment["V"] ?? "0") ?? 0, way = asked / 10, variant = asked % 10
 
 struct Page: View {
     @State private var filter: F = .all
@@ -18,7 +19,7 @@ struct Page: View {
         Group { content }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black)
-            .navigationTitle("Live TV \(variant)")
+            .navigationTitle("Live TV \(asked)")
             .modifier(Refresh(on: variant != 3))
             .onAppear { opened = true }
     }
@@ -52,7 +53,7 @@ struct Page: View {
                         Image(systemName: "line.3.horizontal.decrease").font(.subheadline.weight(.bold)).frame(width: 44, height: 38).background(Theme.surface, in: Capsule())
                     }.buttonStyle(.plain).padding(.leading, Theme.gutter)
                     reader(leading: false)
-                }
+                }.padding(.top, variant == 2 ? 1 : 0)
             }
             list
         }.searchable(text: $query, prompt: "Filter channels")
@@ -72,12 +73,7 @@ struct Page: View {
                 HStack(spacing: 8) { chips(false) }.padding(leading ? .horizontal : .trailing, Theme.gutter).padding(.vertical, 8)
             }
             .onAppear {
-                switch variant {
-                case 2: break
-                case 4: Task { try? await Task.sleep(nanoseconds: 100_000_000); proxy.scrollTo(filter, anchor: .center) }
-                case 5: proxy.scrollTo(filter)
-                default: proxy.scrollTo(filter, anchor: .center)
-                }
+                proxy.scrollTo(filter, anchor: .center)
             }
             .onChange(of: filter) { withAnimation { proxy.scrollTo(filter, anchor: .center) } }
         }
@@ -119,25 +115,31 @@ struct Refresh: ViewModifier {
 }
 
 @main struct Mini: App {
-    @State private var ready = variant < 10
     var body: some Scene {
         WindowGroup {
-            NavigationStack {
-                Page()
-                #if os(iOS)
-                    .navigationBarTitleDisplayMode(.inline)
-                #endif
+            Group {
+                if way == 0 { TabView { NavigationStack { Page() }.tabItem { Label("Live", systemImage: "tv") }; Text("Other").tabItem { Label("Other", systemImage: "gear") } } }
+                else if way == 2 { TabView { NavigationStack { Text("Home").navigationTitle("Home") }.tabItem { Label("Home", systemImage: "house") } } }
+                else { Text("Root") }
             }
-            .preferredColorScheme(.dark).tint(Theme.accent)
+            .preferredColorScheme(.dark).tint(Theme.accent).font(.body)
             .task {
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
-                func walk(_ v: UIView, _ out: inout [String]) {
-                    if let s = v as? UIScrollView { out.append("frame \(s.frame) offset \(s.contentOffset) size \(s.contentSize) inset \(s.adjustedContentInset)") }
-                    v.subviews.forEach { walk($0, &out) }
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+                if way > 0 {
+                    let host = UIHostingController(rootView: NavigationStack { Page().navigationBarTitleDisplayMode(.inline) }.preferredColorScheme(.dark).tint(Theme.accent))
+                    host.modalPresentationStyle = .fullScreen
+                    host.overrideUserInterfaceStyle = .dark
+                    windows.first(where: \.isKeyWindow)?.rootViewController?.present(host, animated: false)
                 }
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
                 var out: [String] = []
-                UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).forEach { walk($0, &out) }
-                try? out.joined(separator: "\n").write(toFile: "/tmp/mini/v\(variant).txt", atomically: true, encoding: .utf8)
+                @MainActor func walk(_ v: UIView) {
+                    if let s = v as? UIScrollView { out.append("on screen \(s.convert(s.bounds, to: nil).origin.y) height \(s.frame.height) offset \(s.contentOffset) size \(s.contentSize) inset \(s.adjustedContentInset.top)") }
+                    v.subviews.forEach { walk($0) }
+                }
+                UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).forEach { walk($0) }
+                try? out.joined(separator: "\n").write(toFile: "/tmp/mini/v\(asked).txt", atomically: true, encoding: .utf8)
             }
         }
     }

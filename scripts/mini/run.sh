@@ -27,5 +27,4 @@ P
   done
   xcrun simctl shutdown "$id"
 }
-one iphonesimulator ios17.0 iOS iPhone Pro "0 1 2 3 4 5" 1
-one appletvsimulator tvos17.0 tvOS "Apple TV" "" "0" 3
+one iphonesimulator ios17.0 iOS iPhone Pro "0 1 2 10 11 12 20 21 22" 1
