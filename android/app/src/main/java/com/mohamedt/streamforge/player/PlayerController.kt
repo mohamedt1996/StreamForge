@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mohamedt.streamforge.PlayerActivity
+import com.mohamedt.streamforge.core.ControlD
 import com.mohamedt.streamforge.core.Episode
 import com.mohamedt.streamforge.core.Http
 import com.mohamedt.streamforge.core.MediaItem
@@ -36,6 +37,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class PlaybackRequest(
     val item: MediaItem,
@@ -105,6 +107,11 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     var started by mutableStateOf(false); private set
     var status by mutableStateOf<String?>(null); private set
     var error by mutableStateOf<String?>(null); private set
+    /** What Control D has to do with the error, once that is known. */
+    var controlDFinding by mutableStateOf<String?>(null); private set
+    private var playingUrl: String? = null
+    /** Torrents don't use a name of their own; everything else may be blocked or sent elsewhere by Control D. */
+    val canPlayWithoutControlD: Boolean get() = ControlD.isOn && torrentSource == null
     var audioTracks by mutableStateOf<List<Track>>(emptyList()); private set
     var subtitleTracks by mutableStateOf<List<Track>>(emptyList()); private set
     /** The track shown at the top of the screen next to the main one (mpv marks both as selected). */
@@ -275,6 +282,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         playingUrl = null
         if (newTitle) WatchParty.changed(this)
         positionMs = 0; durationMs = 0; cachedMs = 0; started = false; buffering = true; error = null; status = null
+        playingUrl = null; controlDFinding = null
         fileStarted = false; fileLoaded = false
         segments = emptyList(); addonSubtitles = emptyList(); autoSkipped.clear()
         loadGeneration++
@@ -297,6 +305,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 val start = r.startMs?.let { it / 1000.0 } ?: resume(r)
                 lastProgressAt = SystemClock.elapsedRealtime()
                 playingUrl = url; playingHeaders = headers
+                playingUrl = url
                 mpv.load(url, start, headers, r.isLive, r.catchup?.title ?: r.item.title)
                 resolving = false
                 if (r.isLive) refreshProgramme()
@@ -477,6 +486,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     fun retry() {
+        controlDFinding = null
         if (started) {
             // Pick up where playback stopped (re-resolving the source), not from the original start.
             recoveryJob?.cancel(); recoveryJob = null
@@ -506,7 +516,24 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             status = null
             error = message
             buffering = false
+            askControlD()
         }
+    }
+
+    private fun askControlD() {
+        controlDFinding = null
+        val url = playingUrl
+        if (!canPlayWithoutControlD || url == null) return
+        val generation = loadGeneration
+        scope.launch {
+            val found = withContext(Dispatchers.IO) { runCatching { ControlD.diagnose(url) }.getOrNull() }
+            if (generation == loadGeneration && error != null) controlDFinding = found?.text
+        }
+    }
+
+    fun playWithoutControlD() {
+        ControlD.pause()
+        retry()
     }
 
     /** The error panel's button; never goes back to a source that was already tried. */
@@ -541,6 +568,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 status = null
                 buffering = false
                 error = failure ?: "No other source is available. Try again later or check your addons."
+                askControlD()
                 return@launch
             }
             saveProgress(force = true)
@@ -707,6 +735,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 recoveryJob = null
                 mpv.setFlag("pause", stayPaused)
                 playingUrl = url; playingHeaders = headers
+                playingUrl = url
                 mpv.load(url, resumeAt, headers, r.isLive, r.catchup?.title ?: r.item.title)
             } catch (e: CancellationException) {
                 throw e

@@ -29,4 +29,27 @@ final class ControlDTests: XCTestCase {
         XCTAssertFalse(ControlD.isAnswer(Data([0, 0, 0x81, 0x83, 0, 1, 0, 0, 0, 0, 0, 0])))
         XCTAssertFalse(ControlD.isAnswer(Data()))
     }
+
+    func testReadsAddressesFromAnAnswer() {
+        // blocked.example A, answered with a CNAME-free 0.0.0.0 through a compressed name.
+        var d = Data([0, 0, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0])
+        d.append(ControlD.query("blocked.example").dropFirst(12))
+        d.append(contentsOf: [0xC0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 0, 0, 0, 0])
+        XCTAssertEqual(ControlDCheck.addresses(in: d), ["0.0.0.0"])
+        XCTAssertTrue(ControlDCheck.isNowhere("0.0.0.0"))
+        XCTAssertNil(ControlDCheck.addresses(in: Data([1, 2, 3])))
+        XCTAssertNil(ControlDCheck.addresses(in: d.dropLast(2)))
+    }
+
+    func testFollowsAPlaylist() {
+        let url = URL(string: "https://a.example/live/index.m3u8")!
+        XCTAssertEqual(ControlDCheck.firstEntry("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n\nlow/x.m3u8?t=1\n", relativeTo: url)?.absoluteString,
+                       "https://a.example/live/low/x.m3u8?t=1")
+        XCTAssertNil(ControlDCheck.firstEntry("#EXTM3U\n", relativeTo: url))
+    }
+
+    func testKnowsHomeNames() {
+        for name in ["nas", "tv.local", "sync.home.arpa"] { XCTAssertTrue(ControlDCheck.isHomeName(name), name) }
+        for name in ["localhost", "example.com", "local.example"] { XCTAssertFalse(ControlDCheck.isHomeName(name), name) }
+    }
 }
