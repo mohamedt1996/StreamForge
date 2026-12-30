@@ -4,6 +4,8 @@ import com.mohamedt.streamforge.core.obj
 import com.mohamedt.streamforge.core.parseJson
 import com.mohamedt.streamforge.core.str
 import java.io.IOException
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.net.Socket
 import java.security.MessageDigest
 import java.util.Base64
@@ -79,6 +81,14 @@ internal class RemoteLink(private val socket: Socket) {
 
     // MARK: Phone
 
+    /** Id and name of whoever listens there; the id is null for a TV app that doesn't know the question yet. */
+    fun phoneWho(): Pair<String?, String?> {
+        write(buildJsonObject { put("t", "who"); put("v", 1) })
+        val answer = read()
+        if (answer.str("t") !in listOf("who", "bye")) throw IOException("Bad answer")
+        return answer.str("id")?.take(64) to answer.str("name")?.take(60)
+    }
+
     fun phonePair(me: RemoteSelf): Pairing {
         val keys = RemoteCrypto.newKeys()
         val mine = RemoteCrypto.encode(keys)
@@ -142,6 +152,36 @@ internal class RemoteLink(private val socket: Socket) {
         sending = RemoteSeal(fromTv)
         receiving = RemoteSeal(fromPhone)
         if (read().str("t") != "ready") throw IOException("Not ready")
+    }
+}
+
+/** Where phones find a TV without searching by name (docs/REMOTE.md). */
+internal object RemoteAddress {
+    const val PORT = 47180
+
+    /** This device's own address on the home network. */
+    fun mine(): String? = runCatching {
+        NetworkInterface.getNetworkInterfaces().asSequence().filter { it.isUp && !it.isLoopback && !it.isPointToPoint }
+            .flatMap { n -> n.inetAddresses.asSequence().filter { it is Inet4Address && it.isSiteLocalAddress }.map { n.name to it.hostAddress } }
+            // Not a hotspot or a virtual network when there is a real one.
+            .sortedBy { (name, _) -> if (name.startsWith("wlan") || name.startsWith("eth")) 0 else 1 }.firstOrNull()?.second
+    }.getOrNull()
+
+    /** The other addresses of a home network: the last number differs. */
+    fun neighbours(mine: String): List<String> {
+        val base = mine.substringBeforeLast('.')
+        return (1..254).map { "$base.$it" }.filter { it != mine }
+    }
+
+    /** "192.168.1.20" or "192.168.1.20:47180", as typed; null when it can't be an address. */
+    fun parse(text: String): Pair<String, Int>? {
+        // Arabic keyboards type their own digits.
+        val t = text.trim().map { if (it.isDigit()) '0' + Character.digit(it, 10) else it }.joinToString("").replace(',', '.').replace('٫', '.')
+        val parts = t.split(":")
+        val port = if (parts.size == 2) parts[1].toIntOrNull()?.takeIf { it in 1..65535 } ?: return null else PORT
+        val numbers = parts[0].split(".").map { it.toIntOrNull() ?: return null }
+        if (parts.size > 2 || numbers.size != 4 || numbers.any { it !in 0..255 }) return null
+        return numbers.joinToString(".") to port
     }
 }
 

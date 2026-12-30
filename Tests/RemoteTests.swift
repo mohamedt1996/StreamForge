@@ -27,6 +27,15 @@ final class RemoteTests: XCTestCase {
         XCTAssertThrowsError(try RemoteCrypto.shared(a, Data([4]) + bytes(64, 1)))
     }
 
+    func testReadsATypedAddress() {
+        XCTAssertEqual(RemoteAddress.parse(" 192.168.1.20 ")?.host, "192.168.1.20")
+        XCTAssertEqual(RemoteAddress.parse("192.168.1.20")?.port, 47180)
+        XCTAssertEqual(RemoteAddress.parse("10.0.0.5:5000")?.port, 5000)
+        XCTAssertEqual(RemoteAddress.parse("١٩٢٫١٦٨٫١٫٢٠")?.host, "192.168.1.20")
+        for bad in ["", "192.168.1", "192.168.1.256", "192.168.1.2:0", "192.168.1.2:x", "tv.local", "1.2.3.4.5"] { XCTAssertNil(RemoteAddress.parse(bad), bad) }
+        XCTAssertEqual(RemoteAddress.neighbours("192.168.1.20").count, 253)
+    }
+
     func testRefusesRepeatedAndForgedFrames() throws {
         let key = bytes(32, 9)
         var out = RemoteSeal(key)

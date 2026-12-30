@@ -13,6 +13,8 @@ final class RemotePhone {
         var id: String
         var name: String
         var endpoint: NWEndpoint
+        /// Only its address or its name on the network is known; it is asked for its id before connecting.
+        var isUnknown: Bool { id.hasPrefix("?") }
     }
 
     /// Numbers to compare; `confirmed` is this side's yes, `allowed` the TV's.
@@ -30,6 +32,8 @@ final class RemotePhone {
     private(set) var connecting: String?
     private(set) var pairing: Pairing?
     private(set) var error: String?
+    /// iOS doesn't let the app look around on this network.
+    private(set) var denied = false
     private(set) var state = RemoteState()
     /// When `state` arrived, to count the position on until the next one.
     private(set) var stateAt = Date()
@@ -50,12 +54,16 @@ final class RemotePhone {
     @ObservationIgnored private var session: Task<Void, Never>?
     @ObservationIgnored private var pinger: Task<Void, Never>?
     @ObservationIgnored private var browser: NWBrowser?
+    @ObservationIgnored private var sweeper: Task<Void, Never>?
+    /// Found by name, and by asking every address.
+    @ObservationIgnored private var named: [TV] = []
+    @ObservationIgnored private var swept: [TV] = []
     @ObservationIgnored private var looking = false
     @ObservationIgnored private var foreground = false
     @ObservationIgnored private var page: RemoteWire.Place?
     @ObservationIgnored private var showing: Task<Void, Never>?
 
-    private static let last = "remote.last", lastAt = "remote.last.at"
+    private static let address = "remote.address", last = "remote.last", lastAt = "remote.last.at"
     /// Reconnecting by itself is for a phone that went to sleep during a film, not for the next day.
     private static let reconnect: TimeInterval = 2 * 60 * 60
 
@@ -94,30 +102,119 @@ final class RemotePhone {
         guard want else {
             browser?.cancel()
             browser = nil
+            sweeper?.cancel()
             return
         }
         tvs = []
+        named = []
+        swept = []
+        denied = false
         let browser = NWBrowser(for: .bonjourWithTXTRecord(type: "_sfremote._tcp", domain: nil), using: .tcp)
         browser.browseResultsChangedHandler = { results, _ in
             let found: [TV] = results.compactMap { result in
-                guard case .service(let name, _, _, _) = result.endpoint, case .bonjour(let txt) = result.metadata, let id = txt["id"] else { return nil }
+                guard case .service(let name, _, _, _) = result.endpoint else { return nil }
+                // Not every router passes on the details that hold the id.
+                var id = "?" + name
+                if case .bonjour(let txt) = result.metadata, let known = txt["id"] { id = known }
                 return TV(id: id, name: name, endpoint: result.endpoint)
             }
-            Task { @MainActor in RemotePhone.shared.found(found) }
+            Task { @MainActor in RemotePhone.shared.found(named: found) }
         }
         browser.stateUpdateHandler = { state in
-            guard case .failed = state else { return }
-            Task { @MainActor in
-                RemotePhone.shared.browser = nil
-                RemotePhone.shared.error = "Couldn't look for TVs on this network".localizedUI
+            switch state {
+            case .waiting(.dns(let code)) where code == Self.policyDenied:
+                Task { @MainActor in RemotePhone.shared.denied = true }
+            case .ready:
+                Task { @MainActor in RemotePhone.shared.denied = false }
+            case .failed:
+                // Asking the addresses one by one goes on.
+                Task { @MainActor in
+                    if RemotePhone.shared.tvs.isEmpty { RemotePhone.shared.error = "Couldn't look for TVs on this network".localizedUI }
+                }
+            default: break
             }
         }
         browser.start(queue: .main)
         self.browser = browser
+        sweep()
     }
 
-    private func found(_ list: [TV]) {
+    /// kDNSServiceErr_PolicyDenied: Local Network is off for the app.
+    private nonisolated static let policyDenied: Int32 = -65570
+
+    /// Some routers and TV boxes keep the search by name from arriving: then ask every address of the home network.
+    private func sweep() {
+        sweeper?.cancel()
+        sweeper = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            while !Task.isCancelled, let self, self.browser != nil, self.link == nil {
+                if self.tvs.isEmpty, let mine = RemoteAddress.mine() {
+                    var rest = RemoteAddress.neighbours(mine)[...]
+                    while !rest.isEmpty, self.named.isEmpty, self.link == nil, !Task.isCancelled {
+                        let near = await Self.ask(Array(rest.prefix(48)))
+                        rest = rest.dropFirst(48)
+                        if !near.isEmpty, !Task.isCancelled { self.found(swept: near) }
+                    }
+                }
+                guard self.looking else { return }
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+            }
+        }
+    }
+
+    private static func ask(_ hosts: [String]) async -> [TV] {
+        await withTaskGroup(of: TV?.self) { group in
+            for host in hosts {
+                group.addTask { @MainActor in
+                    let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: RemoteAddress.port)!)
+                    return await Self.ask(TV(id: "?" + host, name: "TV (\(host))", endpoint: endpoint), within: 1)
+                }
+            }
+            var all: [TV] = []
+            for await tv in group { if let tv { all.append(tv) } }
+            return all
+        }
+    }
+
+    /// The same TV with its id and name; nil when StreamForge isn't open there.
+    private static func ask(_ tv: TV, within seconds: Double) async -> TV? {
+        let link = RemoteLink(NWConnection(to: tv.endpoint, using: .tcp))
+        defer { link.close() }
+        do {
+            try await link.open(within: seconds)
+            link.waitAtMost(3)
+            let who = try await link.phoneWho()
+            return TV(id: who.id ?? tv.id, name: who.name ?? tv.name, endpoint: tv.endpoint)
+        } catch { return nil }
+    }
+
+    /// What was typed the last time.
+    var typed: String { UserDefaults.standard.string(forKey: Self.address) ?? "" }
+
+    /// Connects to the address that the TV shows in its settings.
+    func connect(address: String) {
+        guard let to = RemoteAddress.parse(address), let port = NWEndpoint.Port(rawValue: to.port) else {
+            error = String(format: "Type the address as the TV shows it, such as %@".localizedUI, "192.168.1.20")
+            return
+        }
+        UserDefaults.standard.set(address.trimmingCharacters(in: .whitespaces), forKey: Self.address)
+        connect(TV(id: "?" + to.host, name: to.host, endpoint: .hostPort(host: NWEndpoint.Host(to.host), port: port)))
+    }
+
+    private func found(named list: [TV]) {
+        named = list
+        refreshList()
+    }
+
+    private func found(swept list: [TV]) {
+        swept += list
+        refreshList()
+    }
+
+    private func refreshList() {
         guard browser != nil else { return }
+        if !tvs.isEmpty || !named.isEmpty { error = nil }
+        let list = named.isEmpty ? swept : named
         var seen = Set<String>()
         tvs = list.sorted { $0.name < $1.name }.filter { seen.insert($0.id).inserted }
         if link == nil, pairing == nil, let id = returning, let tv = tvs.first(where: { $0.id == id }) { connect(tv) }
@@ -138,8 +235,11 @@ final class RemotePhone {
         session = Task { [weak self] in await self?.run(tv, link) }
     }
 
-    private func run(_ tv: TV, _ link: RemoteLink) async {
+    private func run(_ to: TV, _ link: RemoteLink) async {
+        var tv = to
         do {
+            if tv.isUnknown, let known = await Self.ask(tv, within: 6) { tv = known }
+            guard self.link === link else { return }
             try await link.open()
             guard let key = pairs.key(tv.id) else { return try await pair(tv, link) }
             guard try await link.phoneHello(me, tvID: tv.id, pairKey: key) else {
@@ -173,6 +273,7 @@ final class RemotePhone {
         connecting = nil
         var known = tv
         known.id = p.otherID
+        if tv.isUnknown { known.name = p.otherName }
         pairing = Pairing(tv: known, code: p.code, key: p.key)
         link.waitAtMost(120)
         let answer = try await link.read()

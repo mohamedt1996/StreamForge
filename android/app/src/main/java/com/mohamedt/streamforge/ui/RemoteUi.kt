@@ -209,7 +209,7 @@ fun RemoteSheet() {
             when {
                 tv != null -> RemoteControls(RemotePhone.state, position = RemotePhone.state.player?.let { position(it, RemotePhone.stateAt) } ?: 0.0)
                 pairing != null -> PairingSteps(pairing)
-                else -> TvList(RemotePhone.tvs, RemotePhone.connecting, RemotePhone.error, RemotePhone::isPaired, RemotePhone::connect)
+                else -> TvList(RemotePhone.tvs, RemotePhone.connecting, RemotePhone.error, RemotePhone::isPaired, { RemotePhone.connect(it) }, RemotePhone.typed) { RemotePhone.connect(it) }
             }
         }
     }
@@ -231,7 +231,8 @@ internal fun RemotePage(title: String, onClose: () -> Unit, content: @Composable
 }
 
 @Composable
-internal fun ColumnScope.TvList(tvs: List<RemotePhone.Tv>, connecting: String?, error: String?, paired: (RemotePhone.Tv) -> Boolean, onPick: (RemotePhone.Tv) -> Unit) {
+internal fun ColumnScope.TvList(tvs: List<RemotePhone.Tv>, connecting: String?, error: String?, paired: (RemotePhone.Tv) -> Boolean, onPick: (RemotePhone.Tv) -> Unit,
+    typed: String = "", onAddress: (String) -> Unit = {}) {
     Box(Modifier.padding(top = 20.dp, bottom = 18.dp).size(84.dp).clip(CircleShape).background(Palette.surface).hairline(CircleShape), contentAlignment = Alignment.Center) {
         Icon(Icons.Filled.Tv, null, tint = Palette.accent, modifier = Modifier.size(40.dp))
     }
@@ -246,6 +247,14 @@ internal fun ColumnScope.TvList(tvs: List<RemotePhone.Tv>, connecting: String?, 
         if (tvs.isEmpty()) Text(tr("Looking for TVs…"), color = Palette.secondary, fontSize = 15.sp, modifier = Modifier.padding(12.dp))
     }
     Text(tr("Open StreamForge on the TV. Both need to be on the same Wi-Fi."), color = Palette.tertiary, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+    var typing by remember { mutableStateOf(false) }
+    if (!typing) SfButton("Enter the TV's address", { typing = true }, Modifier.padding(top = 18.dp))
+    else {
+        var address by remember { mutableStateOf(typed) }
+        SfTextField(address, { address = it }, "192.168.1.20", Modifier.padding(top = 18.dp), onSubmit = { onAddress(address) })
+        Text(tr("On the TV, Settings > Phone as TV remote shows it."), color = Palette.tertiary, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 10.dp))
+        SfButton("Connect", { onAddress(address) }, kind = ButtonKind.PRIMARY)
+    }
 }
 
 @Composable
@@ -386,6 +395,7 @@ fun RemoteSettings() {
     if (isTv()) {
         Section("Phone as TV remote", "On the phone, open StreamForge and tap the remote on Home. Both need to be on the same Wi-Fi.") {
             Toggle("Let phones control this TV", RemoteTv.enabled) { RemoteTv.enable(it) }
+            RemoteTv.address?.let { Text(tr("If the phone doesn't find this TV, enter this address there: %s", it), color = Palette.secondary, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) }
             RemoteTv.paired.forEach { (id, name) ->
                 SfListRow(name, { RemoteTv.forget(id) }, detail = tr(if (name in RemoteTv.connected) "Connected" else "Paired"), trailing = tr("Remove"))
             }
