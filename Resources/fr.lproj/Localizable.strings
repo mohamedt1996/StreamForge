@@ -158,6 +158,7 @@
 "Can't play this" = "Lecture impossible";
 "Can't reach %@" = "%@ est injoignable";
 "Can't reach %lld" = "%lld est injoignable";
+"Can't see your server" = "Votre serveur est introuvable";
 "Cancel" = "Annuler";
 "Cast" = "Distribution";
 "Catch-up" = "Rattrapage";
@@ -521,6 +522,7 @@
 "Open Settings" = "Ouvrir les réglages";
 "Open StreamForge on the TV, then connect. What you pick on this phone plays there." = "Ouvrez StreamForge sur la TV, puis connectez-vous. Ce que vous choisissez sur ce téléphone y est lu.";
 "Open StreamForge on the TV. Both need to be on the same Wi-Fi." = "Ouvrez StreamForge sur la TV. Les deux doivent être sur le même Wi-Fi.";
+"Open Tailscale" = "Ouvrir Tailscale";
 "Open Trakt" = "Ouvrir Trakt";
 "Open on the TV" = "Ouvrir sur la TV";
 "Open on the tv" = "Ouvrir sur la TV";
@@ -528,6 +530,7 @@
 "Open settings" = "Ouvrir les réglages";
 "Open streamforge on the tv, then connect. what you pick on this phone plays there." = "Ouvrez StreamForge sur la TV, puis connectez-vous. Ce que vous choisissez sur ce téléphone y est lu.";
 "Open streamforge on the tv. both need to be on the same wi-fi." = "Ouvrez StreamForge sur la TV. Les deux doivent être sur le même Wi-Fi.";
+"Open tailscale" = "Ouvrir Tailscale";
 "Open the remote" = "Ouvrir la télécommande";
 "Open trakt" = "Ouvrir Trakt";
 "Options" = "Options";
@@ -725,6 +728,8 @@
 "Stop" = "Arrêter";
 "Stop casting" = "Arrêter la diffusion";
 "Stop recording" = "Arrêter l'enregistrement";
+"StreamForge can't see your server. Open Tailscale and connect to it, then come back here. If you are at home, check that the server is on." = "StreamForge ne trouve pas votre serveur. Ouvrez Tailscale et connectez-vous, puis revenez ici. Si vous êtes chez vous, vérifiez que le serveur est allumé.";
+"Streamforge can't see your server. open tailscale and connect to it, then come back here. if you are at home, check that the server is on." = "StreamForge ne trouve pas votre serveur. Ouvrez Tailscale et connectez-vous, puis revenez ici. Si vous êtes chez vous, vérifiez que le serveur est allumé.";
 "Stremio addons" = "Extensions Stremio";
 "Stremio catalogs and streams" = "Catalogues et flux Stremio";
 "Style" = "Style";

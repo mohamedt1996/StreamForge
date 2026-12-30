@@ -41,13 +41,10 @@ android {
         create("mobile") {
             dimension = "device"
             buildConfigField("boolean", "TV_BUILD", "false")
-            buildConfigField("String", "DEFAULT_SYNC_SERVER", "\"\"")
         }
         create("tv") {
             dimension = "device"
             buildConfigField("boolean", "TV_BUILD", "true")
-            // Pre-filled in Settings → Sync server on the TV (Chromecast with Google TV); editable.
-            buildConfigField("String", "DEFAULT_SYNC_SERVER", "\"http://192.168.8.209:8484\"")
         }
     }
 

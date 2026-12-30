@@ -66,6 +66,7 @@ struct RootView: View {
             Text(router.pendingAddonInstall ?? "")
         }
         .modifier(UpdateAlert())
+        .modifier(TailscaleAlert())
         #if os(iOS)
         .background { TabShortcuts() }
         #endif

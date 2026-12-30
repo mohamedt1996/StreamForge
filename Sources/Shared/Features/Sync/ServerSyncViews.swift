@@ -75,7 +75,7 @@ struct ServerSyncSignInView: View {
         .onAppear {
             guard !loaded else { return }
             loaded = true
-            url = sync.serverURL
+            url = sync.serverURL.isEmpty ? HomeServer.addresses[0] : sync.serverURL
             username = sync.username ?? ""
         }
         .onDisappear { sync.cancelPairing() }
@@ -224,6 +224,7 @@ struct ServerSyncSignInView: View {
 
 struct ServerSyncAccountView: View {
     private var sync: ServerSync { .shared }
+    @Environment(\.openURL) private var openURL
     @State private var confirmSignOut = false
 
     var body: some View {
@@ -255,6 +256,13 @@ struct ServerSyncAccountView: View {
                     }
                 }
                 .disabled(sync.isSyncingNow)
+                #if os(iOS)
+                if sync.homeUnreachable {
+                    Button { HomeServer.openTailscale(openURL) } label: {
+                        Label("Open Tailscale", systemImage: "network")
+                    }
+                }
+                #endif
             } header: {
                 Text("Sync")
             } footer: {
