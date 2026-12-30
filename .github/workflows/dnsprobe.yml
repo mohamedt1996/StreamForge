@@ -1,0 +1,25 @@
+name: DNS probe
+on:
+  push:
+    branches: ["claude/project-thread-1yz1i4"]
+    paths: ["scripts/dnsprobe/**", ".github/workflows/dnsprobe.yml"]
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: macOS
+        run: |
+          cd scripts/dnsprobe
+          swiftc main.swift -o probe
+          ./probe
+      - name: iOS simulator
+        run: |
+          cd scripts/dnsprobe
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          V=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          swiftc -sdk "$SDK" -target arm64-apple-ios17.0-simulator main.swift -o probe-ios
+          ID=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID"
+          xcrun simctl spawn "$ID" "$PWD/probe-ios"
