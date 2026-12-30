@@ -117,7 +117,8 @@ def go(direction, *labels):
 def alive():
     """Whether the app still runs; prints what ended it when it doesn't."""
     if adb("shell", "pidof", PKG, check=False).strip(): return True
-    print("APP ENDED\n" + adb("logcat", "-b", "crash,system,main", "-d", "-t", "3000", check=False).decode(errors="replace")[-200000:].replace("@@", "@ @"))
+    log = adb("logcat", "-b", "all", "-d", check=False).decode(errors="replace").splitlines()
+    print("APP ENDED", *[l for l in log if re.search(r"am_kill|am_proc_died|am_crash|am_anr|FATAL|Fatal signal|AndroidRuntime|Killing", l)][-40:], sep="\n  ")
     return False
 
 
@@ -173,11 +174,14 @@ OUT.mkdir(parents=True, exist_ok=True)
 playlist_id, xc = playlist()
 failed = False
 for run in (phone, tv):
-    try:
-        run(playlist_id, xc)
-    except Exception as e:  # the other one is still worth having
-        failed = True
-        print("FAILED", run.__name__, repr(e), getattr(e, "stderr", b""))
+    # Twice: a new emulator updates Google's services in its first minutes, which ends apps that use them.
+    for last in (False, True):
+        try:
+            run(playlist_id, xc)
+            break
+        except Exception as e:
+            failed = failed or last
+            print("FAILED", run.__name__, repr(e), getattr(e, "stderr", b""))
 for png in sorted(OUT.glob("*.png")):
     jpg = png.with_suffix(".jpg")
     subprocess.run(["convert", str(png), "-resize", "1280x1280>", "-quality", "80", str(jpg)], check=True)
