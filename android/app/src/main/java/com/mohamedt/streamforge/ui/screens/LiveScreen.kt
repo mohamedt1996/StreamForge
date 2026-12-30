@@ -236,9 +236,10 @@ fun LiveScreen() {
                 }
                 narrow.summary?.let { summary ->
                     Row(Modifier.fillMaxWidth().padding(start = Dims.gutter(), end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(summary, Modifier.weight(1f, fill = false), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(channelCount(list.size), Modifier.padding(start = 10.dp), fontSize = 14.sp, color = Palette.secondary, maxLines = 1)
-                        Spacer(Modifier.weight(1f))
+                        Row(Modifier.weight(1f)) {
+                            Text(summary, Modifier.weight(1f, fill = false), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(channelCount(list.size), Modifier.padding(start = 10.dp), fontSize = 14.sp, color = Palette.secondary, maxLines = 1)
+                        }
                         TextButton(onClick = { narrow = narrow.copy(picks = emptyMap()) }) { Text(tr("Clear")) }
                     }
                 }

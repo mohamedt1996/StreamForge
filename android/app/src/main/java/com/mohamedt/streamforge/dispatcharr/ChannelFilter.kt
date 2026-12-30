@@ -44,7 +44,7 @@ data class ChannelFilter(val query: String = "", val picks: Map<ChannelFacet, St
     val active: Boolean get() = picks.isNotEmpty() || query.isNotBlank()
 
     /** "Egypt · Full HD"; null when nothing is chosen. */
-    val summary: String? get() = ChannelFacet.entries.mapNotNull { f -> picks[f]?.let(f::name) }.joinToString(" · ").ifEmpty { null }
+    val summary: String? get() = ChannelFacet.entries.mapNotNull { f -> picks[f]?.let { f.name(it) } }.joinToString(" · ").ifEmpty { null }
 
     fun pick(facet: ChannelFacet, value: String?) = copy(picks = if (value == null) picks - facet else picks + (facet to value))
 

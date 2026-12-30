@@ -1,0 +1,108 @@
+import XCTest
+import SwiftUI
+#if os(iOS)
+import WebKit
+#endif
+@testable import StreamForge
+
+/// What the tours of the iPhone and Apple TV apps share: run.sh photographs the simulator when asked.
+@MainActor
+class ScreensCase: XCTestCase {
+    private let shots = URL(fileURLWithPath: "/tmp/sf-shots")
+    #if os(tvOS)
+    private let prefix = "tv-"
+    #else
+    private let prefix = ""
+    #endif
+
+    func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+
+    /// Asks run.sh for a picture and waits until it was taken.
+    func shoot(_ name: String, after seconds: Double) async {
+        await wait(seconds)
+        let ask = shots.appendingPathComponent(prefix + name + ".ask")
+        try? Data().write(to: ask)
+        for _ in 0..<240 where FileManager.default.fileExists(atPath: ask.path) { await wait(0.5) }
+        print("SHOT \(prefix + name) missed: \(FileManager.default.fileExists(atPath: ask.path))")
+    }
+
+    private var presenter: UIViewController? {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController
+    }
+
+    func page<V: View>(_ name: String, seconds: Double, _ view: V) async {
+        let host = UIHostingController(rootView: NavigationStack { inline(view) }
+            .environment(AppSettings.shared).environment(DispatcharrStore.shared).environment(AddonManager.shared).environment(LibraryStore.shared)
+            .environment(TorrentEngine.shared).environment(TraktService.shared).environment(PlayerCoordinator.shared).environment(AppRouter.shared)
+            .environment(ProfileStore.shared).environment(GuideStore.shared).environment(ReminderCenter.shared).environment(DownloadManager.shared)
+            .preferredColorScheme(.dark).tint(Theme.accent))
+        host.modalPresentationStyle = UIModalPresentationStyle.fullScreen
+        host.overrideUserInterfaceStyle = .dark
+        presenter?.present(host, animated: false)
+        await shoot(name, after: seconds)
+        host.dismiss(animated: false)
+        await wait(1)
+    }
+
+    private func inline(_ view: some View) -> some View {
+        #if os(iOS)
+        view.navigationBarTitleDisplayMode(.inline)
+        #else
+        view
+        #endif
+    }
+
+    #if os(iOS)
+    /// The server's web page at one of its addresses, signed in.
+    private struct WebPicture: UIViewRepresentable {
+        var url: URL, token: String
+        func makeUIView(context: Context) -> WKWebView {
+            let config = WKWebViewConfiguration()
+            config.websiteDataStore = .nonPersistent()
+            config.userContentController.addUserScript(WKUserScript(source: "sessionStorage.setItem('sf_token', '\(token)')", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            let web = WKWebView(frame: .zero, configuration: config)
+            web.load(URLRequest(url: url))
+            return web
+        }
+        func updateUIView(_ web: WKWebView, context: Context) {}
+    }
+    #endif
+
+    /// Live TV with the made-up playlist of sample.py (run.sh starts it), and the filter in the app and on the web page.
+    func channelFilter(_ server: String) async throws {
+        struct Row: Decodable { var id: String; var loading: Bool; var checking: Bool }
+        struct List: Decodable { var playlists: [Row] }
+        let sync = ServerSync.shared, store = DispatcharrStore.shared
+        func playlists() async throws -> [Row] { try JSONDecoder().decode(List.self, from: await sync.extraRequest("GET", "api/playlists")).playlists }
+        if try await playlists().isEmpty {
+            let body = ["label": "Sample channels", "url": "http://127.0.0.1:8485/sample.m3u", "address": server]
+            _ = try await sync.extraRequest("POST", "api/playlists", body: JSONEncoder().encode(body))
+        }
+        let id = try await playlists()[0].id
+        func settled(_ busy: (Row) -> Bool) async throws {
+            while let row = try await playlists().first, busy(row) { await wait(0.5) }
+        }
+        try await settled(\.loading)
+        for _ in 0..<2 { // two failures in a row count as dead
+            _ = try await sync.extraRequest("POST", "api/playlists/\(id)/check", body: Data("{}".utf8))
+            try await settled(\.checking)
+        }
+        await sync.syncNow()
+        await store.refreshAll(force: true)
+        for _ in 0..<40 where store.channels.isEmpty { await wait(0.5) }
+        XCTAssertEqual(store.channels.count, 20)
+        XCTAssertEqual(store.channels.filter { $0.state == "blocked" }.count, 4)
+
+        await page("filter-live", seconds: 6, LiveTVView())
+        await page("filter-sheet", seconds: 3, ChannelFilterSheet(filter: .constant(ChannelFilter(picks: [.country: "EG"])), channels: store.channels))
+        ScreensTour.filter = ChannelFilter(picks: [.country: "EG", .state: "ok"])
+        await page("filter-chosen", seconds: 4, LiveTVView())
+        ScreensTour.filter = ChannelFilter()
+        #if os(iOS)
+        let signIn = try XCTUnwrap(sync.dashboardSignIn)
+        for (name, address) in [("filter-web-playlists", "/#/playlists"), ("filter-web", "/#/channels?id=\(id)&state=blocked")] {
+            await page(name, seconds: 6, WebPicture(url: URL(string: server + address)!, token: signIn.token))
+        }
+        #endif
+    }
+}

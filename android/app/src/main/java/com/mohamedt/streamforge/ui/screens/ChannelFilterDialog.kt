@@ -49,7 +49,7 @@ fun ChannelFilterDialog(filter: ChannelFilter, channels: List<Channel>, onChange
             val facets = remember(filter, channels) { filter.facets(channels) }
             LazyColumn {
                 items(facets, key = { it }) { f ->
-                    SfListRow(tr(f.title), { last = f; open = f }, trailing = filter.picks[f]?.let(f::name) ?: tr("Any"),
+                    SfListRow(tr(f.title), { last = f; open = f }, trailing = filter.picks[f]?.let { f.name(it) } ?: tr("Any"),
                         focusRequester = if (f == (last ?: facets.first())) focus else null)
                 }
                 if (facets.isEmpty()) item { Note(tr("These channels don't say their country, language or quality.")) }
