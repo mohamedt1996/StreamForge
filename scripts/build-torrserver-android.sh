@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds torrserverkit.aar (TorrServer's Go engine via gomobile) for the Android app.
-# Requires Go, Node/Yarn (for TorrServer's web UI embed) and an Android NDK (ANDROID_NDK_HOME).
+# Requires Go and an Android NDK (ANDROID_NDK_HOME).
 set -euo pipefail
 
 TORRSERVER_COMMIT="${TORRSERVER_COMMIT:-98cdbacaddfac278a21a4a4d6424bd3a9dcd407f}"
@@ -15,14 +15,9 @@ git -C "${WORK}" remote add origin https://github.com/YouROK/TorrServer.git
 git -C "${WORK}" fetch -q --depth 1 origin "${TORRSERVER_COMMIT}"
 git -C "${WORK}" checkout -q FETCH_HEAD
 
-cd "${WORK}"
-export NODE_OPTIONS="${NODE_OPTIONS:---openssl-legacy-provider}"
-go run gen_web.go
+bash "${ROOT}/scripts/trim-torrserver.sh" "${WORK}/server"
 
 cd "${WORK}/server"
-go install github.com/swaggo/swag/cmd/swag@latest
-"$(go env GOPATH)/bin/swag" init -g web/server.go --parseInternal --parseDepth 5
-
 go install golang.org/x/mobile/cmd/gomobile@latest
 go install golang.org/x/mobile/cmd/gobind@latest
 export PATH="$(go env GOPATH)/bin:${PATH}"
@@ -31,9 +26,9 @@ gomobile init
 cd "${WORK}/server/mobile/torrserverkit"
 go mod tidy
 gomobile bind \
-  -target=android/arm64,android/arm,android/amd64 \
+  -target=android/arm64,android/arm \
   -androidapi 26 \
-  -tags=nosqlite \
+  -tags=nosqlite,nomsgpack \
   -ldflags="-s -w -checklinkname=0" \
   -trimpath \
   -o "${OUT}" \

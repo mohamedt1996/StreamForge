@@ -5,17 +5,30 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.media.tv.TvContract
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** Mirrors Continue Watching into the "Continue watching" row of the Google TV home screen. */
+/**
+ * Mirrors Continue Watching into Android TV's "Play next" list, which the Android TV home screen and
+ * other launchers show. Google TV's own home screen fills its row from apps Google has approved
+ * (Engage SDK), so it may leave StreamForge out whatever is written here.
+ */
 object WatchNext {
     private val table = TvContract.WatchNextPrograms.CONTENT_URI
+
+    /** What the TV holds for us after the last update, for Settings > About. */
+    var status by mutableStateOf<String?>(null)
+        private set
 
     fun start(context: Context, scope: CoroutineScope) {
         scope.launch {
@@ -24,14 +37,22 @@ object WatchNext {
                 .distinctUntilChanged { a, b -> a.map { it.key to it.position / 60_000 } == b.map { it.key to it.position / 60_000 } }
                 .collectLatest { items ->
                     delay(3_000)
-                    launch(Dispatchers.IO) { runCatching { publish(context, items) } }
+                    withContext(Dispatchers.IO) {
+                        // Finished once started: a newer list waits, so two updates never add the same title twice.
+                        withContext(NonCancellable) {
+                            status = runCatching { publish(context, items) }.fold(
+                                { "$it ${if (it == 1) "title" else "titles"} given to the TV's home screen for Continue Watching." },
+                                { "The TV didn't accept Continue Watching: ${it.message ?: it.javaClass.simpleName}" })
+                        }
+                    }
                 }
         }
     }
 
     private class Row(val id: Long, val removedByUser: Boolean, val engagedAt: Long)
 
-    private fun publish(context: Context, items: List<Progress>) {
+    /** The number of titles the TV has from us afterwards. */
+    private fun publish(context: Context, items: List<Progress>): Int {
         val resolver = context.contentResolver
         val existing = HashMap<String, Row>()
         // Apps only see their own rows here.
@@ -52,6 +73,7 @@ object WatchNext {
         }
         // Finished, or no longer in progress.
         for (row in existing.values) resolver.delete(ContentUris.withAppendedId(table, row.id), null, null)
+        return resolver.query(table, arrayOf(TvContract.WatchNextPrograms._ID), null, null, null)?.use { it.count } ?: 0
     }
 
     private fun values(context: Context, p: Progress) = ContentValues().apply {

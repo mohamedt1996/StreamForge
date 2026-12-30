@@ -168,16 +168,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: android/app/libs/torrserverkit.aar
-          key: torrserver-android-${{ env.TORRSERVER_COMMIT }}-api26-v1
+          key: torrserver-android-${{ env.TORRSERVER_COMMIT }}-api26-v2
       - uses: actions/setup-go@v5
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           go-version: "1.25.x"
           cache: false
-      - uses: actions/setup-node@v4
-        if: steps.cache.outputs.cache-hit != 'true'
-        with:
-          node-version: "20"
       - uses: actions/setup-java@v5
         if: steps.cache.outputs.cache-hit != 'true'
         with:
@@ -187,7 +183,6 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         continue-on-error: true
         run: |
-          corepack enable || true
           if [ -z "${ANDROID_NDK_LATEST_HOME:-}" ] && [ -z "${ANDROID_NDK_HOME:-}" ] && [ -n "${ANDROID_HOME:-}" ]; then
             yes | sdkmanager --install "ndk;27.2.12479018" >/dev/null || true
             export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"

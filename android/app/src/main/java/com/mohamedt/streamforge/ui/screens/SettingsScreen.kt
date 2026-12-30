@@ -475,6 +475,7 @@ private fun AboutSection(s: SettingsValues) {
             }
         }
         Toggle("Tell me about new versions", s.updateAlerts) { v -> upd { it.copy(updateAlerts = v) } }
+        com.mohamedt.streamforge.library.WatchNext.status?.let { Text(it, color = Palette.secondary, fontSize = 16.sp) }
         Text("Player: libmpv · Torrents: TorrServer", color = Palette.secondary, fontSize = if (isTv()) 16.sp else 13.sp)
         Text("StreamForge plays content from servers and addons you configure. It doesn't host or provide any content.", color = Palette.secondary, fontSize = if (isTv()) 15.sp else 12.sp)
     }
