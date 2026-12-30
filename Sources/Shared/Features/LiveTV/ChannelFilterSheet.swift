@@ -33,14 +33,17 @@ struct ChannelFilterSheet: View {
                 }
                 Section {
                     Text(ChannelFilter.counted(filter.apply(channels).count)).foregroundStyle(Theme.secondaryText)
+                    #if os(tvOS)
+                    Button("Done") { dismiss() }
+                    #endif
                     if filter.isActive { Button("Clear filters", role: .destructive) { filter = ChannelFilter() } }
                 }
             }
             .navigationTitle("Filter channels")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            #endif
         }
     }
 

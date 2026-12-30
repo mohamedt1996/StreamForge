@@ -439,6 +439,8 @@ th.center, td.center { text-align: center; }
 .filters > .field.grow2 { flex: 1 1 100%; }
 .found { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 0 8px; border-bottom: 1px solid var(--line-2); }
 .found .grow { flex: 1 1 140px; }
+.jump { scroll-margin-top: 20px; }
+@media (max-width: 760px) { .jump { scroll-margin-top: 118px; } } /* below the bar that stays on top */
 .fold > summary { cursor: pointer; }
 .fold > summary h2 { display: inline; margin-right: 8px; }
 .fold[open] > summary { margin-bottom: 8px; }

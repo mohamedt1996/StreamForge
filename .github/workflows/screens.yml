@@ -39,6 +39,6 @@ jobs:
         with:
           name: iphone-screens
           path: |
-            /tmp/sf-shots/*.png
+            /tmp/sf-shots/done/*.png
             *screens.log
           if-no-files-found: ignore

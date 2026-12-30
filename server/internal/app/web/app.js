@@ -1608,6 +1608,7 @@
 
     // What the channels can be narrowed by. `of` gives a channel's values, `name` what to call one.
     const picks = { state: asked.get("state") || "" }; // survive saving
+    let jump = !!picks.state;
     let words = "";
     const off = (c) => c.hidden || (!(edits.channels[c.id] || {}).group && !!(edits.groups[c.source] || {}).hide) || (edits.hideDead && c.state === "dead");
     const regions = typeof Intl !== "undefined" && Intl.DisplayNames ? new Intl.DisplayNames(undefined, { type: "region" }) : null;
@@ -1775,15 +1776,18 @@
         if (!await confirmDialog("Undo all changes?", "Names, groups, numbers and hidden channels go back to what the playlist says.", "Undo all", true)) return;
         edits = { channels: {}, groups: {}, order: [], hideDead: false, shift: 0 }; save.click();
       } }, "Undo all changes");
-      fill(box, 
+      const channels = h("div", { class: "card jump" }, h("h2", null, "Channels"),
+        h("div", { class: "row filters" }, h("label", { class: "field grow2" }, h("span", null, "Find a channel"), search), boxes.map((b) => b.row)), found, rows, more);
+      fill(box,
         h("div", { class: "card" }, h("label", { class: "inline-check" }, hideDead, "Hide channels that stopped working"),
           h("p", { class: "sub" }, "Dead means two checks in a row failed. A channel comes back when it works again."),
           h("label", { class: "field" }, h("span", null, "Move the whole guide by minutes"), shift, h("small", { class: "muted" }, "For a guide in the wrong time zone, e.g. 60 or -120. One channel can be moved under Edit.")), h("div", { class: "btns" }, save, reset)),
         // Folded when long, so that the channels aren't far below.
         h("details", { class: "card fold", open: edits.order.length <= 12 }, h("summary", null, h("h2", null, "Groups"), h("span", { class: "muted small" }, num(edits.order.length))), groupList),
-        h("div", { class: "card" }, h("h2", null, "Channels"),
-          h("div", { class: "row filters" }, h("label", { class: "field grow2" }, h("span", null, "Find a channel"), search), boxes.map((b) => b.row)), found, rows, more));
+        channels);
       drawGroups(); drawChannels();
+      // Opened from "4 channels refused this server": straight to them.
+      if (jump) { jump = false; channels.scrollIntoView(); }
     }
     load();
     return h("div", null, pageHead("Channels", "Changes stay when the playlist refreshes.", h("a", { class: "btn", href: "#/playlists", onclick: async (e) => {

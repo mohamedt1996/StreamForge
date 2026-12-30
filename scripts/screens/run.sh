@@ -4,13 +4,21 @@
 set -uo pipefail
 LOG=screens.log
 OUT=/tmp/sf-shots
-rm -rf "$OUT"; mkdir -p "$OUT"
+rm -rf "$OUT"; mkdir -p "$OUT/done"
 
 # The remote's pages need a TV; the tour fills these in itself. Changed in this checkout only.
 sed -i '' 's/^    private(set) var/    var/' Sources/Shared/Remote/RemotePhone.swift
 # Lets the tour open Live TV with a filter chosen.
 sed -i '' 's/@State private var narrow = ChannelFilter()/@State private var narrow = ScreensTour.filter/' Sources/Shared/Features/LiveTV/LiveTVView.swift
 echo '@MainActor enum ScreensTour { static var filter = ChannelFilter() }' >> Sources/Shared/Dispatcharr/ChannelFilter.swift
+# The test app isn't signed, and an unsigned app has no keychain: playlists would open without their password.
+sed -i '' 's/^enum Keychain {/enum SignedKeychain {/' Sources/Shared/Core/Storage.swift
+cat >> Sources/Shared/Core/Storage.swift <<'SWIFT'
+enum Keychain {
+    static func set(_ value: String?, for key: String) { UserDefaults.standard.set(value, forKey: "keychain." + key) }
+    static func get(_ key: String) -> String? { UserDefaults.standard.string(forKey: "keychain." + key) }
+}
+SWIFT
 cp scripts/screens/project.yml screens.yml
 xcodegen generate --spec screens.yml || exit 1
 
@@ -58,22 +66,29 @@ tour() {
   return $STATUS
 }
 
+# Prints the pictures taken since the last call.
+pictures() {
+  local png name width
+  for png in "$OUT"/*.png; do
+    [[ -e "$png" ]] || continue
+    name=$(basename "$png" .png); width=780
+    [[ "$name" == tv-* ]] && width=1280
+    sips -s format jpeg -s formatOptions 82 --resampleWidth $width "$png" --out "$OUT/$name.jpg" >/dev/null
+    base64 -i "$OUT/$name.jpg" | tr -d '\n' | fold -w 3000 | sed "s/^/@@$name /"
+    echo; mv "$png" "$OUT/done/"
+  done
+}
+
 STATUS=0
 ID=$(simulator iOS iPhone Pro)
 if [[ -z "$ID" ]]; then echo "::error::No iPhone simulator on this runner"; exit 1; fi
 xcrun simctl bootstatus "$ID" -b
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
 tour StreamForge "$ID" || STATUS=1
+pictures
 ID=$(simulator tvOS "Apple TV")
 if [[ -z "$ID" ]]; then echo "::error::No Apple TV simulator on this runner"; exit 1; fi
 tour StreamForgeTV "$ID" || STATUS=1
+pictures
 
-for png in "$OUT"/*.png; do
-  [[ -e "$png" ]] || continue
-  name=$(basename "$png" .png); width=780
-  [[ "$name" == tv-* ]] && width=1280
-  sips -s format jpeg -s formatOptions 82 --resampleWidth $width "$png" --out "$OUT/$name.jpg" >/dev/null
-  base64 -i "$OUT/$name.jpg" | tr -d '\n' | fold -w 3000 | sed "s/^/@@$name /"
-  echo
-done
 exit $STATUS
