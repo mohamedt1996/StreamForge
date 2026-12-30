@@ -59,6 +59,8 @@
 "4-digit PIN (empty for none)" = "Code PIN à 4 chiffres (vide pour aucun)";
 "4-digit pin (empty for none)" = "Code PIN à 4 chiffres (vide pour aucun)";
 "5 min" = "5 min";
+"A DNS of your own, for StreamForge only" = "Votre propre DNS, pour StreamForge uniquement";
+"A dns of your own, for streamforge only" = "Votre propre DNS, pour StreamForge uniquement";
 "A title or a channel" = "Un titre ou une chaîne";
 "API key" = "Clé API";
 "API keys" = "Clés API";
@@ -67,12 +69,14 @@
 "Account" = "Compte";
 "Action" = "Action";
 "Activity" = "Activité";
+"Add Plex" = "Ajouter Plex";
 "Add Server" = "Ajouter un serveur";
 "Add a channel" = "Ajouter une chaîne";
 "Add or turn on an addon in Settings > Addons to find streams." = "Ajoutez ou activez un addon dans Réglages > Addons pour trouver des flux.";
 "Add or turn on an addon in Settings > Stremio Addons to find streams." = "Ajoutez ou activez un addon dans Réglages > Addons Stremio pour trouver des flux.";
 "Add or turn on an addon in settings > addons to find streams." = "Ajoutez ou activez un addon dans Réglages > Addons pour trouver des flux.";
 "Add or turn on an addon in settings > stremio addons to find streams." = "Ajoutez ou activez un addon dans Réglages > Addons Stremio pour trouver des flux.";
+"Add plex" = "Ajouter Plex";
 "Add profile" = "Ajouter un profil";
 "Add series and movies to My List, or start watching a series. New episodes and releases then show here." = "Ajoutez des séries et des films à Ma liste, ou commencez une série. Les nouveaux épisodes et sorties apparaîtront ici.";
 "Add series and movies to my list, or start watching a series. new episodes and releases then show here." = "Ajoutez des séries et des films à Ma liste, ou commencez une série. Les nouveaux épisodes et sorties apparaîtront ici.";
@@ -84,6 +88,7 @@
 "Addons" = "Extensions";
 "Addons run on other people's servers and are sometimes down for a while. If it stays silent, install it again from its own page." = "Les addons tournent sur les serveurs d'autres personnes et tombent parfois en panne. Si cela dure, réinstallez-le depuis sa page.";
 "Addons run on other people's servers and are sometimes down for a while. if it stays silent, install it again from its own page." = "Les addons tournent sur les serveurs d'autres personnes et tombent parfois en panne. Si cela dure, réinstallez-le depuis sa page.";
+"Address, e.g. http://192.168.1.10:8096" = "Adresse, par ex. http://192.168.1.10:8096";
 "Adventure" = "Aventure";
 "All" = "Tout";
 "All %@ answer" = "Tous répondent (%@)";
@@ -91,6 +96,7 @@
 "All Channels" = "Toutes les chaînes";
 "All channels" = "Toutes les chaînes";
 "All sources" = "Toutes les sources";
+"All sources together" = "Toutes les sources ensemble";
 "Allow" = "Autoriser";
 "Allow it only if the phone shows the same number:" = "N'autorisez que si le téléphone affiche le même numéro :";
 "Allow the microphone for StreamForge in the TV's settings, under Apps." = "Autorisez le micro pour StreamForge dans les réglages de la TV, sous Applications.";
@@ -119,6 +125,7 @@
 "Artwork and trakt" = "Visuels et Trakt";
 "Artwork from your library with the time. OK opens the title on screen." = "Des images de votre bibliothèque avec l'heure. OK ouvre le titre affiché.";
 "Artwork from your library with the time. ok opens the title on screen." = "Des images de votre bibliothèque avec l'heure. OK ouvre le titre affiché.";
+"Ask the admin for this title" = "Demander ce titre à l'administrateur";
 "Audio" = "Audio";
 "Audio & Subtitles" = "Audio et sous-titres";
 "Audio & subtitles" = "Audio et sous-titres";
@@ -141,6 +148,7 @@
 "Best available" = "La meilleure disponible";
 "Best match" = "Meilleur choix";
 "Bold" = "Gras";
+"Browse" = "Parcourir";
 "Browse by Genre" = "Parcourir par genre";
 "Browse by genre" = "Parcourir par genre";
 "Buffering %@%%" = "Mise en mémoire tampon %@%%";
@@ -194,6 +202,9 @@
 "Close streamforge completely and open it again. if that doesn't help, restart the device." = "Fermez complètement StreamForge et rouvrez-le. Si cela n'aide pas, redémarrez l'appareil.";
 "Close this and press Try again." = "Fermez ceci et appuyez sur Réessayer.";
 "Close this and press try again." = "Fermez ceci et appuyez sur Réessayer.";
+"Code" = "Code";
+"Code, e.g. K7Q-4MX" = "Code, par ex. K7Q-4MX";
+"Code, e.g. k7q-4mx" = "Code, par ex. K7Q-4MX";
 "Collections" = "Collections";
 "Colour" = "Couleur";
 "Comedy" = "Comédie";
@@ -205,6 +216,8 @@
 "Continue" = "Reprendre";
 "Continue Watching" = "Reprendre la lecture";
 "Continue watching" = "Reprendre la lecture";
+"Control D DNS" = "DNS Control D";
+"Control d dns" = "DNS Control D";
 "Control your TV from here" = "Contrôlez votre TV d'ici";
 "Control your tv from here" = "Contrôlez votre TV d'ici";
 "Controls" = "Commandes";
@@ -270,6 +283,7 @@
 "Files from Letterboxd and IMDb are imported on a phone or tablet. With a sync server the titles then appear here too." = "Les fichiers Letterboxd et IMDb s'importent sur un téléphone ou une tablette. Avec un serveur de synchronisation, les titres apparaissent ensuite ici aussi.";
 "Files from letterboxd and imdb are imported on a phone or tablet. with a sync server the titles then appear here too." = "Les fichiers Letterboxd et IMDb s'importent sur un téléphone ou une tablette. Avec un serveur de synchronisation, les titres apparaissent ensuite ici aussi.";
 "Filmography" = "Filmographie";
+"Films and series from your own servers" = "Films et séries de vos propres serveurs";
 "Filter" = "Filtrer";
 "Filter channels" = "Filtrer les chaînes";
 "Find" = "Rechercher";
@@ -313,9 +327,15 @@
 "Import lists" = "Importer des listes";
 "Imported" = "Importation terminée";
 "Importing" = "Importation";
+"In Dispatcharr" = "Dans Dispatcharr";
 "In My List" = "Dans ma liste";
+"In a room" = "Dans un salon";
 "In cinemas" = "Au cinéma";
+"In dispatcharr" = "Dans Dispatcharr";
 "In my list" = "Dans ma liste";
+"In the TV Guide" = "Dans le guide TV";
+"In the TV guide" = "Dans le guide TV";
+"In the tv guide" = "Dans le guide TV";
 "Install" = "Installer";
 "Install Addon" = "Installer une extension";
 "Install addon" = "Installer une extension";
@@ -335,6 +355,9 @@
 "It refused the username or password" = "Il a refusé l'identifiant ou le mot de passe";
 "It's on your list" = "C'est dans votre liste";
 "It's on your server" = "C'est sur votre serveur";
+"Jellyfin and Plex" = "Jellyfin et Plex";
+"Jellyfin and plex" = "Jellyfin et Plex";
+"Join" = "Rejoindre";
 "Jump to live" = "Revenir au direct";
 "KIDS" = "ENFANTS";
 "Kids" = "ENFANTS";
@@ -352,11 +375,13 @@
 "Last sync" = "Dernière synchronisation";
 "Later" = "Plus tard";
 "Layout" = "Disposition";
+"Leave" = "Quitter";
 "Let phones control this TV" = "Autoriser les téléphones à contrôler cette TV";
 "Let phones control this tv" = "Autoriser les téléphones à contrôler cette TV";
 "Letterboxd: Settings > Data > Export your data, then choose the ZIP here. IMDb: open your watchlist or ratings on the website, press Export, then choose the CSV." = "Letterboxd : Settings > Data > Export your data, puis choisissez le ZIP ici. IMDb : ouvrez votre liste ou vos notes sur le site, appuyez sur Export, puis choisissez le CSV.";
 "Letterboxd: settings > data > export your data, then choose the zip here. imdb: open your watchlist or ratings on the website, press export, then choose the csv." = "Letterboxd : Settings > Data > Export your data, puis choisissez le ZIP ici. IMDb : ouvrez votre liste ou vos notes sur le site, appuyez sur Export, puis choisissez le CSV.";
 "Library" = "Bibliothèque";
+"Lists" = "Listes";
 "Live" = "Direct";
 "Live Sports Now" = "Sport en direct";
 "Live TV" = "TV en direct";
@@ -388,6 +413,7 @@
 "Movie" = "Film";
 "Movies" = "Films";
 "Movies, series, channels" = "Films, séries, chaînes";
+"Movies, series, channels, programmes" = "Films, séries, chaînes, programmes";
 "Moving" = "Émouvant";
 "Multiview" = "Multivue";
 "Mute trailer" = "Couper le son de la bande-annonce";
@@ -433,7 +459,9 @@
 "No audio tracks" = "Aucune piste audio";
 "No channels here" = "Aucune chaîne ici";
 "No channels match." = "Aucune chaîne ne correspond.";
+"No channels yet" = "Aucune chaîne";
 "No dispatcharr server" = "Aucun serveur Dispatcharr";
+"No downloads yet" = "Aucun téléchargement";
 "No episodes found." = "Aucun épisode trouvé.";
 "No favorites yet" = "Aucun favori pour l'instant";
 "No guide data" = "Aucune donnée de guide";
@@ -484,13 +512,17 @@
 "On a series page, tap auto-download. the next unwatched episodes are then kept here, and new ones arrive after they come out. torrents only download while streamforge is open, unless you use a remote torrserver." = "Sur la page d'une série, touchez Téléch. auto. Les prochains épisodes non vus sont gardés ici, et les nouveaux arrivent après leur sortie. Les torrents ne se téléchargent que lorsque StreamForge est ouvert, sauf avec un TorrServer distant.";
 "On the phone, open StreamForge and tap the remote on Home. Both need to be on the same Wi-Fi." = "Sur le téléphone, ouvrez StreamForge et touchez la télécommande sur l'accueil. Les deux doivent être sur le même Wi-Fi.";
 "On the phone, open streamforge and tap the remote on home. both need to be on the same wi-fi." = "Sur le téléphone, ouvrez StreamForge et touchez la télécommande sur l'accueil. Les deux doivent être sur le même Wi-Fi.";
+"On this device" = "Sur cet appareil";
 "On your server" = "Sur votre serveur";
+"On your sync server" = "Sur votre serveur de synchronisation";
+"Open" = "Ouvrir";
 "Open Settings" = "Ouvrir les réglages";
 "Open StreamForge on the TV, then connect. What you pick on this phone plays there." = "Ouvrez StreamForge sur la TV, puis connectez-vous. Ce que vous choisissez sur ce téléphone y est lu.";
 "Open StreamForge on the TV. Both need to be on the same Wi-Fi." = "Ouvrez StreamForge sur la TV. Les deux doivent être sur le même Wi-Fi.";
 "Open Trakt" = "Ouvrir Trakt";
 "Open on the TV" = "Ouvrir sur la TV";
 "Open on the tv" = "Ouvrir sur la TV";
+"Open plex.tv/link on any device and enter:" = "Ouvrez plex.tv/link sur un appareil et saisissez :";
 "Open settings" = "Ouvrir les réglages";
 "Open streamforge on the tv, then connect. what you pick on this phone plays there." = "Ouvrez StreamForge sur la TV, puis connectez-vous. Ce que vous choisissez sur ce téléphone y est lu.";
 "Open streamforge on the tv. both need to be on the same wi-fi." = "Ouvrez StreamForge sur la TV. Les deux doivent être sur le même Wi-Fi.";
@@ -509,9 +541,11 @@
 "Password (optional)" = "Mot de passe (facultatif)";
 "Pause" = "Pause";
 "Paused" = "En pause";
+"People" = "Personnes";
 "Permissions" = "Autorisations";
 "Phone as TV remote" = "Téléphone comme télécommande";
 "Phone as tv remote" = "Téléphone comme télécommande";
+"Pick a source for this title and it follows along." = "Choisissez une source pour ce titre et elle suivra les autres.";
 "Pick for me" = "Choisir pour moi";
 "Pick something for me" = "Choisissez pour moi";
 "Picture" = "Image";
@@ -564,6 +598,9 @@
 "Recently added movies" = "Films ajoutés récemment";
 "Recently updated series" = "Séries mises à jour récemment";
 "Record" = "Enregistrer";
+"Record Series" = "Enregistrer la série";
+"Record series" = "Enregistrer la série";
+"Recorded" = "Enregistré";
 "Recording" = "Enregistrement";
 "Recordings" = "Enregistrements";
 "Refresh" = "Actualiser";
@@ -585,6 +622,8 @@
 "Replay" = "Relire";
 "Replay trailer" = "Relire la bande-annonce";
 "Reset to defaults" = "Rétablir les valeurs par défaut";
+"Resolver ID or link, e.g. abcd1234" = "ID ou lien du résolveur, par ex. abcd1234";
+"Resolver id or link, e.g. abcd1234" = "ID ou lien du résolveur, par ex. abcd1234";
 "Restore" = "Restaurer";
 "Resume" = "Reprendre";
 "Retry" = "Réessayer";
@@ -608,9 +647,11 @@
 "Search by voice" = "Recherche vocale";
 "Search movies" = "Rechercher des films";
 "Search movies, series, channels" = "Rechercher films, séries, chaînes";
+"Search movies, series, channels, programmes" = "Rechercher films, séries, chaînes, programmes";
 "Search series" = "Rechercher des séries";
 "Season %@" = "Saison %@";
 "Season %lld" = "Saison %lld";
+"Second subtitle (top of the screen)" = "Deuxième sous-titre (en haut de l'écran)";
 "See \"Torrent engine\" below." = "Voir « Moteur de torrents » ci-dessous.";
 "See \"torrent engine\" below." = "Voir « Moteur de torrents » ci-dessous.";
 "See all" = "Tout voir";
@@ -626,6 +667,9 @@
 "Set a torrserver address in settings > torrent streaming." = "Indiquez une adresse TorrServer dans Réglages > Streaming torrent.";
 "Set a torrserver address in settings > torrents and downloads." = "Indiquez une adresse TorrServer dans Réglages > Torrents et téléchargements.";
 "Settings" = "Réglages";
+"Shared list" = "Liste partagée";
+"Shared lists" = "Listes partagées";
+"Shared lists and requests" = "Listes partagées et demandes";
 "Shelves" = "Étagères";
 "Show %@ hidden" = "Afficher %@ masquées";
 "Show %@ more that may stall" = "Afficher %@ autres qui risquent de couper";
@@ -678,6 +722,7 @@
 "Still searching…" = "Recherche en cours…";
 "Stop" = "Arrêter";
 "Stop casting" = "Arrêter la diffusion";
+"Stop recording" = "Arrêter l'enregistrement";
 "Stremio addons" = "Extensions Stremio";
 "Stremio catalogs and streams" = "Catalogues et flux Stremio";
 "Style" = "Style";
@@ -687,6 +732,7 @@
 "Switch Profile…" = "Changer de profil…";
 "Switch profile" = "Changer de profil";
 "Switch profile…" = "Changer de profil…";
+"Switch source when one fails" = "Changer de source en cas d'échec";
 "Sync" = "Synchronisation";
 "Sync now" = "Synchroniser maintenant";
 "Sync server" = "Serveur de synchronisation";
@@ -728,6 +774,8 @@
 "This TV's voice service didn't start. Press OK on the search field and use the keyboard's microphone." = "Le service vocal de cette TV n'a pas démarré. Appuyez sur OK dans le champ de recherche et utilisez le micro du clavier.";
 "This address only works on your home network. Check that this device is on the same Wi-Fi and that the server is on." = "Cette adresse ne marche que sur votre réseau domestique. Vérifiez que cet appareil est sur le même Wi-Fi et que le serveur est allumé.";
 "This address only works on your home network. check that this device is on the same wi-fi and that the server is on." = "Cette adresse ne marche que sur votre réseau domestique. Vérifiez que cet appareil est sur le même Wi-Fi et que le serveur est allumé.";
+"This and every new one on %@" = "Cet épisode et tous les nouveaux sur %@";
+"This and every new one on %lld" = "Cet épisode et tous les nouveaux sur %lld";
 "This channel isn't responding" = "Cette chaîne ne répond pas";
 "This device" = "Cet appareil";
 "This list is empty." = "Cette liste est vide.";
@@ -739,6 +787,7 @@
 "This week on TMDB" = "Cette semaine sur TMDB";
 "This week on tmdb" = "Cette semaine sur TMDB";
 "Thriller" = "Thriller";
+"Time for a break" = "C'est l'heure d'une pause";
 "Tmdb answers" = "TMDB répond";
 "Tmdb has a problem right now" = "TMDB a un problème en ce moment";
 "Tmdb refused the key" = "TMDB a refusé la clé";
@@ -767,6 +816,7 @@
 "Try again in a minute." = "Réessayez dans une minute.";
 "Try another mood or length." = "Essayez une autre humeur ou durée.";
 "Try another title or fewer filters." = "Essayez un autre titre ou moins de filtres.";
+"Turn Off" = "Désactiver";
 "Turn off" = "Désactiver";
 "Turn on subtitles automatically" = "Activer les sous-titres automatiquement";
 "Tv guide" = "Guide TV";
@@ -798,8 +848,11 @@
 "Volume down" = "Baisser le volume";
 "Volume up" = "Monter le volume";
 "Volume −25%" = "Volume −25 %";
+"Waiting for the code…" = "En attente du code…";
 "Watch" = "Regarder";
 "Watch Full Screen" = "Regarder en plein écran";
+"Watch Together" = "Regarder ensemble";
+"Watch channels from" = "Regarder les chaînes de";
 "Watch from Start" = "Regarder depuis le début";
 "Watch from start" = "Regarder depuis le début";
 "Watch full screen" = "Regarder en plein écran";
@@ -807,7 +860,9 @@
 "Watch on YouTube" = "Regarder sur YouTube";
 "Watch on youtube" = "Regarder sur YouTube";
 "Watch this" = "Regarder";
+"Watch together" = "Regarder ensemble";
 "Watched" = "Vu";
+"Watching" = "En train de regarder";
 "Watchlist" = "À voir";
 "Welcome to StreamForge" = "Bienvenue dans StreamForge";
 "Welcome to streamforge" = "Bienvenue dans StreamForge";
@@ -825,6 +880,7 @@
 "Wrong pin" = "Code PIN incorrect";
 "Year" = "Année";
 "Yes, it's the same" = "Oui, c'est le même";
+"You asked for this title" = "Vous avez demandé ce titre";
 "You can leave this page. Keep StreamForge open until it is done." = "Vous pouvez quitter cette page. Gardez StreamForge ouvert jusqu'à la fin.";
 "You can leave this page. keep streamforge open until it is done." = "Vous pouvez quitter cette page. Gardez StreamForge ouvert jusqu'à la fin.";
 "You often watch this: %@" = "Vous en regardez souvent : %@";

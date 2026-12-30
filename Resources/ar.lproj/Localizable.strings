@@ -59,6 +59,8 @@
 "4-digit PIN (empty for none)" = "رمز من 4 أرقام (اتركه فارغًا لإلغائه)";
 "4-digit pin (empty for none)" = "رمز من 4 أرقام (اتركه فارغًا لإلغائه)";
 "5 min" = "5 دقائق";
+"A DNS of your own, for StreamForge only" = "خادم DNS خاص بك، لتطبيق StreamForge فقط";
+"A dns of your own, for streamforge only" = "خادم DNS خاص بك، لتطبيق StreamForge فقط";
 "A title or a channel" = "عنوان أو قناة";
 "API key" = "مفتاح API";
 "API keys" = "مفاتيح API";
@@ -67,12 +69,14 @@
 "Account" = "الحساب";
 "Action" = "أكشن";
 "Activity" = "النشاط";
+"Add Plex" = "إضافة Plex";
 "Add Server" = "إضافة خادم";
 "Add a channel" = "إضافة قناة";
 "Add or turn on an addon in Settings > Addons to find streams." = "أضف إضافة أو فعّلها من الإعدادات > الإضافات للعثور على مصادر.";
 "Add or turn on an addon in Settings > Stremio Addons to find streams." = "أضف إضافة أو فعّلها من الإعدادات > إضافات Stremio للعثور على مصادر.";
 "Add or turn on an addon in settings > addons to find streams." = "أضف إضافة أو فعّلها من الإعدادات > الإضافات للعثور على مصادر.";
 "Add or turn on an addon in settings > stremio addons to find streams." = "أضف إضافة أو فعّلها من الإعدادات > إضافات Stremio للعثور على مصادر.";
+"Add plex" = "إضافة Plex";
 "Add profile" = "إضافة ملف شخصي";
 "Add series and movies to My List, or start watching a series. New episodes and releases then show here." = "أضف مسلسلات وأفلامًا إلى قائمتي أو ابدأ مشاهدة مسلسل. ستظهر هنا الحلقات والإصدارات الجديدة.";
 "Add series and movies to my list, or start watching a series. new episodes and releases then show here." = "أضف مسلسلات وأفلامًا إلى قائمتي أو ابدأ مشاهدة مسلسل. ستظهر هنا الحلقات والإصدارات الجديدة.";
@@ -84,6 +88,7 @@
 "Addons" = "الإضافات";
 "Addons run on other people's servers and are sometimes down for a while. If it stays silent, install it again from its own page." = "تعمل الإضافات على خوادم أشخاص آخرين وقد تتوقف لبعض الوقت. إذا استمر الصمت فأعد تثبيتها من صفحتها.";
 "Addons run on other people's servers and are sometimes down for a while. if it stays silent, install it again from its own page." = "تعمل الإضافات على خوادم أشخاص آخرين وقد تتوقف لبعض الوقت. إذا استمر الصمت فأعد تثبيتها من صفحتها.";
+"Address, e.g. http://192.168.1.10:8096" = "العنوان، مثل http://192.168.1.10:8096";
 "Adventure" = "مغامرة";
 "All" = "الكل";
 "All %@ answer" = "جميعها (%@) تستجيب";
@@ -91,6 +96,7 @@
 "All Channels" = "كل القنوات";
 "All channels" = "كل القنوات";
 "All sources" = "كل المصادر";
+"All sources together" = "كل المصادر معًا";
 "Allow" = "سماح";
 "Allow it only if the phone shows the same number:" = "اسمح فقط إذا كان الهاتف يعرض الرقم نفسه:";
 "Allow the microphone for StreamForge in the TV's settings, under Apps." = "اسمح لـ StreamForge باستخدام الميكروفون من إعدادات التلفاز، ضمن التطبيقات.";
@@ -119,6 +125,7 @@
 "Artwork and trakt" = "الصور وTrakt";
 "Artwork from your library with the time. OK opens the title on screen." = "صور من مكتبتك مع الوقت. اضغط موافق لفتح العنوان المعروض.";
 "Artwork from your library with the time. ok opens the title on screen." = "صور من مكتبتك مع الوقت. اضغط موافق لفتح العنوان المعروض.";
+"Ask the admin for this title" = "اطلب هذا العنوان من المشرف";
 "Audio" = "الصوت";
 "Audio & Subtitles" = "الصوت والترجمة";
 "Audio & subtitles" = "الصوت والترجمة";
@@ -141,6 +148,7 @@
 "Best available" = "أفضل ما يتوفر";
 "Best match" = "الأنسب";
 "Bold" = "عريض";
+"Browse" = "تصفح";
 "Browse by Genre" = "تصفح حسب النوع";
 "Browse by genre" = "تصفح حسب النوع";
 "Buffering %@%%" = "جارٍ التحميل %@%%";
@@ -194,6 +202,9 @@
 "Close streamforge completely and open it again. if that doesn't help, restart the device." = "أغلق StreamForge تمامًا وافتحه مجددًا. إذا لم يفد ذلك فأعد تشغيل الجهاز.";
 "Close this and press Try again." = "أغلق هذا واضغط على إعادة المحاولة.";
 "Close this and press try again." = "أغلق هذا واضغط على إعادة المحاولة.";
+"Code" = "الرمز";
+"Code, e.g. K7Q-4MX" = "الرمز، مثل K7Q-4MX";
+"Code, e.g. k7q-4mx" = "الرمز، مثل K7Q-4MX";
 "Collections" = "المجموعات";
 "Colour" = "اللون";
 "Comedy" = "كوميديا";
@@ -205,6 +216,8 @@
 "Continue" = "متابعة";
 "Continue Watching" = "متابعة المشاهدة";
 "Continue watching" = "متابعة المشاهدة";
+"Control D DNS" = "Control D DNS";
+"Control d dns" = "Control D DNS";
 "Control your TV from here" = "تحكّم بالتلفزيون من هنا";
 "Control your tv from here" = "تحكّم بالتلفزيون من هنا";
 "Controls" = "عناصر التحكم";
@@ -270,6 +283,7 @@
 "Files from Letterboxd and IMDb are imported on a phone or tablet. With a sync server the titles then appear here too." = "تُستورد ملفات Letterboxd وIMDb من الهاتف أو الجهاز اللوحي. ومع خادم مزامنة تظهر العناوين هنا أيضًا.";
 "Files from letterboxd and imdb are imported on a phone or tablet. with a sync server the titles then appear here too." = "تُستورد ملفات Letterboxd وIMDb من الهاتف أو الجهاز اللوحي. ومع خادم مزامنة تظهر العناوين هنا أيضًا.";
 "Filmography" = "الأعمال";
+"Films and series from your own servers" = "أفلام ومسلسلات من خوادمك";
 "Filter" = "تصفية";
 "Filter channels" = "تصفية القنوات";
 "Find" = "بحث";
@@ -313,9 +327,15 @@
 "Import lists" = "استيراد القوائم";
 "Imported" = "تم الاستيراد";
 "Importing" = "جارٍ الاستيراد";
+"In Dispatcharr" = "في Dispatcharr";
 "In My List" = "في قائمتي";
+"In a room" = "في غرفة";
 "In cinemas" = "في دور السينما";
+"In dispatcharr" = "في Dispatcharr";
 "In my list" = "في قائمتي";
+"In the TV Guide" = "في دليل القنوات";
+"In the TV guide" = "في دليل القنوات";
+"In the tv guide" = "في دليل القنوات";
 "Install" = "تثبيت";
 "Install Addon" = "تثبيت إضافة";
 "Install addon" = "تثبيت إضافة";
@@ -335,6 +355,9 @@
 "It refused the username or password" = "رفض اسم المستخدم أو كلمة المرور";
 "It's on your list" = "موجود في قائمتك";
 "It's on your server" = "موجود على خادمك";
+"Jellyfin and Plex" = "Jellyfin و Plex";
+"Jellyfin and plex" = "Jellyfin و Plex";
+"Join" = "انضمام";
 "Jump to live" = "الانتقال إلى المباشر";
 "KIDS" = "أطفال";
 "Kids" = "أطفال";
@@ -352,11 +375,13 @@
 "Last sync" = "آخر مزامنة";
 "Later" = "لاحقًا";
 "Layout" = "التخطيط";
+"Leave" = "مغادرة";
 "Let phones control this TV" = "السماح للهواتف بالتحكم بهذا التلفزيون";
 "Let phones control this tv" = "السماح للهواتف بالتحكم بهذا التلفزيون";
 "Letterboxd: Settings > Data > Export your data, then choose the ZIP here. IMDb: open your watchlist or ratings on the website, press Export, then choose the CSV." = "‏Letterboxd: الإعدادات > البيانات > تصدير بياناتك، ثم اختر ملف ZIP هنا. IMDb: افتح قائمة المشاهدة أو تقييماتك على الموقع، واضغط تصدير، ثم اختر ملف CSV.";
 "Letterboxd: settings > data > export your data, then choose the zip here. imdb: open your watchlist or ratings on the website, press export, then choose the csv." = "‏Letterboxd: الإعدادات > البيانات > تصدير بياناتك، ثم اختر ملف ZIP هنا. IMDb: افتح قائمة المشاهدة أو تقييماتك على الموقع، واضغط تصدير، ثم اختر ملف CSV.";
 "Library" = "المكتبة";
+"Lists" = "القوائم";
 "Live" = "مباشر";
 "Live Sports Now" = "رياضة مباشرة الآن";
 "Live TV" = "البث المباشر";
@@ -388,6 +413,7 @@
 "Movie" = "فيلم";
 "Movies" = "الأفلام";
 "Movies, series, channels" = "أفلام ومسلسلات وقنوات";
+"Movies, series, channels, programmes" = "أفلام ومسلسلات وقنوات وبرامج";
 "Moving" = "مؤثر";
 "Multiview" = "العرض المتعدد";
 "Mute trailer" = "كتم صوت الإعلان";
@@ -433,7 +459,9 @@
 "No audio tracks" = "لا توجد مسارات صوتية";
 "No channels here" = "لا توجد قنوات هنا";
 "No channels match." = "لا توجد قنوات مطابقة.";
+"No channels yet" = "لا توجد قنوات بعد";
 "No dispatcharr server" = "لا يوجد خادم Dispatcharr";
+"No downloads yet" = "لا توجد تنزيلات بعد";
 "No episodes found." = "لم يتم العثور على حلقات.";
 "No favorites yet" = "لا توجد مفضلات بعد";
 "No guide data" = "لا توجد بيانات للدليل";
@@ -484,13 +512,17 @@
 "On a series page, tap auto-download. the next unwatched episodes are then kept here, and new ones arrive after they come out. torrents only download while streamforge is open, unless you use a remote torrserver." = "في صفحة المسلسل اضغط «تنزيل تلقائي». تُحفظ الحلقات التالية غير المُشاهَدة هنا، وتصل الجديدة بعد صدورها. لا تُنزَّل ملفات التورنت إلا أثناء فتح StreamForge، ما لم تستخدم TorrServer بعيدًا.";
 "On the phone, open StreamForge and tap the remote on Home. Both need to be on the same Wi-Fi." = "على الهاتف، افتح StreamForge وانقر على جهاز التحكم في الرئيسية. يجب أن يكونا على شبكة Wi-Fi نفسها.";
 "On the phone, open streamforge and tap the remote on home. both need to be on the same wi-fi." = "على الهاتف، افتح StreamForge وانقر على جهاز التحكم في الرئيسية. يجب أن يكونا على شبكة Wi-Fi نفسها.";
+"On this device" = "على هذا الجهاز";
 "On your server" = "على خادمك";
+"On your sync server" = "على خادم المزامنة";
+"Open" = "فتح";
 "Open Settings" = "فتح الإعدادات";
 "Open StreamForge on the TV, then connect. What you pick on this phone plays there." = "افتح StreamForge على التلفزيون ثم اتصل. ما تختاره على هذا الهاتف يعمل هناك.";
 "Open StreamForge on the TV. Both need to be on the same Wi-Fi." = "افتح StreamForge على التلفزيون. يجب أن يكونا على شبكة Wi-Fi نفسها.";
 "Open Trakt" = "فتح Trakt";
 "Open on the TV" = "افتح على التلفزيون";
 "Open on the tv" = "افتح على التلفزيون";
+"Open plex.tv/link on any device and enter:" = "افتح plex.tv/link على أي جهاز وأدخل:";
 "Open settings" = "فتح الإعدادات";
 "Open streamforge on the tv, then connect. what you pick on this phone plays there." = "افتح StreamForge على التلفزيون ثم اتصل. ما تختاره على هذا الهاتف يعمل هناك.";
 "Open streamforge on the tv. both need to be on the same wi-fi." = "افتح StreamForge على التلفزيون. يجب أن يكونا على شبكة Wi-Fi نفسها.";
@@ -509,9 +541,11 @@
 "Password (optional)" = "كلمة المرور (اختياري)";
 "Pause" = "إيقاف مؤقت";
 "Paused" = "متوقف مؤقتًا";
+"People" = "الأشخاص";
 "Permissions" = "الأذونات";
 "Phone as TV remote" = "الهاتف كجهاز تحكم للتلفزيون";
 "Phone as tv remote" = "الهاتف كجهاز تحكم للتلفزيون";
+"Pick a source for this title and it follows along." = "اختر مصدرًا لهذا العنوان وسيتابع مع الآخرين.";
 "Pick for me" = "اختر لي";
 "Pick something for me" = "اختر لي شيئًا";
 "Picture" = "الصورة";
@@ -564,6 +598,9 @@
 "Recently added movies" = "أفلام أضيفت مؤخرًا";
 "Recently updated series" = "مسلسلات حُدّثت مؤخرًا";
 "Record" = "تسجيل";
+"Record Series" = "تسجيل المسلسل";
+"Record series" = "تسجيل المسلسل";
+"Recorded" = "مسجل";
 "Recording" = "جارٍ التسجيل";
 "Recordings" = "التسجيلات";
 "Refresh" = "تحديث";
@@ -585,6 +622,8 @@
 "Replay" = "إعادة التشغيل";
 "Replay trailer" = "إعادة الإعلان";
 "Reset to defaults" = "استعادة الإعدادات الافتراضية";
+"Resolver ID or link, e.g. abcd1234" = "معرّف المحلل أو الرابط، مثل abcd1234";
+"Resolver id or link, e.g. abcd1234" = "معرّف المحلل أو الرابط، مثل abcd1234";
 "Restore" = "استعادة";
 "Resume" = "استئناف";
 "Retry" = "إعادة المحاولة";
@@ -608,9 +647,11 @@
 "Search by voice" = "البحث بالصوت";
 "Search movies" = "البحث في الأفلام";
 "Search movies, series, channels" = "ابحث عن أفلام ومسلسلات وقنوات";
+"Search movies, series, channels, programmes" = "ابحث عن أفلام ومسلسلات وقنوات وبرامج";
 "Search series" = "البحث في المسلسلات";
 "Season %@" = "الموسم %@";
 "Season %lld" = "الموسم %lld";
+"Second subtitle (top of the screen)" = "الترجمة الثانية (أعلى الشاشة)";
 "See \"Torrent engine\" below." = "انظر «محرك التورنت» أدناه.";
 "See \"torrent engine\" below." = "انظر «محرك التورنت» أدناه.";
 "See all" = "عرض الكل";
@@ -626,6 +667,9 @@
 "Set a torrserver address in settings > torrent streaming." = "أدخل عنوان TorrServer في الإعدادات > بث التورنت.";
 "Set a torrserver address in settings > torrents and downloads." = "أدخل عنوان TorrServer في الإعدادات > التورنت والتنزيلات.";
 "Settings" = "الإعدادات";
+"Shared list" = "قائمة مشتركة";
+"Shared lists" = "القوائم المشتركة";
+"Shared lists and requests" = "القوائم المشتركة والطلبات";
 "Shelves" = "رفوف";
 "Show %@ hidden" = "عرض %@ مخفية";
 "Show %@ more that may stall" = "عرض %@ أخرى قد تتقطع";
@@ -678,6 +722,7 @@
 "Still searching…" = "ما زال البحث جاريًا…";
 "Stop" = "إيقاف";
 "Stop casting" = "إيقاف الإرسال";
+"Stop recording" = "إيقاف التسجيل";
 "Stremio addons" = "إضافات Stremio";
 "Stremio catalogs and streams" = "كتالوجات وبث Stremio";
 "Style" = "النمط";
@@ -687,6 +732,7 @@
 "Switch Profile…" = "تبديل الملف الشخصي…";
 "Switch profile" = "تبديل الملف الشخصي";
 "Switch profile…" = "تبديل الملف الشخصي…";
+"Switch source when one fails" = "تبديل المصدر عند تعطله";
 "Sync" = "المزامنة";
 "Sync now" = "المزامنة الآن";
 "Sync server" = "خادم المزامنة";
@@ -728,6 +774,8 @@
 "This TV's voice service didn't start. Press OK on the search field and use the keyboard's microphone." = "لم تبدأ خدمة الصوت في هذا التلفاز. اضغط موافق على حقل البحث واستخدم ميكروفون لوحة المفاتيح.";
 "This address only works on your home network. Check that this device is on the same Wi-Fi and that the server is on." = "يعمل هذا العنوان على شبكة المنزل فقط. تأكد من أن هذا الجهاز على نفس الواي فاي وأن الخادم يعمل.";
 "This address only works on your home network. check that this device is on the same wi-fi and that the server is on." = "يعمل هذا العنوان على شبكة المنزل فقط. تأكد من أن هذا الجهاز على نفس الواي فاي وأن الخادم يعمل.";
+"This and every new one on %@" = "هذه الحلقة وكل حلقة جديدة على %@";
+"This and every new one on %lld" = "هذه الحلقة وكل حلقة جديدة على %lld";
 "This channel isn't responding" = "هذه القناة لا تستجيب";
 "This device" = "هذا الجهاز";
 "This list is empty." = "هذه القائمة فارغة.";
@@ -739,6 +787,7 @@
 "This week on TMDB" = "هذا الأسبوع على TMDB";
 "This week on tmdb" = "هذا الأسبوع على TMDB";
 "Thriller" = "إثارة";
+"Time for a break" = "حان وقت الاستراحة";
 "Tmdb answers" = "TMDB يستجيب";
 "Tmdb has a problem right now" = "يواجه TMDB مشكلة الآن";
 "Tmdb refused the key" = "رفض TMDB المفتاح";
@@ -767,6 +816,7 @@
 "Try again in a minute." = "أعد المحاولة بعد دقيقة.";
 "Try another mood or length." = "جرّب مزاجًا أو مدة أخرى.";
 "Try another title or fewer filters." = "جرّب عنوانًا آخر أو عوامل تصفية أقل.";
+"Turn Off" = "إيقاف";
 "Turn off" = "إيقاف";
 "Turn on subtitles automatically" = "تشغيل الترجمة تلقائيًا";
 "Tv guide" = "دليل التلفاز";
@@ -798,8 +848,11 @@
 "Volume down" = "خفض الصوت";
 "Volume up" = "رفع الصوت";
 "Volume −25%" = "خفض الصوت 25%";
+"Waiting for the code…" = "في انتظار الرمز…";
 "Watch" = "مشاهدة";
 "Watch Full Screen" = "المشاهدة بملء الشاشة";
+"Watch Together" = "المشاهدة معًا";
+"Watch channels from" = "مشاهدة القنوات من";
 "Watch from Start" = "المشاهدة من البداية";
 "Watch from start" = "المشاهدة من البداية";
 "Watch full screen" = "المشاهدة بملء الشاشة";
@@ -807,7 +860,9 @@
 "Watch on YouTube" = "المشاهدة على YouTube";
 "Watch on youtube" = "المشاهدة على YouTube";
 "Watch this" = "شاهد هذا";
+"Watch together" = "المشاهدة معًا";
 "Watched" = "تمت المشاهدة";
+"Watching" = "يشاهدون";
 "Watchlist" = "قائمة المشاهدة";
 "Welcome to StreamForge" = "مرحبًا بك في StreamForge";
 "Welcome to streamforge" = "مرحبًا بك في StreamForge";
@@ -825,6 +880,7 @@
 "Wrong pin" = "رمز غير صحيح";
 "Year" = "السنة";
 "Yes, it's the same" = "نعم، إنه نفسه";
+"You asked for this title" = "لقد طلبت هذا العنوان";
 "You can leave this page. Keep StreamForge open until it is done." = "يمكنك مغادرة هذه الصفحة. أبقِ StreamForge مفتوحًا حتى ينتهي.";
 "You can leave this page. keep streamforge open until it is done." = "يمكنك مغادرة هذه الصفحة. أبقِ StreamForge مفتوحًا حتى ينتهي.";
 "You often watch this: %@" = "تشاهد هذا كثيرًا: %@";
