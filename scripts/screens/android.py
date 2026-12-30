@@ -104,6 +104,15 @@ def focused():
     return None
 
 
+def go(direction, *labels):
+    """Presses a direction until the remote is on something with one of the labels."""
+    for _ in range(12):
+        on = focused() or ""
+        if any(on.startswith(l) for l in labels): return
+        key(direction)
+    print("NOT REACHED", labels, "stopped on:", on)
+
+
 def shoot(name):
     time.sleep(1.5)
     png = adb("exec-out", "screencap", "-p")
@@ -136,12 +145,16 @@ def tv(id, password):
     start("1920x1080", 320, True)
     shoot("tv-0-start")
     tap("Live TV", wait=6); shoot("tv-1-live")
-    # From the first channel: left to the groups, up to the filter on top of them.
-    key("DPAD_LEFT"); key(*["DPAD_UP"] * 8); shoot("tv-2-row")
+    # Into the page, left to the groups, and up to the filter on top of them.
+    key("DPAD_RIGHT"); go("DPAD_LEFT", "All Channels", "Filter", "News"); go("DPAD_UP", "Filter"); shoot("tv-2-row")
     key("DPAD_CENTER", wait=2); shoot("tv-3-filter")
-    key("DPAD_DOWN", "DPAD_CENTER", wait=1.5); shoot("tv-4-country")
-    key("DPAD_DOWN", "DPAD_CENTER", wait=1.5); shoot("tv-5-chosen")
+    go("DPAD_DOWN", "Country"); key("DPAD_CENTER", wait=1.5); shoot("tv-4-country")
+    go("DPAD_DOWN", "Egypt"); key("DPAD_CENTER", wait=1.5); shoot("tv-5-chosen")
+    go("DPAD_UP", "Check result"); key("DPAD_CENTER", wait=1.5); go("DPAD_DOWN", "Works"); key("DPAD_CENTER", wait=1.5)
     key("BACK", wait=2); shoot("tv-6-filtered")
+    # Back in the filter, one step up at a time: out of the choices, then out of the filter.
+    go("DPAD_UP", "Filter"); key("DPAD_CENTER", wait=1.5); go("DPAD_DOWN", "Quality"); key("DPAD_CENTER", wait=1.5)
+    key("BACK", wait=1.5); shoot("tv-7-back"); go("DPAD_DOWN", "Clear filters"); key("DPAD_CENTER", wait=2); shoot("tv-8-cleared")
 
 
 OUT.mkdir(parents=True, exist_ok=True)

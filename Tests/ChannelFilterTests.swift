@@ -46,7 +46,7 @@ final class ChannelFilterTests: XCTestCase {
     }
 
     func testQualityFromName() {
-        let names = ["BBC One (1080p)": "fhd", "TF1 UHD": "4k", "ESPN ᴴᴰ": "hd", "CNN 720p": "hd", "MBC FHD": "fhd", "Sky 576i": "sd", "Radio 1080": "", "Shd HDTVX": ""]
+        let names = ["BBC One (1080p)": "fhd", "TF1 UHD": "4k", "ESPN ᴴᴰ": "hd", "CNN 720p": "hd", "MBC FHD": "fhd", "Rotana Full HD": "fhd", "Sky 576i": "sd", "Radio 1080": "", "Shd HDTVX": ""]
         for (name, quality) in names { XCTAssertEqual(ChannelQuality.of(name) ?? "", quality, name) }
     }
 }

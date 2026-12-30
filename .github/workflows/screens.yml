@@ -3,7 +3,7 @@ name: iPhone screens
 # Pictures of the iPhone and Apple TV apps' pages, taken in simulators. Runs when the tour changes, or by hand.
 on:
   push:
-    paths: ["scripts/screens/**", ".github/workflows/screens.yml"]
+    paths: ["scripts/screens/**", "!scripts/screens/android.py", ".github/workflows/screens.yml"]
   workflow_dispatch:
 
 permissions:

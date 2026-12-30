@@ -212,7 +212,7 @@ fun LiveScreen() {
         val filters: @Composable (Boolean) -> Unit = { vertical ->
             if (vertical) {
                 LazyColumn(Modifier.width(260.dp).fillMaxHeight(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    item(key = "narrow") { SfListRow(tr("Filter"), { narrowing = true }, detail = narrow.summary, selected = narrow.summary != null) }
+                    item(key = "narrow") { SfListRow(tr("Filter"), { narrowing = true }, detail = narrow.summary ?: tr("By country, quality and more"), selected = narrow.summary != null) }
                     items(entries) { (f, name, count) ->
                         Row(Modifier.fillMaxWidth().card({ filter = f }, shape = RoundedCornerShape(10.dp))
                             .background(if (filter == f) Palette.surfaceHigh else Palette.background).padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -384,7 +384,7 @@ private fun LiveTv(
                     contentPadding = PaddingValues(start = Dims.gutter() - 12.dp, end = 8.dp, bottom = Dims.overscanY),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    item(key = "narrow") { SfListRow(tr("Filter"), onNarrowing, detail = narrow.summary, selected = narrow.summary != null) }
+                    item(key = "narrow") { SfListRow(tr("Filter"), onNarrowing, detail = narrow.summary ?: tr("By country, quality and more"), selected = narrow.summary != null) }
                     items(entries, key = { it.second + it.first.toString() }) { (f, name, count) ->
                         SfListRow(name, { onFilter(f) }, selected = filter == f, trailing = if (count > 0) "$count" else null)
                     }

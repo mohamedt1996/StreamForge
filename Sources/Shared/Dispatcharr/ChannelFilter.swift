@@ -91,7 +91,8 @@ enum ChannelQuality {
     /// "4k", "fhd", "hd" or "sd" when a channel's name says so. The sync server reads names the same way (playlist_facts.go).
     static func of(_ name: String) -> String? {
         // Compatibility mapping turns "ᴴᴰ" into "HD".
-        let words = Set(name.precomposedStringWithCompatibilityMapping.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        let plain = name.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of: "full hd", with: "fullhd")
+        let words = Set(plain.split { !$0.isLetter && !$0.isNumber }.map(String.init))
         if !words.isDisjoint(with: ["4k", "8k", "uhd", "2160p", "4320p"]) { return "4k" }
         if !words.isDisjoint(with: ["fhd", "fullhd", "1080p", "1080i"]) { return "fhd" }
         if !words.isDisjoint(with: ["hd", "720p", "720i"]) { return "hd" }

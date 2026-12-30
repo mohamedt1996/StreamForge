@@ -82,7 +82,7 @@ object ChannelQuality {
     /** "4k", "fhd", "hd" or "sd" when a channel's name says so. The sync server reads names the same way (playlist_facts.go). */
     fun of(name: String): String? {
         // Compatibility mapping turns "ᴴᴰ" into "HD".
-        val words = Normalizer.normalize(name, Normalizer.Form.NFKC).lowercase(Locale.ROOT).split(WORDS).toHashSet()
+        val words = Normalizer.normalize(name, Normalizer.Form.NFKC).lowercase(Locale.ROOT).replace("full hd", "fullhd").split(WORDS).toHashSet()
         return LEVELS.firstOrNull { (_, marks) -> marks.any { it in words } }?.first
     }
 }

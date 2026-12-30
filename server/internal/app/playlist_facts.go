@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // What a playlist says about a channel besides its group: country, languages and picture quality.
@@ -35,16 +36,13 @@ var (
 	// "UK: BBC One", "|FR| TF1", "[DE] ARD", "USA - CNN"
 	namePrefix = regexp.MustCompile(`^\s*[\[(|┃]?\s*([A-Z]{2,3})(?:\s*[\])|┃:]|\s+[-–]\s)`)
 
-	// "BBC One ᴴᴰ" and the marks of Free-TV's list.
-	smallLetters = strings.NewReplacer("ᴴ", "H", "ᴰ", "D", "ᵁ", "U", "ᶠ", "F", "ᴷ", "K", "ᵏ", "K", "⁴", "4", "⁸", "8", "ˢ", "S", "Ⓢ", " SD ")
-	qualities    = []struct {
-		name string
-		re   *regexp.Regexp
-	}{
-		{"4k", regexp.MustCompile(`(?i)\b(4k|8k|uhd|2160p|4320p)\b`)},
-		{"fhd", regexp.MustCompile(`(?i)\b(fhd|full ?hd|1080[pi])\b`)},
-		{"hd", regexp.MustCompile(`(?i)\b(hd|720[pi])\b`)},
-		{"sd", regexp.MustCompile(`(?i)\b(sd|[2-5]\d\d[pi])\b`)},
+	// "BBC One ᴴᴰ", "Full HD" and the marks of Free-TV's list.
+	plainQuality = strings.NewReplacer("ᴴ", "h", "ᴰ", "d", "ᵁ", "u", "ᶠ", "f", "ᴷ", "k", "ᵏ", "k", "⁴", "4", "⁸", "8", "ˢ", "s", "ⓢ", " sd ", "full hd", "fullhd")
+	// Best first: "UHD/HD" is 4K.
+	qualityOrder = []string{"4k", "fhd", "hd", "sd"}
+	qualityWords = map[string]string{
+		"4k": "4k", "8k": "4k", "uhd": "4k", "2160p": "4k", "4320p": "4k", "fhd": "fhd", "fullhd": "fhd", "1080p": "fhd", "1080i": "fhd",
+		"hd": "hd", "720p": "hd", "720i": "hd", "sd": "sd", "576p": "sd", "576i": "sd", "540p": "sd", "480p": "sd", "480i": "sd", "360p": "sd", "240p": "sd",
 	}
 )
 
@@ -101,14 +99,18 @@ func (c playlistChannel) languages() []string {
 	return out
 }
 
-// quality is "4k", "fhd", "hd" or "sd" as the channel's name says, else "".
+// quality is "4k", "fhd", "hd" or "sd" as the channel's name says, else "". The apps read the names
+// of other sources the same way (ChannelQuality).
 func (c playlistChannel) quality() string {
 	for _, s := range []string{c.Name, c.Alt} {
-		s = smallLetters.Replace(s)
-		for _, q := range qualities {
-			if q.re.MatchString(s) {
-				return q.name
+		best := len(qualityOrder)
+		for _, w := range strings.FieldsFunc(plainQuality.Replace(strings.ToLower(s)), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }) {
+			if q := qualityWords[w]; q != "" {
+				best = min(best, slices.Index(qualityOrder, q))
 			}
+		}
+		if best < len(qualityOrder) {
+			return qualityOrder[best]
 		}
 	}
 	return ""

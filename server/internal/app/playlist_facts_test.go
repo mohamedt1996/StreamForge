@@ -27,6 +27,7 @@ func TestChannelFacts(t *testing.T) {
 		{`group-title="UK | Sports",Sky Sports 576i`, "GB", "", "sd"},
 		{`group-title="Italy",Rai 5 Ⓢ`, "", "", "sd"},
 		{`,Radio 1080 Shd`, "", "", ""},
+		{`,Rotana Full HD`, "", "", "fhd"},
 	} {
 		p, err := parseM3U(strings.NewReader("#EXTM3U\n#EXTINF:-1 "+x.entry+"\nhttp://cdn.example/1\n"), "")
 		if err != nil {

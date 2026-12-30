@@ -42,7 +42,7 @@ class ChannelFilterTests {
     }
 
     @Test fun qualityFromName() {
-        mapOf("BBC One (1080p)" to "fhd", "TF1 UHD" to "4k", "ESPN ᴴᴰ" to "hd", "CNN 720p" to "hd", "MBC FHD" to "fhd", "Sky 576i" to "sd", "Radio 1080" to null, "Shd HDTVX" to null)
+        mapOf("BBC One (1080p)" to "fhd", "TF1 UHD" to "4k", "ESPN ᴴᴰ" to "hd", "CNN 720p" to "hd", "MBC FHD" to "fhd", "Rotana Full HD" to "fhd", "Sky 576i" to "sd", "Radio 1080" to null, "Shd HDTVX" to null)
             .forEach { (name, quality) -> assertEquals(name, quality, ChannelQuality.of(name)) }
     }
 }
