@@ -21,8 +21,9 @@ jobs:
   ios:
     name: iOS / iPadOS
     # Builds the torrent engine itself, almost always from the cache: a job of its own needed a second Mac,
-    # and GitHub often has none free for a quarter of an hour.
-    runs-on: macos-15
+    # and GitHub often has none free for a quarter of an hour. Intel Macs are the ones that are free;
+    # they build the same files for the iPhone, only slower.
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
