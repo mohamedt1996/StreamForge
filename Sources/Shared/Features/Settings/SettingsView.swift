@@ -251,7 +251,7 @@ struct DispatcharrServerForm: View {
                 }
                 Section("Server") {
                     TextField("Name (optional)", text: $name)
-                    TextField("Address, e.g. http://192.168.1.10:9191", text: $url)
+                    TextField("Address", text: $url, prompt: Text(verbatim: "Address, e.g. http://192.168.1.10:9191".localizedUI))
                         #if os(iOS)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
@@ -625,7 +625,7 @@ struct TorrentSettingsView: View {
 
             if engine.mode == .remote {
                 Section("Remote TorrServer") {
-                    TextField("Address, e.g. http://192.168.1.10:8090", text: $settings.values.remoteTorrServerURL)
+                    TextField("Address", text: $settings.values.remoteTorrServerURL, prompt: Text(verbatim: "Address, e.g. http://192.168.1.10:8090".localizedUI))
                         #if os(iOS)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
@@ -889,7 +889,7 @@ struct PlayerSettingsView: View {
             #else
             Section {
                 Toggle("Autoplay trailers on detail pages", isOn: $settings.values.trailerAutoplay)
-                TextField("Invidious instance, e.g. https://yewtu.be", text: $settings.values.invidiousInstance)
+                TextField("Invidious instance", text: $settings.values.invidiousInstance, prompt: Text(verbatim: "Invidious instance, e.g. https://yewtu.be".localizedUI))
             } header: { Text("Detail pages") } footer: {
                 Text("Apple TV can't embed YouTube, so trailers stream through an Invidious instance you choose. Leave it empty to keep trailers off.")
             }

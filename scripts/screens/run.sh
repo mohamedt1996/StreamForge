@@ -39,7 +39,7 @@ xcodebuild test -project StreamForge.xcodeproj -scheme StreamForge -destination 
 STATUS=$?
 kill "$CAMERA"
 
-grep -E "error: |Executed [0-9]+ test|\*\* TEST" "$LOG" | sort -u | head -40
+grep -E "error: |Executed [0-9]+ test|^SHOT |\*\* TEST" "$LOG" | sort -u | head -40
 [[ $STATUS -ne 0 ]] && tail -40 "$LOG"
 for png in "$OUT"/*.png; do
   [[ -e "$png" ]] || continue

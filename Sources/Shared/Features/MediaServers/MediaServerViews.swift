@@ -24,7 +24,8 @@ struct MediaServersSettingsView: View {
                 }
             }
             Section {
-                TextField("Address, e.g. http://192.168.1.10:8096", text: $address)
+                // Verbatim, or the example turns into a blue link.
+                TextField("Address", text: $address, prompt: Text(verbatim: "Address, e.g. http://192.168.1.10:8096".localizedUI))
                     #if os(iOS)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)

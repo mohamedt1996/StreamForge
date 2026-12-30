@@ -46,7 +46,7 @@ struct ServerSyncSignInView: View {
                 }
             }
             Section {
-                TextField("Address, e.g. http://192.168.1.10:8484", text: $url)
+                TextField("Address", text: $url, prompt: Text(verbatim: "Address, e.g. http://192.168.1.10:8484".localizedUI))
                     #if os(iOS)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)

@@ -88,6 +88,7 @@
 "Addons" = "Complementos";
 "Addons run on other people's servers and are sometimes down for a while. If it stays silent, install it again from its own page." = "Los addons funcionan en servidores de otras personas y a veces fallan un rato. Si sigue sin responder, instálalo de nuevo desde su página.";
 "Addons run on other people's servers and are sometimes down for a while. if it stays silent, install it again from its own page." = "Los addons funcionan en servidores de otras personas y a veces fallan un rato. Si sigue sin responder, instálalo de nuevo desde su página.";
+"Address" = "Dirección";
 "Address, e.g. http://192.168.1.10:8096" = "Dirección, p. ej. http://192.168.1.10:8096";
 "Adventure" = "Aventura";
 "All" = "Todo";
@@ -344,6 +345,7 @@
 "Interface" = "Interfaz";
 "Internet" = "Internet";
 "Intros & credits" = "Introducciones y créditos";
+"Invidious instance" = "Instancia de Invidious";
 "Is everything working?" = "¿Funciona todo?";
 "It answered with error %@" = "Respondió con el error %@";
 "It answered with error %lld" = "Respondió con el error %lld";

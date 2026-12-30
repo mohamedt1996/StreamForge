@@ -163,6 +163,9 @@ final class HomeModel {
 }
 
 struct HomeView: View {
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    #endif
     @Environment(DispatcharrStore.self) private var store
     @Environment(LibraryStore.self) private var library
     @Environment(TraktService.self) private var trakt
@@ -259,7 +262,12 @@ struct HomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(verbatim: "StreamForge").font(.app(20, .bold)).accessibilityAddTraits(.isHeader)
+                // An iPhone's bar has no room for it beside the buttons: it would show as "Strea…".
+                if widthClass == .compact {
+                    Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+                } else {
+                    Text(verbatim: "StreamForge").font(.app(20, .bold)).accessibilityAddTraits(.isHeader)
+                }
             }
             ToolbarItem(placement: .topBarLeading) {
                 Button { ProfileStore.shared.needsSelection = true } label: {

@@ -15,7 +15,8 @@ final class ScreensTests: XCTestCase {
         await wait(seconds)
         let ask = shots.appendingPathComponent(name + ".ask")
         try? Data().write(to: ask)
-        for _ in 0..<60 where FileManager.default.fileExists(atPath: ask.path) { await wait(0.5) }
+        for _ in 0..<240 where FileManager.default.fileExists(atPath: ask.path) { await wait(0.5) }
+        print("SHOT \(name) remote open: \(RemotePhone.shared.isOpen) missed: \(FileManager.default.fileExists(atPath: ask.path))")
     }
 
     private func title(_ id: String, _ tmdb: Int, _ name: String, _ year: Int, _ type: MediaType, _ genres: [String]) -> MediaItem {
@@ -35,6 +36,7 @@ final class ScreensTests: XCTestCase {
             .environment(ProfileStore.shared).environment(GuideStore.shared).environment(ReminderCenter.shared).environment(DownloadManager.shared)
             .preferredColorScheme(.dark).tint(Theme.accent))
         host.modalPresentationStyle = UIModalPresentationStyle.fullScreen
+        host.overrideUserInterfaceStyle = .dark
         presenter?.present(host, animated: false)
         await shoot(name, after: seconds)
         host.dismiss(animated: false)
@@ -85,6 +87,15 @@ final class ScreensTests: XCTestCase {
         await shoot("title", after: 12)
         router.paths[.home] = NavigationPath()
 
+        await wait(1)
+        router.push(.watchTogether)
+        await shoot("watch-together", after: 3)
+        router.paths[.home] = NavigationPath()
+        await wait(1)
+        router.push(.settings)
+        await shoot("settings", after: 3)
+        router.paths[.home] = NavigationPath()
+
         await page("check", seconds: 25, SelfCheckView())
         let csv = FileManager.default.temporaryDirectory.appendingPathComponent("watchlist.csv")
         try "Date,Name,Year,Letterboxd URI\n2026-01-02,Dune: Part Two,2024,https://boxd.it/a\n2026-01-03,Oppenheimer,2023,https://boxd.it/b\n".write(to: csv, atomically: true, encoding: .utf8)
@@ -93,7 +104,6 @@ final class ScreensTests: XCTestCase {
         AutoDownloads.shared.set(severance, true)
         await page("episodes", seconds: 3, AutoDownloadsView())
 
-        await page("watch-together", seconds: 3, WatchPartyView())
         await page("media-servers", seconds: 3, MediaServersSettingsView())
         await page("control-d", seconds: 3, ControlDSettingsView())
 
