@@ -49,22 +49,22 @@ object LiveTuner {
         val source = channelId?.let { DispatcharrRepo.liveSource(it) }
         if (source == null || !source.server.isPlaylist) return LivePlan(homeUrl)
         return runInterruptible(Dispatchers.IO) {
+            val began = System.nanoTime()
             val saved = ChannelAddresses.of(source.server, source.id)
             val now = if (fresh || saved == null) ask(homeUrl, saved) else null
             val first = now ?: saved ?: return@runInterruptible LivePlan(homeUrl)
-            read(first, now == null, tile) ?: run {
+            read(first, now == null, tile, began) ?: run {
                 // The saved address didn't answer: the server may know a newer one.
                 val newer = if (now == null) ask(homeUrl, saved)?.takeIf { it != saved } else null
-                newer?.let { read(it, false, tile) } ?: LivePlan(newer ?: first, fromMemory = now == null && newer == null)
+                newer?.let { read(it, false, tile, began) } ?: LivePlan(newer ?: first, fromMemory = now == null && newer == null)
             }
         }
     }
 
     /** Null when the address didn't answer. */
-    private fun read(address: String, saved: Boolean, tile: Boolean): LivePlan? {
+    private fun read(address: String, saved: Boolean, tile: Boolean, began: Long): LivePlan? {
         val asIs = LivePlan(address, fromMemory = saved)
         if (address in streams || !HlsMaster.mayBeList(address)) return asIs
-        val began = System.nanoTime()
         val page = look(address) ?: return null
         return when (val found = page.text?.let { HlsMaster.parse(it, page.url) }) {
             null -> asIs.also { streams += address }

@@ -59,22 +59,22 @@ enum LiveTuner {
         var tile: Bool
 
         func plan(server: UUID, id: Int, home: URL, fresh: Bool) async throws -> LivePlan {
+            let began = Date()
             let saved = ChannelAddresses.address(server, channel: id)
             let now = try await (fresh || saved == nil ? ask(home, saved: saved) : nil)
             guard let first = now ?? saved else { return LivePlan(address: home.absoluteString) }
-            if let plan = await read(first, saved: now == nil) { return plan }
+            if let plan = await read(first, saved: now == nil, began: began) { return plan }
             // The saved address didn't answer: the server may know a newer one.
             if now == nil, let newer = try await ask(home, saved: saved), newer != saved {
-                return await read(newer, saved: false) ?? LivePlan(address: newer)
+                return await read(newer, saved: false, began: began) ?? LivePlan(address: newer)
             }
             return LivePlan(address: first, fromMemory: now == nil)
         }
 
         /// Nil when the address didn't answer.
-        private func read(_ address: String, saved: Bool) async -> LivePlan? {
+        private func read(_ address: String, saved: Bool, began: Date) async -> LivePlan? {
             var plan = LivePlan(address: address, fromMemory: saved)
             guard HLSMaster.mayBeList(address), !Streams.known(address), let url = URL(string: address) else { return plan }
-            let began = Date()
             guard let page = await open(url) else { return nil }
             switch page.text.flatMap({ HLSMaster.parse($0, base: page.url) }) {
             case nil:
