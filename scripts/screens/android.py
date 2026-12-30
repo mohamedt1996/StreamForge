@@ -173,7 +173,7 @@ def tv(id, password):
 OUT.mkdir(parents=True, exist_ok=True)
 playlist_id, xc = playlist()
 failed = False
-for run in (phone, tv):
+for run in (phone,):
     # Twice: a new emulator updates Google's services in its first minutes, which ends apps that use them.
     for last in (False, True):
         try:
