@@ -20,8 +20,8 @@ missing, `429` = rate limited (honour `Retry-After`).
 
 * **Users** have a role: `admin` or `member`. Each user has their own completely separate data.
   The first account is created by the setup page (or `STREAMFORGE_ADMIN_USER` /
-  `STREAMFORGE_ADMIN_PASSWORD` env on first start). Admins create other users; open sign-up is
-  off unless `STREAMFORGE_OPEN_SIGNUP=true`.
+  `STREAMFORGE_ADMIN_PASSWORD` env on first start). Admins create other users, and people
+  can create a `member` account themselves (*New accounts* below).
 * **Devices.** Every sign-in creates a device with its own random token (stored hashed with
   SHA-256 on the server). Devices can be listed, renamed, restricted and revoked at any time.
 * **Scopes** (per device):
@@ -38,6 +38,24 @@ missing, `429` = rate limited (honour `Retry-After`).
 ```
 → `200 {"token": "sf_…", "user": User, "device": Device}`
 `platform` ∈ `ios`, `ipados`, `tvos`, `android`, `androidtv`, `web`.
+
+### New accounts
+`POST /api/auth/signup`, body and answer as for login. An admin chooses who may use it with
+`PUT /api/admin/signup` `{"mode": "off" | "home" | "anyone"}` (`GET` reads it). Until then
+`STREAMFORGE_OPEN_SIGNUP` decides: `true` = `anyone`, `false` = `off`, unset = `home`.
+* `home`: private, loopback, link-local and 100.64.0.0/10 (Tailscale) addresses. Requests that came through a
+  proxy don't count, unless `STREAMFORGE_TRUST_PROXY` is on and the forwarded address is one of these.
+* `403 signup_disabled`, `409 username_taken`, `409 needs_setup` (no accounts yet: use `POST /api/setup`, whose
+  account is the admin).
+* `GET /api/setup` → `{"needsSetup", "openSignup", "name", "version"}`; `openSignup` is the answer for the caller.
+* Login answers `401 no_account` instead of `invalid_credentials` when the name doesn't exist **and** the caller may
+  create accounts. Apps then offer to create it, and ask for the password a second time, so that a mistyped name
+  doesn't quietly become a second account.
+
+### Dashboard in the apps
+Phones and tablets show the web admin to admins, signed in with the device's own token (`sessionStorage.sf_token`).
+The app sets `window.StreamForgeApp` = `{download(path, name), copy(text)}`, and the page then leaves out signing in
+and out. TVs have a page of their own on the same endpoints.
 
 ### Pair a TV (no keyboard needed)
 1. TV: `POST /api/auth/pair/start` `{"device": {...}}` → `{"pairId": "…", "code": "K7Q-4MX", "expiresIn": 600}`

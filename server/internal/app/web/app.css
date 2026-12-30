@@ -433,3 +433,4 @@ th.center, td.center { text-align: center; }
 .invite-row > span:first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .invite-row { flex-wrap: wrap; }
 .invite-row .btns { gap: 6px; flex-wrap: wrap; margin: 0; }
+.linkish { background: none; border: 0; padding: 0; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }

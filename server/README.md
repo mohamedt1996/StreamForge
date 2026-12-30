@@ -61,7 +61,7 @@ All configuration is via environment variables:
 | `STREAMFORGE_DATA` | `/data` | Data directory (database + encryption key). Created with mode `0700`. |
 | `STREAMFORGE_NAME` | `StreamForge Sync` | Display name shown in the apps (`/api/me`) and the web admin. |
 | `STREAMFORGE_ADMIN_USER` / `STREAMFORGE_ADMIN_PASSWORD` | – | Create the first admin on start-up **if the server has no users yet** (instead of the setup page). Ignored afterwards; safe to remove once set up. Password ≥ 8 characters. |
-| `STREAMFORGE_OPEN_SIGNUP` | `false` | `true` lets anyone who can reach the server create a (member) account via `POST /api/auth/signup`. Otherwise admins create users. |
+| `STREAMFORGE_OPEN_SIGNUP` | – | Who can create a (member) account in the apps. Unset: only people on the home network or a VPN such as Tailscale. `true`: anyone who can reach the server. `false`: nobody, admins create users. A choice made under *Users → New accounts* wins over this. |
 | `STREAMFORGE_NO_UPDATE_CHECK` | `false` | `true` = don't ask GitHub twice a day whether a newer version exists. |
 | `STREAMFORGE_TRUST_PROXY` | `false` | `true` = take the client IP from `X-Forwarded-For` (right-most entry, i.e. what your proxy saw). Only enable behind a reverse proxy, otherwise clients can spoof their IP (which matters for rate limiting and the activity log). |
 
@@ -260,7 +260,7 @@ The full contract is in [PROTOCOL.md](PROTOCOL.md). Additional endpoints used by
 |---|---|
 | `GET /api/setup` | `{"needsSetup", "openSignup", "name", "version"}` |
 | `POST /api/setup` | `{"username", "password", "device"?}` → same as login; only while no users exist (`409` afterwards). |
-| `POST /api/auth/signup` | Same body/response as login; only with `STREAMFORGE_OPEN_SIGNUP=true` (`403` otherwise). |
+| `POST /api/auth/signup` | Same body/response as login; `403` for callers who may not create accounts, see `STREAMFORGE_OPEN_SIGNUP`. |
 | `GET /api/stats[?user=]` | Record counts per collection, `rev`, `lastSyncAt`, device count. |
 | `GET /api/audit[?limit=&before=&user=]` | Activity log (admins: everyone; members: own account). |
 | `/api/admin/…` | Admin-managed configuration (Dispatcharr connections and assignments, addon library, managed/default settings, per-user view, copy from user) — see [PROTOCOL.md §5](PROTOCOL.md#5-admin-managed-configuration). |

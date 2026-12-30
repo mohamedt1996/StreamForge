@@ -14,6 +14,7 @@ services:
       # Optional: create the first admin on first start instead of using the setup page.
       # STREAMFORGE_ADMIN_USER: "mo"
       # STREAMFORGE_ADMIN_PASSWORD: "change-me-please"
+      # New accounts from the app: only from your home network or VPN unless set. "true" = anyone, "false" = nobody.
       # STREAMFORGE_OPEN_SIGNUP: "false"
       # Set to "true" only when a reverse proxy (Caddy, nginx, Traefik) sits in front:
       # STREAMFORGE_TRUST_PROXY: "true"
