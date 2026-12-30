@@ -48,7 +48,7 @@ jobs:
       - name: Take the pictures
         run: |
           command -v convert >/dev/null || sudo apt-get install -y imagemagick >/dev/null
-          PATH="$ANDROID_HOME/platform-tools:$PATH" python3 scripts/screens/android.py
+          PATH="$ANDROID_HOME/platform-tools:$PATH" python3 scripts/screens/android.py || { tail -30 /tmp/emulator.log; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

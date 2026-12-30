@@ -181,7 +181,7 @@ def phone(id, password):
     tap("Egypt"); tap("Check result"); shoot("phone-4-result")
     tap("Works"); shoot("phone-5-chosen")
     tap("Close"); shoot("phone-6-filtered")
-    tap("Nile News (1080p)", wait=0); live("phone-7-live", "Works")
+    tap("Nile News", exact=False, wait=0); live("phone-7-live", "Works")
 
 
 def tv(id, password):
@@ -199,7 +199,7 @@ def tv(id, password):
     go("DPAD_DOWN", "Egypt"); key("DPAD_CENTER", wait=1.5); shoot("tv-5-chosen")
     go("DPAD_UP", "Check result"); key("DPAD_CENTER", wait=1.5); go("DPAD_DOWN", "Works"); key("DPAD_CENTER", wait=1.5)
     key("BACK", wait=2); shoot("tv-6-filtered")
-    go("DPAD_RIGHT", "Nile News"); key("DPAD_CENTER", wait=0); live("tv-6-live", "Works")
+    go("DPAD_RIGHT", "NN | 1  Nile News"); key("DPAD_CENTER", wait=0); live("tv-6-live", "Works")
     go("DPAD_LEFT", "All Channels", "Filter", "News", "Movies")
     # Back in the filter, one step up at a time: out of the choices, then out of the filter.
     go("DPAD_UP", "Filter"); key("DPAD_CENTER", wait=1.5); go("DPAD_DOWN", "Quality"); key("DPAD_CENTER", wait=1.5)
