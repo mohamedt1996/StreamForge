@@ -45,6 +45,9 @@ data class Server(
 ) {
     val url: String? get() = com.mohamedt.streamforge.sync.HomeServer.live(normalizedBase(baseUrl))
 
+    /** A playlist of the sync server, not a Dispatcharr of its own. */
+    val isPlaylist: Boolean get() = "/playlists/" in baseUrl
+
     var xcPassword: String
         get() = Store.secret("dispatcharr.xc.$id")
         set(v) = Store.setSecret("dispatcharr.xc.$id", v)
@@ -206,7 +209,7 @@ class XtreamClient(val server: Server, private val rest: DispatcharrRest? = null
     suspend fun channels(): List<Channel> = catalog?.channels() ?: xcChannels()
 
     private suspend fun xcChannels(): List<Channel> =
-        Http.json(api("get_live_streams"), timeoutSeconds = 120).arr()?.mapNotNull { e ->
+        Http.json(api("get_live_streams"), timeoutSeconds = 120).also { ChannelAddresses.refresh(server, api("get_live_addresses")) }.arr()?.mapNotNull { e ->
             val o = e.obj() ?: return@mapNotNull null
             val id = o.long("stream_id") ?: return@mapNotNull null
             Channel(

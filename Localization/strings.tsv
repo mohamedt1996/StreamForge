@@ -744,3 +744,5 @@ On the TV, Settings > Phone as TV remote shows it.	يظهر على التلفز�
 If the phone doesn't find this TV, enter this address there: %s	إذا لم يجد الهاتف هذا التلفزيون، فأدخل هذا العنوان عليه: %s	Si le téléphone ne trouve pas cette TV, saisissez-y cette adresse : %s	Si el teléfono no encuentra esta TV, introduce en él esta dirección: %s
 Type the address as the TV shows it, such as %s	اكتب العنوان كما يظهر على التلفزيون، مثل %s	Saisissez l'adresse telle que la TV l'affiche, par exemple %s	Escribe la dirección como la muestra la TV, por ejemplo %s
 StreamForge can't look for devices on your network. Turn on Local Network for it in the iPhone's Settings.	لا يستطيع StreamForge البحث عن الأجهزة على شبكتك. فعّل "الشبكة المحلية" له في إعدادات iPhone.	StreamForge ne peut pas chercher d'appareils sur votre réseau. Activez Réseau local pour l'app dans les Réglages de l'iPhone.	StreamForge no puede buscar dispositivos en tu red. Activa Red local para la app en los Ajustes del iPhone.
+Live quality	جودة البث المباشر	Qualité du direct	Calidad en directo
+Highest	الأعلى	La plus élevée	La más alta

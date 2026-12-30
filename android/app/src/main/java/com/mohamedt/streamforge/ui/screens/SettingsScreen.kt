@@ -423,6 +423,7 @@ private fun PlayerSection(s: SettingsValues) {
         Toggle("Show “Skip Intro” (TheIntroDB, chapters, your markers)", s.skipIntros) { v -> upd { it.copy(skipIntros = v) } }
         Toggle("Skip intros automatically", s.autoSkip) { v -> upd { it.copy(autoSkip = v) } }
         Toggle("Night mode (compress loud scenes)", s.nightMode) { v -> upd { it.copy(nightMode = v) } }
+        Choice("Live quality", listOf("auto" to "Automatic", "best" to "Highest"), s.liveQuality) { v -> upd { it.copy(liveQuality = v) } }
         Choice("Live rewind buffer", listOf(0 to "Off", 15 to "15 min", 30 to "30 min", 60 to "60 min"), s.timeshiftMinutes) { v -> upd { it.copy(timeshiftMinutes = v) } }
         Choice("Maximum quality", listOf(2160 to "4K", 1080 to "1080p", 720 to "720p"), s.maxResolution) { v -> upd { it.copy(maxResolution = v) } }
         Toggle("Hide CAM / telesync releases", s.excludeCam) { v -> upd { it.copy(excludeCam = v) } }

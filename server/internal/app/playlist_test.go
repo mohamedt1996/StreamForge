@@ -143,6 +143,16 @@ func TestPlaylistEndToEnd(t *testing.T) {
 		t.Fatalf("live: %d %s", res.StatusCode, loc)
 	}
 
+	// The apps can have every address at once, with the same sign-in and only for channels they see.
+	var all struct{ Addresses map[string]string }
+	e.expect(e.do("GET", base+"/player_api.php"+auth+"&action=get_live_addresses", "", nil), 200).json(t, &all)
+	if id := fmt.Sprintf("%.0f", one["stream_id"].(float64)); len(all.Addresses) != 3 || all.Addresses[id] != src.URL+"/live/one.m3u8?token=a" {
+		t.Fatalf("addresses: %v", all.Addresses)
+	}
+	if r := e.do("GET", base+"/player_api.php?username=x&password=wrong&action=get_live_addresses", "", nil); r.status != 401 || bytes.Contains(r.body, []byte("token=a")) {
+		t.Fatalf("addresses with a wrong password: %d %s", r.status, r.body)
+	}
+
 	// Nothing readable on disk.
 	for _, kind := range []string{"channels", "guide"} {
 		if b, err := os.ReadFile(e.app.playlistFile(v.ID, kind)); err != nil || !bytes.HasPrefix(b, []byte(encPrefix)) {

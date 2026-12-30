@@ -1178,7 +1178,20 @@ func (a *App) handlePlaylistAPI(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 		sort.SliceStable(out, func(i, j int) bool { return out[i]["num"].(int) < out[j]["num"].(int) })
-		writeJSON(w, http.StatusOK, out)
+		writeCompressed(w, r, out)
+	case "get_live_addresses":
+		// Not part of Xtream Codes: where handlePlaylistLive would send the device, for every channel at
+		// once. The apps keep them, so starting a channel needs no trip to this server.
+		list, ok := a.playlistReady(w, p)
+		if !ok {
+			return
+		}
+		list, _ = p.edited(list)
+		out := make(map[string]string, len(list))
+		for _, c := range list {
+			out[strconv.FormatInt(c.ID, 10)] = c.URL
+		}
+		writeCompressed(w, r, map[string]any{"addresses": out})
 	case "get_short_epg", "get_simple_data_table":
 		writeJSON(w, http.StatusOK, map[string]any{"epg_listings": []any{}}) // everything is in xmltv.php
 	case "get_vod_categories", "get_vod_streams", "get_series_categories", "get_series":
@@ -1186,6 +1199,20 @@ func (a *App) handlePlaylistAPI(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeErr(w, http.StatusNotFound, "not_found", "playlists only offer live channels")
 	}
+}
+
+// writeCompressed is writeJSON for long lists, which often travel over a slow link.
+func writeCompressed(w http.ResponseWriter, r *http.Request, v any) {
+	if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		writeJSON(w, http.StatusOK, v)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Content-Encoding", "gzip")
+	w.Header().Add("Vary", "Accept-Encoding")
+	gz := gzip.NewWriter(w)
+	_ = json.NewEncoder(gz).Encode(v)
+	_ = gz.Close()
 }
 
 func (a *App) handlePlaylistGuide(w http.ResponseWriter, r *http.Request) {

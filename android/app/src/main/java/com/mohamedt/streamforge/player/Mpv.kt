@@ -121,16 +121,19 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
     }
     fun setSurfaceSize(w: Int, h: Int) { if (!destroyed) lib.setPropertyString("android-surface-size", "${w}x$h") }
 
-    fun load(url: String, start: Double? = null, headers: Map<String, String> = emptyMap(), live: Boolean = false, title: String? = null) {
+    /** [ownList]: [url] is a list the app wrote for a live channel, see [LiveTuner]. */
+    fun load(url: String, start: Double? = null, headers: Map<String, String> = emptyMap(), live: Boolean = false, title: String? = null, ownList: Boolean = false) {
         if (destroyed) return
         if (!surfaceAttached && !videoDropped) {
-            pendingLoad = { load(url, start, headers, live, title) }
+            pendingLoad = { load(url, start, headers, live, title, ownList) }
             return
         }
         val s = Settings.values
         // libmpv only knows the system DNS: with Control D on, it connects through the app instead.
         lib.setPropertyString("http-proxy", ControlD.playerProxy)
-        lib.setPropertyString("http-header-fields", headers.entries.joinToString(",") { "${it.key}: ${it.value}" })
+        // The fields are told apart by commas, which values may hold too.
+        lib.setPropertyString("http-header-fields", headers.entries.joinToString(",") { "${it.key}: ${it.value.replace(",", "\\,")}" })
+        lib.setPropertyString("demuxer-lavf-o", if (ownList) LiveTuner.LIST_OPTIONS else "")
         lib.setPropertyString("start", start?.let { "%.2f".format(java.util.Locale.US, it) } ?: "none")
         lib.setPropertyString("force-media-title", title ?: "")
         if (preview) {

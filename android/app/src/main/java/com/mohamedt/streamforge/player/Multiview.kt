@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -74,6 +75,7 @@ class Multiview(private val context: Context, private val limit: Int) {
         private var fileStarted = false
         private var attempts = 0
         private var retry: Job? = null
+        private var opening: Job? = null
 
         fun show(c: Channel) {
             channel = c
@@ -91,12 +93,26 @@ class Multiview(private val context: Context, private val limit: Int) {
             failed = false
             buffering = true
             fileStarted = false
-            val url = DispatcharrRepo.client?.liveUrl(channel.id)
-            if (url == null) { failed = true; buffering = false } else mpv.load(url, live = true, title = channel.name)
+            opening?.cancel()
+            val showing = channel
+            val url = DispatcharrRepo.liveSource(showing.id)?.let { it.client.liveUrl(it.id) }
+            if (url == null) { failed = true; buffering = false; return }
+            opening = scope.launch {
+                val plan = try {
+                    LiveTuner.plan(showing.id, url, fresh = attempts > 0, tile = true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    opening = null
+                    return@launch lost()
+                }
+                mpv.load(plan.url, headers = plan.headers, live = true, title = showing.name, ownList = plan.ownList)
+            }
         }
 
         fun stop() {
             retry?.cancel()
+            opening?.cancel()
             stopped = true
             fileStarted = false
             mpv.command("stop")
@@ -104,6 +120,7 @@ class Multiview(private val context: Context, private val limit: Int) {
 
         fun release() {
             retry?.cancel()
+            opening?.cancel()
             // Lets go of the picture first: the tile may be removed while its surface is still on screen.
             mpv.detach()
             mpv.destroy()

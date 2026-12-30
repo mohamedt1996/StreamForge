@@ -33,6 +33,8 @@ data class SettingsValues(
     val nightMode: Boolean = false,
     val cacheMb: Int = 150,
     val liveBufferSeconds: Int = 4,
+    /** Playlist channels with several qualities: "auto" fits the connection, "best" always takes the highest. Not synced. */
+    val liveQuality: String = "auto",
     val timeshiftMinutes: Int = 30,
     val userAgent: String = "",
     // Streams

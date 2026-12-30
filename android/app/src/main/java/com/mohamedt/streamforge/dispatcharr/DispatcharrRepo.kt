@@ -293,6 +293,7 @@ object DispatcharrRepo {
         RemoteSync.changed()
         Store.file(cacheName(server.id)).delete()
         DispatcharrUuids.remove(server.id)
+        ChannelAddresses.forget(server.id)
         GuideRepo.forget(server.id)
         LiveMix.forget(server.id)
         if (activeId != server.id) lineupsChanged()
