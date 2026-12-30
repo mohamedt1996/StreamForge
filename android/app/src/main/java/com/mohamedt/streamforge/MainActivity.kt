@@ -449,6 +449,7 @@ private fun ScreenContent(nav: Navigator, tab: Tab, select: (Tab) -> Unit) {
                         Screen.Guide -> com.mohamedt.streamforge.ui.LeftToRight { GuideScreen() }
                         Screen.Recordings -> RecordingsScreen()
                         Screen.Calendar -> com.mohamedt.streamforge.ui.screens.CalendarScreen()
+                        Screen.Dashboard -> com.mohamedt.streamforge.ui.screens.DashboardScreen()
                         Screen.Pick -> com.mohamedt.streamforge.ui.screens.PickScreen()
                         is Screen.MediaServer -> MediaServerScreen(top.accountId)
                     }

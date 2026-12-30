@@ -324,6 +324,7 @@ private val settingsGroups = listOf(
     },
     SettingsGroup("Phone as TV remote", "Search and play on the TV from the phone", Icons.Filled.SettingsRemote, Color(0xFF4F6BED)) { _ -> item { com.mohamedt.streamforge.ui.RemoteSettings() } },
     SettingsGroup("Sync", "The same library on every device", Icons.Filled.Sync, Color(0xFF1E9FB4)) { _ ->
+        if (ServerSync.isAdmin) item { DashboardSection() }
         item { SyncServerSection() }
         if (ServerSync.signedIn) item { WatchPartySection() }
     },
@@ -966,6 +967,9 @@ private fun SyncSignIn() {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    // Making an account; [unknown] is the name that signing in didn't find.
+    var creating by remember { mutableStateOf(false) }
+    var unknown by remember { mutableStateOf<String?>(null) }
     val pairing = ServerSync.pairing
 
     Section("Sync server", SYNC_FOOTER) {
@@ -986,6 +990,10 @@ private fun SyncSignIn() {
             }
         } else {
             Field("Server address, e.g. http://192.168.1.10:8484", url) { url = it }
+            if (creating) {
+                SyncCreateAccount(url, user, password, { user = it }, { password = it }) { creating = false; unknown = null; message = null }
+                return@Section
+            }
             if (pairMode) {
                 ActionPrimary(enabled = url.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Palette.accent),
                     onClick = { message = null; ServerSync.startPairing(url) }) { Text("Get a pairing code") }
@@ -996,18 +1004,72 @@ private fun SyncSignIn() {
                     colors = ButtonDefaults.buttonColors(containerColor = Palette.accent), onClick = {
                         busy = true
                         message = null
+                        unknown = null
                         scope.launch {
-                            message = runCatching { ServerSync.signIn(url, user, password) }
-                                .fold({ password = ""; null }, { it.message ?: "Couldn't sign in" })
+                            message = runCatching { ServerSync.signIn(url, user, password) }.fold({ password = ""; null }, {
+                                if ((it as? com.mohamedt.streamforge.sync.SyncApiException)?.code == "no_account") { unknown = user.trim(); null }
+                                else it.message ?: "Couldn't sign in"
+                            })
                             busy = false
                         }
                     }) { Text(if (busy) "Signing in…" else "Sign in") }
+                unknown?.let {
+                    Text(tr("There is no account called %s yet. Check the spelling, or create it.", it), color = Palette.accent, fontSize = if (tv) 16.sp else 13.sp)
+                }
             }
+            ActionText(enabled = !busy && url.isNotBlank(), onClick = { creating = true; message = null }) { Text(tr("Create an account")) }
             ActionText(onClick = { pairMode = !pairMode; message = null }) {
                 Text(if (pairMode) "Sign in with username and password instead" else "Use a pairing code instead (approve it from another device)")
             }
         }
         (message ?: ServerSync.pairMessage)?.let { Text(it, color = Palette.live, fontSize = if (isTv()) 16.sp else 13.sp) }
+    }
+}
+
+/** A new account, made here instead of on the server's web page. */
+@Composable
+private fun SyncCreateAccount(url: String, user: String, password: String, onUser: (String) -> Unit, onPassword: (String) -> Unit, onCancel: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val small = if (isTv()) 16.sp else 13.sp
+    var again by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var setup by remember { mutableStateOf<ServerSync.Setup?>(null) }
+    LaunchedEffect(Unit) {
+        runCatching { ServerSync.setup(url) }.onSuccess { setup = it }.onFailure { if (it is CancellationException) throw it; error = it.message }
+    }
+    Text(tr("Create an account"), fontWeight = FontWeight.Bold)
+    if (setup?.canCreate == false) {
+        Text(tr("This server doesn't take new accounts from here. Its admin can allow them in the dashboard, under Users, or add you there."), color = Palette.secondary, fontSize = small)
+        ActionText(onClick = onCancel) { Text(tr("Back")) }
+        return
+    }
+    Text(tr(if (setup?.needsSetup == true) "This server has no accounts yet. Yours will be its admin account."
+        else "At least 8 characters. Your account has its own library, progress and settings."), color = Palette.secondary, fontSize = small)
+    Field("Username", user, onChange = onUser)
+    Field("Password", password, secret = true, onChange = onPassword)
+    Field("Repeat the password", again, secret = true) { again = it }
+    if (again.isNotEmpty() && again != password) Text(tr("The passwords don't match."), color = Palette.live, fontSize = small)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        ActionPrimary(enabled = !busy && user.isNotBlank() && password.length >= 8 && again == password,
+            colors = ButtonDefaults.buttonColors(containerColor = Palette.accent), onClick = {
+                busy = true
+                error = null
+                scope.launch {
+                    error = runCatching { ServerSync.createAccount(url, user, password) }.exceptionOrNull()?.let { it.message ?: "Couldn't create the account" }
+                    busy = false
+                }
+            }) { Text(tr("Create account")) }
+        ActionText(enabled = !busy, onClick = onCancel) { Text(tr("Cancel")) }
+    }
+    error?.let { Text(it, color = Palette.live, fontSize = small) }
+}
+
+@Composable
+private fun DashboardSection() {
+    val nav = LocalNav.current
+    Section("Dashboard", "Users, new accounts, addons, servers and backups. Only admins see this.") {
+        ActionPrimary(onClick = { nav.push(Screen.Dashboard) }, colors = ButtonDefaults.buttonColors(containerColor = Palette.accent)) { Text(tr("Open the dashboard")) }
     }
 }
 

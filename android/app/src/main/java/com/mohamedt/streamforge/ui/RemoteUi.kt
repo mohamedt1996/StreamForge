@@ -116,6 +116,7 @@ private val Screen.pageTitle: String
         Screen.Guide -> tr("TV Guide")
         Screen.Recordings -> tr("Recordings")
         Screen.Calendar -> tr("Release calendar")
+        Screen.Dashboard -> tr("Dashboard")
         Screen.Pick -> tr("Pick something for me")
         is Screen.MediaServer -> MediaServers.accounts.firstOrNull { it.id == accountId }?.name ?: "Jellyfin"
     }

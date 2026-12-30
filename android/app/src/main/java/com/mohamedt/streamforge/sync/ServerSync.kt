@@ -1104,6 +1104,36 @@ object ServerSync {
         completeSignIn(base, o)
     }
 
+    /** What the server says about new accounts. */
+    data class Setup(val base: String, val needsSetup: Boolean, val openSignup: Boolean) {
+        /** The first account becomes the admin; later ones only where the server lets this device make them. */
+        val canCreate: Boolean get() = needsSetup || openSignup
+    }
+
+    suspend fun setup(rawUrl: String): Setup {
+        val base = reachable(normalizedBase(rawUrl) ?: throw IllegalArgumentException("Enter the server address"))
+        val o = api("GET", "/api/setup", base = base, auth = false).obj ?: throw IOException("Unexpected response from the server")
+        fun flag(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull == "true"
+        return Setup(base, flag("needsSetup"), flag("openSignup"))
+    }
+
+    suspend fun createAccount(rawUrl: String, user: String, password: String) {
+        val setup = setup(rawUrl)
+        val body = buildJsonObject {
+            put("username", user.trim())
+            put("password", password)
+            put("device", deviceJson())
+        }
+        val o = api("POST", if (setup.needsSetup) "/api/setup" else "/api/auth/signup", body, base = setup.base, auth = false).obj
+            ?: throw IOException("Unexpected response from the server")
+        completeSignIn(setup.base, o)
+    }
+
+    val isAdmin: Boolean get() = signedIn && userRole == "admin"
+
+    /** For the dashboard's web page, which is signed in as this device. */
+    internal val dashboardToken: String get() = if (isAdmin) token else ""
+
     private suspend fun completeSignIn(base: String, o: JsonObject) {
         val newToken = raw(o, "token") ?: throw IOException("The server didn't return a device token")
         Store.setSecret(TOKEN_KEY, newToken)

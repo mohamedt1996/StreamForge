@@ -5,6 +5,7 @@
 "%@ channels, %lld movies, %@ series" = "%@ canales, %lld películas, %@ series";
 "%@ channels, %lld movies, %lld series" = "%@ canales, %lld películas, %lld series";
 "%@ couldn't be read." = "No se pudo leer %@.";
+"%@ devices in the last 15 minutes" = "%@ dispositivos en los últimos 15 minutos";
 "%@ episodes" = "%@ episodios";
 "%@ found" = "%@ encontradas";
 "%@ free" = "%@ libres";
@@ -32,6 +33,7 @@
 "%lld channels, %lld movies, %@ series" = "%lld canales, %lld películas, %@ series";
 "%lld channels, %lld movies, %lld series" = "%lld canales, %lld películas, %lld series";
 "%lld couldn't be read." = "No se pudo leer %lld.";
+"%lld devices in the last 15 minutes" = "%lld dispositivos en los últimos 15 minutos";
 "%lld episodes" = "%lld episodios";
 "%lld found" = "%lld encontradas";
 "%lld free" = "%lld libres";
@@ -72,6 +74,7 @@
 "Add Plex" = "Añadir Plex";
 "Add Server" = "Añadir servidor";
 "Add a channel" = "Añadir un canal";
+"Add a user" = "Añadir un usuario";
 "Add or turn on an addon in Settings > Addons to find streams." = "Añade o activa un addon en Ajustes > Addons para encontrar fuentes.";
 "Add or turn on an addon in Settings > Stremio Addons to find streams." = "Añade o activa un addon en Ajustes > Addons de Stremio para encontrar fuentes.";
 "Add or turn on an addon in settings > addons to find streams." = "Añade o activa un addon en Ajustes > Addons para encontrar fuentes.";
@@ -90,6 +93,7 @@
 "Addons run on other people's servers and are sometimes down for a while. if it stays silent, install it again from its own page." = "Los addons funcionan en servidores de otras personas y a veces fallan un rato. Si sigue sin responder, instálalo de nuevo desde su página.";
 "Address" = "Dirección";
 "Address, e.g. http://192.168.1.10:8096" = "Dirección, p. ej. http://192.168.1.10:8096";
+"Admin" = "Administrador";
 "Adventure" = "Aventura";
 "All" = "Todo";
 "All %@ answer" = "Todos responden (%@)";
@@ -114,6 +118,8 @@
 "Any length" = "Cualquier duración";
 "Any mood" = "Cualquier ánimo";
 "Any year" = "Cualquier año";
+"Anyone" = "Cualquiera";
+"Anyone who can reach this server" = "Cualquiera que pueda acceder a este servidor";
 "Anything" = "Cualquier cosa";
 "Api key" = "Clave API";
 "Api keys" = "Claves API";
@@ -127,6 +133,10 @@
 "Artwork from your library with the time. OK opens the title on screen." = "Imágenes de tu biblioteca con la hora. OK abre el título en pantalla.";
 "Artwork from your library with the time. ok opens the title on screen." = "Imágenes de tu biblioteca con la hora. OK abre el título en pantalla.";
 "Ask the admin for this title" = "Pedir este título al administrador";
+"At least 8 characters for the password." = "Al menos 8 caracteres para la contraseña.";
+"At least 8 characters." = "Al menos 8 caracteres.";
+"At least 8 characters. Your account has its own library, progress and settings." = "Al menos 8 caracteres. Tu cuenta tiene su propia biblioteca, progreso y ajustes.";
+"At least 8 characters. your account has its own library, progress and settings." = "Al menos 8 caracteres. Tu cuenta tiene su propia biblioteca, progreso y ajustes.";
 "Audio" = "Audio";
 "Audio & Subtitles" = "Audio y subtítulos";
 "Audio & subtitles" = "Audio y subtítulos";
@@ -144,8 +154,11 @@
 "Back %lld seconds" = "Retroceder %lld segundos";
 "Back 10 seconds" = "Retroceder 10 segundos";
 "Back 30 seconds" = "Retroceder 30 segundos";
+"Back up now" = "Hacer copia ahora";
 "Background" = "Fondo";
 "Backup" = "Copia de seguridad";
+"Backup ready." = "Copia lista.";
+"Backups" = "Copias de seguridad";
 "Best available" = "La mejor disponible";
 "Best match" = "Mejor opción";
 "Bold" = "Negrita";
@@ -155,6 +168,7 @@
 "Buffering %@%%" = "Cargando %@%%";
 "Buffering %lld%%" = "Cargando %lld%%";
 "Cache" = "Caché";
+"Can't open the dashboard" = "No se puede abrir el panel";
 "Can't play this" = "No se puede reproducir";
 "Can't reach %@" = "No se puede acceder a %@";
 "Can't reach %lld" = "No se puede acceder a %lld";
@@ -179,6 +193,7 @@
 "Check the TMDB key in Settings > Artwork and Trakt." = "Revisa la clave de TMDB en Ajustes > Imágenes y Trakt.";
 "Check the TMDB key in Settings > Metadata." = "Revisa la clave de TMDB en Ajustes > Metadatos.";
 "Check the Wi-Fi or cable of this device, and restart the router if other devices have no internet either." = "Revisa el wifi o el cable de este dispositivo y reinicia el router si los demás tampoco tienen internet.";
+"Check the spelling first if you already have an account." = "Si ya tienes una cuenta, revisa primero cómo está escrito.";
 "Check the tmdb key in settings > artwork and trakt." = "Revisa la clave de TMDB en Ajustes > Imágenes y Trakt.";
 "Check the tmdb key in settings > metadata." = "Revisa la clave de TMDB en Ajustes > Metadatos.";
 "Check the wi-fi or cable of this device, and restart the router if other devices have no internet either." = "Revisa el wifi o el cable de este dispositivo y reinicia el router si los demás tampoco tienen internet.";
@@ -225,15 +240,22 @@
 "Controls" = "Controles";
 "Couldn't connect to %@" = "No se pudo conectar a %@";
 "Couldn't connect to %lld" = "No se pudo conectar a %lld";
+"Couldn't download the file" = "No se pudo descargar el archivo";
 "Couldn't load channels" = "No se pudieron cargar los canales";
 "Couldn't load the library" = "No se pudo cargar la biblioteca";
 "Couldn't load this list" = "No se pudo cargar esta lista";
 "Couldn't look for TVs on this network" = "No se pudieron buscar televisores en esta red";
 "Couldn't look for tvs on this network" = "No se pudieron buscar televisores en esta red";
 "Create Backup" = "Crear copia de seguridad";
+"Create account" = "Crear cuenta";
+"Create an account" = "Crear una cuenta";
 "Create backup" = "Crear copia de seguridad";
+"Create it" = "Crearla";
 "Crime" = "Crimen";
 "Current password" = "Contraseña actual";
+"Daily backups" = "Copias diarias";
+"Dashboard" = "Panel";
+"Decline" = "Rechazar";
 "Default volume" = "Volumen predeterminado";
 "Delete" = "Eliminar";
 "Delete downloads or apps you don't use." = "Borra descargas o apps que no uses.";
@@ -243,7 +265,10 @@
 "Details" = "Detalles";
 "Device name" = "Nombre del dispositivo";
 "Devices" = "Dispositivos";
+"Devices seen in the last 15 minutes" = "Dispositivos vistos en los últimos 15 minutos";
 "Dialogue boost" = "Realzar los diálogos";
+"Disable" = "Desactivar";
+"Disabled" = "Desactivado";
 "Disconnect" = "Desconectar";
 "Discover" = "Descubrir";
 "Dispatcharr, channels, guide" = "Dispatcharr, canales, guía";
@@ -260,9 +285,11 @@
 "Download on Wi-Fi only" = "Descargar solo con Wi-Fi";
 "Download on wi-fi only" = "Descargar solo con Wi-Fi";
 "Downloaded" = "Descargado";
+"Downloading…" = "Descargando…";
 "Downloads" = "Descargas";
 "Drama" = "Drama";
 "Edit" = "Editar";
+"Enable" = "Activar";
 "End of this episode" = "Final de este episodio";
 "End of this film" = "Final de esta película";
 "End of this programme" = "Final de este programa";
@@ -293,6 +320,7 @@
 "Finding sources on the tv…" = "Buscando fuentes en la TV…";
 "Finding sources…" = "Buscando fuentes…";
 "Font" = "Fuente";
+"For all users" = "Para todos los usuarios";
 "For reading from the couch. Everything in StreamForge changes at once." = "Para leer desde el sofá. Todo StreamForge cambia al instante.";
 "For reading from the couch. everything in streamforge changes at once." = "Para leer desde el sofá. Todo StreamForge cambia al instante.";
 "For the family" = "Para la familia";
@@ -323,6 +351,8 @@
 "Hide category" = "Ocultar categoría";
 "Hide this source" = "Ocultar esta fuente";
 "Home" = "Inicio";
+"Home network or VPN" = "Red doméstica o VPN";
+"Home network or vpn" = "Red doméstica o VPN";
 "Horror" = "Terror";
 "Household" = "Hogar";
 "Import" = "Importar";
@@ -374,6 +404,7 @@
 "Large" = "Grande";
 "Larger" = "Más grande";
 "Largest file" = "Tamaño máximo";
+"Last backup" = "Última copia";
 "Last channel" = "Último canal";
 "Last sync" = "Última sincronización";
 "Later" = "Más tarde";
@@ -406,6 +437,7 @@
 "Matches and events on air" = "Partidos y eventos en emisión";
 "Maximum quality" = "Calidad máxima";
 "May buffer" = "Puede cortarse";
+"Member" = "Miembro";
 "Metadata" = "Metadatos";
 "More" = "Más";
 "More Like This" = "Más como este";
@@ -438,10 +470,13 @@
 "Network" = "Red";
 "Never" = "Nunca";
 "New" = "NUEVO";
+"New accounts" = "Cuentas nuevas";
 "New episodes won't download by themselves any more" = "Los episodios nuevos ya no se descargarán solos";
 "New password" = "Nueva contraseña";
 "New season" = "NUEVA TEMPORADA";
 "New series" = "SERIE NUEVA";
+"New to this server? Make your own account here, without opening the server's web page." = "¿Nuevo en este servidor? Crea tu cuenta aquí, sin abrir la página web del servidor.";
+"New to this server? make your own account here, without opening the server's web page." = "¿Nuevo en este servidor? Crea tu cuenta aquí, sin abrir la página web del servidor.";
 "Next channel" = "Canal siguiente";
 "Next episode" = "Siguiente episodio";
 "Next on Trakt" = "Siguiente en Trakt";
@@ -463,6 +498,7 @@
 "No channels here" = "No hay canales aquí";
 "No channels match." = "Ningún canal coincide.";
 "No channels yet" = "Aún no hay canales";
+"No devices." = "No hay dispositivos.";
 "No dispatcharr server" = "Sin servidor Dispatcharr";
 "No downloads yet" = "Aún no hay descargas";
 "No episodes found." = "No se encontraron episodios.";
@@ -478,7 +514,10 @@
 "No sources found. Add stream addons in Settings." = "No se encontraron fuentes. Añade complementos de streaming en Ajustes.";
 "No sources found. add stream addons in settings." = "No se encontraron fuentes. Añade complementos de streaming en Ajustes.";
 "No tmdb key" = "Sin clave de TMDB";
+"Nobody" = "Nadie";
 "Nobody is sharing it right now" = "Nadie lo comparte ahora mismo";
+"Nobody, only admins add users" = "Nadie, solo los administradores añaden usuarios";
+"None" = "Ninguna";
 "Normal" = "Normal";
 "Not available in the kids profile on the TV" = "No disponible en el perfil infantil de la TV";
 "Not available in the kids profile on the tv" = "No disponible en el perfil infantil de la TV";
@@ -518,6 +557,7 @@
 "On this device" = "En este dispositivo";
 "On your server" = "En tu servidor";
 "On your sync server" = "En tu servidor de sincronización";
+"Only for admins" = "Solo para administradores";
 "Open" = "Abrir";
 "Open Settings" = "Abrir ajustes";
 "Open StreamForge on the TV, then connect. What you pick on this phone plays there." = "Abre StreamForge en la TV y conéctate. Lo que elijas en este teléfono se reproduce allí.";
@@ -531,6 +571,7 @@
 "Open streamforge on the tv, then connect. what you pick on this phone plays there." = "Abre StreamForge en la TV y conéctate. Lo que elijas en este teléfono se reproduce allí.";
 "Open streamforge on the tv. both need to be on the same wi-fi." = "Abre StreamForge en la TV. Ambos deben estar en la misma Wi-Fi.";
 "Open tailscale" = "Abrir Tailscale";
+"Open the dashboard" = "Abrir el panel";
 "Open the remote" = "Abrir el control";
 "Open trakt" = "Abrir Trakt";
 "Options" = "Opciones";
@@ -544,9 +585,12 @@
 "Parental controls" = "Control parental";
 "Password" = "Contraseña";
 "Password (optional)" = "Contraseña (opcional)";
+"Password changed." = "Contraseña cambiada.";
 "Pause" = "Pausar";
 "Paused" = "En pausa";
 "People" = "Personas";
+"People on your home network or VPN" = "Personas en tu red doméstica o VPN";
+"People on your home network or vpn" = "Personas en tu red doméstica o VPN";
 "Permissions" = "Permisos";
 "Phone as TV remote" = "Teléfono como control de la TV";
 "Phone as tv remote" = "Teléfono como control de la TV";
@@ -579,6 +623,11 @@
 "Preferred subtitle language" = "Idioma de subtítulos preferido";
 "Preparing torrent…" = "Preparando el torrent…";
 "Press Back again to exit" = "Pulsa Atrás otra vez para salir";
+"Press again to sign it out" = "Pulsa otra vez para cerrar su sesión";
+"Press again. The account, its devices and all its data are deleted for good." = "Pulsa otra vez. La cuenta, sus dispositivos y todos sus datos se borran para siempre.";
+"Press again. They're signed out everywhere, and their data is kept." = "Pulsa otra vez. Se cierra su sesión en todas partes y se conservan sus datos.";
+"Press again. the account, its devices and all its data are deleted for good." = "Pulsa otra vez. La cuenta, sus dispositivos y todos sus datos se borran para siempre.";
+"Press again. they're signed out everywhere, and their data is kept." = "Pulsa otra vez. Se cierra su sesión en todas partes y se conservan sus datos.";
 "Press back again to exit" = "Pulsa Atrás otra vez para salir";
 "Preview pictures while seeking" = "Vistas previas al avanzar";
 "Previous channel" = "Canal anterior";
@@ -592,6 +641,7 @@
 "Rating" = "Valoración";
 "Reading the lists…" = "Leyendo las listas…";
 "Ready" = "Listo";
+"Ready to watch" = "Listo para ver";
 "Recent" = "Recientes";
 "Recent Channels" = "Canales recientes";
 "Recent channels" = "Canales recientes";
@@ -624,8 +674,11 @@
 "Remove from continue watching" = "Quitar de Seguir viendo";
 "Remove from my list" = "Quitar de mi lista";
 "Rename" = "Cambiar nombre";
+"Repeat the password" = "Repite la contraseña";
 "Replay" = "Volver a ver";
 "Replay trailer" = "Volver a ver el tráiler";
+"Requests" = "Solicitudes";
+"Reset password" = "Restablecer contraseña";
 "Reset to defaults" = "Restablecer valores predeterminados";
 "Resolver ID or link, e.g. abcd1234" = "ID o enlace del resolutor, p. ej. abcd1234";
 "Resolver id or link, e.g. abcd1234" = "ID o enlace del resolutor, p. ej. abcd1234";
@@ -637,6 +690,7 @@
 "Save" = "Guardar";
 "Saved movies" = "Películas guardadas";
 "Saved series" = "Series guardadas";
+"Saved." = "Guardado.";
 "Say what you want to watch" = "Di lo que quieres ver";
 "Scary" = "De miedo";
 "Schedule" = "Programación";
@@ -667,6 +721,7 @@
 "Server" = "Servidor";
 "Server and Live TV" = "Servidor y TV en directo";
 "Server and live tv" = "Servidor y TV en directo";
+"Server health" = "Estado del servidor";
 "Set a TorrServer address in Settings > Torrent Streaming." = "Indica una dirección de TorrServer en Ajustes > Streaming de torrents.";
 "Set a TorrServer address in Settings > Torrents and downloads." = "Indica una dirección de TorrServer en Ajustes > Torrents y descargas.";
 "Set a torrserver address in settings > torrent streaming." = "Indica una dirección de TorrServer en Ajustes > Streaming de torrents.";
@@ -680,6 +735,7 @@
 "Show %@ more that may stall" = "Mostrar %@ más que pueden cortarse";
 "Show %lld hidden" = "Mostrar %lld ocultas";
 "Show %lld more that may stall" = "Mostrar %lld más que pueden cortarse";
+"Show activity" = "Ver la actividad";
 "Show channel numbers" = "Mostrar números de canal";
 "Show fewer" = "Mostrar menos";
 "Show my Trakt lists" = "Mostrar mis listas de Trakt";
@@ -694,6 +750,7 @@
 "Sign in to Trakt first, in Settings > Trakt." = "Primero inicia sesión en Trakt, en Ajustes > Trakt.";
 "Sign in to trakt first, in settings > artwork and trakt." = "Primero inicia sesión en Trakt, en Ajustes > Imágenes y Trakt.";
 "Sign in to trakt first, in settings > trakt." = "Primero inicia sesión en Trakt, en Ajustes > Trakt.";
+"Sign in with an admin account to see the dashboard." = "Inicia sesión con una cuenta de administrador para ver el panel.";
 "Sign out" = "Cerrar sesión";
 "Signed in as %@" = "Sesión iniciada como %@";
 "Signed in as %lld" = "Sesión iniciada como %lld";
@@ -706,6 +763,7 @@
 "Sleep timer" = "Temporizador de apagado";
 "Some titles couldn't be checked. Open this page again later." = "No se pudieron comprobar algunos títulos. Abre esta página más tarde.";
 "Some titles couldn't be checked. open this page again later." = "No se pudieron comprobar algunos títulos. Abre esta página más tarde.";
+"Something went wrong." = "Algo salió mal.";
 "Sort" = "Ordenar";
 "Sound" = "Sonido";
 "Source: %@" = "Fuente: %@";
@@ -728,6 +786,7 @@
 "Stop" = "Detener";
 "Stop casting" = "Dejar de enviar";
 "Stop recording" = "Detener la grabación";
+"Storage" = "Almacenamiento";
 "StreamForge can't see your server. Open Tailscale and connect to it, then come back here. If you are at home, check that the server is on." = "StreamForge no encuentra tu servidor. Abre Tailscale y conéctate, luego vuelve aquí. Si estás en casa, comprueba que el servidor está encendido.";
 "Streamforge can't see your server. open tailscale and connect to it, then come back here. if you are at home, check that the server is on." = "StreamForge no encuentra tu servidor. Abre Tailscale y conéctate, luego vuelve aquí. Si estás en casa, comprueba que el servidor está encendido.";
 "Stremio addons" = "Complementos de Stremio";
@@ -762,11 +821,14 @@
 "The TV found no source" = "La TV no encontró ninguna fuente";
 "The TV shows the page I open here" = "La TV muestra la página que abro aquí";
 "The best match follows these." = "La mejor opción sigue estas preferencias.";
+"The dashboard on a phone or tablet has everything the server's web page has, such as playlists, Dispatcharr servers and default settings." = "El panel en un teléfono o tableta tiene todo lo de la página web del servidor, como listas, servidores Dispatcharr y ajustes predeterminados.";
+"The dashboard on a phone or tablet has everything the server's web page has, such as playlists, dispatcharr servers and default settings." = "El panel en un teléfono o tableta tiene todo lo de la página web del servidor, como listas, servidores Dispatcharr y ajustes predeterminados.";
 "The download failed" = "La descarga falló";
 "The microphone is off" = "El micrófono está desactivado";
 "The next %@ episodes are kept on this device" = "Los próximos %@ episodios se guardan en este dispositivo";
 "The next %lld episodes are kept on this device" = "Los próximos %lld episodios se guardan en este dispositivo";
 "The others sharing it don't answer" = "Quienes lo comparten no responden";
+"The passwords don't match." = "Las contraseñas no coinciden.";
 "The same library on every device" = "La misma biblioteca en todos";
 "The server is on but has a problem. Restart Dispatcharr, or ask whoever runs it." = "El servidor está encendido pero tiene un problema. Reinicia Dispatcharr o pregunta a quien lo gestiona.";
 "The server is on but has a problem. restart dispatcharr, or ask whoever runs it." = "El servidor está encendido pero tiene un problema. Reinicia Dispatcharr o pregunta a quien lo gestiona.";
@@ -777,6 +839,12 @@
 "The tv doesn't have %lld" = "La TV no tiene %lld";
 "The tv found no source" = "La TV no encontró ninguna fuente";
 "The tv shows the page i open here" = "La TV muestra la página que abro aquí";
+"There is no account called %@ yet" = "Todavía no hay ninguna cuenta llamada %@";
+"There is no account called %@ yet. Check the spelling, or create it." = "Todavía no hay ninguna cuenta llamada %@. Revisa cómo está escrito o créala.";
+"There is no account called %@ yet. check the spelling, or create it." = "Todavía no hay ninguna cuenta llamada %@. Revisa cómo está escrito o créala.";
+"There is no account called %lld yet" = "Todavía no hay ninguna cuenta llamada %lld";
+"There is no account called %lld yet. Check the spelling, or create it." = "Todavía no hay ninguna cuenta llamada %lld. Revisa cómo está escrito o créala.";
+"There is no account called %lld yet. check the spelling, or create it." = "Todavía no hay ninguna cuenta llamada %lld. Revisa cómo está escrito o créala.";
 "This TV doesn't let apps be its screensaver. The one above still works inside StreamForge." = "Esta TV no admite salvapantallas de otras apps. El de arriba sigue funcionando dentro de StreamForge.";
 "This TV's voice service didn't start. Press OK on the search field and use the keyboard's microphone." = "El servicio de voz de esta TV no se inició. Pulsa OK en el campo de búsqueda y usa el micrófono del teclado.";
 "This address only works on your home network. Check that this device is on the same Wi-Fi and that the server is on." = "Esta dirección solo funciona en tu red doméstica. Comprueba que este dispositivo está en el mismo wifi y que el servidor está encendido.";
@@ -786,6 +854,10 @@
 "This channel isn't responding" = "Este canal no responde";
 "This device" = "Este dispositivo";
 "This list is empty." = "Esta lista está vacía.";
+"This server doesn't take new accounts from here. Its admin can allow them in the dashboard, under Users, or add you there." = "Este servidor no acepta cuentas nuevas desde aquí. Su administrador puede permitirlas en el panel, en Usuarios, o añadirte allí.";
+"This server doesn't take new accounts from here. its admin can allow them in the dashboard, under users, or add you there." = "Este servidor no acepta cuentas nuevas desde aquí. Su administrador puede permitirlas en el panel, en Usuarios, o añadirte allí.";
+"This server has no accounts yet. Yours will be its admin account." = "Este servidor aún no tiene cuentas. La tuya será la de administrador.";
+"This server has no accounts yet. yours will be its admin account." = "Este servidor aún no tiene cuentas. La tuya será la de administrador.";
 "This torrent" = "Este torrent";
 "This trailer can't play inside StreamForge right now." = "Este tráiler no se puede reproducir en StreamForge ahora mismo.";
 "This trailer can't play inside streamforge right now." = "Este tráiler no se puede reproducir en StreamForge ahora mismo.";
@@ -846,7 +918,12 @@
 "Use this phone as a remote?" = "¿Usar este teléfono como control?";
 "Username" = "Nombre de usuario";
 "Username (optional)" = "Nombre de usuario (opcional)";
+"Users" = "Usuarios";
+"Users, new accounts, addons, servers and backups. Only admins see this." = "Usuarios, cuentas nuevas, complementos, servidores y copias de seguridad. Solo lo ven los administradores.";
+"Users, new accounts, addons, servers and backups. only admins see this." = "Usuarios, cuentas nuevas, complementos, servidores y copias de seguridad. Solo lo ven los administradores.";
 "Version" = "Versión";
+"Version %@ is out" = "Ya salió la versión %@";
+"Version %lld is out" = "Ya salió la versión %lld";
 "Version, new builds" = "Versión, nuevas versiones";
 "Video" = "Vídeo";
 "Voice search needs the internet, and it didn't answer." = "La búsqueda por voz necesita internet y no hubo respuesta.";
@@ -878,6 +955,9 @@
 "What's wrong?" = "¿Qué pasa?";
 "When StreamForge is left open" = "Cuando StreamForge se queda abierto";
 "When streamforge is left open" = "Cuando StreamForge se queda abierto";
+"Who can create an account" = "Quién puede crear una cuenta";
+"Who can create an account in the app by themselves. They always become members, never admins." = "Quién puede crear su propia cuenta en la app. Siempre son miembros, nunca administradores.";
+"Who can create an account in the app by themselves. they always become members, never admins." = "Quién puede crear su propia cuenta en la app. Siempre son miembros, nunca administradores.";
 "Who's watching, kids, interface" = "Quién ve, niños, interfaz";
 "Who's watching?" = "¿Quién está viendo?";
 "With a free TMDB key you get better artwork, trailers and the release calendar." = "Con una clave gratuita de TMDB tienes mejores imágenes, tráileres y el calendario de estrenos.";

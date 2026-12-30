@@ -341,6 +341,14 @@ struct SyncAuthResponse: Decodable, Sendable {
     var device: SyncDevice
 }
 
+struct SyncServerSetup: Decodable, Sendable {
+    /// No accounts yet: the first one becomes the admin.
+    var needsSetup: Bool
+    /// Whether this device may create an account.
+    var openSignup: Bool
+    var name: String?
+}
+
 struct SyncPairStart: Decodable, Sendable {
     var pairId: String
     var code: String
@@ -359,6 +367,8 @@ struct SyncMeResponse: Decodable, Sendable {
 enum SyncServerError: LocalizedError, Sendable {
     case badURL
     case unauthorized(String?)
+    /// Signing in: nobody has that name yet, and this device may create the account.
+    case noAccount
     case forbidden(String?)
     case rateLimited(TimeInterval)
     case gone
@@ -370,6 +380,7 @@ enum SyncServerError: LocalizedError, Sendable {
         switch self {
         case .badURL: return "Enter a valid server address, e.g. http://192.168.1.10:8484"
         case .unauthorized(let m): return m ?? "Wrong username or password"
+        case .noAccount: return "There is no account with that name on this server"
         case .forbidden(let m): return m ?? "This device isn't allowed to do that"
         case .rateLimited: return "Too many requests — try again in a moment"
         case .gone: return "The code expired"
@@ -440,8 +451,10 @@ struct SyncServerAPI: Sendable {
             throw SyncServerError.transport(error.localizedDescription)
         }
         guard let http = response as? HTTPURLResponse else { return (200, data) }
-        let message = (try? JSONDecoder().decode(ErrorBody.self, from: data))?.error
+        let problem = try? JSONDecoder().decode(ErrorBody.self, from: data)
+        let message = problem?.error
         switch http.statusCode {
+        case 401 where problem?.code == "no_account": throw SyncServerError.noAccount
         case 401: throw SyncServerError.unauthorized(message)
         case 403: throw SyncServerError.forbidden(message)
         case 429:
@@ -476,6 +489,18 @@ struct SyncServerAPI: Sendable {
     func login(username: String, password: String, deviceName: String, platform: String) async throws -> SyncAuthResponse {
         let body = json(["username": username, "password": password, "device": ["name": deviceName, "platform": platform]])
         let (s, d) = try await raw("POST", "api/auth/login", body: body)
+        return try decode(SyncAuthResponse.self, s, d)
+    }
+
+    func setup() async throws -> SyncServerSetup {
+        let (s, d) = try await raw("GET", "api/setup", timeout: 15)
+        return try decode(SyncServerSetup.self, s, d)
+    }
+
+    /// On a server without accounts this makes its admin, otherwise a member.
+    func createAccount(first: Bool, username: String, password: String, deviceName: String, platform: String) async throws -> SyncAuthResponse {
+        let body = json(["username": username, "password": password, "device": ["name": deviceName, "platform": platform]])
+        let (s, d) = try await raw("POST", first ? "api/setup" : "api/auth/signup", body: body)
         return try decode(SyncAuthResponse.self, s, d)
     }
 

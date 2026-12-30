@@ -246,6 +246,14 @@ final class ServerSync {
         return try await api.extra(method, path, query: query, body: body)
     }
 
+    var isAdmin: Bool { isSignedIn && userRole == "admin" }
+
+    /// For the dashboard's web page, which is signed in as this device.
+    var dashboardSignIn: (base: URL, token: String)? {
+        guard isAdmin, let token, let base = URL(string: serverURL) else { return nil }
+        return (base, token)
+    }
+
     func leaveWatch(_ code: String) async { try? await api()?.leaveWatch(code) }
 
     static func nowMs() -> Int64 { Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
@@ -507,7 +515,7 @@ final class ServerSync {
         case .transport(let message):
             phase = .offline(message)
             return true
-        case .badURL, .gone, .status, .decoding:
+        case .badURL, .gone, .status, .decoding, .noAccount:
             phase = .error(e.localizedDescription)
             return true
         }
@@ -829,6 +837,21 @@ final class ServerSync {
         let api = SyncServerAPI(base: base, token: nil)
         let auth = try await api.login(username: user.trimmingCharacters(in: .whitespacesAndNewlines), password: password,
                                        deviceName: SyncService.deviceName, platform: Self.platform)
+        completeSignIn(base: base, auth: auth)
+    }
+
+    /// What the server at this address says about new accounts, and the address that answered.
+    func setup(serverURL raw: String) async throws -> (setup: SyncServerSetup, base: URL) {
+        guard let entered = SyncServerAPI.normalize(raw) else { throw SyncServerError.badURL }
+        let base = try await reachable(entered)
+        return (try await SyncServerAPI(base: base, token: nil).setup(), base)
+    }
+
+    func createAccount(serverURL raw: String, username user: String, password: String) async throws {
+        let (setup, base) = try await setup(serverURL: raw)
+        let auth = try await SyncServerAPI(base: base, token: nil)
+            .createAccount(first: setup.needsSetup, username: user.trimmingCharacters(in: .whitespacesAndNewlines), password: password,
+                           deviceName: SyncService.deviceName, platform: Self.platform)
         completeSignIn(base: base, auth: auth)
     }
 
