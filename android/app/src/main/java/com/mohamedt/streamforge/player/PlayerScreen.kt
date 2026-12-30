@@ -376,6 +376,10 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                 Text(tr("Can't play this"), fontSize = if (tv) 28.sp else 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text(err, color = Palette.secondary, fontSize = if (tv) 18.sp else 14.sp, textAlign = TextAlign.Center)
+                c.controlDFinding?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, fontSize = if (tv) 18.sp else 14.sp, textAlign = TextAlign.Center)
+                }
                 if (tv) {
                     Spacer(Modifier.height(20.dp))
                     Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -383,6 +387,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                         if (c.isLive) SfButton("Next channel", { c.zap(1) })
                         if (c.canChangeSource) SfButton("Change source", { choosingSource = true })
                         if (c.torrentSource != null) SfButton("What's wrong?", { checking = true })
+                        if (c.canPlayWithoutControlD) SfButton("Play without Control D", { c.playWithoutControlD() })
                         SfButton("Close", onClose)
                     }
                 } else {
@@ -393,6 +398,7 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
                         if (c.canChangeSource) TextButton(onClick = { choosingSource = true }) { Text(tr("Change source")) }
                     }
                     if (c.torrentSource != null) TextButton(onClick = { checking = true }) { Text(tr("What's wrong?")) }
+                    if (c.canPlayWithoutControlD) TextButton(onClick = { c.playWithoutControlD() }) { Text(tr("Play without Control D")) }
                 }
             }
         }

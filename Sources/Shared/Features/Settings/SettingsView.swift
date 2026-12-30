@@ -955,6 +955,7 @@ struct LiveSettingsView: View {
 /// Control D DNS for this app only.
 struct ControlDSettingsView: View {
     @State private var saved = ControlD.current
+    @State private var paused = ControlD.paused
     @State private var text = ControlD.current?.url.absoluteString ?? ""
     @State private var checking = false
     @State private var message: String?
@@ -979,6 +980,7 @@ struct ControlDSettingsView: View {
                             message = error.localizedDescription
                         }
                         saved = ControlD.current
+                        paused = ControlD.paused
                         checking = false
                     }
                 } label: {
@@ -988,21 +990,32 @@ struct ControlDSettingsView: View {
                     }
                 }
                 .disabled(checking || text.trimmed.isEmpty)
+                if saved != nil, paused {
+                    Button("Turn Back On") {
+                        Task {
+                            await ControlD.resume()
+                            paused = false
+                            message = "Control D is on"
+                        }
+                    }
+                    .disabled(checking)
+                }
                 if saved != nil {
                     Button("Turn Off", role: .destructive) {
                         Task {
                             await ControlD.disable()
                             saved = nil
+                            paused = false
                             message = "Control D is off"
                         }
                     }
                     .disabled(checking)
                 }
-                if let note = message ?? saved.map({ "On: \($0.url.absoluteString)" }) {
+                if let note = message ?? saved.map({ paused ? "Off until StreamForge starts again" : "On: \($0.url.absoluteString)" }) {
                     Text(note).font(.footnote).foregroundStyle(Theme.secondaryText)
                 }
             } footer: {
-                Text("Only StreamForge uses it, on this device, including the video player. Web trailers may keep the system DNS, and a DNS profile or VPN for the whole device takes precedence. If your server's address is a local name such as nas.local, use its IP address instead.")
+                Text("Only StreamForge uses it, on this device, including the video player. Web trailers may keep the system DNS, and a DNS profile or VPN for the whole device takes precedence. If your server's address is a local name such as nas.local, use its IP address instead. If a channel plays only without Control D, your profile blocks or redirects its address: the player names it, and a Bypass rule in the Control D dashboard fixes it.")
             }
         }
         .hiddenListBackground()

@@ -85,6 +85,23 @@ enum ControlD {
     /// Stays on this device (not synced).
     static var current: ControlDResolver? { Keychain.get(key).flatMap { ControlDResolver($0) } }
 
+    /// "Play without Control D": off until the app starts again or it is turned back on in Settings.
+    private(set) static var paused = false
+    /// The resolver the app uses right now.
+    static var active: ControlDResolver? { paused ? nil : current }
+
+    static func pause() async {
+        paused = true
+        apply(nil)
+        await HTTPClient.shared.flushConnections()
+    }
+
+    static func resume() async {
+        paused = false
+        apply(current)
+        await HTTPClient.shared.flushConnections()
+    }
+
     /// Call before anything goes online.
     static func applySaved() {
         if let resolver = current { apply(resolver) }
@@ -95,12 +112,14 @@ enum ControlD {
         guard let resolver = ControlDResolver(raw) else { throw ControlDError.invalid }
         guard await answers(resolver) else { throw ControlDError.noAnswer }
         Keychain.set(resolver.url.absoluteString, for: key)
+        paused = false
         apply(resolver)
         await HTTPClient.shared.flushConnections()
     }
 
     static func disable() async {
         Keychain.set(nil, for: key)
+        paused = false
         apply(nil)
         await HTTPClient.shared.flushConnections()
     }
@@ -128,14 +147,14 @@ enum ControlD {
         return isAnswer(data)
     }
 
-    /// A DNS question for an A record, with recursion desired.
-    static func query(_ name: String) -> Data {
+    /// A DNS question, with recursion desired: type 1 for IPv4 addresses, 28 for IPv6.
+    static func query(_ name: String, type: UInt8 = 1) -> Data {
         var d = Data([0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0])
         for label in name.split(separator: ".") {
             d.append(UInt8(label.utf8.count))
             d.append(contentsOf: label.utf8)
         }
-        d.append(contentsOf: [0, 0, 1, 0, 1])
+        d.append(contentsOf: [0, 0, type, 0, 1])
         return d
     }
 
