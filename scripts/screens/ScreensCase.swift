@@ -33,6 +33,13 @@ class ScreensCase: XCTestCase {
     func page<V: View>(_ name: String, seconds: Double, _ view: V) async {
         let host = show(view)
         await shoot(name, after: seconds)
+        if name.contains("live") {
+            func walk(_ v: UIView) {
+                if let s = v as? UIScrollView { print("LIVE SCROLL \(name) top \(s.convert(s.bounds.origin, to: nil).y) height \(s.frame.height) offset \(s.contentOffset) size \(s.contentSize) inset \(s.adjustedContentInset.top)") }
+                v.subviews.forEach(walk)
+            }
+            host.view.window.map(walk)
+        }
         await close(host)
     }
 
