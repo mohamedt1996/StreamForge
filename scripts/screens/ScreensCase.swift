@@ -159,6 +159,15 @@ class ScreensCase: XCTestCase {
         await close(host)
     }
 
+    /// The player with its picture.
+    func picture() async throws {
+        await wait(12)
+        let host = try open(Self.playable.apply(DispatcharrStore.shared.channels))
+        await playing("Nile News (1080p)", within: 60)
+        await shoot("live-3-picture", after: 4)
+        await close(host)
+    }
+
     /// The app just opened, with the sync server out of reach (run.sh saw to that) and the playlist saved before.
     func away() async throws {
         let sync = ServerSync.shared, store = DispatcharrStore.shared
