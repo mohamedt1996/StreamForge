@@ -32,9 +32,10 @@ xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batt
 CAMERA=$!
 
 # A sync server of its own for the dashboard; the simulator shares this Mac's network.
-if command -v go >/dev/null; then
-  (cd server && go build -o /tmp/sf-server .) && STREAMFORGE_DATA=$(mktemp -d) STREAMFORGE_NAME=Home STREAMFORGE_NO_UPDATE_CHECK=1 /tmp/sf-server >/tmp/sf-server.log 2>&1 &
-fi
+(cd server && go build -o /tmp/sf-server .) || { echo "::error::The sync server didn't build"; kill "$CAMERA"; exit 1; }
+STREAMFORGE_DATA=$(mktemp -d) STREAMFORGE_NAME=Home STREAMFORGE_NO_UPDATE_CHECK=1 /tmp/sf-server >/tmp/sf-server.log 2>&1 &
+for _ in $(seq 20); do curl -fs http://127.0.0.1:8484/api/setup >/dev/null && break; sleep 1; done
+curl -sS -i http://127.0.0.1:8484/api/setup || cat /tmp/sf-server.log
 
 xcodebuild test -project StreamForge.xcodeproj -scheme StreamForge -destination "id=$ID" \
   -derivedDataPath build-screens -clonedSourcePackagesDirPath .build/spm \

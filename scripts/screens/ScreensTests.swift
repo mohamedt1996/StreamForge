@@ -46,7 +46,7 @@ final class ScreensTests: XCTestCase {
     /// Against the real sync server that run.sh starts: a first account, then the dashboard signed in with it.
     func testDashboard() async throws {
         let server = "http://127.0.0.1:8484"
-        guard let setup = try? await ServerSync.shared.setup(serverURL: server) else { throw XCTSkip("no sync server") }
+        let setup = try await ServerSync.shared.setup(serverURL: server)
         XCTAssertTrue(setup.setup.needsSetup)
         await page("sign-in", seconds: 3, ServerSyncView())
         await page("create-account", seconds: 4, ServerSignUpView(url: server, username: "sara", password: "sample-password"))
