@@ -104,10 +104,10 @@ class ScreensCase: XCTestCase {
 
         await page("filter-live", seconds: 6, LiveTVView())
         await page("filter-sheet", seconds: 3, ChannelFilterSheet(filter: .constant(ChannelFilter(picks: [.country: "EG"])), channels: store.channels))
-        ScreensTour.filter = ChannelFilter(picks: [.country: "EG", .state: "ok"])
+        ScreensTour.filter = Self.playable
         await page("filter-chosen", seconds: 4, LiveTVView())
         ScreensTour.filter = ChannelFilter()
-        try await live(ChannelFilter(picks: [.country: "EG", .state: "ok"]).apply(store.channels))
+        try await live(Self.playable.apply(store.channels))
         #if os(iOS)
         let signIn = try XCTUnwrap(sync.dashboardSignIn)
         for (name, address) in [("filter-web-playlists", "/#/playlists"), ("filter-web", "/#/channels?id=\(id)&state=blocked")] {
@@ -115,28 +115,37 @@ class ScreensCase: XCTestCase {
         }
         #endif
     }
-    /// Plays the filtered channels: the next one is the filter's next, and a slow line brings the lower quality.
-    private func live(_ list: [XCChannel]) async throws {
+    private static let playable = ChannelFilter(picks: [.country: "EG", .state: "ok"])
+
+    private func line(_ kbps: Int) async throws { _ = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:8485/speed/\(kbps)")!) }
+
+    /// Opens the first of the channels, as a tap on it does.
+    private func open(_ list: [XCChannel]) throws -> UIViewController {
         XCTAssertEqual(list.map(\.name), ["Nile News (1080p)", "Nile Cinema HD", "Alexandria TV (576p)"])
-        func line(_ kbps: Int) async throws { _ = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:8485/speed/\(kbps)")!) }
-        try await line(0)
         PlayerCoordinator.shared.playChannel(try XCTUnwrap(list.first), in: list)
         let request = try XCTUnwrap(PlayerCoordinator.shared.current)
         PlayerCoordinator.shared.current = nil // shown here, not by the app underneath
-        let host = show(PlayerView(request: request))
-        func playing(_ name: String, _ height: Int, within seconds: Double) async {
-            let end = Date().addingTimeInterval(seconds)
-            var now = ""
-            while Date() < end {
-                if let p = ScreensTour.player {
-                    let shown = p.livePlan.flatMap { plan in plan.master.map { $0.variants[plan.index].height ?? 0 } } ?? 0
-                    now = "\(p.currentChannel?.name ?? "-") \(shown)p started \(p.hasStarted) waiting \(p.isBuffering) \(p.errorText ?? "")"
-                    if p.currentChannel?.name == name, shown == height, p.hasStarted, !p.isBuffering { return print("LIVE", now) }
-                }
-                await wait(0.5)
+        return show(PlayerView(request: request))
+    }
+
+    private func playing(_ name: String, _ height: Int, within seconds: Double) async {
+        let end = Date().addingTimeInterval(seconds)
+        var now = ""
+        while Date() < end {
+            if let p = ScreensTour.player {
+                let shown = p.livePlan.flatMap { plan in plan.master.map { $0.variants[plan.index].height ?? 0 } } ?? 0
+                now = "\(p.currentChannel?.name ?? "-") \(shown)p started \(p.hasStarted) waiting \(p.isBuffering) \(p.errorText ?? "")"
+                if p.currentChannel?.name == name, shown == height, p.hasStarted, !p.isBuffering { return print("LIVE", now) }
             }
-            XCTFail("\(name) in \(height)p, but: \(now)")
+            await wait(0.5)
         }
+        XCTFail("\(name) in \(height)p, but: \(now)")
+    }
+
+    /// Plays the filtered channels: the next one is the filter's next, and a slow line brings the lower quality.
+    private func live(_ list: [XCChannel]) async throws {
+        try await line(0)
+        let host = try open(list)
         await playing(list[0].name, 360, within: 60)
         await shoot("live-1-high", after: 3)
         ScreensTour.player?.zap(1)
@@ -148,5 +157,30 @@ class ScreensCase: XCTestCase {
         await shoot("live-2-low", after: 3)
         try await line(0)
         await close(host)
+    }
+
+    /// The app just opened, with the sync server out of reach (run.sh saw to that) and the playlist saved before.
+    func away() async throws {
+        let sync = ServerSync.shared, store = DispatcharrStore.shared
+        XCTAssertTrue(sync.isSignedIn)
+        await wait(20)
+        XCTAssertFalse(sync.homePrompt, "asks for Tailscale just because the app opened")
+        XCTAssertEqual(store.channels.count, 20)
+        ScreensTour.filter = Self.playable
+        await page("away-1-live", seconds: 4, LiveTVView())
+        ScreensTour.filter = ChannelFilter()
+        let list = Self.playable.apply(store.channels)
+        try await line(0)
+        let host = try open(list)
+        await playing(list[0].name, 360, within: 60)
+        ScreensTour.player?.zap(1)
+        await playing(list[1].name, 360, within: 40)
+        await shoot("away-2-playing", after: 3)
+        XCTAssertFalse(sync.homePrompt, "asks for Tailscale for a channel that plays without the server")
+        await close(host)
+        await sync.syncNow()
+        for _ in 0..<40 where !sync.homePrompt { await wait(0.5) }
+        XCTAssertTrue(sync.homePrompt, "doesn't ask for Tailscale when the server itself is needed")
+        await shoot("away-3-sync", after: 2)
     }
 }

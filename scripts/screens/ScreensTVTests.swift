@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class ScreensTVTests: ScreensCase {
     func testChannelFilter() async throws {
-        let server = "http://127.0.0.1:8484", sync = ServerSync.shared
+        let server = HomeServer.addresses[0], sync = ServerSync.shared
         if try await sync.setup(serverURL: server).setup.needsSetup {
             try await sync.createAccount(serverURL: server, username: "mohamed", password: "sample-password")
         } else {
@@ -13,4 +13,6 @@ final class ScreensTVTests: ScreensCase {
         }
         try await channelFilter(server)
     }
+
+    func testAway() async throws { try await away() }
 }
