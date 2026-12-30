@@ -158,6 +158,7 @@
 "Can't play this" = "No se puede reproducir";
 "Can't reach %@" = "No se puede acceder a %@";
 "Can't reach %lld" = "No se puede acceder a %lld";
+"Can't see your server" = "No se encuentra tu servidor";
 "Cancel" = "Cancelar";
 "Cast" = "Reparto";
 "Catch-up" = "Ver más tarde";
@@ -521,6 +522,7 @@
 "Open Settings" = "Abrir ajustes";
 "Open StreamForge on the TV, then connect. What you pick on this phone plays there." = "Abre StreamForge en la TV y conéctate. Lo que elijas en este teléfono se reproduce allí.";
 "Open StreamForge on the TV. Both need to be on the same Wi-Fi." = "Abre StreamForge en la TV. Ambos deben estar en la misma Wi-Fi.";
+"Open Tailscale" = "Abrir Tailscale";
 "Open Trakt" = "Abrir Trakt";
 "Open on the TV" = "Abrir en la TV";
 "Open on the tv" = "Abrir en la TV";
@@ -528,6 +530,7 @@
 "Open settings" = "Abrir ajustes";
 "Open streamforge on the tv, then connect. what you pick on this phone plays there." = "Abre StreamForge en la TV y conéctate. Lo que elijas en este teléfono se reproduce allí.";
 "Open streamforge on the tv. both need to be on the same wi-fi." = "Abre StreamForge en la TV. Ambos deben estar en la misma Wi-Fi.";
+"Open tailscale" = "Abrir Tailscale";
 "Open the remote" = "Abrir el control";
 "Open trakt" = "Abrir Trakt";
 "Options" = "Opciones";
@@ -725,6 +728,8 @@
 "Stop" = "Detener";
 "Stop casting" = "Dejar de enviar";
 "Stop recording" = "Detener la grabación";
+"StreamForge can't see your server. Open Tailscale and connect to it, then come back here. If you are at home, check that the server is on." = "StreamForge no encuentra tu servidor. Abre Tailscale y conéctate, luego vuelve aquí. Si estás en casa, comprueba que el servidor está encendido.";
+"Streamforge can't see your server. open tailscale and connect to it, then come back here. if you are at home, check that the server is on." = "StreamForge no encuentra tu servidor. Abre Tailscale y conéctate, luego vuelve aquí. Si estás en casa, comprueba que el servidor está encendido.";
 "Stremio addons" = "Complementos de Stremio";
 "Stremio catalogs and streams" = "Catálogos y fuentes de Stremio";
 "Style" = "Estilo";

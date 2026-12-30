@@ -25,10 +25,10 @@ iOS TRAILERS: NEW PLAYER PATH
 - Tests/TrailerBridgeTests.cjs covers the injected script (run: node Tests/TrailerBridgeTests.cjs).
 - Android keeps its iframe page with the app-identity origin fix.
 
-TV APP: SYNC SERVER PRE-FILLED
-- The Android TV app (tv flavor) opens Settings → Sync server with http://192.168.8.209:8484
-  already in the address field (BuildConfig.DEFAULT_SYNC_SERVER; editable). Press
-  "Get a pairing code" and approve it from the phone. The phone/tablet app is unchanged.
+SYNC SERVER ADDRESSES (iOS, tvOS, Android)
+- Settings → Sync server comes with http://192.168.8.208:8484 filled in (editable). The app also knows
+  http://192.168.8.209:8484 and uses whichever answers. When neither does, it asks to open Tailscale.
+- Change the addresses in HomeServer.swift and HomeServer.kt.
 
 BUILT-IN TMDB / OMDb KEYS (iOS, tvOS, Android)
 - Add two repository secrets (GitHub → Settings → Secrets and variables → Actions → New

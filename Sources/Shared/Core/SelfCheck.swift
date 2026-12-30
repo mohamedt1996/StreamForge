@@ -221,7 +221,7 @@ final class SelfCheck {
         do {
             _ = try await HTTPClient.shared.data(url.appendingPathComponent("healthz"), timeout: 8)
         } catch HTTPError.transport {
-            return line("sync", .bad, Self.text("Can't reach %@", url.host ?? sync.serverURL), "Check that your sync server is on. Changes made here are kept and sent when it is back.")
+            return line("sync", .bad, Self.text("Can't reach %@", url.host ?? sync.serverURL), HomeServer.isHome(sync.serverURL) ? HomeServer.help : "Check that your sync server is on. Changes made here are kept and sent when it is back.")
         } catch {}
         return line("sync", .good, url.host)
     }

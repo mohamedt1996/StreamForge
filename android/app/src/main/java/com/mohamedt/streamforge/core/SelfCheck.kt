@@ -202,7 +202,7 @@ class SelfCheck(private val context: Context, private val torrent: TorrentSource
         if (!ServerSync.signedIn) return CheckLine("sync", "", CheckState.UNUSED, tr("Not set up"))
         val ok = runCatching { Http.text(ServerSync.serverUrl.trimEnd('/') + "/healthz", timeoutSeconds = 8) }.let { it.isSuccess || it.exceptionOrNull() is HttpException }
         return if (ok) CheckLine("sync", "", CheckState.GOOD, ServerSync.status)
-        else CheckLine("sync", "", CheckState.BAD, tr("Can't reach %s", host(ServerSync.serverUrl)), "Check that your sync server is on. Changes made here are kept and sent when it is back.")
+        else CheckLine("sync", "", CheckState.BAD, tr("Can't reach %s", host(ServerSync.serverUrl)), if (com.mohamedt.streamforge.sync.HomeServer.isHome(ServerSync.serverUrl)) ServerSync.HOME_HELP else "Check that your sync server is on. Changes made here are kept and sent when it is back.")
     }
 
     private fun space(): CheckLine {

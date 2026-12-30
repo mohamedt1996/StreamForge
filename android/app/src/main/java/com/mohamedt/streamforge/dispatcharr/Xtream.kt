@@ -43,7 +43,7 @@ data class Server(
     val username: String,
     val authMode: AuthMode = AuthMode.ACCOUNT,
 ) {
-    val url: String? get() = normalizedBase(baseUrl)
+    val url: String? get() = com.mohamedt.streamforge.sync.HomeServer.live(normalizedBase(baseUrl))
 
     var xcPassword: String
         get() = Store.secret("dispatcharr.xc.$id")

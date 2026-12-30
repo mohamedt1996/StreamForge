@@ -958,8 +958,8 @@ private fun SyncServerSection() {
 private fun SyncSignIn() {
     val tv = isTv()
     val scope = rememberCoroutineScope()
-    // The TV app comes with the home sync server filled in (still editable).
-    var url by remember { mutableStateOf(ServerSync.serverUrl.ifEmpty { com.mohamedt.streamforge.BuildConfig.DEFAULT_SYNC_SERVER }) }
+    // Comes with the home sync server filled in (still editable); its other address is tried too.
+    var url by remember { mutableStateOf(ServerSync.serverUrl.ifEmpty { com.mohamedt.streamforge.sync.HomeServer.ADDRESSES.first() }) }
     // TVs default to the pairing code (no typing a password with a remote).
     var pairMode by remember { mutableStateOf(tv) }
     var user by remember { mutableStateOf(ServerSync.username) }
@@ -1031,6 +1031,10 @@ private fun SyncSignedIn() {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             ActionPrimary(onClick = { ServerSync.syncNow() }, colors = ButtonDefaults.buttonColors(containerColor = Palette.accent)) { Text(tr("Sync now")) }
+            if (ServerSync.homeUnreachable) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                ActionText(onClick = { com.mohamedt.streamforge.ui.openTailscale(context) }) { Text(tr("Open Tailscale")) }
+            }
             ActionText(onClick = { toggle(SyncPanel.DEVICES) }) { Text(tr("Devices")) }
             ActionText(onClick = { toggle(SyncPanel.APPROVE) }) { Text("Approve a TV code") }
             ActionText(onClick = { toggle(SyncPanel.PASSWORD) }) { Text(tr("Change password")) }

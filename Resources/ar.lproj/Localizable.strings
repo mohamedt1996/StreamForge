@@ -158,6 +158,7 @@
 "Can't play this" = "تعذّر التشغيل";
 "Can't reach %@" = "تعذّر الوصول إلى %@";
 "Can't reach %lld" = "تعذّر الوصول إلى %lld";
+"Can't see your server" = "تعذر العثور على خادمك";
 "Cancel" = "إلغاء";
 "Cast" = "طاقم العمل";
 "Catch-up" = "المشاهدة اللاحقة";
@@ -521,6 +522,7 @@
 "Open Settings" = "فتح الإعدادات";
 "Open StreamForge on the TV, then connect. What you pick on this phone plays there." = "افتح StreamForge على التلفزيون ثم اتصل. ما تختاره على هذا الهاتف يعمل هناك.";
 "Open StreamForge on the TV. Both need to be on the same Wi-Fi." = "افتح StreamForge على التلفزيون. يجب أن يكونا على شبكة Wi-Fi نفسها.";
+"Open Tailscale" = "فتح Tailscale";
 "Open Trakt" = "فتح Trakt";
 "Open on the TV" = "افتح على التلفزيون";
 "Open on the tv" = "افتح على التلفزيون";
@@ -528,6 +530,7 @@
 "Open settings" = "فتح الإعدادات";
 "Open streamforge on the tv, then connect. what you pick on this phone plays there." = "افتح StreamForge على التلفزيون ثم اتصل. ما تختاره على هذا الهاتف يعمل هناك.";
 "Open streamforge on the tv. both need to be on the same wi-fi." = "افتح StreamForge على التلفزيون. يجب أن يكونا على شبكة Wi-Fi نفسها.";
+"Open tailscale" = "فتح Tailscale";
 "Open the remote" = "فتح جهاز التحكم";
 "Open trakt" = "فتح Trakt";
 "Options" = "الخيارات";
@@ -725,6 +728,8 @@
 "Stop" = "إيقاف";
 "Stop casting" = "إيقاف الإرسال";
 "Stop recording" = "إيقاف التسجيل";
+"StreamForge can't see your server. Open Tailscale and connect to it, then come back here. If you are at home, check that the server is on." = "لا يستطيع StreamForge العثور على خادمك. افتح Tailscale واتصل به، ثم عد إلى هنا. إذا كنت في المنزل، فتأكد من أن الخادم يعمل.";
+"Streamforge can't see your server. open tailscale and connect to it, then come back here. if you are at home, check that the server is on." = "لا يستطيع StreamForge العثور على خادمك. افتح Tailscale واتصل به، ثم عد إلى هنا. إذا كنت في المنزل، فتأكد من أن الخادم يعمل.";
 "Stremio addons" = "إضافات Stremio";
 "Stremio catalogs and streams" = "كتالوجات وبث Stremio";
 "Style" = "النمط";

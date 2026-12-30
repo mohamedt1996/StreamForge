@@ -170,6 +170,9 @@ No programme information	لا توجد معلومات عن البرنامج	Aucu
 No recordings yet	لا توجد تسجيلات بعد	Aucun enregistrement pour l'instant	Aún no hay grabaciones
 No sources found. Add stream addons in Settings.	لم يتم العثور على مصادر. أضف إضافات البث من الإعدادات.	Aucune source trouvée. Ajoutez des extensions de streaming dans les réglages.	No se encontraron fuentes. Añade complementos de streaming en Ajustes.
 Not now	ليس الآن	Pas maintenant	Ahora no
+Can't see your server	تعذر العثور على خادمك	Votre serveur est introuvable	No se encuentra tu servidor
+Open Tailscale	فتح Tailscale	Ouvrir Tailscale	Abrir Tailscale
+StreamForge can't see your server. Open Tailscale and connect to it, then come back here. If you are at home, check that the server is on.	لا يستطيع StreamForge العثور على خادمك. افتح Tailscale واتصل به، ثم عد إلى هنا. إذا كنت في المنزل، فتأكد من أن الخادم يعمل.	StreamForge ne trouve pas votre serveur. Ouvrez Tailscale et connectez-vous, puis revenez ici. Si vous êtes chez vous, vérifiez que le serveur est allumé.	StreamForge no encuentra tu servidor. Abre Tailscale y conéctate, luego vuelve aquí. Si estás en casa, comprueba que el servidor está encendido.
 Nothing here	لا شيء هنا	Rien ici	Nada por aquí
 Nothing here yet	لا شيء هنا بعد	Rien pour l'instant	Aún no hay nada
 Nothing here.	لا شيء هنا.	Rien ici.	Nada por aquí.

@@ -190,6 +190,7 @@ class MainActivity : ComponentActivity() {
                 // "Set up by your server" questions from the sync server (admin-managed items).
                 com.mohamedt.streamforge.sync.ManagedSyncPrompts()
                 com.mohamedt.streamforge.ui.UpdatePrompt()
+                com.mohamedt.streamforge.ui.TailscalePrompt()
                 com.mohamedt.streamforge.ui.RemoteRequest()
                 com.mohamedt.streamforge.ui.RemoteSheet()
             }
