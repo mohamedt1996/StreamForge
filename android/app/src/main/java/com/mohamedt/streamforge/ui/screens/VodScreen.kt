@@ -139,7 +139,7 @@ private fun FilterBar(kind: MediaType, filter: VodFilter, grid: Boolean?, onGrid
             SearchField(filter.query, { onChange(filter.copy(query = it)) }, if (kind == MediaType.SERIES) "Search series" else "Search movies",
                 Modifier.padding(horizontal = inset))
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = inset, vertical = if (tv) 14.dp else 8.dp),
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = inset, vertical = if (tv) 10.dp else 8.dp),
             horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
             if (grid != null && onGrid != null) Chip(if (grid) "Grid" else "Shelves", false) { onGrid(!grid) }
             VodSort.entries.forEach { s -> Chip(s.label, filter.sort == s) { onChange(filter.copy(sort = s)) } }

@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -225,8 +226,8 @@ fun isMediumWidth(): Boolean = !isTv() && LocalConfiguration.current.screenWidth
 fun isExpandedWidth(): Boolean = !isTv() && LocalConfiguration.current.screenWidthDp >= 840
 
 object Dims {
-    @Composable fun poster(): Dp = if (isTv()) 140.dp else if (isWide()) 148.dp else 122.dp
-    @Composable fun landscape(): Dp = if (isTv()) 280.dp else if (isWide()) 312.dp else 264.dp
+    @Composable fun poster(): Dp = if (isTv()) 108.dp else if (isWide()) 148.dp else 122.dp
+    @Composable fun landscape(): Dp = if (isTv()) 224.dp else if (isWide()) 312.dp else 264.dp
     /** Horizontal page margin; on TV it is the overscan-safe keyline (≈5 % of 960 dp). */
     @Composable fun gutter(): Dp = if (isTv()) 48.dp else 16.dp
     /** Overscan-safe top/bottom margin on TV. */
@@ -235,6 +236,9 @@ object Dims {
 
 /** Rows set this so their cards can remember/restore focus as "row/item". */
 val LocalShelfKey = compositionLocalOf<String?> { null }
+
+/** False where the page itself names the focused title (TV Home's billboard), so rows can stand closer together. */
+val LocalCardLabels = staticCompositionLocalOf { true }
 
 /** Screens that react to the focused item (the Home billboard) provide this. */
 val LocalItemFocus = compositionLocalOf<((MediaItem) -> Unit)?> { null }
@@ -354,10 +358,12 @@ fun PosterCard(item: MediaItem, onClick: () -> Unit, onLongClick: (() -> Unit)? 
         }
         if (tv) {
             // 10-foot: only the focused card names itself; the space is reserved so rows don't jump.
+            if (LocalCardLabels.current) {
             Spacer(Modifier.height(10.dp))
-            Column(Modifier.height(42.dp.withText()).alpha(if (focused) 1f else 0f)) {
-                Text(item.title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.height(40.dp.withText()).alpha(if (focused) 1f else 0f)) {
+                Text(item.title, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(meta, fontSize = 14.sp, lineHeight = 19.sp, color = Palette.secondary, maxLines = 1)
+            }
             }
         } else {
             Spacer(Modifier.height(8.dp))
@@ -411,10 +417,12 @@ fun LandscapeCard(
             }
         }
         if (tv) {
+            if (LocalCardLabels.current) {
             Spacer(Modifier.height(10.dp))
             Column(Modifier.height(44.dp.withText()).alpha(if (focused) 1f else 0f)) {
                 Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 subtitle?.let { Text(it, fontSize = 14.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
             }
         } else {
             Spacer(Modifier.height(8.dp))

@@ -1,0 +1,18 @@
+# Compiled ahead of time when the app is installed, instead of while scrolling: without this the first
+# minutes on a weak TV box run interpreted. The libraries bring their own lists.
+HSPLcom/mohamedt/streamforge/ui/**->**(**)**
+HSPLcom/mohamedt/streamforge/core/**->**(**)**
+HSPLcom/mohamedt/streamforge/library/**->**(**)**
+HSPLcom/mohamedt/streamforge/dispatcharr/**->**(**)**
+HSPLcom/mohamedt/streamforge/metadata/**->**(**)**
+HSPLcom/mohamedt/streamforge/stremio/**->**(**)**
+HSPLcom/mohamedt/streamforge/MainActivity**->**(**)**
+HSPLcom/mohamedt/streamforge/App**->**(**)**
+Lcom/mohamedt/streamforge/ui/**;
+Lcom/mohamedt/streamforge/core/**;
+Lcom/mohamedt/streamforge/library/**;
+Lcom/mohamedt/streamforge/dispatcharr/**;
+Lcom/mohamedt/streamforge/metadata/**;
+Lcom/mohamedt/streamforge/stremio/**;
+Lcom/mohamedt/streamforge/MainActivity**;
+Lcom/mohamedt/streamforge/App**;

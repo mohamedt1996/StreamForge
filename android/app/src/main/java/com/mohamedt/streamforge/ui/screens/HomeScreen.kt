@@ -1,13 +1,8 @@
 package com.mohamedt.streamforge.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -86,6 +82,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import com.mohamedt.streamforge.core.Details
 import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.MediaType
@@ -122,6 +119,7 @@ import com.mohamedt.streamforge.ui.InitialFocus
 import com.mohamedt.streamforge.ui.KeylineScroll
 import com.mohamedt.streamforge.ui.LandscapeCard
 import com.mohamedt.streamforge.ui.LiveBadge
+import com.mohamedt.streamforge.ui.LocalCardLabels
 import com.mohamedt.streamforge.ui.LocalItemFocus
 import com.mohamedt.streamforge.ui.LocalNav
 import com.mohamedt.streamforge.ui.LocalShelfKey
@@ -728,22 +726,16 @@ private fun HomeTv(onSettings: () -> Unit) {
 
     InitialFocus(playFocus, key = featured != null)
     HeroEnricher(heroState, featured)
-    // The focused title's trailer behind the billboard, once focus has rested on it. Weak boxes keep the
-    // artwork here, so rows stay smooth; their title pages still play it.
     val trailer = rememberTrailerController()
-    val resumed = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
-    LaunchedEffect(resumed) { trailer.updateActive(resumed && !lowEnd) }
-    val heroKey = (heroState.focused ?: featured)?.item?.id
-    val heroDetails = heroState.enriched?.takeIf { it.first == heroKey }?.second
-    LaunchedEffect(heroKey, heroDetails) { trailer.updateKeys(heroDetails?.trailerKeys.orEmpty(), heroDetails?.item?.imdbId) }
+    HeroTrailer(heroState, featured, trailer)
 
     // Poster rows report plain items; channel and progress rows override this locally.
-    CompositionLocalProvider(LocalItemFocus provides { item -> focus(heroOf(item)) }) {
+    CompositionLocalProvider(LocalItemFocus provides { item -> focus(heroOf(item)) }, LocalCardLabels provides false) {
         Box(Modifier.fillMaxSize()) {
             HeroBackdrop(heroState, featured, trailer, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.82f).fillMaxHeight(0.84f))
             Column(Modifier.fillMaxSize()) {
                 Billboard(
-                    heroState, featured, visible = !rowsFocused || forceButtons, playFocus = playFocus,
+                    heroState, featured, full = { !rowsFocused || forceButtons }, playFocus = playFocus,
                     onButtonFocus = { f -> if (f) forceButtons = false },
                     onSettings = onSettings, channels = channels,
                 )
@@ -758,8 +750,11 @@ private fun HomeTv(onSettings: () -> Unit) {
                                     if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp && rowsFocused && focusedRow == 0) {
                                         forceButtons = true
                                         scope.launch {
-                                            delay(40)
-                                            runCatching { playFocus.requestFocus() }
+                                            // The buttons have to be on screen first, which takes a slow box a few frames.
+                                            repeat(10) {
+                                                delay(40)
+                                                if (!rowsFocused || runCatching { playFocus.requestFocus() }.isSuccess && !rowsFocused) return@launch
+                                            }
                                         }
                                         true
                                     } else {
@@ -780,6 +775,21 @@ private fun HomeTv(onSettings: () -> Unit) {
     }
 }
 
+/**
+ * The focused title's trailer behind the billboard, once focus has rested on it. Weak boxes keep the
+ * artwork here, so rows stay smooth; their title pages still play it. On its own, because whatever reads
+ * the focused title is worked out again on every move: in HomeTv that was all rows, twice.
+ */
+@Composable
+private fun HeroTrailer(state: HeroState, featured: Hero?, trailer: TrailerController) {
+    val lowEnd = isLowEnd()
+    val resumed = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(resumed) { trailer.updateActive(resumed && !lowEnd) }
+    val key = (state.focused ?: featured)?.item?.id
+    val details = state.enriched?.takeIf { it.first == key }?.second
+    LaunchedEffect(key, details) { trailer.updateKeys(details?.trailerKeys.orEmpty(), details?.item?.imdbId) }
+}
+
 /** Fetches backdrop / logo / overview for the hero once focus has rested on it. */
 @Composable
 private fun HeroEnricher(state: HeroState, featured: Hero?) {
@@ -798,7 +808,10 @@ private fun HeroBackdrop(state: HeroState, featured: Hero?, trailer: TrailerCont
     Box(modifier) {
         Crossfade(targetState = backdrop, animationSpec = tween(if (isLowEnd()) 260 else 380), label = "home-backdrop") { url ->
             if (url != null) {
-                AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                // Weak boxes decode it at half the size: it stands behind gradients and text anyway.
+                val context = LocalContext.current
+                val model: Any = if (isLowEnd()) remember(url) { ImageRequest.Builder(context).data(url).size(800, 450).build() } else url
+                AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
                 Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Palette.accent.copy(alpha = 0.22f), Color.Transparent))))
             }
@@ -815,7 +828,7 @@ private fun HeroBackdrop(state: HeroState, featured: Hero?, trailer: TrailerCont
 private fun Billboard(
     state: HeroState,
     featured: Hero?,
-    visible: Boolean,
+    full: () -> Boolean,
     playFocus: FocusRequester,
     onButtonFocus: (Boolean) -> Unit,
     onSettings: () -> Unit,
@@ -825,20 +838,23 @@ private fun Billboard(
     val context = LocalContext.current
     val v = state.view(featured)
     val hero = v.hero
+    // While the rows have focus it keeps to the title and one line, which leaves room for two rows. No
+    // animation between the two: it would lay out every row again on each frame.
+    val visible = full()
     // Fixed heights, so the rows underneath never jump while the title changes.
     Column(Modifier.padding(start = Dims.gutter(), end = Dims.gutter(), top = Dims.overscanY + 8.dp).fillMaxWidth(0.56f)) {
-        Box(Modifier.height(92.dp).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
+        Box(Modifier.height(if (visible) 84.dp else 58.dp).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
             if (hero == null) {
                 Text(tr("Welcome to StreamForge"), style = display(38.sp), maxLines = 2)
             } else if (v.logo != null) {
                 AsyncImage(model = v.logo, contentDescription = hero.title, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                     modifier = Modifier.widthIn(max = 380.dp).fillMaxHeight())
             } else {
-                Text(hero.title, style = display(if (hero.title.length > 24) 32.sp else 40.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(hero.title, style = display(if (!visible) 32.sp else if (hero.title.length > 24) 30.sp else 40.sp), maxLines = if (visible) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.height(28.dp.withText()), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.height(26.dp.withText()), verticalAlignment = Alignment.CenterVertically) {
             if (hero?.channel != null) {
                 LiveBadge()
                 Spacer(Modifier.width(10.dp))
@@ -853,7 +869,7 @@ private fun Billboard(
             }
             Text(v.meta.joinToString("  ·  "), fontSize = 17.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Box(Modifier.height(58.dp.withText())) {
+        if (visible) Box(Modifier.height(58.dp.withText())) {
             val text = when {
                 hero == null -> WELCOME
                 hero.note != null && v.overview != null -> "${hero.note}. ${v.overview}"
@@ -862,8 +878,8 @@ private fun Billboard(
             Text(text, fontSize = 18.sp, lineHeight = 25.sp, color = Color.White.copy(alpha = 0.86f), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 6.dp))
         }
-        AnimatedVisibility(visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            Row(Modifier.padding(top = 14.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (visible) {
+            Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).padding(top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val progress = hero?.progress
                 val channel = hero?.channel
                 val item = hero?.item
@@ -939,7 +955,7 @@ fun ChannelTile(ch: Channel, now: Programme?, onFocused: (() -> Unit)? = null, o
     val shape = RoundedCornerShape(16.dp)
     GuideRepo.minute // The programme stays the same object, so without this its progress bar would stand still.
     Column(
-        Modifier.width(Dims.landscape())
+        Modifier.width(if (tv) 264.dp else Dims.landscape())
             .card(onClick, shape = shape, dimUnfocused = true,
                 focusKey = shelf?.let { "$it/ch${ch.id}" }, onFocus = { f -> if (f) onFocused?.invoke() })
             .background(if (tv) Palette.surfaceHigh else Palette.surface).hairline(shape),

@@ -28,6 +28,11 @@ fun WatchlistCard(item: MediaItem, onClick: () -> Unit) {
         }
         return
     }
+    // Home keeps its rows close together: hold OK there, or remove it on the title's page.
+    if (!LocalCardLabels.current) {
+        PosterCard(item, onClick, { toggle(item) })
+        return
+    }
     Column(Modifier.width(Dims.poster())) {
         PosterCard(item, onClick, { toggle(item) })
         TextButton(onClick = { toggle(item) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
