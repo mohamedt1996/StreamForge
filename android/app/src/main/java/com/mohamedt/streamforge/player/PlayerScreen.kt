@@ -13,8 +13,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -55,6 +58,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
@@ -102,6 +106,9 @@ import com.mohamedt.streamforge.core.clockText
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.cast.Cast
 import com.mohamedt.streamforge.ui.CastDialog
+import com.mohamedt.streamforge.library.LiveRecorder
+import com.mohamedt.streamforge.sync.ServerSync
+import com.mohamedt.streamforge.sync.WatchParty
 import com.mohamedt.streamforge.ui.ButtonKind
 import com.mohamedt.streamforge.ui.ChannelLogo
 import com.mohamedt.streamforge.ui.LiveBadge
@@ -390,6 +397,15 @@ fun PlayerScreen(c: PlayerController, surface: SurfaceView, inPip: Boolean, inte
             }
         }
 
+        c.limit?.let { text ->
+            Column(Modifier.fillMaxSize().background(Color(0xF2101020)).clickable(remember { MutableInteractionSource() }, null) {}.padding(32.dp),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text, fontSize = if (tv) 28.sp else 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                if (tv) Text("Press Back to close.", color = Palette.secondary, fontSize = 18.sp) else TextButton(onClick = onClose) { Text("Close") }
+            }
+        }
+
         if (c.numberEntry.isNotEmpty()) {
             Text(c.numberEntry, fontSize = 48.sp, fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.TopEnd).padding(32.dp)
                 .clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 18.dp, vertical = 6.dp))
@@ -591,7 +607,7 @@ private fun Controls(c: PlayerController, onClose: () -> Unit, onPip: () -> Unit
                     }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-
+                    if (c.isLive) TextChipIcon(if (LiveRecorder.active == null) Icons.Filled.FiberManualRecord else Icons.Filled.Stop, recordLabel(c)) { c.toggleRecording() }
                     TextChipIcon(Icons.Filled.Audiotrack, "Audio") { openPanel(Panel.AUDIO) }
                     TextChipIcon(Icons.Filled.Subtitles, "Subtitles") { openPanel(Panel.SUBTITLES) }
                     if (c.canChangeSource) TextChipIcon(Icons.Filled.Layers, "Sources", onSources)
@@ -794,6 +810,11 @@ private fun TvSeekBar(c: PlayerController, step: Long, requester: FocusRequester
     }
 }
 
+private fun recordLabel(c: PlayerController): String {
+    val active = LiveRecorder.active ?: return "Record"
+    return if (active.channel == c.currentChannel?.name) "Stop recording" else "Stop recording ${active.channel}"
+}
+
 @Composable
 private fun CtrlButton(icon: ImageVector, label: String, onClick: () -> Unit, size: Dp = 48.dp, modifier: Modifier = Modifier, filled: Boolean = false) {
     Box(
@@ -862,11 +883,18 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
                         }
                     }
                     Panel.SUBTITLES -> {
-                        item { Option("Off", c.subtitleTracks.none { it.selected }, Modifier.focusRequester(first)) { c.selectSubtitle(null) } }
-                        items(c.subtitleTracks) { t -> Option(t.label, t.selected) { c.selectSubtitle(t) } }
+                        item { Option("Off", c.mainSubtitleId == null, Modifier.focusRequester(first)) { c.selectSubtitle(null) } }
+                        items(c.subtitleTracks) { t -> Option(t.label, t.id == c.mainSubtitleId) { c.selectSubtitle(t) } }
                         if (c.addonSubtitles.isNotEmpty()) item { Text(tr("From addons"), fontSize = if (tv) 16.sp else 11.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
                         items(c.addonSubtitles.take(60)) { s ->
                             Option(java.util.Locale.forLanguageTag(s.lang).displayLanguage.ifEmpty { s.lang }, false) { c.loadAddonSubtitle(s) }
+                        }
+                        if (c.subtitleTracks.size > 1) {
+                            item { Text("Second subtitle (top of the screen)", fontSize = if (tv) 16.sp else 11.sp, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
+                            item { Option("Off", c.secondSubtitleId == null) { c.selectSecondSubtitle(null) } }
+                            items(c.subtitleTracks.filter { it.id != c.mainSubtitleId }) { t ->
+                                Option(t.label, t.id == c.secondSubtitleId) { c.selectSecondSubtitle(t) }
+                            }
                         }
                         item {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
@@ -904,8 +932,22 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
                                 (context as? android.app.Activity)?.finish()
                             }
                         }
+                        if (tv && c.isLive) item { Option(recordLabel(c), false) { c.toggleRecording(); onClose() } }
                         if (!tv && !c.isLive && c.nextEpisode != null) {
                             item { Option("Next episode", false) { c.playNextEpisode(); onClose() } }
+                        }
+                        if (!c.isLive && ServerSync.signedIn) {
+                            val room = WatchParty.room
+                            if (room == null) {
+                                item { Option("Watch together", false) { c.startWatchParty() } }
+                            } else {
+                                item {
+                                    Text("Watching together: ${room.people}. Others join with the code", fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary)
+                                    Text(room.code, fontSize = 28.sp, fontWeight = FontWeight.Black, color = Palette.accent)
+                                    WatchParty.notice?.let { Text(it, fontSize = if (tv) 15.sp else 12.sp, color = Palette.live) }
+                                }
+                                item { Option("Leave the room", false) { WatchParty.leave() } }
+                            }
                         }
                         item { Option("Night mode", c.nightMode, Modifier.focusRequester(first)) { c.toggleNightMode() } }
                         item { Option("Volume +25%", false) { c.changeVolume(25) } }

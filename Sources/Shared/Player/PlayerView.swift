@@ -57,69 +57,7 @@ struct PlayerScreen: View {
     #endif
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            #if os(iOS)
-            if PiPController.isSupported {
-                // PiP source layers live behind the mpv surface (AVKit needs them in the window).
-                PiPHostSurface(controller: model.pip)
-                    .ignoresSafeArea()
-                    .accessibilityHidden(true)
-            }
-            #endif
-            MPVSurface(player: model.player)
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-
-            if !model.hasStarted && !model.isLive && model.errorText == nil {
-                LoadingArtworkView(request: model.request, status: model.statusText ?? model.bufferPercent.flatMap { $0 > 0 && $0 < 100 ? "Buffering \($0)%" : nil })
-                    .transition(.opacity)
-            } else if model.isBuffering || !model.hasStarted { bufferingOverlay }
-            gestureLayer
-                .allowsHitTesting(model.errorText == nil && !showingTrailer)
-
-            if let error = model.errorText { errorOverlay(error) }
-
-            if controlsVisible && model.errorText == nil { controls.transition(.opacity) }
-            if let seekFeedback {
-                feedbackBubble(seekFeedback)
-            } else if let toast = model.toast {
-                feedbackBubble(toast)
-            }
-            if let segment = model.activeSkip, model.errorText == nil, panel == nil, !showNumberPad {
-                skipButton(segment)
-            }
-            if model.showNextEpisodeCard, let next = model.nextEpisode { nextEpisodeCard(next) }
-            if model.showStats { statsOverlay }
-            if !model.channelDigits.isEmpty && !showNumberPad { channelEntryBadge }
-            if showNumberPad { numberPadOverlay.transition(.opacity) }
-            if let panel { panelView(panel).transition(.move(edge: .trailing).combined(with: .opacity)) }
-            if showingTrailer {
-                VStack(spacing: 12) {
-                    NativeTrailerView(item: model.request.item, muted: false)
-                    Button("Back to Full") { returnFromTrailer() }
-                        .buttonStyle(.borderedProminent)
-                        .padding()
-                }
-                .background(.black)
-                .zIndex(11)
-            }
-            #if os(iOS)
-            // An overlay, not a fullScreenCover: a cover would fire this screen's onDisappear and stop mpv.
-            if let handoff = airPlayHandoff {
-                AirPlayHandoffView(request: handoff) { position, playing in
-                    airPlayHandoff = nil
-                    model.resumeAfterHandoff(at: position, play: playing)
-                }
-                .transition(.opacity)
-                .zIndex(10)
-            }
-            #endif
-        }
-        .animation(.easeInOut(duration: 0.2), value: controlsVisible)
-        .animation(.easeInOut(duration: 0.25), value: panel)
-        .animation(.easeInOut(duration: 0.2), value: showNumberPad)
-        .preferredColorScheme(.dark)
+        stage
         .onChange(of: PlayerPreferences.shared.values) { model.applyPreferences() }
         .onChange(of: model.request.channelID) { showNumberPad = false }
         .onChange(of: panel) { _, value in
@@ -184,7 +122,8 @@ struct PlayerScreen: View {
         .onPlayPauseCommand { model.togglePause(); showControls() }
         .onKeyPress(characters: .decimalDigits, phases: .down) { press in handleDigitKey(press.characters) }
         .onExitCommand {
-            if showingTrailer { returnFromTrailer() }
+            if model.limitText != nil { close() }
+            else if showingTrailer { returnFromTrailer() }
             else if showNumberPad { showNumberPad = false; model.cancelDigits() }
             else if !model.channelDigits.isEmpty { model.cancelDigits() }
             else if panel != nil { panel = nil }
@@ -205,11 +144,95 @@ struct PlayerScreen: View {
         #endif
     }
 
+    /// The picture and everything drawn over it. Apart from `body` to keep both quick to type-check.
+    private var stage: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            #if os(iOS)
+            if PiPController.isSupported {
+                // PiP source layers live behind the mpv surface (AVKit needs them in the window).
+                PiPHostSurface(controller: model.pip)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+            }
+            #endif
+            MPVSurface(player: model.player)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+
+            if !model.hasStarted && !model.isLive && model.errorText == nil {
+                LoadingArtworkView(request: model.request, status: model.statusText ?? model.bufferPercent.flatMap { $0 > 0 && $0 < 100 ? "Buffering \($0)%" : nil })
+                    .transition(.opacity)
+            } else if model.isBuffering || !model.hasStarted { bufferingOverlay }
+            gestureLayer
+                .allowsHitTesting(model.errorText == nil && !showingTrailer)
+
+            if let error = model.errorText { errorOverlay(error) }
+
+            // Not under the limit notice, where a TV remote could still reach them.
+            if model.limitText == nil { overlays }
+            if showingTrailer {
+                VStack(spacing: 12) {
+                    NativeTrailerView(item: model.request.item, muted: false)
+                    Button("Back to Full") { returnFromTrailer() }
+                        .buttonStyle(.borderedProminent)
+                        .padding()
+                }
+                .background(.black)
+                .zIndex(11)
+            }
+            #if os(iOS)
+            // An overlay, not a fullScreenCover: a cover would fire this screen's onDisappear and stop mpv.
+            if let handoff = airPlayHandoff {
+                AirPlayHandoffView(request: handoff) { position, playing in
+                    airPlayHandoff = nil
+                    model.resumeAfterHandoff(at: position, play: playing)
+                }
+                .transition(.opacity)
+                .zIndex(10)
+            }
+            #endif
+            if let reason = model.limitText { limitOverlay(reason).zIndex(12) }
+        }
+        .onChange(of: model.limitText != nil) { _, limited in
+            guard limited else { return }
+            panel = nil
+            showNumberPad = false
+            #if os(iOS)
+            if airPlayHandoff != nil {
+                airPlayHandoff = nil
+                model.resumeAfterHandoff(at: nil, play: false)
+            }
+            #endif
+        }
+        .animation(.easeInOut(duration: 0.2), value: controlsVisible)
+        .animation(.easeInOut(duration: 0.25), value: panel)
+        .animation(.easeInOut(duration: 0.2), value: showNumberPad)
+        .preferredColorScheme(.dark)
+    }
+
+    @ViewBuilder private var overlays: some View {
+        if controlsVisible && model.errorText == nil { controls.transition(.opacity) }
+        if let seekFeedback {
+            feedbackBubble(seekFeedback)
+        } else if let toast = model.toast {
+            feedbackBubble(toast)
+        }
+        if let segment = model.activeSkip, model.errorText == nil, panel == nil, !showNumberPad {
+            skipButton(segment)
+        }
+        if model.showNextEpisodeCard, let next = model.nextEpisode { nextEpisodeCard(next) }
+        if model.showStats { statsOverlay }
+        if !model.channelDigits.isEmpty && !showNumberPad { channelEntryBadge }
+        if showNumberPad { numberPadOverlay.transition(.opacity) }
+        if let panel { panelView(panel).transition(.move(edge: .trailing).combined(with: .opacity)) }
+    }
+
     #if os(tvOS)
     /// The root takes focus only when nothing else should: hidden controls, no panel/pad, no skip button
     /// (so the Skip button gets focus and a click skips).
     private var rootFocusable: Bool {
-        !controlsVisible && panel == nil && !showNumberPad && model.activeSkip == nil
+        !controlsVisible && panel == nil && !showNumberPad && model.activeSkip == nil && model.limitText == nil
     }
     #endif
 

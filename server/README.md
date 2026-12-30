@@ -1,7 +1,7 @@
 # StreamForge Sync
 
 A small self-hosted server that keeps watch progress, watched state, favourites, addons, Dispatcharr
-servers, profiles, settings and (optionally) secrets in step across StreamForge on iPhone, iPad,
+servers, your own M3U playlists, profiles, settings and (optionally) secrets in step across StreamForge on iPhone, iPad,
 Apple TV and Android — with user accounts and per-device access control.
 
 * Single static Go binary (or a ~10 MB distroless Docker image), SQLite in one data directory.
@@ -62,6 +62,7 @@ All configuration is via environment variables:
 | `STREAMFORGE_NAME` | `StreamForge Sync` | Display name shown in the apps (`/api/me`) and the web admin. |
 | `STREAMFORGE_ADMIN_USER` / `STREAMFORGE_ADMIN_PASSWORD` | – | Create the first admin on start-up **if the server has no users yet** (instead of the setup page). Ignored afterwards; safe to remove once set up. Password ≥ 8 characters. |
 | `STREAMFORGE_OPEN_SIGNUP` | `false` | `true` lets anyone who can reach the server create a (member) account via `POST /api/auth/signup`. Otherwise admins create users. |
+| `STREAMFORGE_NO_UPDATE_CHECK` | `false` | `true` = don't ask GitHub twice a day whether a newer version exists. |
 | `STREAMFORGE_TRUST_PROXY` | `false` | `true` = take the client IP from `X-Forwarded-For` (right-most entry, i.e. what your proxy saw). Only enable behind a reverse proxy, otherwise clients can spoof their IP (which matters for rate limiting and the activity log). |
 
 > **First run:** until an account exists, *anyone* who can reach the server can complete the setup
@@ -168,6 +169,76 @@ refuses the change and sends the managed version back, so it reappears on the ne
 an assignment removes it from the user's devices. Admins' own devices may change managed items of
 their own account. Details and the API: [PROTOCOL.md §5](PROTOCOL.md#5-admin-managed-configuration).
 
+## Add your own M3U playlists
+
+Everyone with an account can add playlists on the **Playlists** page:
+
+* **Label** — the name the playlist gets in StreamForge. Its channels, groups and guide appear in
+  *Live TV* on all of your devices; with more than one server or playlist, switch between them by
+  label at the top of Live TV.
+* **M3U link** (or a file). No playlists come with the server; only add ones you may use.
+* **Guide link** (XMLTV, `.gz` works) — optional. When the playlist names its own guide
+  (`url-tvg` / `x-tvg-url`), that one is used; a link you enter wins over it.
+* **This server's address** — what your devices use to reach the server.
+
+Changes show up in open apps within seconds: playlists, channels, servers, addons, settings, shared lists,
+requests, recordings and limits. Nobody has to reopen the app.
+
+The server checks playlist and guide every 6 hours and keeps the last good copy when a source is down.
+Streams are not relayed: each device connects to the channel's own address, so a channel has to be
+reachable and permitted where the device is. Films and episodes in a playlist are left out, and
+channels that need special request headers or DRM won't play.
+
+Links may contain sign-ins, so they and the downloaded channel lists are stored encrypted, never shown
+again, and only devices with the **Secrets** scope can use a playlist. Members' links can only reach
+public addresses; an admin's own links may also point to their home network.
+Details: [PROTOCOL.md §7](PROTOCOL.md#7-playlists).
+
+**Channels** opens the editor: rename, renumber, hide, move and order channels and groups, and *Check
+channels* to find dead ones (also daily, if you like, and hidden from the apps). Admins can share a
+playlist with users. More than one link or file can go under one label.
+
+For the guide: up to five guide links in the order you want, a whole guide or one channel moved by some
+minutes, and in a channel's **Edit** the guide channel it belongs to when the automatic match is wrong, and
+its logo. Channels without a logo take the guide's.
+
+## Record live TV
+
+**Recordings** records channels of your playlists, and of Dispatcharr servers with an XC sign-in, on this
+server, with every app closed. Schedule from the guide in the apps or on the page; watch on any device,
+Apple TV included. Files are in `/data/recordings`: 50 GB in total unless you change it, always leaving
+2 GB free. Members can record once an admin allows it. DRM-protected channels can't be recorded; only
+record what you may.
+
+**Series** (next to a programme, there or in the apps) records every new episode on that channel. It leaves
+out episodes already recorded when the guide says which they are, and can keep only the newest few.
+
+## Family and guests
+
+* **Invite links** (Users) — a link that creates one account, with servers, addons and playlists already
+  assigned. Add an end date for a **guest**: then the account is disabled and signed out by itself.
+* **Watch history** — what each profile watched and for how long. Users see their own; **admins see
+  everyone's**. Set minutes a day and allowed hours per profile, or give extra time today. The apps
+  keep to the limits; they report about once a minute while playing.
+* **Lists & requests** — watchlists several users fill together, shown on the apps' home screen, and
+  titles users ask for, which an admin approves, declines or marks as added.
+
+## Messages
+
+**Messages** sends Telegram or email: problems (a Dispatcharr server or playlist stops working, a backup
+fails), new episodes of series you follow, and requests. An admin enters a Telegram bot token (from
+@BotFather) or a mail server once; every user then connects their own chat or address.
+
+## Two-step sign-in
+
+Turn it on under **Account** with any authenticator app and keep the recovery codes. In apps without a
+code field, type the 6 digits right after the password. TVs pair with a code from a signed-in device.
+
+## On your phone's home screen
+
+Open the page in the phone's browser and choose *Add to Home Screen*. *Stay signed in* on the sign-in
+page keeps you signed in on that device.
+
 ## Security notes
 
 * Device tokens are 256-bit random values (`sf_…`), stored only as SHA-256 hashes. Passwords use bcrypt.
@@ -178,7 +249,7 @@ their own account. Details and the API: [PROTOCOL.md §5](PROTOCOL.md#5-admin-ma
 * Disabling a user revokes all of their devices; deleting a user deletes all of their data.
 * Request bodies are size limited (2 MB per push, 256 KB per record, 500 records per push).
 * The web admin is served with a strict Content-Security-Policy, no third-party resources, and keeps
-  its token in `sessionStorage` (gone when the tab closes).
+  its token in `sessionStorage` (gone when the tab closes), or in `localStorage` with *Stay signed in*.
 * Tombstones are purged after 180 days, activity entries after a year.
 
 ## API
@@ -216,9 +287,15 @@ Enable the schedule in the page. A manual snapshot also counts toward daily cade
 Only admins with the Secrets scope can manage or download backups. Archives contain
 credentials and device tokens; keep them private and copy one off the server.
 
-To restore: stop the server, preserve the current data directory, extract the database
-and key together into a **new empty private directory**, and point `STREAMFORGE_DATA`
-(or Docker's `/data` mount) at it. Do not include old `-wal`/`-shm` files. Start the same
-or a newer server version, verify `/healthz`, then check users and provider tests.
-Permissions and tokens are restored too: revoke devices that no longer need access.
-The web page includes these steps. There is deliberately no live database replacement.
+**Copies on another machine** (Backups page) sends each new backup to a WebDAV folder (Nextcloud, a NAS)
+or S3-compatible storage, encrypted with a passphrase you choose. Without the passphrase nobody can open
+them, you included, so keep it somewhere else.
+
+**Restore**: upload a backup ZIP or `.sfbackup` on the Backups page, or on the set-up page of a new, empty
+server. The file is checked first, the present state is kept (as a backup and in `/data/before-restore`),
+and the server restarts by itself. Permissions and tokens are restored too: revoke devices that no longer
+need access. Recordings are not part of backups.
+
+By hand: stop the server, put `streamforge.db` and `secret.key` from the ZIP into a **new empty private
+directory** without old `-wal`/`-shm` files, point `STREAMFORGE_DATA` (or Docker's `/data` mount) at it
+and start the same or a newer server version.

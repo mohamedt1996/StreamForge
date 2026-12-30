@@ -353,6 +353,21 @@ final class DownloadManager {
         PlayerCoordinator.shared.play(PlaybackRequest(item: item, episode: record.episode, source: source))
     }
 
+    /// Lists a finished recording of live TV with the downloads.
+    func addRecording(_ r: LiveRecorder.Recording, size: Int64) {
+        let item = MediaItem(id: "local-recording:\(r.id)", type: .other, title: r.title, poster: r.icon, origin: r.origin)
+        var rec = DownloadRecord(id: LibraryStore.key(item, nil), item: item, episode: nil,
+                                 sourceTitle: r.startedAt.formatted(date: .abbreviated, time: .shortened), provider: r.channel)
+        rec.state = .completed
+        rec.fileName = r.fileName
+        rec.bytesWritten = size
+        rec.bytesExpected = size
+        rec.createdAt = r.startedAt
+        guard !records.contains(where: { $0.id == rec.id }) else { return }
+        records.insert(rec, at: 0)
+        save()
+    }
+
     private func savePoster(id: String, url: URL?) async {
         guard let url, url.scheme?.hasPrefix("http") == true,
               let result = try? await URLSession.shared.data(from: url), !result.0.isEmpty else { return }

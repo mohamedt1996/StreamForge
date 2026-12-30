@@ -28,7 +28,7 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
     }
 
     func load() {
-        guard let url = DispatcharrStore.shared.client?.liveURL(channel.id) else {
+        guard let live = DispatcharrStore.shared.liveSource(channel.id), let url = live.client.liveURL(live.id) else {
             errorText = "No Dispatcharr server"
             isBuffering = false
             return

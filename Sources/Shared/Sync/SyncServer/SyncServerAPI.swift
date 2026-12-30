@@ -306,8 +306,11 @@ struct SyncPullResponse: Decodable, Sendable {
     var rev: Int64
     var records: [SyncRecord]
     var more: Bool
+    /// Newest change signal, and what changed since the one this app knew (PROTOCOL.md §2). nil = older server.
+    var seen: Int64?
+    var changed: [String]
 
-    enum CodingKeys: String, CodingKey { case rev, records, more }
+    enum CodingKeys: String, CodingKey { case rev, records, more, seen, changed }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -316,6 +319,8 @@ struct SyncPullResponse: Decodable, Sendable {
         // One malformed record must not hide the rest of the page.
         records = (try? c.decodeIfPresent(LossyArray<SyncRecord>.self, forKey: .records))?.elements ?? []
         more = (try? c.decodeIfPresent(Bool.self, forKey: .more)) ?? false
+        seen = try? c.decodeIfPresent(Int64.self, forKey: .seen)
+        changed = (try? c.decodeIfPresent([String].self, forKey: .changed)) ?? []
     }
 }
 
@@ -546,9 +551,10 @@ struct SyncServerAPI: Sendable {
 
     // MARK: Sync
 
-    func pull(since: Int64, wait: Int) async throws -> SyncPullResponse {
+    func pull(since: Int64, seen: Int64, wait: Int) async throws -> SyncPullResponse {
         let query = [URLQueryItem(name: "since", value: String(since)),
                      URLQueryItem(name: "limit", value: "1000"),
+                     URLQueryItem(name: "seen", value: String(seen)),
                      URLQueryItem(name: "wait", value: String(wait))]
         let (s, d) = try await raw("GET", "api/sync", query: query, timeout: TimeInterval(wait) + 20)
         return try decode(SyncPullResponse.self, s, d)
@@ -560,4 +566,30 @@ struct SyncServerAPI: Sendable {
         let (s, d) = try await raw("POST", "api/sync", body: body, timeout: 60)
         return try decode(SyncPushResponse.self, s, d)
     }
+
+    // MARK: Watch together
+
+    /// Creates, joins, follows or updates a room; with `wait` the server answers once the room's rev moves past `rev`.
+    func watch(_ method: String, _ path: String, rev: Int64, wait: Int, body: Data?) async throws -> PartyRoom {
+        let query = wait > 0 ? [URLQueryItem(name: "rev", value: String(rev)), URLQueryItem(name: "wait", value: String(wait))] : []
+        let (s, d) = try await raw(method, path, query: query, body: body, timeout: TimeInterval(wait) + 20)
+        do {
+            return try decode(PartyRoom.self, s, d)
+        } catch SyncServerError.status(404, let message) where message == "no such endpoint" {
+            throw SyncServerError.transport("Update your sync server to watch together")
+        }
+    }
+
+    /// For `ServerExtras`: a call newer than the first sync servers.
+    func extra(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> Data {
+        let (s, d) = try await raw(method, path, query: query, body: body)
+        do {
+            try ensureOK(s, d)
+        } catch SyncServerError.status(404, let message) where message == "no such endpoint" {
+            throw SyncServerError.transport("Update your sync server to use this")
+        }
+        return d
+    }
+
+    func leaveWatch(_ code: String) async throws { _ = try await raw("DELETE", "api/watch/\(code)") }
 }

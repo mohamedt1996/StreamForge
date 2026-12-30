@@ -14,6 +14,7 @@ import java.io.File
 import java.util.Calendar
 import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,10 +33,11 @@ import org.xmlpull.v1.XmlPullParser
  * channel numbers, which match the XC `epg_channel_id`.
  */
 object GuideRepo {
+    private const val STALE_MS = 4 * 3600_000L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     var programmes by mutableStateOf<Map<String, List<Programme>>>(emptyMap()); private set
-    var updatedAt by mutableStateOf(Store.prefs.getLong("guide.updated", 0L)); private set
+    var updatedAt by mutableStateOf(0L); private set
     var refreshing by mutableStateOf(false); private set
     var lastError by mutableStateOf<String?>(null); private set
     var programmeCount by mutableStateOf(0); private set
@@ -57,27 +59,99 @@ object GuideRepo {
     /** One state per channel, so loading a channel's programmes only redraws that channel. */
     private val fallback = ConcurrentHashMap<Long, MutableState<Pair<Long, List<Programme>>?>>()
     private fun fallbackState(id: Long) = fallback.getOrPut(id) { mutableStateOf(null) }
+    /** The active source's guide, and with "All sources" the others' under keys of their own. */
+    private var own: Map<String, List<Programme>> = emptyMap()
+    private val others = HashMap<String, Map<String, List<Programme>>>()
     private var refreshJob: Job? = null
+    /** The guide changed on the server while it was being downloaded. */
+    private var outdated = false
     private val serializer = MapSerializer(String.serializer(), ListSerializer(Programme.serializer()))
 
+    // Each server (or playlist) has its own guide: channel ids and numbers mean something else on another one.
+    private fun cacheName(server: String) = "guide-cache-$server.json"
+    private fun updatedKey(server: String) = "guide.updated.$server"
+
     fun init() {
+        Store.file("guide-cache.json").delete() // older versions: all servers shared one file
+        loadCache()
+    }
+
+    private fun loadCache() {
+        val server = DispatcharrRepo.active?.id ?: return
+        updatedAt = Store.prefs.getLong(updatedKey(server), 0L)
         scope.launch {
-            val loaded = withContext(Dispatchers.IO) { Store.loadLarge(serializer, "guide-cache.json") }
-            if (loaded != null && programmes.isEmpty()) applyProgrammes(loaded)
+            val loaded = withContext(Dispatchers.IO) { Store.loadLarge(serializer, cacheName(server)) }
+            if (loaded != null && own.isEmpty() && DispatcharrRepo.active?.id == server) applyProgrammes(loaded)
         }
     }
 
-    private fun applyProgrammes(map: Map<String, List<Programme>>) {
-        programmes = map
-        programmeCount = map.values.sumOf { it.size }
-        latest = map.values.maxOfOrNull { it.lastOrNull()?.end ?: 0L } ?: 0L
+    /** The active server changed: drop its guide and show the new one's (refreshAll downloads it when it's old). */
+    internal fun serverChanged() {
+        refreshJob?.cancel()
+        refreshJob = null
+        outdated = false
+        fallback.clear()
+        applyProgrammes(emptyMap())
+        updatedAt = 0L
+        lastError = null
+        loadCache()
     }
 
-    private fun key(channel: Channel): String = channel.epgId?.takeIf { it.isNotEmpty() } ?: channel.number?.toString() ?: channel.id.toString()
+    internal fun forget(server: String) {
+        Store.file(cacheName(server)).delete()
+        others.remove(server)
+        Store.prefs.edit().remove(updatedKey(server)).apply()
+    }
+
+    private fun applyProgrammes(map: Map<String, List<Programme>>) {
+        own = map
+        DispatcharrRepo.active?.id?.let(others::remove) // read again from its file once another one is active
+        val rest = others.values
+        programmes = if (rest.isEmpty()) map else HashMap(map).apply { rest.forEach(::putAll) }
+        programmeCount = programmes.values.sumOf { it.size }
+        latest = programmes.values.maxOfOrNull { it.lastOrNull()?.end ?: 0L } ?: 0L
+    }
+
+    internal fun dropOthers() {
+        others.clear()
+        applyProgrammes(own)
+    }
+
+    /** The guide of another source than the active, for "All sources". */
+    internal suspend fun loadOther(server: Server, cacheOnly: Boolean = false) {
+        val id = server.id
+        if (id !in others) {
+            withContext(Dispatchers.IO) { Store.loadLarge(serializer, cacheName(id)) }?.let { showOther(id, it) }
+        }
+        if (cacheOnly || (id in others && System.currentTimeMillis() - Store.prefs.getLong(updatedKey(id), 0L) < STALE_MS)) return
+        try {
+            val file = Store.cacheFile("guide-$id.xml")
+            Http.download(LiveMix.client(server).xmltvUrl(Settings.values.guideDays, 1), file)
+            val parsed = withContext(Dispatchers.Default) { parse(file, 1) }
+            file.delete()
+            if (parsed.isEmpty()) return
+            withContext(Dispatchers.IO) { Store.saveLarge(serializer, parsed, cacheName(id)) }
+            Store.prefs.edit().putLong(updatedKey(id), System.currentTimeMillis()).apply()
+            showOther(id, parsed)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Away, or no guide: the channels' own listings are asked for one by one.
+        }
+    }
+
+    private suspend fun showOther(server: String, map: Map<String, List<Programme>>) {
+        val tagged = withContext(Dispatchers.Default) { map.mapKeys { (k, _) -> LiveMix.guideKey(server, k) } }
+        if (!LiveMix.on) return
+        others[server] = tagged
+        applyProgrammes(own)
+    }
+
+    internal fun key(channel: Channel): String = channel.epgId?.takeIf { it.isNotEmpty() } ?: channel.number?.toString() ?: channel.id.toString()
 
     fun forChannel(channel: Channel): List<Programme> {
         programmes[key(channel)]?.let { return it }
-        programmes[channel.number?.toString() ?: ""]?.let { return it }
+        if (!LiveMix.isOther(channel.id)) programmes[channel.number?.toString() ?: ""]?.let { return it }
         return fallbackState(channel.id).value?.second ?: emptyList()
     }
 
@@ -91,18 +165,45 @@ object GuideRepo {
         return forChannel(channel).filter { it.start > t }.minByOrNull { it.start }
     }
 
+    /** Airings that aren't over whose title has [text]: the first one of each title on each channel, by time. */
+    suspend fun search(text: String, channels: List<Channel>, limit: Int): List<Airing> {
+        val all = programmes
+        val now = System.currentTimeMillis()
+        return withContext(Dispatchers.Default) {
+            val found = ArrayList<Airing>()
+            for (ch in channels) {
+                val list = all[key(ch)] ?: (if (LiveMix.isOther(ch.id)) null else all[ch.number?.toString() ?: ""]) ?: continue
+                val titles = HashSet<String>()
+                for (p in list) if (p.end > now && p.title.contains(text, ignoreCase = true) && titles.add(p.title)) found += Airing(ch, p)
+            }
+            found.sortedBy { it.programme.start }.take(limit)
+        }
+    }
+
     /** Per-channel API fallback for channels the XMLTV export doesn't cover. */
     suspend fun ensure(channel: Channel) {
         if (programmes.containsKey(key(channel))) return
         val cached = fallbackState(channel.id).value
         if (cached != null && System.currentTimeMillis() - cached.first < 10 * 60_000) return
-        val client = DispatcharrRepo.client ?: return
-        val list = runCatching { withContext(Dispatchers.IO) { client.channelGuide(channel.id) } }.getOrDefault(emptyList())
+        val source = DispatcharrRepo.liveSource(channel.id) ?: return
+        val active = DispatcharrRepo.active?.id
+        val list = runCatching { withContext(Dispatchers.IO) { source.client.channelGuide(source.id) } }.getOrDefault(emptyList())
+        if (DispatcharrRepo.active?.id != active) return
         fallbackState(channel.id).value = System.currentTimeMillis() to list
     }
 
     fun refreshIfStale() {
-        if (System.currentTimeMillis() - updatedAt > 4 * 3600_000L || programmes.isEmpty()) refresh()
+        if (System.currentTimeMillis() - updatedAt > STALE_MS || own.isEmpty()) refresh()
+    }
+
+    /** The sync server has a new guide for this playlist. */
+    internal fun changedOnServer(server: String) {
+        if (DispatcharrRepo.active?.id == server) {
+            if (refreshJob?.isActive == true) outdated = true else refresh()
+        } else {
+            Store.prefs.edit().remove(updatedKey(server)).apply() // downloaded when it's switched to
+            LiveMix.refresh(only = server)
+        }
     }
 
     fun refresh() {
@@ -114,20 +215,28 @@ object GuideRepo {
             try {
                 val prevDays = DispatcharrRepo.channels.maxOfOrNull { it.archiveDays }?.coerceIn(0, 7) ?: 1
                 val url = client.xmltvUrl(Settings.values.guideDays, maxOf(1, prevDays))
-                val file = Store.cacheFile("guide.xml")
+                val file = Store.cacheFile("guide-${client.server.id}.xml")
                 Http.download(url, file)
                 val parsed = withContext(Dispatchers.Default) { parse(file, prevDays) }
                 file.delete()
-                if (parsed.isNotEmpty()) {
+                if (parsed.isNotEmpty() && DispatcharrRepo.active?.id == client.server.id) {
                     applyProgrammes(parsed)
                     updatedAt = System.currentTimeMillis()
-                    Store.prefs.edit().putLong("guide.updated", updatedAt).apply()
-                    withContext(Dispatchers.IO) { Store.saveLarge(serializer, parsed, "guide-cache.json") }
+                    Store.prefs.edit().putLong(updatedKey(client.server.id), updatedAt).apply()
+                    withContext(Dispatchers.IO) { Store.saveLarge(serializer, parsed, cacheName(client.server.id)) }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastError = e.message ?: "Couldn't download the guide"
             } finally {
-                refreshing = false
+                // A job cancelled by a server switch must not end the new server's spinner.
+                if (refreshJob == null || refreshJob === coroutineContext[Job]) refreshing = false
+            }
+            if (outdated) {
+                outdated = false
+                refreshJob = null
+                refresh()
             }
         }
     }
@@ -153,7 +262,7 @@ object GuideRepo {
                         "programme" -> {
                             channel = parser.getAttributeValue(null, "channel")
                             start = parseDate(parser.getAttributeValue(null, "start"))
-                            stop = parseDate(parser.getAttributeValue(null, "stop")).takeIf { it > 0 } ?: (start + 1800_000)
+                            stop = parseDate(parser.getAttributeValue(null, "stop")).takeIf { it > start } ?: 0L
                             title = ""; desc = null; sub = null; cats.clear()
                         }
                         "title" -> if (channel != null && title.isEmpty()) title = parser.nextText().trim()
@@ -163,8 +272,8 @@ object GuideRepo {
                     }
                     XmlPullParser.END_TAG -> if (parser.name == "programme") {
                         val ch = channel
-                        if (ch != null && start > 0 && stop > from) {
-                            result.getOrPut(ch) { mutableListOf() }.add(Programme(start, maxOf(stop, start + 60_000), title, desc, sub, cats.toList()))
+                        if (ch != null && start > 0 && (if (stop == 0L) start + 1800_000 else stop) > from) {
+                            result.getOrPut(ch) { mutableListOf() }.add(Programme(start, stop, title, desc, sub, cats.toList()))
                         }
                         channel = null
                     }
@@ -172,7 +281,7 @@ object GuideRepo {
                 event = parser.next()
             }
         }
-        return result.mapValues { (_, list) -> list.sortedBy { it.start } }
+        return result.mapValues { (_, list) -> GuideTidy.tidy(list) }
     }
 
     /** XMLTV dates: "20261014120000 +0000". */
@@ -235,3 +344,5 @@ object GuideRepo {
 
     private var sportsCache: SportsCache? = null
 }
+
+class Airing(val channel: Channel, val programme: Programme)

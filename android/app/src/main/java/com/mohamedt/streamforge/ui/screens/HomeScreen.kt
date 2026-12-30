@@ -101,6 +101,7 @@ import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.Profiles
 import com.mohamedt.streamforge.library.Progress
 import com.mohamedt.streamforge.library.forProfile
+import com.mohamedt.streamforge.mediaserver.MediaServers
 import com.mohamedt.streamforge.metadata.Metadata
 import com.mohamedt.streamforge.metadata.Tmdb
 import com.mohamedt.streamforge.metadata.Trakt
@@ -110,6 +111,8 @@ import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.player.SourceKind
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.ui.Ambient
+import com.mohamedt.streamforge.sync.ServerExtras
+import com.mohamedt.streamforge.sync.ServerSync
 import com.mohamedt.streamforge.ui.ButtonKind
 import com.mohamedt.streamforge.ui.ChannelLogo
 import com.mohamedt.streamforge.ui.Dims
@@ -243,6 +246,13 @@ internal object HomeData {
 fun HomeScreen(onSearch: () -> Unit, onSettings: () -> Unit) {
     // Re-run when addons change: on first launch Cinemeta is installed in the background after Home is shown.
     LaunchedEffect(Addons.addons, Tmdb.configured) { HomeData.refresh() }
+    LaunchedEffect(ServerSync.signedIn) {
+        while (true) {
+            ServerExtras.refresh()
+            // Newer sync servers say when something changed; older ones have to be asked.
+            do delay(120_000) while (ServerSync.tellsChanges)
+        }
+    }
     if (isTv()) HomeTv(onSettings) else HomePhone(onSearch, onSettings)
 }
 
@@ -353,8 +363,21 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
                 PosterCard(it, { openDetails(it) }, { save(it) })
             }
         }
+        MediaServers.accounts.forEach { server ->
+            item(key = "server-${server.id}") {
+                Shelf(server.name, MediaServers.items(server).forProfile().take(24), subtitle = "New on your ${server.kind.label}",
+                    seeAll = { nav.push(Screen.MediaServer(server.id)) }, key = { it.id }) { PosterCard(it, { openDetails(it) }, { save(it) }) }
+            }
+        }
         if (HomeData.firstLoad) items(3) { ShelfPlaceholder() }
         item { Shelf("My List", Library.favorites, key = { it.id }) { WatchlistCard(it, { openDetails(it) }) } }
+        ServerExtras.lists.forEach { shared ->
+            item(key = "shared-${shared.id}") {
+                Shelf(shared.name, shared.items.filter { listOf(it.item.toItem()).forProfile().isNotEmpty() }, subtitle = "Shared with ${shared.members.joinToString(", ")}", key = { it.key }) {
+                    PosterCard(it.item.toItem(), { openDetails(it.item.toItem()) })
+                }
+            }
+        }
         item { Shelf("Trakt Watchlist", Trakt.watchlist.forProfile(), key = { it.id }) { PosterCard(it, { openDetails(it) }) } }
         item { RankedShelf("Trending Movies", HomeData.trendingMovies.forProfile()) { PosterCard(it, { openDetails(it) }, { save(it) }) } }
         item { RankedShelf("Trending Series", HomeData.trendingSeries.forProfile()) { PosterCard(it, { openDetails(it) }, { save(it) }) } }
@@ -659,6 +682,13 @@ private fun HomeTv(onSettings: () -> Unit) {
         if (Library.favorites.isNotEmpty()) add(HomeRow("mylist") {
             Shelf("My List", Library.favorites, key = { it.id }, rowKey = "mylist") { WatchlistCard(it, { open(it) }) }
         })
+        ServerExtras.lists.filter { it.items.isNotEmpty() }.forEach { shared ->
+            add(HomeRow("shared-${shared.id}") {
+                Shelf(shared.name, shared.items, subtitle = "Shared with ${shared.members.joinToString(", ")}", key = { it.key }, rowKey = "shared-${shared.id}") {
+                    PosterCard(it.item.toItem(), { open(it.item.toItem()) })
+                }
+            })
+        }
         if (movies.isNotEmpty()) add(HomeRow("movies") {
             Shelf("Recently added movies", movies, subtitle = DispatcharrRepo.active?.name, key = { it.id }, rowKey = "movies") {
                 PosterCard(it, { open(it) }, { save(it) })
@@ -669,6 +699,13 @@ private fun HomeTv(onSettings: () -> Unit) {
                 PosterCard(it, { open(it) }, { save(it) })
             }
         })
+        MediaServers.accounts.forEach { server ->
+            val items = MediaServers.items(server).forProfile().take(24)
+            if (items.isNotEmpty()) add(HomeRow("server-${server.id}") {
+                Shelf(server.name, items, subtitle = "New on your ${server.kind.label}", seeAll = { nav.push(Screen.MediaServer(server.id)) },
+                    key = { it.id }, rowKey = "server-${server.id}") { PosterCard(it, { open(it) }, { save(it) }) }
+            })
+        }
         val watchlist = Trakt.watchlist.forProfile()
         if (watchlist.isNotEmpty()) add(HomeRow("twatchlist") {
             Shelf("Trakt watchlist", watchlist, key = { it.id }, rowKey = "twatchlist") { PosterCard(it, { open(it) }) }

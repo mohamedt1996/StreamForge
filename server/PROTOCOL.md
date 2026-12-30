@@ -102,6 +102,26 @@ Device = {"id": "d_…", "name": "Living room TV", "platform": "tvos", "scopes":
 * Records the device pushed itself are included (harmless; clients compare `updatedAt`).
 * Without the `secrets` scope the `secrets` collection is filtered out.
 
+**Signals.** Things that aren't records also change: shared lists, or the channels inside a playlist. A
+client that adds `&seen=<n>` learns of them through the same request:
+`{"rev", "records", "more", "seen": 12, "changed": ["lists", "channels:<uuid>"]}`.
+* `seen` is the newest signal number; send it back next time. `changed` lists what changed after the
+  number sent, each once however often it changed. A change ends a waiting long poll.
+* Start with `seen=-1` after launch (everything is loaded fresh then): nothing is listed, only the current
+  number is returned. Keep the number while in the background, so what was missed arrives on return.
+* A number higher than the server's (restored backup) lists everything.
+
+| `changed` | Reload |
+|---|---|
+| `lists` | `GET /api/lists` (§13) |
+| `requests` | `GET /api/requests` (§13) |
+| `recordings` | `GET /api/recordings` if shown (§11): one was planned, started, ended or deleted |
+| `limits` | ask `POST /api/playing` again if something plays (§12) |
+| `channels:<uuid>` | the channels of that playlist (§7) |
+| `guide:<uuid>` | the guide of that playlist (§7) |
+
+Clients ignore topics they don't know. Without `seen` in the request the answer has neither field.
+
 ### Push
 `POST /api/sync` `{"records": [ {collection, id, data, deleted, updatedAt} ]}` (≤ 500 per call)
 → `200 {"rev": 1310, "results": [{"collection","id","status": "applied"|"stale", "rev": 1309}]}`
@@ -114,7 +134,8 @@ Device = {"id": "d_…", "name": "Living room TV", "platform": "tvos", "scopes":
    debounced ~3 s. Remove outbox entries that came back `applied` or `stale`.
 3. Pull loop while the app is in the foreground: `GET /api/sync?since=lastRev&wait=50`; apply each
    record only if its `updatedAt` > the local copy's `updatedAt` (keep a per-record `updatedAt` map
-   locally); save `lastRev`. On network errors back off 5 s → 60 s.
+   locally); save `lastRev`. On network errors back off 5 s → 60 s; start over at once when
+   the network returns or changes, or the app comes back to the foreground.
 4. **First sign-in on a device:** queue *every* local record into the outbox (so nothing on this
    device is lost), then pull from `since=0`; LWW decides each record.
 5. Applying remote records must not re-queue them in the outbox.
@@ -341,3 +362,218 @@ Backup and provider-test endpoints additionally require the device's `secrets` s
 Connection tests do not follow redirects or expose raw upstream responses. A successful
 probe verifies authentication from the server; it does not prove device connectivity
 or that every stream plays. Existing addon refresh tests manifest connectivity.
+
+---
+
+## 6. Watch together
+
+Two or more signed-in devices, of the same or of different users, watch the same movie or episode in
+step. The server only relays *what* is playing and *where*; every device plays its own source.
+Rooms are kept in memory, so a restart ends them. All calls need a device token, no scope.
+
+* `POST /api/watch` `{"item": Item, "positionMs": 61000, "paused": false}` → `201 Room`. The caller
+  is in the room; `code` (`"K7Q-4MX"`) is what the others type. A device is in one room at a time.
+* `GET /api/watch/{code}?rev=<rev>&wait=<0..55>` → `200 Room`. Joins the room when the caller isn't in
+  it. With `wait` it answers as soon as `rev` changes. It is also the sign of life: a device that
+  sends nothing for 90 s is out.
+* `POST /api/watch/{code}` `{"positionMs", "paused", "item"?}` → `200 Room`. Anyone may play, pause,
+  seek or move on to another title.
+* `DELETE /api/watch/{code}` → `204`, leaves. A room without anyone in it ends after 15 minutes.
+
+`404` = wrong code or ended; 10 wrong codes in 15 minutes give `429`. At most 20 devices per room (`409`).
+
+```
+Item = {"type": "movie" | "series", "title": "…", "year": 2008, "imdbId": "tt…", "tmdbId": 1396,
+        "season": 1, "episode": 2, "episodeTitle": "…"}      // imdbId or tmdbId is required
+Room = {"code": "K7Q-4MX", "rev": 7, "stateRev": 4, "item": Item, "positionMs": 75000, "paused": true,
+        "by": "sam", "byYou": false, "members": [{"name": "mo", "you": true}, {"name": "sam"}]}
+```
+`positionMs` is where the room is at the moment of the answer, so no clocks are compared.
+`stateRev` changes only with the item, position or pause state; `rev` also when someone joins or leaves.
+Clients follow a new `stateRev`, and seek when they are more than 3 s off while playing.
+
+---
+
+## 7. Playlists
+
+A user's own M3U playlists. The server downloads playlist and guide and offers the live channels
+through the Xtream Codes calls the apps already use, so clients need no new code: a playlist with at
+least one channel is a managed `servers/<uuid>` record (§5) named after its label, `authMode` `xc`, with
+`url` `<address>/playlists/<uuid>`, plus `secrets/server:<uuid>`. Dismissing it in an app works like any
+managed server; the next `PATCH` of the playlist brings it back.
+
+### Managing (owner only)
+Changes need the `write` and `secrets` scopes and are limited to 40 per 15 minutes per user, 20 playlists each.
+
+* `GET /api/playlists` → `{"playlists": [Playlist]}`
+* `POST /api/playlists` `{"label", "url" | "content", "guide"?, "address", "order"?}` → `Playlist`; loading
+  goes on in the background (`loading`).
+* `PATCH /api/playlists/{id}` any of the same fields → `Playlist`. Empty `url`/`content` keep what is
+  saved; `guide: ""` clears the entered guide link.
+* `POST /api/playlists/{id}/refresh` → `Playlist`
+* `DELETE /api/playlists/{id}` → `204` (tombstones the records)
+* `PATCH` also takes `addUrl` / `addContent` (another playlist under the same label), `removeSource`
+  (an id from `extra`) and `checkDaily`. For guides: `addGuide` (another link, at most 5), `removeGuide`
+  (an id from `guides`) and `guideOrder` (all ids, best first).
+* `GET /api/playlists/{id}/channels` → `{"channels": [{"id", "num", "name", "original", "group", "source",
+  "hidden", "state": ""|"ok"|"failing"|"dead"|"blocked", "guide", "logo", "guideRef", "guideName", "byHand"}], "groups": ["…"], "edits": Edits}`
+* `PUT /api/playlists/{id}/edits` `Edits` → `Playlist`. Replaces all edits; they are kept apart from the
+  source, so a refresh keeps them.
+* `GET /api/playlists/{id}/guide-channels?q=` → `{"channels": [{"ref", "name", "host"}], "total"}`: the
+  channels of the playlist's guides, to match one by hand.
+* `POST /api/playlists/{id}/check` → tests every channel in the background, one at a time per host.
+  A channel is `dead` after two failures in a row; `blocked` means it refused the server's location and
+  may still play on a device.
+* `PUT /api/playlists/{id}/shares` `{"users": ["<userId>"]}` → `Playlist` (admin, own playlists). Everyone
+  gets the playlist as a managed server with a password of their own.
+
+```
+Playlist = {"id", "label", "address", "source": "<host of the link>"|"file", "guideLink": "<host>"|"", "guides": [{"id", "host"}],
+            "guideSource": "link"|"playlist"|"", "order", "channels", "skipped", "guideChannels",
+            "error", "guideError", "loading", "removed", "checkedAt", "loadedAt", "createdAt",
+            "extra": [{"id", "host"}], "shared": ["<userId>"], "checkDaily", "hideDead", "healthAt",
+            "dead", "blocked", "checking"}
+Edits = {"channels": {"<channel id>": {"hide", "name", "group", "num", "logo", "guide", "shift"}},
+         "groups": {"<group in the source>": {"hide", "name"}}, "order": ["<shown group>"], "hideDead", "shift"}
+```
+A channel's `guide` is a `ref` from `guide-channels`, `"-"` for no guide, or empty to match by itself.
+`shift` moves programmes by minutes (at most 720 either way); a channel's comes on top of the playlist's.
+Links are write-only: only their host is returned.
+
+* **Guide.** The entered links when there are any, a channel taking the first one that covers it, otherwise up to 5 links from the `#EXTM3U` line (`url-tvg`, `x-tvg-url`,
+  comma separated). Programmes match channels by `tvg-id`, then `tvg-id` without `@variant`, then name.
+  From 1 day back to 8 days ahead is kept. A guide named by one of several playlists under a label goes to
+  that playlist's channels first; others only borrow it while their own guide doesn't cover them.
+* **No overlaps.** On each channel programmes listed twice are kept once, one that runs into the next is cut
+  at its start, and one without an end lasts until the next (at most 4 hours). The apps do the same with
+  any other guide.
+* **Logos.** The edited one, then the playlist's, then the guide's `<icon>`.
+* **Channel ids** derive from `tvg-id` and name, so favourites survive changed stream addresses.
+* **Fetching.** Only `http(s)`, at most 5 redirects, 64 MB per playlist and 400 MB per guide
+  (decompressed). The resolved address of every connection is checked: link-local and multicast
+  addresses are never allowed; private and loopback ones only for an admin's playlist, and only on the
+  host that was typed (not one it redirects to, or a guide link found inside the playlist on another host).
+
+### Used by the apps
+`username` / `password` as in the synced records; a wrong password answers `401`.
+
+* `GET /playlists/{id}/player_api.php` — sign-in, `get_live_categories`, `get_live_streams`; film and
+  series lists are empty.
+* `GET /playlists/{id}/xmltv.php` — the guide, only for channels of this playlist.
+* `GET /playlists/{id}/live/{username}/{password}/{streamId}` — `302` to the channel's own address.
+
+---
+
+## 8. Two-step sign-in, invites, guests
+
+* `GET /api/me/twostep` → `{"enabled", "recoveryLeft"}`
+* `POST /api/me/twostep` `{"password"}` → `{"secret", "link": "otpauth://…"}`, then
+  `POST /api/me/twostep/enable` `{"code"}` → `{"recoveryCodes": [8 codes]}`, shown once, each works once.
+* `POST /api/me/twostep/disable` `{"password"}` → `204`. An admin turns it off for someone with
+  `PATCH /api/users/{id}` `{"resetTwoStep": true}`.
+
+`POST /api/auth/login` takes `code` (6 digits, or a recovery code). When the password is right and the
+code is missing or wrong it answers `401` with error code `code_required`. Clients without a code field work
+too: the 6 digits go right after the password. A code works once. Pairing a TV needs no code.
+
+* `POST /api/admin/invites` `{"note", "days": 1..90, "guestUntil"?, "dispatcharr"?, "addons"?, "playlists"?}`
+  → `{"id", "token"}`; the link is `<server>/#/invite?t=<token>`. `GET` lists them without tokens, `DELETE
+  /api/admin/invites/{id}` withdraws one.
+* `GET /api/invite/{token}` → `{"server", "guestUntil"}`; `POST` `{"username", "password", "device"?}`
+  creates the account and answers like login. A link works once.
+
+A user with `expiresAt` (ms, `PATCH /api/users/{id}`; `0` = never) is a guest: at that time the account
+is disabled and its devices are signed out.
+
+---
+
+## 9. Messages
+
+Telegram and email. The admin enters a bot token and/or a mail server; each user connects themself.
+
+* `GET` / `PUT /api/admin/notify` — `telegramToken`, `smtpHost`, `smtpPort`, `smtpUser`, `smtpPassword`,
+  `smtpFrom`. Token and password are write-only; `""` turns a channel off.
+* `GET` / `PUT /api/me/notify` — what to be told about: `problems`, `episodes`, `requests`.
+* `POST /api/me/notify/telegram` starts linking and returns the bot's link; `{"confirm": true}` finishes it.
+  `POST /api/me/notify/email` `{"email"}` mails a code, `{"code"}` confirms it.
+* `POST /api/me/notify/test`
+
+A problem is told once when it starts and once when it is over. New episodes are looked up every 3 hours
+in Cinemeta for favourite series and series watched in the last 60 days; only IMDb ids leave the server.
+
+---
+
+## 10. Backup copies, restore, update notice
+
+* `GET` / `PUT /api/admin/backups/offsite` — `{"kind": "webdav"|"s3", "url", "user", "password", "region",
+  "passphrase"}`, or `{"off": true}`. The newest backup is copied encrypted (`.sfbackup`: AES-256-GCM in
+  chunks, key from the passphrase). Password and passphrase are write-only.
+* `POST /api/admin/restore` — body: a backup ZIP or `.sfbackup`; header `X-Restore`: base64 of
+  `{"password", "passphrase"}`. The present state is backed up first. → `{"restarting": true}`; the server
+  checks the file, restarts and swaps it in. The replaced files stay in `before-restore/`.
+* `POST /api/setup/restore` — the same on a server without users; only `passphrase` is needed.
+* `GET /api/admin/update` — the newest release on GitHub, checked twice a day.
+
+---
+
+## 11. Recordings
+
+The server records live channels of the user's playlists (§7) and synced Dispatcharr servers with an XC
+sign-in, with every app closed. Scheduling needs the `secrets` scope and, for members, the admin's
+permission. DRM-protected streams are refused.
+
+* `GET /api/recordings` → `{"recordings": [Recording], "allowed", "members", "limitGb", "usedBytes"}`
+* `POST /api/recordings` `{"serverId", "channelId", "channel", "title", "startAt", "stopAt", "pad"}` →
+  `Recording`. `serverId` is the id of the `servers` record. `pad` starts 1 minute early and ends 3 late.
+  At most 12 hours, 60 days ahead, 100 planned per user, 4 at once.
+* `POST /api/recordings/{id}/stop`, `DELETE /api/recordings/{id}` → `204`
+* `PUT /api/admin/recordings` `{"members": bool, "limitGb"}`
+* `GET <path>` — the file, with ranges, also while it is still recording. `path` holds a secret and needs
+  no token, so players can open it; it is only given to devices with the `read` scope.
+* `GET /api/record/rules` → `{"rules": [Rule]}`, `POST /api/record/rules` `{"serverId", "channelId",
+  "channel", "title", "keep"}` → `Rule`, `DELETE /api/record/rules/{id}` → `204` (planned ones are
+  cancelled, files stay). A rule records every airing of a title on a channel. The guide is checked hourly
+  for the next 7 days; an episode already recorded is left out when the guide gives its number or
+  subtitle. `keep` above 0 keeps only the newest ones.
+* `GET /api/record/sources`, `…/{server}/channels`, `…/{server}/channels/{channel}/guide` — for picking a
+  channel on the web page.
+
+```
+Recording = {"id", "serverId", "channelId", "channel", "title", "startAt", "stopAt",
+             "status": "scheduled"|"recording"|"done"|"partial"|"failed", "error", "bytes", "path", "series": bool}
+Rule = {"id", "serverId", "channelId", "channel", "title", "keep", "error", "planned"}
+```
+
+---
+
+## 12. Watch time, history and limits
+
+* `POST /api/playing` `{"profile", "seconds", "zone", "kind": "movie"|"series"|"live"|"other", "key",
+  "title", "detail"}` → `{"allowed", "reason"?, "message"?, "remaining"?, "until"?, "day"}`.
+  Sent when a player opens and about once a minute while something plays. `seconds` is what was watched
+  since the last report that arrived (`0` only asks); `zone` an IANA name; `profile` the id of the
+  `profiles` record. `remaining` = seconds left today, `until` = end of the allowed hours (ms).
+  When not allowed, clients stop and show `message`. Offline they keep to the last answer of `day`, so
+  limits are a household agreement and not a security boundary.
+* `GET /api/history[?user=]` — time per profile and day, latest titles and limits. Everyone sees their
+  own; an admin sees everyone's. `DELETE` forgets one's titles and earlier days, not today's time.
+* `PUT /api/limits/{profile}[?user=]` `{"minutes", "from": "07:00", "to": "20:00", "zone"}` or
+  `{"addToday": 30}`. Needs the `secrets` scope.
+
+---
+
+## 13. Shared lists and requests
+
+Titles are `{"type": "movie"|"series", "title", "year"?, "imdbId"?, "tmdbId"?}`; one of the ids is required.
+
+* `GET /api/lists` → `{"lists": [{"id", "name", "owner", "mine", "members": ["<username>"],
+  "items": [{"key", "item", "addedBy", "addedAt"}]}]}`
+* `POST /api/lists`, `PATCH /api/lists/{id}` `{"name", "members"?}`; `DELETE` removes one's own list, or
+  leaves someone else's.
+* `POST /api/lists/{id}/items` `{"item", "remove"?}` → the list. Any member may add and remove.
+* `GET /api/requests[?mine=1]` → `{"requests": [{"id", "user", "mine", "item", "note", "status":
+  "open"|"approved"|"added"|"declined", "answer", "createdAt", "decidedAt"}]}`; admins get everyone's
+  without `mine`.
+* `POST /api/requests` `{"item", "note"?}`; `PATCH /api/requests/{id}` `{"status", "answer"}` (admin);
+  `DELETE /api/requests/{id}`
+* `GET /api/titles?q=` — search for the web page (Cinemeta).

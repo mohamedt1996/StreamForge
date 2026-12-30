@@ -10,7 +10,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LiveTv
@@ -74,6 +76,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,18 +87,30 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
+import com.mohamedt.streamforge.core.ControlD
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.core.byteText
+import com.mohamedt.streamforge.core.MediaItem
+import com.mohamedt.streamforge.core.MediaType
+import com.mohamedt.streamforge.core.Origin
 import com.mohamedt.streamforge.core.SettingsValues
 import com.mohamedt.streamforge.core.Updates
 import com.mohamedt.streamforge.dispatcharr.AuthMode
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.dispatcharr.Server
+import com.mohamedt.streamforge.library.LiveRecorder
+import com.mohamedt.streamforge.mediaserver.MediaServers
+import com.mohamedt.streamforge.mediaserver.Plex
+import com.mohamedt.streamforge.player.PlaybackRequest
+import com.mohamedt.streamforge.player.PlaybackSource
+import com.mohamedt.streamforge.player.Player
+import com.mohamedt.streamforge.player.SourceKind
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.sync.ManagedRemoval
 import com.mohamedt.streamforge.sync.ManagedRemovalDialog
 import com.mohamedt.streamforge.sync.ServerSync
+import com.mohamedt.streamforge.sync.WatchParty
 import com.mohamedt.streamforge.sync.managedKindLabel
 import com.mohamedt.streamforge.sync.SyncDevice
 import com.mohamedt.streamforge.torrent.TorrServer
@@ -104,12 +119,18 @@ import com.mohamedt.streamforge.ui.Dims
 import com.mohamedt.streamforge.library.AutoDownloads
 import com.mohamedt.streamforge.library.Downloads
 import com.mohamedt.streamforge.library.Profiles
+import com.mohamedt.streamforge.ui.LocalNav
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.PinPad
+import com.mohamedt.streamforge.ui.Screen
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isTv
 import com.mohamedt.streamforge.ui.updateStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun Section(title: String, footer: String? = null, content: @Composable () -> Unit) {
@@ -285,6 +306,7 @@ private class SettingsGroup(val title: String, val hint: String, val icon: Image
 
 private val settingsGroups = listOf(
     SettingsGroup("Server and Live TV", "Dispatcharr, channels, guide", Icons.Filled.LiveTv, Color(0xFFE0474C)) { s -> item { DispatcharrSection() }; item { LiveTvSection(s) } },
+    SettingsGroup("Jellyfin and Plex", "Films and series from your own servers", Icons.Filled.Dns, Color(0xFF5B8C2A)) { _ -> item { MediaServersSection() } },
     SettingsGroup("Addons", "Stremio catalogs and streams", Icons.Filled.Extension, Color(0xFF8C5CF5)) { _ -> item { AddonsSection() } },
     SettingsGroup("Playback", "Quality, skipping, subtitles", Icons.Filled.PlayArrow, Color(0xFF2F7DF6)) { s -> item { PlayerSection(s) }; item { SubtitleSection(s) } },
     SettingsGroup("Torrents and downloads", "Engine, cache, start times", Icons.Filled.Bolt, Color(0xFFDB8A1E)) { s ->
@@ -301,7 +323,11 @@ private val settingsGroups = listOf(
         item { ArtworkSection() }
     },
     SettingsGroup("Phone as TV remote", "Search and play on the TV from the phone", Icons.Filled.SettingsRemote, Color(0xFF4F6BED)) { _ -> item { com.mohamedt.streamforge.ui.RemoteSettings() } },
-    SettingsGroup("Sync", "The same library on every device", Icons.Filled.Sync, Color(0xFF1E9FB4)) { _ -> item { SyncServerSection() } },
+    SettingsGroup("Sync", "The same library on every device", Icons.Filled.Sync, Color(0xFF1E9FB4)) { _ ->
+        item { SyncServerSection() }
+        if (ServerSync.signedIn) item { WatchPartySection() }
+    },
+    SettingsGroup("Control D DNS", "A DNS of your own, for StreamForge only", Icons.Filled.Language, Color(0xFF3C7A89)) { _ -> item { ControlDSection() } },
     SettingsGroup("Is everything working?", "Checks each part and says what to do", Icons.Filled.MonitorHeart, Color(0xFF2FA36B)) { _ -> item { com.mohamedt.streamforge.ui.SelfCheckSection() } },
     SettingsGroup("About and updates", "Version, new builds", Icons.Filled.Info, Color(0xFF6B7080)) { s -> item { AboutSection(s) } },
 )
@@ -399,6 +425,7 @@ private fun PlayerSection(s: SettingsValues) {
         Choice("Live rewind buffer", listOf(0 to "Off", 15 to "15 min", 30 to "30 min", 60 to "60 min"), s.timeshiftMinutes) { v -> upd { it.copy(timeshiftMinutes = v) } }
         Choice("Maximum quality", listOf(2160 to "4K", 1080 to "1080p", 720 to "720p"), s.maxResolution) { v -> upd { it.copy(maxResolution = v) } }
         Toggle("Hide CAM / telesync releases", s.excludeCam) { v -> upd { it.copy(excludeCam = v) } }
+        Toggle("Switch source when one fails", s.autoSwitchSource) { v -> upd { it.copy(autoSwitchSource = v) } }
         SourcePreferenceChoices()
         Toggle("Play trailers on Home and title pages (never on mobile data)", s.trailerAutoplay) { v -> upd { it.copy(trailerAutoplay = v) } }
         Field("Preferred audio language", s.audioLanguage) { v -> upd { it.copy(audioLanguage = v) } }
@@ -577,6 +604,185 @@ private fun AddonsSection() {
     }
 }
 
+/** Joining others who watch the same title, through the sync server. */
+@Composable
+private fun WatchPartySection() {
+    val scope = rememberCoroutineScope()
+    val nav = LocalNav.current
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val room = WatchParty.room
+    Section("Watch together", "Play, pause and seeking are shared. Start one from the player under More, then give the others the code. " +
+        "Everyone needs an account on this sync server and their own source for the title. Movies and episodes only.") {
+        if (room == null) {
+            Field("Code, e.g. K7Q-4MX", code) { code = it }
+            ActionPrimary(enabled = !busy && code.isNotBlank(), onClick = {
+                busy = true
+                message = null
+                scope.launch {
+                    try {
+                        val joined = WatchParty.join(code)
+                        code = ""
+                        nav.push(Screen.Detail(joined.item.toItem()))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        message = e.message ?: "Couldn't join"
+                    } finally {
+                        busy = false
+                    }
+                }
+            }) { Text(if (busy) "Joining…" else "Join") }
+        } else {
+            Text("${room.item.label} · ${room.code}", fontWeight = FontWeight.SemiBold)
+            Text("In the room: ${room.people}. Pick a source for this title and it follows along.", color = Palette.secondary)
+            Row {
+                ActionPrimary(onClick = { nav.push(Screen.Detail(room.item.toItem())) }) { Text("Open") }
+                ActionText(onClick = { WatchParty.leave() }) { Text("Leave") }
+            }
+        }
+        (message ?: WatchParty.notice)?.let { Text(it, color = Palette.accent, fontSize = if (isTv()) 16.sp else 13.sp) }
+    }
+}
+
+/** Sign-in to the user's own Jellyfin and Plex servers. */
+@Composable
+private fun MediaServersSection() {
+    val scope = rememberCoroutineScope()
+    val nav = LocalNav.current
+    var address by remember { mutableStateOf("") }
+    var user by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var pin by remember { mutableStateOf<Plex.Pin?>(null) }
+    var plexJob by remember { mutableStateOf<Job?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val small = if (isTv()) 16.sp else 13.sp
+    Section("Jellyfin and Plex", "Your own servers. Their movies and series show on Home, and their files are offered as sources on every details page. " +
+        "Titles need an IMDb or TMDB match on the server. Watching here doesn't update what the server shows as watched.") {
+        MediaServers.accounts.forEach { server ->
+            Text("${server.name} (${server.kind.label})", fontWeight = FontWeight.SemiBold)
+            val hidden = MediaServers.unmatchedCount(server)
+            Text(MediaServers.errors[server.id] ?: if (!MediaServers.isLoaded(server)) "Loading the library…" else
+                "${MediaServers.items(server).size} titles" + if (hidden > 0) ", $hidden without an IMDb or TMDB match not shown" else "",
+                color = if (server.id in MediaServers.errors) Palette.live else Palette.secondary, fontSize = small)
+            Row {
+                ActionText(onClick = { nav.push(Screen.MediaServer(server.id)) }) { Text("Browse") }
+                ActionText(onClick = { scope.launch { MediaServers.refresh(server, force = true) } }) { Text("Refresh") }
+                ActionText(onClick = { MediaServers.remove(server) }) { Text("Remove") }
+            }
+        }
+        val code = pin
+        if (code != null) {
+            Text("Open plex.tv/link on any device and enter:")
+            Text(code.code, fontSize = 34.sp, fontWeight = FontWeight.Black, color = Palette.accent)
+            ActionText(onClick = { plexJob?.cancel(); pin = null }) { Text("Cancel") }
+        } else {
+            Field("Jellyfin address, e.g. http://192.168.1.10:8096", address) { address = it }
+            Field("Jellyfin username", user) { user = it }
+            Field("Jellyfin password", password, secret = true) { password = it }
+            Row {
+                ActionPrimary(enabled = !busy && address.isNotBlank() && user.isNotBlank(), onClick = {
+                    busy = true
+                    message = null
+                    scope.launch {
+                        message = try {
+                            MediaServers.addJellyfin(address, user, password)
+                            password = ""
+                            "Signed in"
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            e.message ?: "Couldn't sign in"
+                        }
+                        busy = false
+                    }
+                }) { Text(if (busy) "Signing in…" else "Add Jellyfin") }
+                ActionText(enabled = !busy, onClick = {
+                    busy = true
+                    message = null
+                    plexJob = scope.launch {
+                        message = try {
+                            val p = MediaServers.requestPlexPin()
+                            pin = p
+                            MediaServers.finishPlex(p)
+                            "Signed in"
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            e.message ?: "Couldn't sign in"
+                        } finally {
+                            pin = null
+                            busy = false
+                        }
+                    }
+                }) { Text("Add Plex") }
+            }
+        }
+        message?.let { Text(it, color = Palette.accent, fontSize = small) }
+    }
+}
+
+/** Everything on one Jellyfin or Plex server, newest first. */
+@Composable
+fun MediaServerScreen(accountId: String) {
+    val server = MediaServers.accounts.firstOrNull { it.id == accountId } ?: return
+    val items = MediaServers.items(server)
+    var kind by rememberSaveable { mutableStateOf(MediaType.MOVIE) }
+    LaunchedEffect(accountId) { MediaServers.refresh(server) }
+    val shown = remember(items, kind) { items.filter { it.type == kind } }
+    PosterGrid(shown) {
+        Column {
+            PageTitle(server.name)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Movies", kind == MediaType.MOVIE) { kind = MediaType.MOVIE }
+                Chip("Series", kind == MediaType.SERIES) { kind = MediaType.SERIES }
+            }
+            val note = MediaServers.errors[accountId] ?: when {
+                !MediaServers.isLoaded(server) -> "Loading the library…"
+                shown.isEmpty() -> "Nothing here yet"
+                else -> null
+            }
+            note?.let { Text(it, color = Palette.secondary, modifier = Modifier.padding(top = 12.dp)) }
+        }
+    }
+}
+
+/** Control D DNS for this app only. */
+@Composable
+private fun ControlDSection() {
+    val scope = rememberCoroutineScope()
+    var saved by remember { mutableStateOf(ControlD.current) }
+    var text by remember { mutableStateOf(saved) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    Section("Control D DNS", "Only StreamForge uses it, on this device. Covers the guide, artwork, addons and the video player; " +
+        "torrents and web trailers keep the system DNS. If Control D can't be reached, the app doesn't fall back to another DNS.") {
+        Field("Resolver ID or link, e.g. abcd1234", text) { text = it }
+        Row {
+            ActionPrimary(enabled = !busy && text.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Palette.accent), onClick = {
+                busy = true
+                message = null
+                scope.launch {
+                    message = runCatching { withContext(Dispatchers.IO) { ControlD.enable(text) } }
+                        .fold({ "Control D is on" }, { it.message ?: "Couldn't turn on Control D" })
+                    saved = ControlD.current
+                    busy = false
+                }
+            }) { Text(if (busy) "Checking…" else if (saved.isEmpty()) "Check and turn on" else "Check and update") }
+            if (saved.isNotEmpty()) ActionText(enabled = !busy, onClick = {
+                scope.launch {
+                    withContext(Dispatchers.IO) { ControlD.disable() }
+                    saved = ""
+                    message = "Control D is off"
+                }
+            }) { Text("Turn off") }
+        }
+        (message ?: if (saved.isNotEmpty()) "On: $saved" else null)?.let { Text(it, color = Palette.accent, fontSize = if (isTv()) 16.sp else 13.sp) }
+    }
+}
+
 @Composable
 fun RecordingsScreen() {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -584,13 +790,99 @@ fun RecordingsScreen() {
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         val rest = DispatcharrRepo.restClient()
-        if (rest == null) error = "Sign in with your Dispatcharr account to see recordings."
+        if (rest == null) { if (!ServerSync.signedIn) error = "Sign in with your Dispatcharr account or your sync server to see recordings." }
         else runCatching { rest.recordings() }.onSuccess { list = it }.onFailure { error = it.message }
+    }
+    val scope = rememberCoroutineScope()
+    var synced by remember { mutableStateOf<List<com.mohamedt.streamforge.sync.ServerRecording>>(emptyList()) }
+    var syncedError by remember { mutableStateOf<String?>(null) }
+    var rules by remember { mutableStateOf<List<com.mohamedt.streamforge.sync.RecordRule>>(emptyList()) }
+    val reload: suspend () -> Unit = {
+        runCatching { com.mohamedt.streamforge.sync.ServerExtras.rules() }.onSuccess { rules = it } // an older server has none
+        runCatching { com.mohamedt.streamforge.sync.ServerExtras.recordings() }.onSuccess { synced = it; syncedError = null }.onFailure { syncedError = it.message }
+    }
+    LaunchedEffect(ServerSync.signedIn, com.mohamedt.streamforge.sync.ServerExtras.recordingsRevision) {
+        // Also while nothing changes: the size of a running recording grows.
+        while (ServerSync.signedIn) { reload(); kotlinx.coroutines.delay(15_000) }
     }
     val tv = isTv()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = if (tv) PaddingValues(horizontal = Dims.gutter(), vertical = Dims.overscanY) else PaddingValues(Dims.gutter()),
         verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 8.dp)) {
         item { PageTitle("Recordings") }
+        if (rules.isNotEmpty()) item { Text("Series", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 20.sp else 16.sp) }
+        items(rules, key = { "rule-${it.id}" }) { r ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(12.dp)) {
+                    Text(r.title, fontWeight = FontWeight.SemiBold)
+                    Text("${r.channel} · ${r.planned} planned" + if (r.error.isEmpty()) "" else " · ${r.error}",
+                        fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary)
+                }
+                ActionText(onClick = {
+                    scope.launch {
+                        runCatching { com.mohamedt.streamforge.sync.ServerExtras.delete(r) }.onFailure { syncedError = it.message }
+                        reload()
+                    }
+                }) { Text("Stop") }
+            }
+        }
+        if (synced.isNotEmpty() || syncedError != null) {
+            item { Text("On your sync server", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 20.sp else 16.sp) }
+            syncedError?.let { item { Text(it, color = Palette.secondary) } }
+        }
+        items(synced, key = { it.id }) { r ->
+            val running = r.status == "recording"
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).card({
+                    if (r.path.isNotEmpty()) Player.play(context, PlaybackRequest(
+                        MediaItem("sync-recording:${r.id}", MediaType.OTHER, r.title, origin = Origin("recording")),
+                        source = PlaybackSource("sync-rec:${r.id}", SourceKind.Direct(com.mohamedt.streamforge.sync.ServerExtras.url(r)), r.title, provider = r.channel)))
+                }).background(Palette.surface).padding(12.dp)) {
+                    Text(r.title, fontWeight = FontWeight.SemiBold)
+                    val state = when (r.status) {
+                        "scheduled" -> "Scheduled · "
+                        "recording" -> "Recording now · "
+                        "failed" -> "Failed · "
+                        "partial" -> "Not complete · "
+                        else -> ""
+                    }
+                    Text(state + "${r.channel} · " +
+                        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(r.startAt)) +
+                        (if (r.bytes > 0) " · ${r.bytes.byteText()}" else "") + if (r.error.isEmpty()) "" else " · ${r.error}",
+                        fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary)
+                }
+                ActionText(onClick = {
+                    scope.launch {
+                        runCatching {
+                            if (running) com.mohamedt.streamforge.sync.ServerExtras.stop(r) else com.mohamedt.streamforge.sync.ServerExtras.delete(r)
+                        }.onFailure { syncedError = it.message }
+                        if (running) kotlinx.coroutines.delay(1000)
+                        reload()
+                    }
+                }) { Text(if (running) "Stop" else if (r.status == "scheduled") "Cancel" else "Delete") }
+            }
+        }
+        val local = LiveRecorder.recordings
+        if (local.isNotEmpty() || LiveRecorder.notice != null) {
+            item { Text("On this device", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 20.sp else 16.sp) }
+            LiveRecorder.notice?.let { item { Text(it, color = Palette.secondary) } }
+        }
+        items(local, key = { it.id }) { r ->
+            val recording = LiveRecorder.active?.id == r.id
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).card({
+                    if (!recording) Player.play(context, PlaybackRequest(
+                        MediaItem("local-recording:${r.id}", MediaType.OTHER, r.title, poster = r.icon, origin = Origin("recording")),
+                        source = PlaybackSource("local-rec:${r.id}", SourceKind.Direct(LiveRecorder.file(r).absolutePath), r.title, provider = r.channel)))
+                }).background(Palette.surface).padding(12.dp)) {
+                    Text(r.title, fontWeight = FontWeight.SemiBold)
+                    Text((if (recording) "Recording now · " else "") + "${r.channel} · " +
+                        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(r.startedAt)) +
+                        if (recording) "" else " · ${r.bytes.byteText()}", fontSize = if (tv) 15.sp else 12.sp, color = Palette.secondary)
+                }
+                ActionText(onClick = { if (recording) LiveRecorder.stop() else LiveRecorder.delete(r) }) { Text(if (recording) "Stop" else "Delete") }
+            }
+        }
+        if (local.isNotEmpty() || synced.isNotEmpty()) if (list.isNotEmpty() || error != null) item { Text("In Dispatcharr", fontWeight = FontWeight.SemiBold, fontSize = if (tv) 20.sp else 16.sp) }
         error?.let { item { Text(it, color = Palette.live) } }
         items(list, key = { it.id }) { r ->
             val upcoming = r.start > System.currentTimeMillis()

@@ -10,9 +10,13 @@ import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import coil3.request.allowRgb565
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.mohamedt.streamforge.core.ControlD
+import com.mohamedt.streamforge.core.Http
 import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
+import com.mohamedt.streamforge.library.LiveRecorder
+import com.mohamedt.streamforge.mediaserver.MediaServers
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.sync.ServerSync
 import com.mohamedt.streamforge.torrent.TorrServer
@@ -22,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import okhttp3.Dispatcher
 
 class App : Application(), SingletonImageLoader.Factory {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -29,9 +34,13 @@ class App : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         Store.init(this)
+        // Before anything goes online.
+        ControlD.init()
         Addons.init()
         GuideRepo.init()
         DispatcharrRepo.init()
+        MediaServers.init()
+        LiveRecorder.init()
         // After the stores: diffs their data against the last sync and pulls while the app is in the foreground.
         ServerSync.init()
         com.mohamedt.streamforge.remote.RemoteTv.init(this)
@@ -69,7 +78,8 @@ class App : Application(), SingletonImageLoader.Factory {
         // backdrops) decoded as RGB_565, half the memory. Logos keep their transparency.
         val lowEnd = Perf.lowEnd(context)
         return ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory()) }
+            // Same DNS as the rest of the app, with its own request queue so artwork never delays API calls.
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { Http.client.newBuilder().dispatcher(Dispatcher()).build() })) }
             .memoryCache { MemoryCache.Builder().maxSizePercent(context, if (lowEnd) 0.15 else 0.25).build() }
             .allowRgb565(lowEnd)
             .build()

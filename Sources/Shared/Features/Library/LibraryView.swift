@@ -15,8 +15,13 @@ struct LibraryView: View {
             LazyVStack(alignment: .leading, spacing: Theme.rowSpacing) {
                 HStack(spacing: 12) {
                     libraryTile("Activity", icon: "arrow.down.circle", subtitle: activitySubtitle) { router.push(.torrents) }
-                    if store.restClient() != nil {
+                    if store.restClient() != nil || ServerSync.shared.isSignedIn {
                         libraryTile("Recordings", icon: "record.circle", subtitle: "DVR on your server") { router.push(.recordings) }
+                    }
+                    if ServerSync.shared.isSignedIn, !ProfileStore.shared.isKidsMode {
+                        libraryTile("Together", icon: "person.2", subtitle: WatchParty.shared.room.map { "In room \($0.code)" } ?? "Join with a code") {
+                            router.push(.watchTogether)
+                        }
                     }
                     libraryTile(ProfileStore.shared.activeProfile.name, icon: "person.crop.circle", subtitle: "Switch profile") {
                         ProfileStore.shared.needsSelection = true
@@ -45,8 +50,23 @@ struct LibraryView: View {
                 }
                 if librarySection == "Downloads" {
                 let downloaded = DownloadManager.shared.visibleRecords.filter { $0.state == .completed }
-                if downloaded.isEmpty {
-                    EmptyStateView(icon: "arrow.down.circle", title: "No downloads yet", message: "Downloaded movies and episodes will appear here.")
+                if let recording = LiveRecorder.shared.active {
+                    HStack(spacing: 12) {
+                        Image(systemName: "record.circle.fill").foregroundStyle(Theme.live)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(recording.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                            Text("Recording \(recording.channel) since \(recording.startedAt.formatted(date: .omitted, time: .shortened))")
+                                .font(.caption).foregroundStyle(Theme.secondaryText)
+                        }
+                        Spacer()
+                        Button("Stop") { LiveRecorder.shared.stop() }.buttonStyle(.bordered)
+                    }
+                    .padding(.horizontal, Theme.gutter)
+                } else if let notice = LiveRecorder.shared.notice {
+                    Text(notice).font(.footnote).foregroundStyle(Theme.secondaryText).padding(.horizontal, Theme.gutter)
+                }
+                if downloaded.isEmpty, LiveRecorder.shared.active == nil {
+                    EmptyStateView(icon: "arrow.down.circle", title: "No downloads yet", message: "Downloaded movies and episodes, and live TV you record, will appear here.")
                 }
                 Shelf(title: "Downloaded", items: downloaded) { rec in
                     Button { DownloadManager.shared.play(rec) } label: {
@@ -158,20 +178,35 @@ struct RecordingsView: View {
     @Environment(DispatcharrStore.self) private var store
     @Environment(PlayerCoordinator.self) private var player
     @State private var recordings: [DispatcharrRecording] = []
+    @State private var synced: [ServerRecording] = []
+    @State private var rules: [RecordRule] = []
     @State private var loading = true
     @State private var error: String?
+    @State private var syncedError: String?
 
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(Theme.live) }
+            if !rules.isEmpty {
+                Section("Series") { ForEach(rules) { ruleRow($0) } }
+            }
+            if ServerSync.shared.isSignedIn {
+                Section("On your sync server") {
+                    if let syncedError { Text(syncedError).foregroundStyle(Theme.secondaryText) }
+                    else if synced.isEmpty && !loading { Text("No recordings yet").foregroundStyle(Theme.secondaryText) }
+                    ForEach(synced) { syncedRow($0) }
+                }
+            }
             let upcoming = recordings.filter { $0.isUpcoming || $0.isRecording }
             let done = recordings.filter { !$0.isUpcoming && !$0.isRecording }
             if !upcoming.isEmpty {
                 Section("Scheduled") { ForEach(upcoming) { row($0) } }
             }
-            Section("Recorded") {
-                if done.isEmpty && !loading { Text("No recordings yet").foregroundStyle(Theme.secondaryText) }
-                ForEach(done) { row($0) }
+            if store.restClient() != nil {
+                Section("Recorded") {
+                    if done.isEmpty && !loading { Text("No recordings yet").foregroundStyle(Theme.secondaryText) }
+                    ForEach(done) { row($0) }
+                }
             }
         }
         .overlay { if loading { ProgressView() } }
@@ -180,6 +215,7 @@ struct RecordingsView: View {
         .navigationTitle("Recordings")
         .refreshable { await load() }
         .task { await load() }
+        .onChange(of: ServerExtras.shared.recordingsRevision) { _, _ in Task { await loadSynced() } }
     }
 
     private func row(_ r: DispatcharrRecording) -> some View {
@@ -209,9 +245,78 @@ struct RecordingsView: View {
         }
     }
 
+    private func syncedRow(_ r: ServerRecording) -> some View {
+        Button { player.playRecording(r) } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(r.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                    if r.status == "recording" { LiveBadge() }
+                }
+                Text(syncedDetail(r)).font(.caption).foregroundStyle(Theme.secondaryText)
+                if !r.error.isEmpty { Text(r.error).font(.caption).foregroundStyle(Theme.live) }
+            }
+        }
+        .buttonStyle(.plain)
+        #if os(iOS)
+        .swipeActions {
+            Button(role: .destructive) { change { try await ServerExtras.shared.delete(r) } } label: { Label("Delete", systemImage: "trash") }
+        }
+        #endif
+        .contextMenu {
+            if r.status == "recording" {
+                Button { change { try await ServerExtras.shared.stop(r) } } label: { Label("Stop recording", systemImage: "stop.circle") }
+            }
+            Button(role: .destructive) { change { try await ServerExtras.shared.delete(r) } } label: { Label("Delete", systemImage: "trash") }
+        }
+    }
+
+    private func ruleRow(_ r: RecordRule) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(r.title).font(.headline)
+                Text([r.channel, "\(r.planned) planned", r.error].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(Theme.secondaryText)
+            }
+            Spacer()
+            Button("Stop") { change { try await ServerExtras.shared.delete(r) } }
+                .buttonStyle(.bordered)
+        }
+    }
+
+    private func syncedDetail(_ r: ServerRecording) -> String {
+        var parts = [r.channel, r.start.formatted(date: .abbreviated, time: .shortened), "\(Int(r.end.timeIntervalSince(r.start) / 60)) min"]
+        if r.bytes > 0 { parts.append(r.bytes.byteText) }
+        switch r.status {
+        case "scheduled": parts.append("Scheduled")
+        case "partial": parts.append("Parts are missing")
+        case "failed": parts.append("Failed")
+        default: break
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func change(_ work: @escaping () async throws -> Void) {
+        Task {
+            do {
+                try await work()
+                await loadSynced()
+            } catch { syncedError = error.localizedDescription }
+        }
+    }
+
+    private func loadSynced() async {
+        guard ServerSync.shared.isSignedIn else { rules = []; return }
+        if let list = try? await ServerExtras.shared.rules() { rules = list } // an older server has none
+        do {
+            synced = try await ServerExtras.shared.recordings()
+            syncedError = nil
+        } catch { syncedError = error.localizedDescription }
+    }
+
     private func load() async {
+        await loadSynced()
         guard let rest = store.restClient() else {
-            error = "Add your Dispatcharr web password in Settings to see recordings."
+            if !ServerSync.shared.isSignedIn { error = "Add your Dispatcharr web password in Settings to see recordings." }
             loading = false
             return
         }

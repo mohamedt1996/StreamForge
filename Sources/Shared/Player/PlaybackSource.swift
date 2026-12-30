@@ -149,7 +149,22 @@ final class SourcesModel {
         await prepareDispatcharrPlayback()
         guard !Task.isCancelled, loadID == generation else { return }
         addDispatcharrSources()
+        // Side by side: neither waits for the other.
+        async let libraries: Void = loadMediaServers(generation: generation)
         await loadAddonStreams(generation: generation)
+        await libraries
+    }
+
+    private func loadMediaServers(generation: UUID) async {
+        await withTaskGroup(of: Void.self) { group in
+            for account in MediaServers.shared.accounts {
+                group.addTask { @MainActor in
+                    let found = await MediaServers.shared.sources(account, item: self.item, episode: self.episode)
+                    guard !Task.isCancelled, self.loadID == generation else { return }
+                    self.sources.append(contentsOf: found)
+                }
+            }
+        }
     }
 
     /// REST streaming servers address streams by UUID: look up any this device hasn't seen yet

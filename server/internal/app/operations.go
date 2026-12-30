@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -141,9 +142,12 @@ func (a *App) scheduledBackup() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	if _, err := a.createBackup(ctx); err != nil {
+	_, err = a.createBackup(ctx)
+	if err != nil {
 		a.log.Printf("scheduled backup failed: %v", err)
+		err = errors.New("the server couldn't write it, check its free disk space")
 	}
+	a.reportBackup("daily", err)
 }
 func backupAccess(w http.ResponseWriter, p *principal) bool {
 	if !p.device.has("secrets") {

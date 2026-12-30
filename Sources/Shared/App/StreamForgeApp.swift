@@ -57,6 +57,7 @@ struct StreamForgeApp: App {
     @State private var downloads = DownloadManager.shared
 
     init() {
+        ControlD.applySaved()
         ImagePipelineSetup.configure()
         AppTypeface.applyToBars()
     }
@@ -127,6 +128,8 @@ struct StreamForgeApp: App {
         // Channels and the library come from the disk cache at launch, so deep links can run now.
         router.appDidLoad()
         ServerSync.shared.start()
+        MediaServers.shared.start()
+        LiveRecorder.shared.recover()
         CloudSync.shared.start()
         await dispatcharr.refreshAll()
         StreamForgeShortcuts.updateAppShortcutParameters()
@@ -197,6 +200,8 @@ enum Route: Hashable {
     /// Torrent + download activity.
     case torrents
     case recordings
+    case mediaServer(id: String)
+    case watchTogether
     case person(id: Int, name: String)
     case collection(id: Int, name: String)
     case upNext

@@ -100,7 +100,9 @@ final class ServerSync {
         /// Addons received from the server that couldn't be installed yet (offline…).
         var pendingAddons: [String: PendingAddon] = [:]
         /// Dispatcharr server whose favorite channels the known map describes.
+        /// Older versions: the server the favorite channels were for.
         var channelServer: String?
+        var channelsTagged: Bool?
         /// Record keys (collection + "\n" + id) the server admin manages for this user.
         var managed: Set<String> = []
         /// Values of managed settings (to put back when the user keeps the managed value).
@@ -119,7 +121,7 @@ final class ServerSync {
         init() {}
 
         enum CodingKeys: String, CodingKey {
-            case initialized, lastRev, known, legacyWatched, pendingAddons, channelServer
+            case initialized, lastRev, known, legacyWatched, pendingAddons, channelServer, channelsTagged
             case managed, managedSettings, dismissed, locallyRemoved, held, managedTracked, managedNames
         }
 
@@ -131,6 +133,7 @@ final class ServerSync {
             legacyWatched = (try? c.decodeIfPresent([String: String].self, forKey: .legacyWatched)) ?? [:]
             pendingAddons = (try? c.decodeIfPresent([String: PendingAddon].self, forKey: .pendingAddons)) ?? [:]
             channelServer = try? c.decodeIfPresent(String.self, forKey: .channelServer)
+            channelsTagged = try? c.decodeIfPresent(Bool.self, forKey: .channelsTagged)
             managed = (try? c.decodeIfPresent(Set<String>.self, forKey: .managed)) ?? []
             managedSettings = (try? c.decodeIfPresent([String: SyncJSON].self, forKey: .managedSettings)) ?? [:]
             dismissed = (try? c.decodeIfPresent([String: Int64].self, forKey: .dismissed)) ?? [:]
@@ -146,6 +149,11 @@ final class ServerSync {
     @ObservationIgnored private var token: String?
     @ObservationIgnored private var foreground = true
     @ObservationIgnored private var loopTask: Task<Void, Never>?
+    /// Newest change signal of the server this app knows of (PROTOCOL.md §2); -1 = none yet.
+    @ObservationIgnored private var seen: Int64 = -1
+    @ObservationIgnored private var addonsTriedAt = Date.distantPast
+    /// The server tells this app right away what changed, so nothing needs to be asked for regularly.
+    @ObservationIgnored private(set) var tellsChanges = false
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var pushTask: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -219,6 +227,20 @@ final class ServerSync {
         return SyncServerAPI(base: base, token: token)
     }
 
+    /// For `WatchParty`: a call with this device's sign-in.
+    func watchRequest(_ method: String, _ path: String, rev: Int64 = 0, wait: Int = 0, body: Data? = nil) async throws -> PartyRoom {
+        guard isSignedIn, let api = api() else { throw SyncServerError.transport("Sign in to your sync server first") }
+        return try await api.watch(method, path, rev: rev, wait: wait, body: body)
+    }
+
+    /// For `ServerExtras` and `WatchTime`.
+    func extraRequest(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data? = nil) async throws -> Data {
+        guard isSignedIn, let api = api() else { throw SyncServerError.transport("Sign in to your sync server first") }
+        return try await api.extra(method, path, query: query, body: body)
+    }
+
+    func leaveWatch(_ code: String) async { try? await api()?.leaveWatch(code) }
+
     static func nowMs() -> Int64 { Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
 
     static func recordKey(_ collection: String, _ id: String) -> String { collection + "\n" + id }
@@ -251,6 +273,7 @@ final class ServerSync {
             saveNow()
         }
         refreshManagedPrompts()
+        _ = NetworkStatus.shared // starts watching: it calls networkReturned
         Task { await refreshMe() }
         if foreground { startLoop() }
         if !outbox.isEmpty { schedulePush(delay: 1) }
@@ -303,6 +326,13 @@ final class ServerSync {
         }
         await pushNow()
         if isSignedIn, foreground { startLoop() }
+    }
+
+    /// Back online or on another network: carry on now instead of after the pause, or after a request
+    /// the old network will never answer.
+    func networkReturned() {
+        guard isSignedIn, foreground, loopTask != nil else { return }
+        startLoop()
     }
 
     private func startLoop() {
@@ -409,9 +439,12 @@ final class ServerSync {
         if wait == 0 { phase = .syncing }
         while true {
             let since = state.lastRev
-            let res = try await api.pull(since: since, wait: waitSeconds)
+            let res = try await api.pull(since: since, seen: seen, wait: waitSeconds)
             waitSeconds = 0
-            received += res.records.count
+            received += res.records.count + res.changed.count
+            if let newest = res.seen { seen = newest }
+            tellsChanges = res.seen != nil
+            defer { if !res.changed.isEmpty { changedOnServer(res.changed) } }
             if res.rev < since {
                 // The server lost its data (restored / recreated, possibly to rev 0): upload
                 // everything again. Keep the timestamps of the versions this device already has so
@@ -435,7 +468,26 @@ final class ServerSync {
             if !res.more || res.rev <= since { break }
         }
         if !outbox.isEmpty { schedulePush(delay: 1) }
+        // Addons that couldn't be installed when they arrived, every few minutes until it works.
+        if !state.pendingAddons.isEmpty, Date().timeIntervalSince(addonsTriedAt) > 300 {
+            addonsTriedAt = Date()
+            installPendingAddons()
+        }
         return received
+    }
+
+    /// What changed on the server besides the synced records (PROTOCOL.md §2).
+    private func changedOnServer(_ topics: [String]) {
+        if topics.contains("lists") { Task { await ServerExtras.shared.reloadLists() } }
+        if topics.contains("requests") { Task { await ServerExtras.shared.reloadRequests() } }
+        if topics.contains("recordings") { ServerExtras.shared.recordingsChanged() }
+        if topics.contains("limits") { WatchTime.shared.askAgain() }
+        for topic in topics {
+            let parts = topic.split(separator: ":", maxSplits: 1)
+            guard parts.count == 2, let id = UUID(uuidString: String(parts[1])) else { continue }
+            if parts[0] == "channels" { DispatcharrStore.shared.changedOnServer(id) }
+            if parts[0] == "guide" { GuideStore.shared.changedOnServer(id) }
+        }
     }
 
     private func markSynced() {
@@ -529,35 +581,10 @@ final class ServerSync {
     @discardableResult
     func scan(baseline: Bool = false, previous: [String: Known] = [:]) -> Int {
         guard isSignedIn else { return 0 }
+        adoptOtherChannels()
         let local = buildLocalRecords()
         let now = Self.nowMs()
         var queued = 0
-
-        // Switching the active Dispatcharr server must not push the old favorites as the new
-        // server's: adopt the current list silently.
-        let activeServer = DispatcharrStore.shared.activeServer?.id.uuidString.lowercased()
-        if state.channelServer != activeServer {
-            if !baseline {
-                for (key, rec) in local where rec.collection == "channels" {
-                    let h = Self.fingerprint(rec.data)
-                    let t = state.known[key]?.t ?? 0
-                    state.known[key] = Known(h: h, t: t, d: false)
-                }
-                // The newly active server's favorites that other devices synced aren't in this
-                // device's (single) list: that is not a removal, so never turn them into tombstones.
-                if let activeServer {
-                    for (key, known) in state.known where !known.d && local[key] == nil {
-                        let parts = Self.splitKey(key)
-                        guard parts.collection == "channels" else { continue }
-                        let p = parts.id.split(separator: "|", omittingEmptySubsequences: false)
-                        if p.count == 3, String(p[1]) == activeServer {
-                            state.known[key] = Known(h: "", t: known.t, d: true)
-                        }
-                    }
-                }
-            }
-            state.channelServer = activeServer
-        }
 
         for (key, rec) in local {
             let h = Self.fingerprint(rec.data)
@@ -602,6 +629,7 @@ final class ServerSync {
     /// After applying server records: adopt the resulting local state as "known" so nothing that
     /// came from the server is queued again. Pending local edits keep their timestamps.
     func rebaseline(only collections: Set<String>? = nil) {
+        adoptOtherChannels()
         let local = buildLocalRecords()
         for (key, rec) in local {
             if let collections, !collections.contains(rec.collection) { continue }
@@ -635,7 +663,7 @@ final class ServerSync {
     }
 
     /// Records this device is responsible for. Others (secrets without the scope, favorite
-    /// channels of a Dispatcharr server that isn't active here, settings this platform doesn't
+    /// channels of a server this device doesn't have, settings this platform doesn't
     /// sync) are never turned into tombstones just because they're missing locally.
     private func owns(_ key: String) -> Bool {
         let parts = Self.splitKey(key)
@@ -644,12 +672,28 @@ final class ServerSync {
             return hasSecretsScope
         case "channels":
             let p = parts.id.split(separator: "|", omittingEmptySubsequences: false)
-            guard p.count == 3, let active = DispatcharrStore.shared.activeServer?.id.uuidString.lowercased() else { return false }
-            return String(p[1]) == active
+            return p.count == 3 && DispatcharrStore.shared.servers.contains { $0.id.uuidString.lowercased() == p[1] }
         case "settings":
             return Self.syncedSettingKeys.contains(parts.id)
         default:
             return true
+        }
+    }
+
+    /// Older versions only kept the active server's favorite channels here: take over the others',
+    /// which this device knows of from syncing, so they aren't mistaken for removed ones.
+    private func adoptOtherChannels() {
+        guard state.channelsTagged != true else { return }
+        state.channelsTagged = true
+        let active = DispatcharrStore.shared.activeServer?.id
+        if let listed = state.channelServer.flatMap(UUID.init(uuidString:)) { LibraryStore.shared.moveChannels(from: listed, to: active) }
+        for (key, known) in state.known where !known.d {
+            let parts = Self.splitKey(key)
+            guard parts.collection == "channels" else { continue }
+            let p = parts.id.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+            guard p.count == 3, let server = UUID(uuidString: p[1]), server != active, let channel = Int(p[2]),
+                  let profile = profileID(forKey: p[0]) else { continue }
+            LibraryStore.shared.syncFavoriteChannel(LiveMix.id(server, channel), true, profile: profile)
         }
     }
 
@@ -734,6 +778,11 @@ final class ServerSync {
         Keychain.set(nil, for: Self.tokenKey)
         token = nil
         isSignedIn = false
+        seen = -1
+        tellsChanges = false
+        WatchParty.shared.reset()
+        ServerExtras.shared.clear()
+        WatchTime.shared.reset()
         state = State()
         outbox = [:]
         FileStore.remove(Self.stateFile)

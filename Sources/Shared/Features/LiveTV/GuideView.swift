@@ -429,11 +429,11 @@ struct ProgrammeDetailSheet: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(on ? Theme.gold : Theme.accent)
-                    if let rest = store.restClient() {
+                    if store.canRecord {
                         Button {
                             Task {
                                 do {
-                                    try await rest.scheduleRecording(channelID: channel.id, programme: programme)
+                                    try await store.scheduleRecording(channel: channel, programme: programme)
                                     message = "Scheduled to record."
                                 } catch { message = error.localizedDescription }
                             }
@@ -442,6 +442,14 @@ struct ProgrammeDetailSheet: View {
                         .tint(Theme.live)
                     }
                 }
+            }
+            if programme.end > Date(), store.canRecordSeries {
+                Button {
+                    Task {
+                        do { message = try await store.recordSeries(channel: channel, programme: programme) } catch { message = error.localizedDescription }
+                    }
+                } label: { Label("Record Series", systemImage: "record.circle.fill").frame(maxWidth: .infinity) }
+                .buttonStyle(.bordered)
             }
             if let message { Text(message).font(.footnote).foregroundStyle(Theme.secondaryText) }
         }

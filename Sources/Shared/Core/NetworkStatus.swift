@@ -29,8 +29,11 @@ final class NetworkStatus {
                 : path.usesInterfaceType(.wifi) ? "wifi"
                 : path.usesInterfaceType(.cellular) ? "cellular" : "other"
             Task { @MainActor in
-                NetworkStatus.shared.update(expensive: expensive, constrained: constrained, online: online)
-                if NetworkStatus.shared.linkType != link { NetworkStatus.shared.linkType = link }
+                let status = NetworkStatus.shared
+                let returned = online && (!status.isOnline || status.linkType != link)
+                status.update(expensive: expensive, constrained: constrained, online: online)
+                if status.linkType != link { status.linkType = link }
+                if returned { ServerSync.shared.networkReturned() }
             }
         }
         monitor.start(queue: DispatchQueue(label: "streamforge.network-status"))

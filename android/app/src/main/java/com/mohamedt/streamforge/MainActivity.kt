@@ -121,6 +121,7 @@ import com.mohamedt.streamforge.ui.screens.GuideScreen
 import com.mohamedt.streamforge.ui.screens.HomeScreen
 import com.mohamedt.streamforge.ui.screens.LiveScreen
 import com.mohamedt.streamforge.ui.screens.PersonScreen
+import com.mohamedt.streamforge.ui.screens.MediaServerScreen
 import com.mohamedt.streamforge.ui.screens.RecordingsScreen
 import com.mohamedt.streamforge.ui.screens.SearchScreen
 import com.mohamedt.streamforge.ui.screens.SettingsScreen
@@ -448,6 +449,7 @@ private fun ScreenContent(nav: Navigator, tab: Tab, select: (Tab) -> Unit) {
                         Screen.Recordings -> RecordingsScreen()
                         Screen.Calendar -> com.mohamedt.streamforge.ui.screens.CalendarScreen()
                         Screen.Pick -> com.mohamedt.streamforge.ui.screens.PickScreen()
+                        is Screen.MediaServer -> MediaServerScreen(top.accountId)
                     }
                 }
             }

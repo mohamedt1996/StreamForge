@@ -100,7 +100,72 @@ func openDB(path string) (*sql.DB, error) {
 		db.Close()
 		return nil, err
 	}
+	// M3U playlists (PROTOCOL.md §7). links and secret are encrypted like the secrets collection.
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS playlists (
+ id            TEXT PRIMARY KEY,
+ user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ label         TEXT NOT NULL,
+ address       TEXT NOT NULL,
+ links         TEXT NOT NULL,
+ secret        TEXT NOT NULL,
+ sort_order    INTEGER NOT NULL DEFAULT 0,
+ version       INTEGER NOT NULL DEFAULT 1,
+ channels      INTEGER NOT NULL DEFAULT 0,
+ skipped       INTEGER NOT NULL DEFAULT 0,
+ guide_channels INTEGER NOT NULL DEFAULT 0,
+ guide_source  TEXT NOT NULL DEFAULT '',
+ error         TEXT NOT NULL DEFAULT '',
+ guide_error   TEXT NOT NULL DEFAULT '',
+ checked_at    INTEGER NOT NULL DEFAULT 0,
+ loaded_at     INTEGER NOT NULL DEFAULT 0,
+ created_at    INTEGER NOT NULL,
+ updated_at    INTEGER NOT NULL
+)`); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err := migrateAccounts(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate database: %w", err)
+	}
+	for _, migrate := range []func(*sql.DB) error{migrateNotify, migrateRecordings, migrateWatchtime, migrateTogether, migrateSignals, migrateSeries} {
+		if err := migrate(db); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("migrate database: %w", err)
+		}
+	}
+	if err := migratePlaylists(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate database: %w", err)
+	}
 	return db, nil
+}
+
+// addColumn adds a column unless the table already has it.
+func addColumn(db *sql.DB, table, column, def string) error {
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, column).Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	_, err := db.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + column + ` ` + def)
+	return err
+}
+
+// migratePlaylists adds the channel editor, the channel check and sharing.
+func migratePlaylists(db *sql.DB) error {
+	for _, c := range [][2]string{{"edits", "TEXT NOT NULL DEFAULT '{}'"}, {"health", "TEXT NOT NULL DEFAULT '{}'"},
+		{"check_daily", "INTEGER NOT NULL DEFAULT 0"}, {"health_at", "INTEGER NOT NULL DEFAULT 0"}} {
+		if err := addColumn(db, "playlists", c[0], c[1]); err != nil {
+			return err
+		}
+	}
+	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS playlist_shares (
+ playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+ user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ secret      TEXT NOT NULL,
+ PRIMARY KEY (playlist_id, user_id)
+)`)
+	return err
 }
 
 // migrateManaged (schema v2) adds admin-managed configuration: the records.managed flag,
@@ -190,16 +255,17 @@ type User struct {
 	Role      string `json:"role"`
 	Disabled  bool   `json:"disabled"`
 	CreatedAt int64  `json:"createdAt"`
+	ExpiresAt int64  `json:"expiresAt,omitempty"` // guest accounts end then
 }
 
 var errNotFound = errors.New("not found")
 
-const userCols = `id, username, role, disabled, created_at`
+const userCols = `id, username, role, disabled, created_at, expires_at`
 
 func scanUser(s interface{ Scan(...any) error }) (User, error) {
 	var u User
 	var disabled int
-	err := s.Scan(&u.ID, &u.Username, &u.Role, &disabled, &u.CreatedAt)
+	err := s.Scan(&u.ID, &u.Username, &u.Role, &disabled, &u.CreatedAt, &u.ExpiresAt)
 	u.Disabled = disabled != 0
 	if errors.Is(err, sql.ErrNoRows) {
 		return u, errNotFound
@@ -221,8 +287,8 @@ func (a *App) userByName(name string) (User, []byte, error) {
 	var hash string
 	var u User
 	var disabled int
-	err := a.db.QueryRow(`SELECT id, username, role, disabled, created_at, pass_hash FROM users WHERE username = ?`, name).
-		Scan(&u.ID, &u.Username, &u.Role, &disabled, &u.CreatedAt, &hash)
+	err := a.db.QueryRow(`SELECT id, username, role, disabled, created_at, expires_at, pass_hash FROM users WHERE username = ?`, name).
+		Scan(&u.ID, &u.Username, &u.Role, &disabled, &u.CreatedAt, &u.ExpiresAt, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return u, nil, errNotFound
 	}

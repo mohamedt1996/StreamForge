@@ -38,6 +38,8 @@ data class SettingsValues(
     // Streams
     val maxResolution: Int = 2160,
     val excludeCam: Boolean = true,
+    /** Play the next source by itself when a movie or episode source fails. Not synced. */
+    val autoSwitchSource: Boolean = true,
     // Live TV
     val showChannelNumbers: Boolean = true,
     val guideDays: Int = 3,

@@ -35,6 +35,20 @@ extension PlayerScreen {
         .padding()
     }
 
+    /// This profile's time is up; covers everything, controls included.
+    func limitOverlay(_ reason: String) -> some View {
+        ZStack {
+            Color.black.opacity(0.94).ignoresSafeArea().contentShape(Rectangle()).onTapGesture {}
+            VStack(spacing: 16) {
+                Image(systemName: "moon.zzz.fill").font(.system(size: 42)).foregroundStyle(Theme.gold)
+                Text("Time for a break").font(.title3.weight(.bold))
+                Text(reason).font(.subheadline).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center).frame(maxWidth: 520)
+                Button("Close") { close() }.buttonStyle(.borderedProminent).tint(Theme.accent)
+            }
+            .padding(30)
+        }
+    }
+
     @ViewBuilder var errorActions: some View {
                 Button("Close") { close() }.buttonStyle(.bordered)
                 Button("Try Again") { model.retry() }.buttonStyle(.borderedProminent).tint(Theme.accent)

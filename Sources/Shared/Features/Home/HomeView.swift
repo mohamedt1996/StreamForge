@@ -196,6 +196,19 @@ struct HomeView: View {
                 liveSports
                 favoriteChannels
                 recentlyAdded
+                ForEach(MediaServers.shared.accounts) { server in
+                    Shelf(title: server.name, subtitle: "New on your \(server.kind.label)", items: Array(MediaServers.shared.items(server).prefix(24)),
+                          seeAll: { router.push(.mediaServer(id: server.id)) }) { item in
+                        posterButton(item)
+                    }
+                }
+                if !ProfileStore.shared.isKidsMode {
+                    ForEach(ServerExtras.shared.lists) { list in
+                        Shelf(title: list.name, subtitle: "Shared list", items: list.items.map(\.item.mediaItem)) { item in
+                            posterButton(item)
+                        }
+                    }
+                }
                 Shelf(title: "Your Trakt Watchlist", items: trakt.watchlist) { item in
                     posterButton(item)
                 }
@@ -230,9 +243,17 @@ struct HomeView: View {
             await store.refreshAll(force: true)
             await model.load(force: true)
             await trakt.refreshUpNext(force: true)
+            await ServerExtras.shared.refresh(force: true)
             await GuideStore.shared.refreshIfStale()
         }
         .task(id: [ProfileStore.shared.activeProfileID.uuidString] + HomeModel.source) { await model.load() }
+        .task(id: ServerSync.shared.isSignedIn) {
+            while !Task.isCancelled {
+                await ServerExtras.shared.refresh()
+                // Newer sync servers say when something changed; older ones have to be asked.
+                repeat { try? await Task.sleep(for: .seconds(120)) } while !Task.isCancelled && ServerSync.shared.tellsChanges
+            }
+        }
         #if os(iOS)
         .navigationTitle("StreamForge")
         .navigationBarTitleDisplayMode(.inline)

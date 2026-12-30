@@ -13,12 +13,18 @@ struct SettingsView: View {
                 NavigationLink { DispatcharrSettingsView() } label: {
                     row("Dispatcharr", icon: "server.rack", tint: Color(red: 0.88, green: 0.28, blue: 0.30), value: store.activeServer?.name ?? "Not connected")
                 }
+                NavigationLink { MediaServersSettingsView() } label: {
+                    row("Jellyfin and Plex", icon: "server.rack", value: MediaServers.shared.accounts.isEmpty ? "Off" : "\(MediaServers.shared.accounts.count)")
+                }
                 NavigationLink { AddonsSettingsView() } label: {
                     row("Stremio Addons", icon: "puzzlepiece.extension", tint: Color(red: 0.55, green: 0.36, blue: 0.96), value: "\(addons.enabled.count) enabled")
                 }
                 NavigationLink { TorrentSettingsView() } label: {
                     row("Torrent Streaming", icon: "arrow.down.circle", tint: Color(red: 0.86, green: 0.54, blue: 0.12), value: torrents.mode.label)
                 }
+            }
+            Section("Network") {
+                NavigationLink { ControlDSettingsView() } label: { row("Control D DNS", icon: "network", value: nil) }
             }
             Section("Metadata") {
                 NavigationLink { MetadataSettingsView() } label: {
@@ -867,6 +873,7 @@ struct PlayerSettingsView: View {
                 }
                 Toggle("Hide CAM / telesync releases", isOn: $settings.values.excludeCam)
                 SourcePreferencePickers()
+                Toggle("Switch source when one fails", isOn: $settings.values.autoSwitchSource)
             }
             ConnectionSpeedSection()
             #if os(iOS)
@@ -939,6 +946,65 @@ struct LiveSettingsView: View {
     }
 }
 
+
+/// Control D DNS for this app only.
+struct ControlDSettingsView: View {
+    @State private var saved = ControlD.current
+    @State private var text = ControlD.current?.url.absoluteString ?? ""
+    @State private var checking = false
+    @State private var message: String?
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Resolver ID or link, e.g. abcd1234", text: $text)
+                    #if os(iOS)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    #endif
+                Button {
+                    checking = true
+                    message = nil
+                    Task {
+                        do {
+                            try await ControlD.enable(text)
+                            message = "Control D is on"
+                        } catch {
+                            message = error.localizedDescription
+                        }
+                        saved = ControlD.current
+                        checking = false
+                    }
+                } label: {
+                    HStack {
+                        Text(checking ? "Checking…" : saved == nil ? "Check and Turn On" : "Check and Update")
+                        if checking { Spacer(); ProgressView() }
+                    }
+                }
+                .disabled(checking || text.trimmed.isEmpty)
+                if saved != nil {
+                    Button("Turn Off", role: .destructive) {
+                        Task {
+                            await ControlD.disable()
+                            saved = nil
+                            message = "Control D is off"
+                        }
+                    }
+                    .disabled(checking)
+                }
+                if let note = message ?? saved.map({ "On: \($0.url.absoluteString)" }) {
+                    Text(note).font(.footnote).foregroundStyle(Theme.secondaryText)
+                }
+            } footer: {
+                Text("Only StreamForge uses it, on this device, including the video player. Web trailers may keep the system DNS, and a DNS profile or VPN for the whole device takes precedence. If your server's address is a local name such as nas.local, use its IP address instead.")
+            }
+        }
+        .hiddenListBackground()
+        .screenBackground()
+        .navigationTitle("Control D DNS")
+    }
+}
 
 /// Shows what the start-time estimates are based on, with a manual speed test.
 struct ConnectionSpeedSection: View {

@@ -82,6 +82,7 @@ import com.mohamedt.streamforge.remote.RemotePlace
 import com.mohamedt.streamforge.remote.RemotePlaying
 import com.mohamedt.streamforge.remote.RemoteState
 import com.mohamedt.streamforge.remote.RemoteTrack
+import com.mohamedt.streamforge.mediaserver.MediaServers
 import com.mohamedt.streamforge.remote.RemoteTv
 import com.mohamedt.streamforge.ui.screens.Section
 import com.mohamedt.streamforge.ui.screens.Toggle
@@ -116,6 +117,7 @@ private val Screen.pageTitle: String
         Screen.Recordings -> tr("Recordings")
         Screen.Calendar -> tr("Release calendar")
         Screen.Pick -> tr("Pick something for me")
+        is Screen.MediaServer -> MediaServers.accounts.firstOrNull { it.id == accountId }?.name ?: "Jellyfin"
     }
 
 /** A phone wants to control this TV. */

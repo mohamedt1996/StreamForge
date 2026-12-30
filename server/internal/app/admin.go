@@ -1415,6 +1415,13 @@ func (a *App) handleCopyFromUser(w http.ResponseWriter, r *http.Request, p *prin
 			if !uuidRe.MatchString(sid) {
 				continue
 			}
+			// The source user's own playlists (links and sign-in) stay theirs.
+			if mine, err := a.isPlaylist(sid); err != nil {
+				writeInternal(w, a, "copy server", err)
+				return
+			} else if mine {
+				continue
+			}
 			var exists int
 			if err := a.db.QueryRow(`SELECT COUNT(*) FROM dispatcharr_servers WHERE id = ?`, sid).Scan(&exists); err != nil {
 				writeInternal(w, a, "copy server", err)

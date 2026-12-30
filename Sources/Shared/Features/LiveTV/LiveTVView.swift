@@ -16,12 +16,17 @@ struct LiveTVView: View {
     var body: some View {
         Group {
             if !store.isConfigured {
-                EmptyStateView(icon: "dot.radiowaves.left.and.right", title: "No Dispatcharr server",
-                               message: "Add your Dispatcharr server to watch live channels with the full TV guide.",
+                EmptyStateView(icon: "dot.radiowaves.left.and.right", title: "No channels yet",
+                               message: "Add your Dispatcharr server here, or a playlist on your StreamForge Sync server, to watch live channels with the full TV guide.",
                                actionTitle: "Add Server") { router.push(.settings) }
             } else if case .failed(let msg) = store.liveState, store.channels.isEmpty {
-                EmptyStateView(icon: "wifi.exclamationmark", title: "Couldn't load channels", message: msg, actionTitle: "Retry") {
-                    Task { await store.refreshAll(force: true) }
+                VStack {
+                    #if os(tvOS)
+                    sourceMenu
+                    #endif
+                    EmptyStateView(icon: "wifi.exclamationmark", title: "Couldn't load channels", message: msg, actionTitle: "Retry") {
+                        Task { await store.refreshAll(force: true) }
+                    }
                 }
             } else if store.channels.isEmpty {
                 LoadingView(text: "Loading channels…")
@@ -37,6 +42,7 @@ struct LiveTVView: View {
         }
         #if os(iOS)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) { sourceMenu }
             ToolbarItem(placement: .primaryAction) {
                 Button { router.push(.guide) } label: { Label("Guide", systemImage: "calendar.day.timeline.left") }
             }
@@ -47,6 +53,8 @@ struct LiveTVView: View {
         }
         #endif
         .sheet(item: $programmeChannel) { ChannelProgrammeSheet(channel: $0) }
+        // Categories belong to one server or playlist.
+        .onChange(of: store.activeServer?.id) { if case .category = filter { filter = .all } }
         .onAppear {
             // Only the first time: this also runs on coming back from the guide or the player, which
             // must not take someone from All Channels to Favorites.
@@ -68,6 +76,7 @@ struct LiveTVView: View {
                     }
                     .font(.callout.weight(.semibold))
                     .padding(.bottom, 10)
+                    sourceMenu
                     filterButtons(vertical: true)
                 }
                 .padding(.vertical, 20)
@@ -106,6 +115,29 @@ struct LiveTVView: View {
             .searchable(text: $query, prompt: "Filter channels")
         }
         #endif
+    }
+
+    /// Which server or playlist (by its label) the channels come from. Only shown when there is a choice.
+    @ViewBuilder
+    private var sourceMenu: some View {
+        if store.servers.count > 1, let active = store.activeServer {
+            Menu {
+                let all = LiveMix.shared.on
+                Button { LiveMix.shared.choose(true) } label: {
+                    if all { Label("All sources together", systemImage: "checkmark") } else { Text("All sources together") }
+                }
+                ForEach(store.servers) { server in
+                    Button {
+                        LiveMix.shared.choose(false)
+                        if server.id != active.id { store.activate(server.id) }
+                    } label: {
+                        if !all, server.id == active.id { Label(server.name, systemImage: "checkmark") } else { Text(server.name) }
+                    }
+                }
+            } label: {
+                Label(LiveMix.shared.on ? "All sources" : active.name, systemImage: "antenna.radiowaves.left.and.right").labelStyle(.titleAndIcon).lineLimit(1)
+            }
+        }
     }
 
     @ViewBuilder
@@ -413,9 +445,12 @@ struct ChannelProgrammeSheet: View {
                             Label(on ? "Reminder Set" : "Remind Me", systemImage: on ? "bell.fill" : "bell")
                         }
                     }
-                    if !past, store.restClient() != nil {
+                    if !past, store.canRecord {
                         Button { record(p) } label: { Label("Record", systemImage: "record.circle") }
                             .tint(Theme.live)
+                    }
+                    if !past, store.canRecordSeries {
+                        Button { recordSeries(p) } label: { Label("Record Series", systemImage: "record.circle.fill") }
                     }
                 }
                 .buttonStyle(.bordered)
@@ -425,11 +460,16 @@ struct ChannelProgrammeSheet: View {
         .padding(.vertical, 4)
     }
 
+    private func recordSeries(_ p: XCEPGListing) {
+        Task {
+            do { message = try await store.recordSeries(channel: channel, programme: p) } catch { message = error.localizedDescription }
+        }
+    }
+
     private func record(_ p: XCEPGListing) {
-        guard let rest = store.restClient() else { return }
         Task {
             do {
-                try await rest.scheduleRecording(channelID: channel.id, programme: p)
+                try await store.scheduleRecording(channel: channel, programme: p)
                 message = "“\(p.title)” is scheduled to record on your server."
             } catch {
                 message = error.localizedDescription

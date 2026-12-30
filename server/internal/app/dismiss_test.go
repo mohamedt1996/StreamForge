@@ -49,7 +49,8 @@ func TestMemberDismissal(t *testing.T) {
 	if findRec(p, "addons", tu) == nil || findRec(p, "servers", conn.ID) == nil || findRec(p, "settings", "seekStep") == nil {
 		t.Fatalf("initial pull: %+v", p)
 	}
-	now := time.Now().UnixMilli()
+	// A tie goes to the server, and all of this can happen within one millisecond.
+	now := time.Now().UnixMilli() + 1
 
 	// "Continue without it": dismissal + tombstones in one push (tombstone first, order doesn't matter).
 	_, res := e.push(phone.Token,

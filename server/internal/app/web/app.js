@@ -7,13 +7,18 @@
   const $dialog = document.getElementById("dialog");
 
   const state = {
-    token: sessionGet(TOKEN_KEY),
+    token: sessionGet(TOKEN_KEY) || localGet(TOKEN_KEY),
     me: null,       // {user, device, server}
     setup: null,    // {needsSetup, openSignup, name, version}
   };
 
   function sessionGet(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
   function sessionSet(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* ignore */ } }
+
+  // "Stay signed in" keeps the token in localStorage; otherwise it ends with the tab.
+  function localGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+  function localSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* ignore */ } }
+  const installed = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 
   // ---------- DOM helper (never uses innerHTML for data) ----------
   function h(tag, attrs, ...children) {
@@ -35,6 +40,11 @@
     return el;
   }
 
+  // replaceChildren, but leaves out null and false instead of writing them on the page.
+  function fill(el, ...children) {
+    el.replaceChildren(...children.flat(Infinity).filter((c) => c != null && c !== false));
+  }
+
   const ICONS = {
     backups: "M4 4h16v16H4zM8 4v6h8V4M8 16h8",
     overview: "M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z",
@@ -43,9 +53,14 @@
     users: "M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM22 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8",
     activity: "M22 12h-4l-3 8L9 4l-3 8H2",
     dispatcharr: "M3 4h18v6H3zM3 14h18v6H3zM7 7h.01M7 17h.01M11 7h6M11 17h6",
+    playlists: "M4 6h11M4 12h11M4 18h7M17 14v6l5-3z",
     addons: "M9 3h6v3.5a1.5 1.5 0 0 0 3 0V6h3v6h-.5a1.5 1.5 0 0 0 0 3h.5v6h-6v-.5a1.5 1.5 0 0 0-3 0v.5H6v-6h-.5a1.5 1.5 0 0 1 0-3H6V6h3z",
     defaults: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4",
     account: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM4 21a8 8 0 0 1 16 0",
+    recordings: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
+    history: "M12 21a9 9 0 1 0-9-9M3 5v7h7M12 7v5l3 2",
+    lists: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+    messages: "M4 5h16v11H9l-5 4z",
     logout: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3",
     ios: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
     ipados: "M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
@@ -125,7 +140,7 @@
   }
   function showDialog(build) {
     return new Promise((resolve) => {
-      $dialog.replaceChildren();
+      fill($dialog);
       const close = (v) => { $dialog.close(); resolve(v); };
       $dialog.append(build(close));
       $dialog.onclose = () => resolve(undefined);
@@ -166,13 +181,13 @@
   // ---------- auth flows ----------
   function signedOut(msg) {
     state.token = null; state.me = null;
-    sessionSet(TOKEN_KEY, null);
+    sessionSet(TOKEN_KEY, null); localSet(TOKEN_KEY, null);
     if (msg) toast(msg);
     render();
   }
-  async function signIn(token) {
+  async function signIn(token, stay) {
     state.token = token;
-    sessionSet(TOKEN_KEY, token);
+    if (stay) localSet(TOKEN_KEY, token); else sessionSet(TOKEN_KEY, token);
     if (state.setup) state.setup.needsSetup = false;
     state.me = await api("GET", "/api/me");
     if (!location.hash || location.hash === "#/") location.hash = "#/overview";
@@ -214,26 +229,65 @@
         toast("Welcome! Your server is ready.", "ok");
       } catch (e) { err.textContent = e.message; }
     });
-    return authCard("Set up your server", "Create the first account. It will be the administrator.", form);
+    return authCard("Set up your server", "Create the first account. It will be the administrator.", h("div", null, form,
+      h("button", { class: "btn ghost block", type: "button", onclick: async () => { if (await restoreDialog("/api/setup/restore", false)) waitForRestart(); } }, "Restore a backup instead")));
   }
 
   function viewSignIn() {
     const err = h("div", { class: "form-error" });
     const u = h("input", { class: "input", autocomplete: "username", required: true, autofocus: true });
     const p = h("input", { class: "input", type: "password", autocomplete: "current-password", required: true });
+    const c = h("input", { class: "input", autocomplete: "one-time-code", maxlength: "20", placeholder: "123456 or a recovery code" });
+    const stay = h("input", { type: "checkbox", class: "chk", checked: installed });
+    const codeRow = h("label", { class: "field", hidden: true }, h("span", null, "Code from your authenticator app"), c);
     const btn = h("button", { class: "btn primary block", type: "submit" }, "Sign in");
     const form = h("form", { onsubmit: (e) => { e.preventDefault(); submit(); } },
       h("label", { class: "field" }, h("span", null, "Username"), u),
       h("label", { class: "field" }, h("span", null, "Password"), p),
-      err, btn);
+      codeRow, h("label", { class: "inline-check" }, stay, "Stay signed in on this device"), err, btn);
     const submit = busy(btn, async () => {
       err.textContent = "";
       try {
-        const r = await api("POST", "/api/auth/login", { username: u.value.trim(), password: p.value, device: { name: browserName(), platform: "web" } });
-        await signIn(r.token);
-      } catch (e) { err.textContent = e.message; p.select(); }
+        const r = await api("POST", "/api/auth/login", { username: u.value.trim(), password: p.value, code: c.value.trim(), device: { name: browserName(), platform: "web" } });
+        await signIn(r.token, stay.checked);
+      } catch (e) {
+        if (e.code === "code_required") {
+          if (!codeRow.hidden) err.textContent = "That code isn't right, or it was already used.";
+          codeRow.hidden = false; c.value = ""; c.focus();
+        } else { err.textContent = e.message; p.select(); }
+      }
     });
     return authCard("Sign in", "Manage devices, pair a TV and control access.", form);
+  }
+
+  // Opened from an invite link: #/invite?t=… (after the #, so it stays out of server logs).
+  function viewInvite() {
+    const token = qparam("t");
+    const box = h("div", null, authCard("Invitation", "Checking your invite…", null));
+    const leave = () => { location.hash = "#/"; render(); };
+    api("GET", "/api/invite/" + enc(token)).then((inv) => {
+      const err = h("div", { class: "form-error" });
+      const u = h("input", { class: "input", autocomplete: "username", required: true });
+      const p1 = h("input", { class: "input", type: "password", autocomplete: "new-password", required: true, minlength: 8 });
+      const p2 = h("input", { class: "input", type: "password", autocomplete: "new-password", required: true, minlength: 8 });
+      const btn = h("button", { class: "btn primary block", type: "submit" }, "Create account");
+      const submit = busy(btn, async () => {
+        err.textContent = "";
+        if (p1.value !== p2.value) { err.textContent = "Passwords don't match."; return; }
+        try {
+          const r = await api("POST", "/api/invite/" + enc(token), { username: u.value.trim(), password: p1.value, device: { name: browserName(), platform: "web" } });
+          location.hash = "#/account";
+          await signIn(r.token);
+          toast("Welcome! Your account is ready.", "ok");
+        } catch (e) { err.textContent = e.message; }
+      });
+      fill(box, authCard("Create your account", "You're invited to " + inv.server + "." + (inv.guestUntil ? " This guest account works until " + fullDate(inv.guestUntil) + "." : ""),
+        h("form", { onsubmit: (e) => { e.preventDefault(); submit(); } },
+          h("label", { class: "field" }, h("span", null, "Username"), u),
+          h("label", { class: "field" }, h("span", null, "Password"), p1),
+          h("label", { class: "field" }, h("span", null, "Confirm password"), p2), err, btn)));
+    }).catch((e) => fill(box, authCard("Invitation", e.message, h("button", { class: "btn block", type: "button", onclick: leave }, "Go to sign in"))));
+    return box;
   }
 
   function browserName() {
@@ -249,6 +303,12 @@
     { id: "backups", label: "Backups", view: viewBackups, admin: true },
     { id: "devices", label: "Devices", view: viewDevices },
     { id: "pair", label: "Pair a TV", view: viewPair },
+    { id: "playlists", label: "Playlists", view: viewPlaylists },
+    { id: "channels", label: "Channels", view: viewChannels, hidden: true, parent: "playlists" },
+    { id: "recordings", label: "Recordings", view: viewRecordings },
+    { id: "history", label: "Watch history", view: viewHistory },
+    { id: "lists", label: "Lists & requests", view: viewLists },
+    { id: "messages", label: "Messages", view: viewMessages },
     { id: "users", label: "Users", view: viewUsers, admin: true },
     { id: "user", label: "User", view: viewUser, admin: true, hidden: true, parent: "users" },
     { id: "dispatcharr", label: "Dispatcharr", view: viewDispatcharr, admin: true },
@@ -292,7 +352,7 @@
     const root = h("div", null, pageHead("Overview", "What's synced for your account on " + state.me.server.name + "."));
     const body = h("div", null, h("div", { class: "card" }, h("div", { class: "empty" }, "Loading…")));
     root.append(body);
-    if (state.me.user.role === "admin") root.prepend(operationsPanel());
+    if (state.me.user.role === "admin") { root.prepend(operationsPanel()); root.prepend(updateCard()); }
     (async () => {
       try {
         const [s, d] = await Promise.all([api("GET", "/api/stats"), api("GET", "/api/devices")]);
@@ -306,7 +366,7 @@
             h("div", { class: "num" }, num(c.count), c.deleted ? h("small", null, num(c.deleted) + " deleted") : null));
         })) : h("div", { class: "empty" }, "Nothing synced yet. Sign in from the StreamForge app to start syncing.");
         const lastDevice = d.devices.filter((x) => x.platform !== "web").sort((a, b) => b.lastSeenAt - a.lastSeenAt)[0];
-        body.replaceChildren(
+        fill(body, 
           h("div", { class: "stats" },
             stat("Records", num(s.records), "across " + s.collections.length + " collections"),
             stat("Devices", num(s.devices), lastDevice ? "latest: " + lastDevice.name : "none paired yet"),
@@ -317,7 +377,7 @@
             h("div", { class: "row" },
               h("div", { class: "field" }, h("h2", null, "Got a TV?"), h("p", { class: "sub" }, "Pair an Apple TV or Android TV with a short code — no typing passwords with a remote.")),
               h("a", { class: "btn primary", href: "#/pair" }, "Pair a TV"))));
-      } catch (e) { body.replaceChildren(h("div", { class: "card" }, h("div", { class: "empty" }, e.message))); }
+      } catch (e) { fill(body, h("div", { class: "card" }, h("div", { class: "empty" }, e.message))); }
     })();
     return root;
   }
@@ -325,9 +385,20 @@
     return h("div", { class: "stat" }, h("div", { class: "label" }, label), h("div", { class: "value" }, value), h("div", { class: "hint" }, hint));
   }
 
+  function updateCard() {
+    const box = h("div", null);
+    if (state.me.user.role === "admin") api("GET", "/api/admin/update").then((u) => {
+      if (!u.available) return;
+      fill(box, h("div", { class: "card" }, h("h2", null, "Version " + u.version + " is out"), h("p", { class: "sub" }, "This server runs " + u.current + ". With Docker Compose, update it with:"),
+        h("pre", { class: "mono codes" }, "docker compose pull && docker compose up -d"),
+        u.changes.length ? h("details", null, h("summary", null, "What changed"), h("ul", null, u.changes.map((c) => h("li", null, c)))) : null,
+        h("p", null, h("a", { href: u.url, target: "_blank", rel: "noopener noreferrer" }, "Release page"))));
+    }).catch(() => {});
+    return box;
+  }
   function operationsPanel() {
     const panel = h("div", { class: "card" }, h("h2", null, "Server health"), h("p", null, "Checking…"));
-    api("GET", "/api/admin/operations").then(s => panel.replaceChildren(
+    api("GET", "/api/admin/operations").then(s => fill(panel, 
       h("div", { class: "card-head" }, h("h2", null, "Server health"), h("span", { class: "badge accent" }, "Database healthy · " + s.version)),
       h("div", { class: "stats" }, stat("Users", num(s.users), "server-wide"), stat("Recent devices", num(s.recentDevices), "seen in the last 15 minutes"),
         stat("Storage", (s.databaseBytes / 1048576).toFixed(1) + " MB", "database and write-ahead log"),
@@ -335,7 +406,7 @@
       h("div", { class: "btns" }, h("a", { class: "btn", href: "#/backups" }, "Manage backups"),
         h("a", { class: "btn", href: "#/dispatcharr" }, "Test providers"), h("a", { class: "btn", href: "#/devices" }, "Device health")),
       h("p", { class: "sub" }, "Recent activity indicates contact with the server, not whether a device is watching.")))
-      .catch(e => panel.replaceChildren(h("h2", null, "Server health"), h("p", { role: "alert" }, e.message)));
+      .catch(e => fill(panel, h("h2", null, "Server health"), h("p", { role: "alert" }, e.message)));
     return panel;
   }
 
@@ -379,29 +450,389 @@
     async function load() {
       try {
         const r = await api("GET", "/api/admin/backups"); daily.checked = r.daily;
-        list.replaceChildren(...(r.backups.length ? r.backups.map(b => {
+        fill(list, ...(r.backups.length ? r.backups.map(b => {
           const button = h("button", { class: "btn", type: "button" }, "Download");
           button.addEventListener("click", () => download(b.name, button));
           return h("div", { class: "card" }, h("div", { class: "card-head" },
             h("div", null, h("h3", null, fullDate(b.createdAt)), h("p", { class: "sub" }, (b.size/1048576).toFixed(1) + " MB · " + b.name)), button));
         }) : [messageCard("No backups yet. Create your first snapshot above.")]));
-      } catch(e) { list.replaceChildren(messageCard(e.message)); create.disabled = daily.disabled = true; }
+      } catch(e) { fill(list, messageCard(e.message)); create.disabled = daily.disabled = true; }
     }
     load();
     return h("div", null, pageHead("Backups", "Database and matching encryption key. The newest seven snapshots are retained."),
       h("div", { class: "card" }, h("div", { class: "btns" }, create, h("label", null, daily, " Daily backups")), status,
         h("p", { class: "sub" }, "Backups contain credentials and sign-in tokens. Store downloaded archives privately. Keep a copy outside this server.")),
-      list, h("div", { class: "card" }, h("h2", null, "Restore a backup"),
-        h("ol", null,
-          h("li", null, "Download the chosen ZIP and keep a separate copy of your current data directory."),
-          h("li", null, "Stop StreamForge Sync. Never replace an open database."),
-          h("li", null, "Extract streamforge.db and secret.key together into a new, empty private data directory. Do not copy old -wal or -shm files."),
-          h("li", null, "Point STREAMFORGE_DATA (or the Docker /data volume) at that directory and start the server with the same or a newer version."),
-          h("li", null, "Verify /healthz, sign in, and check users and provider connections. Clients will reconcile on their next sync.")),
-        h("p", { class: "sub" }, "Restoring also restores tokens and permissions from that snapshot. Revoke any devices that should no longer have access.")));
+      list, offsiteCard(),
+      h("div", { class: "card" }, h("h2", null, "Restore a backup"),
+        h("p", { class: "sub" }, "Everything on this server goes back to how it was in the backup, also accounts, passwords and signed-in devices. Current data is saved as a backup first. The server restarts by itself."),
+        h("button", { class: "btn danger", type: "button", onclick: async () => { if (await restoreDialog("/api/admin/restore", true)) waitForRestart(); } }, "Restore from a file")));
   }
 
   // ---------- Devices ----------
+  function b64json(v) { return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(v)))); }
+
+  // Uploads a backup. Resolves to true once the server accepted it and is restarting.
+  function restoreDialog(path, needPassword) {
+    return showDialog((close) => {
+      const file = h("input", { class: "input", type: "file", required: true, accept: ".zip,.sfbackup" });
+      const phrase = h("input", { class: "input", type: "password", autocomplete: "off", placeholder: "only for .sfbackup files" });
+      const pw = needPassword ? h("input", { class: "input", type: "password", autocomplete: "current-password", required: true }) : null;
+      const err = h("div", { class: "form-error", role: "alert" });
+      const btn = h("button", { class: "btn " + (needPassword ? "danger" : "primary"), type: "submit" }, "Restore");
+      const submit = busy(btn, async () => {
+        err.textContent = ""; btn.textContent = "Uploading and checking…";
+        try {
+          const headers = { "Content-Type": "application/octet-stream", "X-Restore": b64json({ password: pw ? pw.value : "", passphrase: phrase.value }) };
+          if (state.token) headers.Authorization = "Bearer " + state.token;
+          const res = await fetch(path, { method: "POST", headers, body: file.files[0], credentials: "omit", cache: "no-store" }).catch(() => { throw new Error("Can't reach the server."); });
+          if (!res.ok) throw new Error(((await res.json().catch(() => null)) || {}).error || "The restore failed.");
+          close(true);
+        } catch (e) { err.textContent = e.message; btn.textContent = "Restore"; }
+      });
+      return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); submit(); } },
+        h("h3", null, "Restore a backup"),
+        h("label", { class: "field" }, h("span", null, "Backup file"), file),
+        h("label", { class: "field" }, h("span", null, "Passphrase"), phrase),
+        pw ? h("label", { class: "field" }, h("span", null, "Your password"), pw) : null, err,
+        h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel"), btn));
+    });
+  }
+  async function waitForRestart() {
+    toast("Backup accepted. The server is restarting…");
+    for (let i = 0; i < 60; i++) {
+      await new Promise((ok) => setTimeout(ok, 1500));
+      try { if ((await fetch("/healthz", { cache: "no-store" })).ok) break; } catch { /* still restarting */ }
+    }
+    sessionSet(TOKEN_KEY, null); localSet(TOKEN_KEY, null); location.reload();
+  }
+
+  function offsiteCard() {
+    const box = h("div", null, "Loading…");
+    let timer = null;
+    async function load() {
+      clearTimeout(timer);
+      try {
+        const o = await api("GET", "/api/admin/backups/offsite");
+        if (o.on) {
+          const off = h("button", { class: "btn danger", type: "button", onclick: async () => {
+            if (!await confirmDialog("Stop copying backups?", "Copies that are already there stay.", "Stop", true)) return;
+            try { await api("PUT", "/api/admin/backups/offsite", { off: true }); } catch (e) { toast(e.message, "error"); }
+            load();
+          } }, "Stop");
+          fill(box, h("p", null, "Every new backup is copied to ", h("span", { class: "mono" }, o.url), "."),
+            o.copying ? h("p", { role: "status" }, "Copying…") : null,
+            o.error ? h("p", { class: "form-error" }, "Last copy failed: " + o.error + ". It's tried again every 10 minutes.") : null,
+            o.lastAt ? h("p", { class: "muted small" }, "Last copy ", timeEl(o.lastAt), ", " + plural(o.copies, "copy").replace("copys", "copies") + " kept.") : null,
+            h("div", { class: "btns" }, h("button", { class: "btn", type: "button", onclick: () => edit(o) }, "Change"), off));
+          if (o.copying) timer = setTimeout(() => { if (box.isConnected) load(); }, 2000);
+        } else fill(box, h("button", { class: "btn primary", type: "button", onclick: () => edit(o) }, "Set up"));
+      } catch (e) { fill(box, e.message); }
+    }
+    async function edit(o) {
+      const ok = await showDialog((close) => {
+        const kind = h("select", { class: "input" }, h("option", { value: "webdav" }, "WebDAV (Nextcloud, NAS…)"), h("option", { value: "s3" }, "S3 (Backblaze B2, Cloudflare R2, MinIO…)"));
+        kind.value = o.kind || "webdav";
+        const inp = (type, value, extra) => h("input", Object.assign({ class: "input", type, value: value || "", autocomplete: "off", spellcheck: "false" }, extra));
+        const url = inp("url", o.url, { required: true }), user = inp("text", o.user), pw = inp("password", "", { autocomplete: "new-password", placeholder: o.on ? "saved, leave empty to keep it" : "" });
+        const region = inp("text", o.region), phrase = inp("password", "", { autocomplete: "new-password", minlength: 10, required: !o.on, placeholder: o.on ? "saved, leave empty to keep it" : "at least 10 characters" });
+        const userL = h("span"), pwL = h("span"), regionRow = h("label", { class: "field" }, h("span", null, "Region"), region);
+        const sync = () => { const s3 = kind.value === "s3"; userL.textContent = s3 ? "Access key" : "Username"; pwL.textContent = s3 ? "Secret key" : "Password"; url.placeholder = s3 ? "https://server/bucket/folder" : "https://server/path/to/folder"; region.placeholder = "us-east-1"; regionRow.hidden = !s3; };
+        kind.addEventListener("change", sync); sync();
+        const err = h("div", { class: "form-error", role: "alert" }), btn = h("button", { class: "btn primary", type: "submit" }, "Test and save");
+        const submit = busy(btn, async () => {
+          err.textContent = "";
+          try { await api("PUT", "/api/admin/backups/offsite", { kind: kind.value, url: url.value.trim(), user: user.value.trim(), password: pw.value, region: region.value.trim(), passphrase: phrase.value }); close(true); }
+          catch (e) { err.textContent = e.message; }
+        });
+        return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); submit(); } }, h("h3", null, "Copy backups to another place"),
+          h("label", { class: "field" }, h("span", null, "Type"), kind), h("label", { class: "field" }, h("span", null, "Address of an existing folder"), url),
+          h("label", { class: "field" }, userL, user), h("label", { class: "field" }, pwL, pw), regionRow,
+          h("label", { class: "field" }, h("span", null, "Passphrase"), phrase),
+          h("p", { class: "sub" }, "Copies are encrypted with the passphrase. Keep it somewhere else: without it a copy can't be restored."), err,
+          h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel"), btn));
+      });
+      if (ok) { toast("Saved. The newest backup is being copied.", "ok"); load(); }
+    }
+    load();
+    return h("div", { class: "card" }, h("h2", null, "Copies in another place"), h("p", { class: "sub" }, "If this server's disk dies, its backups go with it. Turn on daily backups above and each one is copied; the newest seven stay."), box);
+  }
+
+  // A button that shows errors as a toast and can't be pressed twice.
+  function actBtn(label, cls, fn) {
+    const b = h("button", { class: "btn " + cls, type: "button" }, label);
+    b.addEventListener("click", busy(b, async () => { try { await fn(); } catch (e) { toast(e.message, "error"); } }));
+    return b;
+  }
+  function gb(bytes) { return bytes >= 1073741824 ? (bytes / 1073741824).toFixed(1) + " GB" : Math.max(bytes ? 1 : 0, Math.round(bytes / 1048576)) + " MB"; }
+  function clock(ms) { return new Date(ms).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+  function duration(secs) { const m = Math.round(secs / 60); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""); }
+
+  // ---------- recordings ----------
+  function viewRecordings() {
+    const plan = h("div", null), rules = h("div", null), list = h("div", null, loadingCard()), space = h("div", null);
+    const isAdmin = state.me.user.role === "admin";
+    let timer = null, planned = false;
+    async function load() {
+      clearTimeout(timer);
+      try {
+        const [r, series] = await Promise.all([api("GET", "/api/recordings"), api("GET", "/api/record/rules")]);
+        fill(rules, series.rules.length ? h("div", { class: "card" }, h("h2", null, "Series"), series.rules.map(ruleRow)) : "");
+        fill(list, ...(r.recordings.length ? r.recordings.map(row) : [messageCard("No recordings yet.")]));
+        if (!planned) { planned = true; if (r.allowed) fill(plan, planCard()); else fill(plan, messageCard("The admin hasn't allowed recording for users.")); }
+        fill(space, spaceCard(r));
+        if (r.recordings.some((x) => x.status === "recording" || (x.status === "scheduled" && x.startAt < Date.now() + 60000))) timer = setTimeout(() => { if (list.isConnected) load(); }, 5000);
+      } catch (e) { fill(list, messageCard(e.message)); }
+    }
+    function ruleRow(x) {
+      return h("div", { class: "edit-row" }, h("span", { class: "grow" }, h("b", null, x.title), " ", h("span", { class: "muted small" }, x.channel + " · " + (x.planned ? x.planned + " planned" : "none planned yet") + (x.keep ? " · keeps the newest " + x.keep : "")),
+        x.error ? h("div", { class: "form-error" }, "Not planning: " + x.error + ".") : null),
+        actBtn("Keep…", "sm", async () => {
+          const v = await formDialog(x.title, "When a new episode is recorded, older ones are deleted. 0 keeps all.", [{ key: "keep", label: "Newest episodes to keep", type: "number", value: x.keep }]);
+          if (v) { await api("POST", "/api/record/rules", { serverId: x.serverId, channelId: x.channelId, channel: x.channel, title: x.title, keep: v.keep || 0 }); load(); }
+        }),
+        actBtn("Stop", "sm danger", async () => {
+          if (!await confirmDialog("Stop recording " + x.title + "?", "Planned episodes are cancelled. Recorded ones stay.", "Stop", true)) return;
+          await api("DELETE", "/api/record/rules/" + enc(x.id)); load();
+        }));
+    }
+    function row(x) {
+      const label = { scheduled: "Planned", recording: "Recording now", done: "Recorded", partial: "Not complete", failed: "Failed" }[x.status];
+      const cls = { recording: "danger", done: "ok", failed: "danger" }[x.status] || "";
+      return h("div", { class: "card" }, h("div", { class: "card-head" },
+        h("div", null, h("h3", null, x.title), h("p", { class: "sub" }, x.channel + " · " + clock(x.startAt) + " to " + new Date(x.stopAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) + (x.bytes ? " · " + gb(x.bytes) : ""))),
+        h("div", { class: "btns" },
+          x.path && x.status !== "recording" ? h("a", { class: "btn sm", href: x.path, download: x.title.replace(/[^\p{L}\p{N} ._-]+/gu, "") + "." + x.path.split(".").pop() }, "Download") : null,
+          x.status === "recording" ? actBtn("Stop", "sm", async () => { await api("POST", "/api/recordings/" + enc(x.id) + "/stop", {}); setTimeout(load, 500); }) : null,
+          actBtn(x.status === "scheduled" ? "Cancel" : "Delete", "sm danger", async () => {
+            if (x.status !== "scheduled" && x.bytes && !await confirmDialog("Delete " + x.title + "?", "The recording is deleted from the server.", "Delete", true)) return;
+            await api("DELETE", "/api/recordings/" + enc(x.id)); load();
+          }))),
+        h("p", null, h("span", { class: "badge " + cls }, label), x.error ? h("span", { class: "muted small" }, " " + x.error) : null));
+    }
+    function planCard() {
+      const src = h("select", { class: "input" }), find = h("input", { class: "input", type: "search", placeholder: "Find a channel", autocomplete: "off" });
+      const chans = h("div", { class: "picker" }), step = h("div", null), err = h("div", { class: "form-error", role: "alert" });
+      let channels = [];
+      const show = () => {
+        const q = find.value.trim().toLowerCase();
+        const hits = channels.filter((c) => !q || c.name.toLowerCase().includes(q) || String(c.num) === q);
+        fill(chans, ...hits.slice(0, 40).map((c) => h("button", { class: "btn sm", type: "button", onclick: () => choose(c) }, c.name)), hits.length > 40 ? h("span", { class: "muted small" }, "and " + (hits.length - 40) + " more, keep typing") : "");
+      };
+      const pick = async () => {
+        err.textContent = ""; fill(step); channels = []; fill(chans, "Loading channels…");
+        try { channels = (await api("GET", "/api/record/sources/" + enc(src.value) + "/channels")).channels; show(); } catch (e) { fill(chans); err.textContent = e.message; }
+      };
+      async function choose(c) {
+        fill(step, h("p", null, "Loading the guide of " + c.name + "…"));
+        const id = src.value;
+        const save = async (title, startAt, stopAt, pad) => { await api("POST", "/api/recordings", { serverId: id, channelId: c.id, channel: c.name, title, startAt, stopAt, pad }); toast("Recording planned.", "ok"); fill(step); load(); };
+        let list = [];
+        try { list = (await api("GET", "/api/record/sources/" + enc(id) + "/channels/" + c.id + "/guide")).programmes; } catch { /* times can be typed */ }
+        const local = (ms) => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+        const from = h("input", { class: "input", type: "datetime-local", value: local(Date.now()) }), to = h("input", { class: "input", type: "datetime-local", value: local(Date.now() + 3600000) }), title = h("input", { class: "input", placeholder: c.name, maxlength: "200" });
+        fill(step, h("h3", null, c.name),
+          list.length ? h("div", { class: "picker tall" }, list.map((p) => h("div", { class: "row invite-row" }, h("span", null, h("b", null, p.title || "Programme"), " ", h("span", { class: "muted small" }, clock(p.startAt))), actBtn("Record", "sm", () => save(p.title, p.startAt, p.stopAt, true)),
+            p.title ? actBtn("Series", "sm", async () => {
+              const x = await api("POST", "/api/record/rules", { serverId: id, channelId: c.id, channel: c.name, title: p.title });
+              toast("Recording every " + p.title + ". " + x.planned + " planned so far.", "ok"); fill(step); load();
+            }) : null))) : h("p", { class: "muted small" }, "No guide for this channel."),
+          h("details", null, h("summary", null, "Choose the times yourself"), h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "From"), from), h("label", { class: "field" }, h("span", null, "To"), to)),
+            h("label", { class: "field" }, h("span", null, "Name"), title), actBtn("Plan recording", "primary", () => save(title.value.trim(), new Date(from.value).getTime(), new Date(to.value).getTime(), false))));
+      }
+      src.addEventListener("change", pick); find.addEventListener("input", show);
+      const card = h("div", { class: "card" }, h("h2", null, "Plan a recording"), h("p", { class: "sub" }, "It runs on this server, also when every app is closed. Programmes are recorded from a minute before until three minutes after. Series records every airing; repeats are left out when the guide names or numbers the episodes."),
+        h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Source"), src), h("label", { class: "field" }, h("span", null, "Channel"), find)), chans, err, step);
+      api("GET", "/api/record/sources").then((r) => {
+        const ok = r.sources.filter((s) => s.ok), no = r.sources.filter((s) => !s.ok);
+        if (no.length) card.append(h("p", { class: "muted small" }, no.map((s) => s.name).join(", ") + ": needs an XC password to be recorded here. Dispatcharr's own recordings still work from the app."));
+        if (!ok.length) { fill(chans, "Add a playlist or a Dispatcharr server with an XC sign-in first."); return; }
+        fill(src, ...ok.map((s) => h("option", { value: s.id }, s.name))); pick();
+      }).catch((e) => { err.textContent = e.message; });
+      return card;
+    }
+    function spaceCard(r) {
+      if (!isAdmin) return h("p", { class: "muted small" }, gb(r.usedBytes) + " of " + r.limitGb + " GB used by all recordings.");
+      const limit = h("input", { class: "input", type: "number", min: "1", value: String(r.limitGb) }), members = h("input", { type: "checkbox", class: "chk", checked: r.members });
+      return h("div", { class: "card" }, h("h2", null, "Space and access"), h("p", { class: "sub" }, gb(r.usedBytes) + " used. Recording stops when the limit is reached or less than 2 GB is free on the disk."),
+        h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Limit in GB"), limit)), h("label", { class: "inline-check" }, members, "Let users who aren't admins record too"),
+        h("div", { class: "btns" }, actBtn("Save", "primary", async () => { await api("PUT", "/api/admin/recordings", { limitGb: Number(limit.value), members: members.checked }); toast("Saved.", "ok"); load(); })));
+    }
+    load();
+    return h("div", null, pageHead("Recordings", "Live TV recorded on this server. Watch it in the app, on any device, under Recordings."), plan, rules, list, space);
+  }
+
+  // ---------- watch history and limits ----------
+  function viewHistory() {
+    const box = h("div", null, loadingCard());
+    const isAdmin = state.me.user.role === "admin", who = h("select", { class: "input", "aria-label": "User" });
+    const q = () => (who.value && who.value !== state.me.user.id ? "?user=" + enc(who.value) : "");
+    async function load() {
+      try {
+        const r = await api("GET", "/api/history" + q());
+        const name = (id) => (r.profiles.find((p) => p.id === id) || { name: "Deleted profile" }).name;
+        const days = [];
+        for (let i = 13; i >= 0; i--) { const d = new Date(Date.now() - i * 86400000); const key = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); days.push({ key, label: d.toLocaleDateString(undefined, { weekday: "short", day: "numeric" }), secs: r.days.filter((x) => x.day === key).reduce((n, x) => n + x.seconds, 0) }); }
+        const max = Math.max(1, ...days.map((d) => d.secs));
+        fill(box, 
+          h("div", { class: "card" }, h("h2", null, "Last 14 days"), h("p", { class: "sub" }, duration(days.reduce((n, d) => n + d.secs, 0)) + " in total, live TV included."),
+            h("div", { class: "bars" }, days.map((d) => { const f = h("div", { class: "bar-fill" }); f.style.width = (d.secs ? Math.max(1, (d.secs / max) * 100) : 0) + "%"; return h("div", { class: "bar-row" }, h("div", { class: "name" }, d.label), h("div", { class: "bar-track" }, d.secs ? f : null), h("div", { class: "num" }, d.secs ? duration(d.secs) : "–")); }))),
+          h("div", { class: "card" }, h("h2", null, "Profiles and limits"), h("p", { class: "sub" }, "A limit counts on all devices together. Give your own profile a PIN in the app, or a child can switch to it."),
+            r.profiles.map((p) => {
+              const l = p.limits, parts = [];
+              if (l.minutes) parts.push(duration(l.minutes * 60) + " a day");
+              if (l.from) parts.push(l.from + " to " + l.to);
+              return h("div", { class: "row invite-row" }, h("span", null, h("b", null, p.name || "Profile"), p.kids ? h("span", { class: "badge" }, "Kids") : null, h("div", { class: "muted small" }, (p.today ? duration(p.today) + " today" : "Nothing today") + " · " + (parts.join(", ") || "no limit") + (p.now.allowed ? "" : " · blocked now"))),
+                h("div", { class: "btns" }, l.minutes ? actBtn("+30 min today", "sm", async () => { await api("PUT", "/api/limits/" + enc(p.id) + q(), { addToday: 30 }); load(); }) : null, actBtn("Limits", "sm", () => limits(p))));
+            })),
+          h("div", { class: "card" }, h("h2", null, "Watched in the last 30 days"),
+            r.items.length ? r.items.slice(0, 100).map((x) => h("div", { class: "row invite-row" }, h("span", null, h("b", null, x.title || "Untitled"), x.detail ? h("div", { class: "small" }, x.detail) : null, h("div", { class: "muted small" }, name(x.profile) + " · " + ({ live: "Live TV", movie: "Film", series: "Series" }[x.kind] || "Other") + " · " + clock(x.lastAt))), h("span", null, duration(x.seconds)))) : h("div", { class: "empty" }, "Nothing yet. It fills up while the updated apps play something."),
+            !q() && r.items.length ? h("div", { class: "btns" }, actBtn("Clear history", "danger", async () => { if (await confirmDialog("Clear your watch history?", "Titles and times are deleted. Where you stopped in films and series stays.", "Clear", true)) { await api("DELETE", "/api/history"); load(); } })) : null));
+      } catch (e) { fill(box, messageCard(e.message)); }
+    }
+    async function limits(p) {
+      const ok = await showDialog((close) => {
+        const min = h("input", { class: "input", type: "number", min: "0", max: "1440", value: p.limits.minutes ? String(p.limits.minutes) : "", placeholder: "no limit" });
+        const from = h("input", { class: "input", type: "time", value: p.limits.from || "" }), to = h("input", { class: "input", type: "time", value: p.limits.to || "" });
+        const err = h("div", { class: "form-error", role: "alert" }), zone = p.limits.zone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        const btn = h("button", { class: "btn primary", type: "submit" }, "Save");
+        const submit = busy(btn, async () => { err.textContent = ""; try { await api("PUT", "/api/limits/" + enc(p.id) + q(), { minutes: Number(min.value) || 0, from: from.value.slice(0, 5), to: to.value.slice(0, 5), zone }); close(true); } catch (e) { err.textContent = e.message; } });
+        return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); submit(); } }, h("h3", null, "Limits for " + (p.name || "this profile")),
+          h("label", { class: "field" }, h("span", null, "Minutes a day"), min),
+          h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Allowed from"), from), h("label", { class: "field" }, h("span", null, "until"), to)),
+          h("p", { class: "sub" }, "Leave a field empty for no limit. Times are in " + zone + "."), err,
+          h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel"), btn));
+      });
+      if (ok) load();
+    }
+    who.addEventListener("change", load);
+    if (isAdmin) api("GET", "/api/users").then((r) => { fill(who, ...r.users.map((u) => h("option", { value: u.id }, u.username))); who.value = state.me.user.id; }).catch(() => {});
+    load();
+    return h("div", null, pageHead("Watch history", isAdmin ? "What was watched and for how long." : "What you watched and for how long. The admin can see it too.", isAdmin ? h("div", null, who) : null), box);
+  }
+
+  // ---------- shared lists and requests ----------
+  function titleLine(t) { return h("span", null, t.imdbId ? h("a", { href: "https://www.imdb.com/title/" + t.imdbId + "/", target: "_blank", rel: "noopener noreferrer" }, t.title) : t.title, h("span", { class: "muted small" }, (t.year ? " " + t.year : "") + (t.type === "series" ? " · Series" : ""))); }
+  function searchTitle(heading, ok) {
+    return showDialog((close) => {
+      const q = h("input", { class: "input", type: "search", placeholder: "Film or series", autocomplete: "off" }), out = h("div", { class: "picker tall" });
+      const btn = h("button", { class: "btn primary", type: "submit" }, "Search");
+      const find = busy(btn, async () => { fill(out, "Searching…"); try { const r = await api("GET", "/api/titles?q=" + enc(q.value.trim())); fill(out, ...(r.titles.length ? r.titles.map((t) => h("div", { class: "row invite-row" }, titleLine(t), h("button", { class: "btn sm", type: "button", onclick: () => close(t) }, ok))) : ["Nothing found."])); } catch (e) { fill(out, e.message); } });
+      return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); find(); } }, h("h3", null, heading), h("div", { class: "row" }, h("div", { class: "field" }, q), btn), out, h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel")));
+    });
+  }
+  function viewLists() {
+    const lists = h("div", null, loadingCard()), reqs = h("div", null, loadingCard());
+    const isAdmin = state.me.user.role === "admin";
+    async function editList(l) {
+      const v = await formDialog(l ? "Change " + l.name : "New shared list", "Everyone on the list sees it in their app and can add to it.", [
+        { key: "name", label: "Name", value: l ? l.name : "", required: true, placeholder: "e.g. Movie night" },
+        { key: "members", label: "Usernames, with commas", value: l ? l.members.slice(1).join(", ") : "", placeholder: "sara, tom" }]);
+      if (!v) return;
+      await api(l ? "PATCH" : "POST", "/api/lists" + (l ? "/" + enc(l.id) : ""), { name: v.name, members: v.members.split(",").map((x) => x.trim()).filter(Boolean) }); loadLists();
+    }
+    async function loadLists() {
+      try {
+        const r = await api("GET", "/api/lists");
+        fill(lists, ...(r.lists.length ? r.lists.map((l) => {
+          const base = "/api/lists/" + enc(l.id);
+          return h("div", { class: "card" }, h("div", { class: "card-head" }, h("div", null, h("h3", null, l.name), h("p", { class: "sub" }, l.members.join(", "))),
+            h("div", { class: "btns" }, actBtn("Add title", "sm primary", async () => { const t = await searchTitle("Add to " + l.name, "Add"); if (t) { await api("POST", base + "/items", { item: t }); loadLists(); } }),
+              l.mine ? actBtn("Change", "sm", () => editList(l)) : null,
+              actBtn(l.mine ? "Delete" : "Leave", "sm danger", async () => { if (await confirmDialog((l.mine ? "Delete " : "Leave ") + l.name + "?", l.mine ? "It disappears for everyone on it." : "You no longer see it.", l.mine ? "Delete" : "Leave", true)) { await api("DELETE", base); loadLists(); } }))),
+            l.items.length ? l.items.map((x) => h("div", { class: "row invite-row" }, h("span", null, titleLine(x.item), h("div", { class: "muted small" }, "added by " + x.addedBy)), actBtn("Remove", "sm", async () => { await api("POST", base + "/items", { item: x.item, remove: true }); loadLists(); }))) : h("p", { class: "muted small" }, "Empty."));
+        }) : [messageCard("No shared lists yet.")]));
+      } catch (e) { fill(lists, messageCard(e.message)); }
+    }
+    async function loadReqs() {
+      try {
+        const r = await api("GET", "/api/requests");
+        const word = { open: "Waiting", approved: "Approved", added: "Ready to watch", declined: "Declined" };
+        fill(reqs, h("div", { class: "card" }, r.requests.length ? r.requests.map((q) => {
+          const answer = async (status, title) => {
+            let text = "";
+            if (status === "declined") { const v = await formDialog(title, "They get your answer as a message.", [{ key: "a", label: "Reason (optional)" }], "Decline"); if (!v) return; text = v.a; }
+            await api("PATCH", "/api/requests/" + enc(q.id), { status, answer: text }); loadReqs();
+          };
+          return h("div", { class: "row invite-row" }, h("span", null, titleLine(q.item), h("div", { class: "muted small" }, (isAdmin ? q.user + " · " : "") + ago(q.createdAt) + (q.note ? " · “" + q.note + "”" : "")), h("div", null, h("span", { class: "badge " + ({ added: "ok", declined: "danger" }[q.status] || "") }, word[q.status]), q.answer ? h("span", { class: "muted small" }, " " + q.answer) : null)),
+            h("div", { class: "btns" },
+              isAdmin && q.status === "open" ? [actBtn("Approve", "sm primary", () => answer("approved")), actBtn("Decline", "sm", () => answer("declined", "Decline " + q.item.title))] : null,
+              isAdmin && (q.status === "open" || q.status === "approved") ? actBtn("It's there", "sm", () => answer("added")) : null,
+              q.mine || isAdmin ? actBtn("Delete", "sm ghost", async () => { await api("DELETE", "/api/requests/" + enc(q.id)); loadReqs(); }) : null));
+        }) : h("div", { class: "empty" }, "No requests.")));
+      } catch (e) { fill(reqs, messageCard(e.message)); }
+    }
+    loadLists(); loadReqs();
+    return h("div", null, pageHead("Lists & requests", "Watchlists you share with other users, and films or series people ask for."),
+      h("div", { class: "page-head" }, h("h2", null, "Shared lists"), actBtn("New list", "", () => editList(null))), lists,
+      h("div", { class: "page-head" }, h("h2", null, "Requests"), actBtn("Ask for a title", "", async () => { const t = await searchTitle("Ask for a film or series", "Ask"); if (t) { await api("POST", "/api/requests", { item: t }); toast("Request sent.", "ok"); loadReqs(); } })), reqs);
+  }
+
+  // ---------- messages ----------
+  function viewMessages() {
+    const mine = h("div", null, loadingCard()), server = h("div", null);
+    const act = (label, cls, fn) => { const b = h("button", { class: "btn " + cls, type: "button" }, label); b.addEventListener("click", busy(b, async () => { try { await fn(); } catch (e) { toast(e.message, "error"); } })); return b; };
+    const isAdmin = state.me.user.role === "admin";
+    async function load() {
+      try {
+        const m = await api("GET", "/api/me/notify");
+        const check = (key, label) => { const c = h("input", { type: "checkbox", class: "chk", checked: m[key] }); c.addEventListener("change", async () => { try { await api("PUT", "/api/me/notify", { [key]: c.checked }); } catch (e) { c.checked = !c.checked; toast(e.message, "error"); } }); return h("div", null, h("label", { class: "inline-check" }, c, label)); };
+        const none = !m.telegramBot && !m.emailAvailable;
+        fill(mine, 
+          h("div", { class: "card" }, h("h2", null, "Where to reach you"),
+            none ? h("p", { class: "sub" }, isAdmin ? "First set up Telegram or email for this server below." : "The admin hasn't set up Telegram or email on this server yet.") : null,
+            m.telegramBot || m.telegramOn ? h("div", { class: "row invite-row" }, h("span", null, h("b", null, "Telegram "), h("span", { class: "muted small" }, m.telegramOn ? "connected" + (m.telegram ? " as " + m.telegram : "") : "not connected")),
+              m.telegramOn ? act("Disconnect", "sm", async () => { await api("PUT", "/api/me/notify", { removeTelegram: true }); load(); }) : act("Connect", "sm primary", connectTelegram)) : null,
+            m.emailAvailable || m.email ? h("div", { class: "row invite-row" }, h("span", null, h("b", null, "Email "), h("span", { class: "muted small" }, m.email || "not connected")),
+              m.email ? act("Remove", "sm", async () => { await api("PUT", "/api/me/notify", { removeEmail: true }); load(); }) : act("Connect", "sm primary", connectEmail)) : null,
+            m.telegramOn || m.email ? act("Send a test", "", async () => { await api("POST", "/api/me/notify/test", {}); toast("Test sent.", "ok"); }) : null),
+          h("div", { class: "card" }, h("h2", null, "Tell me about"),
+            check("episodes", "New episodes of series on my watchlist or watched in the last 60 days"),
+            check("requests", isAdmin ? "Requests from users, and answers to mine" : "Answers to my requests"),
+            check("problems", isAdmin ? "Problems: playlists, guides, Dispatcharr, backups, and new server versions" : "Problems with my playlists")));
+      } catch (e) { fill(mine, messageCard(e.message)); }
+    }
+    async function connectTelegram() {
+      const { link } = await api("POST", "/api/me/notify/telegram", {});
+      await showDialog((close) => {
+        const err = h("div", { class: "form-error", role: "alert" }), btn = h("button", { class: "btn primary", type: "button" }, "Done");
+        btn.addEventListener("click", busy(btn, async () => { err.textContent = ""; try { await api("POST", "/api/me/notify/telegram", { confirm: true }); toast("Telegram connected.", "ok"); close(true); } catch (e) { err.textContent = e.message; } }));
+        return h("div", { class: "dlg" }, h("h3", null, "Connect Telegram"), h("p", null, "1. ", h("a", { href: link, target: "_blank", rel: "noopener noreferrer" }, "Open the bot in Telegram"), " and press Start."), h("p", null, "2. Come back and press Done."), err,
+          h("div", { class: "btns" }, h("button", { class: "btn ghost", type: "button", onclick: () => close(undefined) }, "Cancel"), btn));
+      });
+      load();
+    }
+    async function connectEmail() {
+      const email = await promptDialog("Connect email", "We send a code to this address.", { label: "Email address", type: "email", autocomplete: "email", ok: "Send code" });
+      if (!email) return;
+      await api("POST", "/api/me/notify/email", { email });
+      const code = await promptDialog("Connect email", "Type the code from the message.", { label: "Code", autocomplete: "one-time-code", ok: "Confirm" });
+      if (!code) return;
+      await api("POST", "/api/me/notify/email", { code }); toast("Email connected.", "ok"); load();
+    }
+    async function loadServer() {
+      const s = await api("GET", "/api/admin/notify");
+      const token = h("input", { class: "input", type: "password", autocomplete: "off", placeholder: s.telegramBot ? "saved" : "123456:ABC…" });
+      const inp = (value, extra) => h("input", Object.assign({ class: "input", value: value || "", autocomplete: "off", spellcheck: "false" }, extra));
+      const host = inp(s.smtpHost, { placeholder: "smtp.example.com" }), port = inp(s.smtpPort ? String(s.smtpPort) : "587", { type: "number", min: "1", max: "65535" });
+      const user = inp(s.smtpUser), pw = inp("", { type: "password", autocomplete: "new-password", placeholder: s.smtpPasswordSet ? "saved, leave empty to keep it" : "" }), from = inp(s.smtpFrom, { placeholder: "you@example.com" });
+      const save = async (body, msg) => { await api("PUT", "/api/admin/notify", body); toast(msg, "ok"); loadServer(); load(); };
+      fill(server, 
+        h("div", { class: "card" }, h("h2", null, "Telegram for this server"), h("p", { class: "sub" }, "In Telegram, write to @BotFather, send /newbot, and paste the token it gives you."),
+          s.telegramBot ? h("p", null, "Bot: @" + s.telegramBot) : null,
+          h("label", { class: "field" }, h("span", null, "Bot token"), token),
+          h("div", { class: "btns" }, s.telegramBot ? act("Turn off", "danger", () => save({ telegramToken: "" }, "Telegram is off.")) : null, act("Save", "primary", async () => { if (token.value.trim()) await save({ telegramToken: token.value.trim() }, "Telegram is ready."); }))),
+        h("div", { class: "card" }, h("h2", null, "Email for this server"), h("p", { class: "sub" }, "The outgoing mail server of your provider. Many need an app password."),
+          h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Mail server"), host), h("label", { class: "field" }, h("span", null, "Port"), port)),
+          h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Username"), user), h("label", { class: "field" }, h("span", null, "Password"), pw)),
+          h("label", { class: "field" }, h("span", null, "Sender address"), from),
+          h("div", { class: "btns" }, s.smtpHost ? act("Turn off", "danger", () => save({ smtpHost: "" }, "Email is off.")) : null,
+            act("Save", "primary", () => save({ smtpHost: host.value.trim(), smtpPort: Number(port.value), smtpUser: user.value.trim(), smtpPassword: pw.value, smtpFrom: from.value.trim() }, "Email is ready. Connect your address above to test it.")))));
+    }
+    load();
+    if (isAdmin) loadServer().catch((e) => fill(server, messageCard(e.message)));
+    return h("div", null, pageHead("Messages", "Get a message on Telegram or by email when something needs you."), mine, server);
+  }
+
   function viewDevices() {
     const isAdmin = state.me.user.role === "admin";
     let targetUser = new URLSearchParams(location.hash.split("?")[1] || "").get("user") || "";
@@ -423,13 +854,13 @@
       try {
         const r = await api("GET", "/api/devices" + (targetUser ? "?user=" + encodeURIComponent(targetUser) : ""));
         const devs = r.devices.sort((a, b) => (b.current - a.current) || (b.lastSeenAt - a.lastSeenAt));
-        list.replaceChildren(...(devs.length ? devs.map(deviceCard) : [h("div", { class: "card" }, h("div", { class: "empty" }, "No devices."))]));
-      } catch (e) { list.replaceChildren(h("div", { class: "card" }, h("div", { class: "empty" }, e.message))); }
+        fill(list, ...(devs.length ? devs.map(deviceCard) : [h("div", { class: "card" }, h("div", { class: "empty" }, "No devices."))]));
+      } catch (e) { fill(list, h("div", { class: "card" }, h("div", { class: "empty" }, e.message))); }
     }
 
     function deviceCard(d) {
       const titleBox = h("div", { class: "device-title" });
-      const renderTitle = () => titleBox.replaceChildren(
+      const renderTitle = () => fill(titleBox, 
         h("span", null, d.name),
         d.current ? h("span", { class: "badge accent" }, "This device") : null);
       renderTitle();
@@ -524,7 +955,7 @@
       try {
         const r = await api("POST", "/api/pair/approve", { code: code.value, scopes });
         code.value = "";
-        result.replaceChildren(h("div", { class: "card accent" },
+        fill(result, h("div", { class: "card accent" },
           h("h2", null, "✓ " + r.device.name + " is paired"),
           h("p", { class: "sub" }, "The TV will sign in within a couple of seconds with: " + r.device.scopes.join(", ") + "."),
           h("a", { class: "btn sm", href: "#/devices" }, "View devices")));
@@ -578,14 +1009,14 @@
     // Optional: assign Dispatcharr connections and addons right away.
     Promise.all([api("GET", "/api/admin/dispatcharr"), api("GET", "/api/admin/addons")]).then(([ds, lib]) => {
       pickers = newUserPickers(ds.servers, lib.addons);
-      assignBox.replaceChildren(pickers.el);
+      fill(assignBox, pickers.el);
     }).catch(() => {});
 
     async function load() {
       try {
         const r = await api("GET", "/api/users");
-        tbody.replaceChildren(...r.users.map(row));
-      } catch (e) { tbody.replaceChildren(h("tr", null, h("td", { colspan: 5, class: "empty" }, e.message))); }
+        fill(tbody, ...r.users.map(row));
+      } catch (e) { fill(tbody, h("tr", null, h("td", { colspan: 5, class: "empty" }, e.message))); }
     }
     async function patch(user, body, okMsg) {
       try { await api("PATCH", "/api/users/" + encodeURIComponent(user.id), body); toast(okMsg, "ok"); }
@@ -609,6 +1040,13 @@
         }
         patch(user, { disabled: !user.disabled }, user.username + (user.disabled ? " enabled." : " disabled."));
       } }, user.disabled ? "Enable" : "Disable");
+      const guestBtn = user.role === "admin" ? null : h("button", { class: "btn sm", type: "button", onclick: async () => {
+        const v = await guestDialog(user);
+        if (v !== undefined) patch(user, { expiresAt: v }, v ? user.username + " has access until " + fullDate(v) + "." : user.username + "'s account no longer ends.");
+      } }, "Guest date");
+      const stepBtn = h("button", { class: "btn sm", type: "button", onclick: async () => {
+        if (await confirmDialog("Turn off two-step sign-in for " + user.username + "?", "Use this when they lost their phone and recovery codes. They can turn it on again.", "Turn off", true)) patch(user, { resetTwoStep: true }, "Two-step sign-in is off for " + user.username + ".");
+      } }, "Reset two-step");
       const delBtn = h("button", { class: "btn sm danger", type: "button", disabled: self, onclick: async () => {
         const typed = await promptDialog("Delete " + user.username + "?", "This permanently deletes the account, all its devices and all its synced data. Type the username to confirm.", { label: "Username", ok: "Delete forever" });
         if (typed == null) return;
@@ -619,19 +1057,81 @@
       return h("tr", null,
         h("td", null, h("a", { class: "user-link", href: "#/user?id=" + encodeURIComponent(user.id) }, h("b", null, user.username)), self ? h("span", { class: "badge accent" }, " you") : null),
         h("td", null, roleSel),
-        h("td", null, user.disabled ? h("span", { class: "badge danger" }, "Disabled") : h("span", { class: "badge ok" }, "Active")),
+        h("td", null, user.disabled ? h("span", { class: "badge danger" }, "Disabled") : h("span", { class: "badge ok" }, "Active"), user.expiresAt ? h("div", { class: "muted small" }, (user.disabled ? "ended " : "until ") + new Date(user.expiresAt).toLocaleDateString()) : null),
         h("td", { class: "muted" }, timeEl(user.createdAt)),
         h("td", { class: "actions" },
           h("a", { class: "btn sm", href: "#/user?id=" + encodeURIComponent(user.id) }, "Manage"),
           h("a", { class: "btn sm ghost", href: "#/devices?user=" + encodeURIComponent(user.id) }, "Devices"),
-          resetBtn, disBtn, delBtn));
+          resetBtn, guestBtn, stepBtn, disBtn, delBtn));
     }
     load();
     return h("div", null,
       pageHead("Users", "Each user has their own completely separate library, progress and settings."),
       h("div", { class: "card" }, h("h2", null, "Add a user"), h("p", { class: "sub" }, "They sign in from the app with this username and password. Default settings and addons for all users are applied automatically."), form),
+      invitesCard(),
       h("div", { class: "card" }, h("div", { class: "table-wrap" },
         h("table", null, h("thead", null, h("tr", null, h("th", null, "User"), h("th", null, "Role"), h("th", null, "Status"), h("th", null, "Created"), h("th", null, ""))), tbody))));
+  }
+
+  // End of the chosen day, in this browser's time zone.
+  function endOfDay(v) { return v ? new Date(v + "T23:59:59").getTime() : 0; }
+  function dateInput(ms) {
+    const d = ms ? new Date(ms) : null, z = (n) => String(n).padStart(2, "0"), t = new Date();
+    return h("input", { class: "input", type: "date", min: t.getFullYear() + "-" + z(t.getMonth() + 1) + "-" + z(t.getDate()), value: d ? d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) : "" });
+  }
+  function guestDialog(user) {
+    return showDialog((close) => {
+      const d = dateInput(user.expiresAt);
+      return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); close(endOfDay(d.value)); } },
+        h("h3", null, "Guest access for " + user.username), h("p", null, "The account is disabled and signed out everywhere after this day. Its data is kept. Leave it empty for no end."),
+        h("label", { class: "field" }, h("span", null, "Last day"), d),
+        h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel"), h("button", { type: "submit", class: "btn primary" }, "Save")));
+    });
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast("Copied.", "ok"); } catch { toast("Select the text and copy it yourself."); }
+  }
+
+  function invitesCard() {
+    const list = h("div", null), result = h("div", null), picks = h("div", null), err = h("div", { class: "form-error" });
+    const note = h("input", { class: "input", maxlength: "100", placeholder: "e.g. Sara", autocomplete: "off" });
+    const days = h("select", { class: "input" }, [1, 7, 30].map((n) => h("option", { value: String(n) }, plural(n, "day"))));
+    days.value = "7";
+    const until = dateInput(0);
+    let pickers = null, lists = [];
+    const btn = h("button", { class: "btn primary", type: "submit" }, "Create invite link");
+    const submit = busy(btn, async () => {
+      err.textContent = "";
+      try {
+        const inv = await api("POST", "/api/admin/invites", { note: note.value.trim(), days: Number(days.value), guestUntil: endOfDay(until.value),
+          dispatcharr: pickers ? pickers.servers() : [], addons: pickers ? pickers.addons() : [], playlists: lists.filter((x) => x.el.checked).map((x) => x.id) });
+        const link = location.origin + "/#/invite?t=" + inv.token;
+        fill(result, h("p", null, "Send this link. It works once and isn't shown again."),
+          h("div", { class: "row" }, h("input", { class: "input mono", readonly: true, value: link, "aria-label": "Invite link", onclick: (e) => e.target.select() }), h("button", { class: "btn", type: "button", onclick: () => copyText(link) }, "Copy")));
+        note.value = until.value = ""; if (pickers) pickers.reset(); lists.forEach((x) => { x.el.checked = false; });
+        load();
+      } catch (e) { err.textContent = e.message; }
+    });
+    Promise.all([api("GET", "/api/admin/dispatcharr"), api("GET", "/api/admin/addons"), api("GET", "/api/playlists")]).then(([ds, lib, pl]) => {
+      pickers = newUserPickers(ds.servers, lib.addons);
+      lists = pl.playlists.map((p) => ({ id: p.id, label: p.label, el: h("input", { type: "checkbox", class: "chk" }) }));
+      fill(picks, pickers.el, lists.length ? h("div", null, h("h4", null, "Share your playlists"), lists.map((x) => h("div", null, h("label", { class: "inline-check" }, x.el, x.label)))) : "");
+    }).catch(() => {});
+    async function load() {
+      try {
+        const r = await api("GET", "/api/admin/invites");
+        fill(list, ...r.invites.map((i) => {
+          const st = i.usedAt ? "used by " + i.usedBy : i.expiresAt < Date.now() ? "expired" : "open until " + new Date(i.expiresAt).toLocaleDateString();
+          const del = h("button", { class: "btn sm", type: "button", onclick: async () => { try { await api("DELETE", "/api/admin/invites/" + enc(i.id)); } catch (e) { toast(e.message, "error"); } load(); } }, i.usedAt || i.expiresAt < Date.now() ? "Remove" : "Withdraw");
+          return h("div", { class: "row invite-row" }, h("span", null, h("b", null, i.note || "Invite"), " ", h("span", { class: "muted small" }, st)), del);
+        }));
+      } catch { /* the rest of the page still works */ }
+    }
+    load();
+    return h("div", { class: "card" }, h("h2", null, "Invite someone"), h("p", { class: "sub" }, "They open the link and choose their own username and password."),
+      h("form", { onsubmit: (e) => { e.preventDefault(); submit(); } },
+        h("div", { class: "row" }, h("label", { class: "field" }, h("span", null, "Note for you"), note), h("label", { class: "field" }, h("span", null, "Link works for"), days),
+          h("label", { class: "field" }, h("span", null, "Guest until (optional)"), until), btn), picks, err), result, list);
   }
 
   // ---------- managed configuration: shared helpers ----------
@@ -846,8 +1346,8 @@
       try {
         const [s, u] = await Promise.all([api("GET", "/api/admin/dispatcharr"), api("GET", "/api/users")]);
         users = u.users;
-        list.replaceChildren(...(s.servers.length ? s.servers.map(serverCard) : [messageCard("No Dispatcharr connections yet. Add one above, then tick the users who should get it.")]));
-      } catch (e) { list.replaceChildren(messageCard(e.message)); }
+        fill(list, ...(s.servers.length ? s.servers.map(serverCard) : [messageCard("No Dispatcharr connections yet. Add one above, then tick the users who should get it.")]));
+      } catch (e) { fill(list, messageCard(e.message)); }
     }
 
     function serverCard(s) {
@@ -915,6 +1415,274 @@
       list);
   }
 
+  // ---------- Playlists (the user's own) ----------
+  function viewPlaylists() {
+    const list = h("div", null, loadingCard());
+    const field = (label, el, hint, cls) => h("label", { class: "field " + (cls || "") }, h("span", null, label), el, hint ? h("small", { class: "muted" }, hint) : null);
+    const text = (placeholder, extra) => h("input", Object.assign({ class: "input", placeholder, autocomplete: "off", spellcheck: "false" }, extra));
+
+    // Add and edit share one form; in edit mode empty links keep what is saved.
+    function playlistForm(p, done) {
+      const label = text("e.g. Free channels", { required: true, maxlength: "60", value: p ? p.label : "" });
+      const url = text(p ? "saved, leave empty to keep it" : "https://…/playlist.m3u", { inputmode: "url", type: "url" });
+      const file = h("input", { class: "input", type: "file", accept: ".m3u,.m3u8,.txt,audio/x-mpegurl,application/x-mpegurl,application/vnd.apple.mpegurl" });
+      const guide = text(p && p.guides.length ? "https://…/another-guide.xml" : "found in the playlist when it names one", { inputmode: "url", type: "url" });
+      const guides = p ? p.guides.slice() : [], guideRows = h("div");
+      const drawGuides = () => fill(guideRows, ...guides.map((g, i) => {
+        const move = (d) => { [guides[i], guides[i + d]] = [guides[i + d], guides[i]]; drawGuides(); };
+        return h("div", { class: "edit-row" }, h("span", { class: "grow" }, h("span", { class: "muted small" }, "Guide " + (i + 1) + " "), g.host),
+          h("button", { class: "btn sm", type: "button", disabled: i === 0, "aria-label": "Use guide " + (i + 1) + " earlier", onclick: () => move(-1) }, "↑"),
+          h("button", { class: "btn sm", type: "button", disabled: i === guides.length - 1, "aria-label": "Use guide " + (i + 1) + " later", onclick: () => move(1) }, "↓"),
+          h("button", { class: "btn sm danger", type: "button", onclick: () => { guides.splice(i, 1); drawGuides(); } }, "Take out"));
+      }));
+      drawGuides();
+      const more = p ? text("https://…/another.m3u", { inputmode: "url", type: "url" }) : null;
+      const daily = p ? h("input", { type: "checkbox", class: "chk", checked: p.checkDaily }) : null;
+      const extraRows = p ? p.extra.map((x) => {
+        const row = h("div", { class: "row" }, h("span", { class: "muted small" }, "Also from " + x.host), h("button", { class: "btn sm danger", type: "button", onclick: async () => {
+          try { await api("PATCH", "/api/playlists/" + enc(p.id), { removeSource: x.id }); row.remove(); } catch (e) { toast(e.message, "error"); }
+        } }, "Take out"));
+        return row;
+      }) : null;
+      const address = text("https://sync.example.com", { required: true, inputmode: "url", type: "url", value: p ? p.address : location.origin });
+      const err = h("div", { class: "form-error", role: "alert" });
+      const btn = h("button", { class: "btn primary", type: "submit" }, p ? "Save" : "Add playlist");
+      const submit = busy(btn, async () => {
+        err.textContent = "";
+        const body = { label: label.value.trim(), address: address.value.trim() };
+        try {
+          if (url.value.trim()) body.url = url.value.trim();
+          else if (file.files[0]) {
+            if (file.files[0].size > 6 * 1048576) throw new Error("That file is over 6 MB. Use a link instead.");
+            body.content = await file.files[0].text();
+          } else if (!p) throw new Error("Enter the playlist's link or choose a file.");
+          if (more && more.value.trim()) body.addUrl = more.value.trim();
+          if (daily) body.checkDaily = daily.checked;
+          if (guide.value.trim()) body[p ? "addGuide" : "guide"] = guide.value.trim();
+          if (/^https?:\/\/(localhost|127\.|\[::1\])/i.test(body.address)) throw new Error("Your phones and TVs can't open " + body.address + ". Enter this server's address on your network or on the internet.");
+          if (p) {
+            for (const g of p.guides) if (!guides.includes(g)) await api("PATCH", "/api/playlists/" + enc(p.id), { removeGuide: g.id });
+            if (guides.length > 1) body.guideOrder = guides.map((g) => g.id);
+          }
+          await api(p ? "PATCH" : "POST", "/api/playlists" + (p ? "/" + enc(p.id) : ""), body);
+          if (!p) { label.value = url.value = guide.value = ""; file.value = ""; }
+          done();
+        } catch (e) { err.textContent = e.message; }
+      });
+      return h("form", { class: p ? "dlg" : null, onsubmit: (e) => { e.preventDefault(); submit(); } },
+        p ? h("h3", null, "Edit " + p.label) : null,
+        field("Label", label, "The name shown in StreamForge."),
+        h("div", { class: "row" }, field("M3U link", url, null, "grow2"), field("or an M3U file", file)),
+        guideRows,
+        guides.length < 5 ? field(guides.length ? "Add another guide link, XMLTV" : "Guide link, XMLTV (optional)", guide,
+          guides.length ? "Each channel takes the first guide that has it. Take all links out to use the playlist's own." : null) : null,
+        extraRows,
+        p ? field("Add another playlist under this label", more, "Its channels are added to the ones above.") : null,
+        p ? h("label", { class: "inline-check" }, daily, "Check the channels every day") : null,
+        field("This server's address", address, "Your phones and TVs must be able to open it. Change it if you use a different address away from home."),
+        err,
+        h("div", { class: "btns" }, p ? h("button", { class: "btn ghost", type: "button", onclick: () => done() }, "Cancel") : null, btn));
+    }
+
+    async function shareDialog(p) {
+      const users = (await api("GET", "/api/users")).users.filter((u) => u.id !== state.me.user.id);
+      if (!users.length) { toast("There are no other users on this server."); return; }
+      const picked = await showDialog((close) => {
+        const boxes = users.map((u) => ({ u, el: h("input", { type: "checkbox", class: "chk", checked: p.shared.includes(u.id) }) }));
+        return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); close(boxes.filter((b) => b.el.checked).map((b) => b.u.id)); } },
+          h("h3", null, "Share " + p.label), h("p", null, "They get the same channels and guide. Each of them can open the channels' own addresses, which may contain your sign-in."),
+          boxes.map((b) => h("div", null, h("label", { class: "inline-check" }, b.el, b.u.username))),
+          h("div", { class: "btns" }, h("button", { class: "btn ghost", type: "button", onclick: () => close(undefined) }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, "Save")));
+      });
+      if (picked) { await api("PUT", "/api/playlists/" + enc(p.id) + "/shares", { users: picked }); toast("Sharing saved.", "ok"); }
+    }
+
+    let timer = null;
+    async function load() {
+      clearTimeout(timer);
+      try {
+        const r = await api("GET", "/api/playlists");
+        fill(list, ...(r.playlists.length ? r.playlists.map(card) : [messageCard("No playlists yet. Add your first one above.")]));
+        if (r.playlists.some((p) => p.loading || p.checking)) timer = setTimeout(() => { if (list.isConnected) load(); }, 2000);
+      } catch (e) { fill(list, messageCard(e.message)); }
+    }
+
+    function card(p) {
+      const base = "/api/playlists/" + enc(p.id);
+      const act = (label, cls, fn) => { const b = h("button", { class: "btn sm " + cls, type: "button" }, label); b.addEventListener("click", busy(b, async () => { try { await fn(); } catch (e) { toast(e.message, "error"); } })); return b; };
+      let guide = "No guide: the playlist doesn't name one. Add a guide link to get programmes.";
+      if (p.guideSource) guide = "Guide for " + num(p.guideChannels) + " of " + plural(p.channels, "channel") + (p.guideSource === "playlist" ? ", found in the playlist" : (p.guides.length > 1 ? ", from your " + p.guides.length + " guide links" : ", from your guide link")) + ".";
+      return h("div", { class: "card" },
+        h("div", { class: "card-head" },
+          h("div", { class: "card-title" }, h("div", { class: "device-icon" }, icon("playlists")),
+            h("div", null, h("h2", null, p.label), h("div", { class: "muted small" }, p.source === "file" ? "From a file" : "From " + p.source))),
+          h("div", { class: "btns" },
+            act("Refresh", "", async () => { await api("POST", base + "/refresh", {}); load(); }),
+            h("a", { class: "btn sm", href: "#/channels?id=" + enc(p.id) }, "Channels"),
+            act("Check", "", async () => { await api("POST", base + "/check", {}); load(); }),
+            state.me.user.role === "admin" ? act("Share", "", async () => { await shareDialog(p); load(); }) : null,
+            act("Edit", "", async () => { await showDialog((close) => playlistForm(p, () => close(true))); load(); }),
+            act("Delete", "danger", async () => {
+              if (!await confirmDialog("Delete " + p.label + "?", "Its channels disappear from your devices on the next sync.", "Delete", true)) return;
+              await api("DELETE", base); toast(p.label + " deleted.", "ok"); load();
+            }))),
+        p.loading ? h("p", { role: "status" }, "Loading channels and guide…") : null,
+        p.checking ? h("p", { role: "status" }, "Checking every channel…") : null,
+        p.healthAt ? h("p", null, p.dead ? plural(p.dead, "channel") + " stopped working" + (p.hideDead ? " and hidden" : "") + ". " : "No dead channels. ",
+          p.blocked ? plural(p.blocked, "channel") + " refused this server but may still work for you. " : null, h("span", { class: "muted small" }, "Checked ", timeEl(p.healthAt), ".")) : null,
+        p.shared.length ? h("p", { class: "muted small" }, "Shared with " + plural(p.shared.length, "user") + ".") : null,
+        p.channels ? h("p", null, plural(p.channels, "channel"), ". ", guide) : null,
+        p.skipped ? h("p", { class: "muted small" }, plural(p.skipped, "entry").replace("entrys", "entries") + " left out (films, episodes or addresses StreamForge can't open).") : null,
+        p.error ? h("p", { class: "form-error" }, p.error, p.channels ? " Your devices keep the channels loaded before." : "") : null,
+        p.guideError ? h("p", { class: "form-error" }, "Guide: " + p.guideError) : null,
+        p.removed ? h("p", null, "You removed this playlist in an app. ", act("Show it again", "", async () => { await api("PATCH", base, {}); load(); })) : null,
+        p.loadedAt ? h("p", { class: "muted small" }, "Loaded ", timeEl(p.loadedAt), ". Checked again every 6 hours.") : null);
+    }
+
+    load();
+    return h("div", null,
+      pageHead("Playlists", "Your own M3U playlists. Their channels and guide appear on all your devices, in Live TV, under the label you choose."),
+      h("div", { class: "card" }, h("h2", null, "Add a playlist"),
+        h("p", { class: "sub" }, "Only add playlists you have the right to use. Links are stored encrypted and aren't shown again."),
+        playlistForm(null, () => { toast("Playlist added.", "ok"); load(); })),
+      list);
+  }
+
+  // Hide, rename, renumber and regroup the channels of one playlist.
+  function viewChannels() {
+    const id = new URLSearchParams(location.hash.split("?")[1] || "").get("id") || "";
+    const base = "/api/playlists/" + enc(id);
+    const box = h("div", null, loadingCard());
+    const STATES = { ok: ["ok", "Works"], failing: ["", "Failed once"], dead: ["danger", "Dead"], blocked: ["", "Refused this server"] };
+    let data, edits, dirty = false;
+
+    const save = h("button", { class: "btn primary", type: "button" }, "Save changes");
+    save.addEventListener("click", busy(save, async () => {
+      try { await api("PUT", base + "/edits", edits); dirty = false; toast("Saved. Open apps show it in a moment.", "ok"); await load(); }
+      catch (e) { toast(e.message, "error"); }
+    }));
+    const change = (map, key, patch) => {
+      const x = Object.assign({}, map[key], patch);
+      for (const k of Object.keys(x)) if (!x[k]) delete x[k];
+      if (Object.keys(x).length) map[key] = x; else delete map[key];
+      dirty = true;
+    };
+
+    async function load() {
+      try { data = await api("GET", base + "/channels"); } catch (e) { fill(box, messageCard(e.message)); return; }
+      edits = { channels: data.edits.channels || {}, groups: data.edits.groups || {}, order: data.groups.slice(), hideDead: !!data.edits.hideDead, shift: data.edits.shift || 0 };
+      draw();
+    }
+
+    // Everything about one channel. Resolves to the values, or undefined when cancelled.
+    function channelDialog(c, had) {
+      return showDialog((close) => {
+        const inp = (value, extra) => h("input", Object.assign({ class: "input", autocomplete: "off", value: String(value) }, extra));
+        const row = (label, el, hint) => h("label", { class: "field" }, h("span", null, label), el, hint ? h("small", { class: "muted" }, hint) : null);
+        const name = inp(c.name, { required: true }), number = inp(c.num, { type: "number", min: "1" }), group = inp(c.group, { required: true });
+        const logo = inp(had.logo || "", { type: "url", inputmode: "url", placeholder: c.logo ? "has a logo, enter a link to replace it" : "https://…/logo.png" });
+        const shift = inp(had.shift || 0, { type: "number", min: "-720", max: "720" });
+        let guide = had.guide || "", guideName = had.guide ? c.guideName : "";
+        const now = h("p"), find = inp("", { type: "search", placeholder: "Search the guides", "aria-label": "Search the guides" }), hits = h("div", { class: "picker tall" });
+        const pick = (ref, label) => { guide = ref; guideName = label; show(); };
+        const show = () => fill(now, "Guide: ", h("b", null, guide === "-" ? "none" : guide ? guideName : had.guide || !c.guide ? "found by itself" : c.guideName + ", found by itself"), " ",
+          guide ? h("button", { class: "btn sm", type: "button", onclick: () => pick("", "") }, "Find by itself") : null, " ",
+          guide !== "-" ? h("button", { class: "btn sm", type: "button", onclick: () => pick("-", "") }, "No guide") : null);
+        let last = 0;
+        const search = async () => {
+          const mine = ++last;
+          await new Promise((ok) => setTimeout(ok, 250));
+          if (mine !== last) return;
+          try {
+            const r = await api("GET", base + "/guide-channels?q=" + enc(find.value.trim()));
+            if (mine !== last) return;
+            fill(hits, ...(r.channels.length ? r.channels.map((x) => h("button", { class: "btn sm", type: "button", onclick: () => pick(x.ref, x.name) }, x.name, " ", h("span", { class: "muted small" }, x.host)))
+              : [h("span", { class: "muted small" }, r.total ? "Nothing found." : "This playlist has no guide yet.")]));
+          } catch (e) { fill(hits, e.message); }
+        };
+        find.addEventListener("input", search);
+        find.addEventListener("focus", () => { if (!last) search(); });
+        find.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+        show();
+        return h("form", { class: "dlg", onsubmit: (e) => {
+          e.preventDefault();
+          close({ name: name.value.trim(), num: +number.value || 0, group: group.value.trim(), logo: logo.value.trim(), shift: Math.trunc(+shift.value) || 0, guide, guideName });
+        } },
+          h("h3", null, "Edit " + c.name), h("p", null, "In the playlist it's called " + c.original + "."),
+          row("Name", name), h("div", { class: "row" }, row("Number", number), row("Group", group)), row("Logo link", logo),
+          now, find, hits, row("Move its guide by minutes", shift, "Programmes show an hour early? Enter 60. An hour late? Enter -60."),
+          h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel"), h("button", { type: "submit", class: "btn primary" }, "Done")));
+      });
+    }
+
+    function draw() {
+      const hideDead = h("input", { type: "checkbox", class: "chk", checked: edits.hideDead, onchange: () => { edits.hideDead = hideDead.checked; dirty = true; } });
+      const shift = h("input", { class: "input", type: "number", min: "-720", max: "720", step: "15", value: String(edits.shift), onchange: () => { edits.shift = Math.trunc(+shift.value) || 0; dirty = true; } });
+      const search = h("input", { class: "input", type: "search", placeholder: "Find a channel", "aria-label": "Find a channel" });
+      const groupList = h("div");
+      const drawGroups = () => fill(groupList, ...edits.order.map((g, i) => {
+        const inside = data.channels.filter((c) => c.group === g);
+        const sources = [...new Set(inside.filter((c) => !(edits.channels[c.id] || {}).group).map((c) => c.source))];
+        const show = h("input", { type: "checkbox", class: "chk", disabled: !sources.length, checked: !sources.length || sources.some((s) => !(edits.groups[s] || {}).hide), "aria-label": "Show " + g,
+          onchange: () => sources.forEach((s) => change(edits.groups, s, { hide: !show.checked })) });
+        const move = (d) => { const o = edits.order; [o[i], o[i + d]] = [o[i + d], o[i]]; dirty = true; drawGroups(); };
+        return h("div", { class: "edit-row" }, show, h("span", { class: "grow" }, g, " ", h("span", { class: "muted small" }, plural(inside.length, "channel"))),
+          h("button", { class: "btn sm", type: "button", disabled: i === 0, "aria-label": "Move " + g + " up", onclick: () => move(-1) }, "↑"),
+          h("button", { class: "btn sm", type: "button", disabled: i === edits.order.length - 1, "aria-label": "Move " + g + " down", onclick: () => move(1) }, "↓"),
+          h("button", { class: "btn sm", type: "button", disabled: !sources.length, onclick: async () => {
+            const n = await promptDialog("Rename group", null, { label: "Name", value: g, ok: "Rename" });
+            if (!n || !n.trim() || n.trim() === g) return;
+            sources.forEach((s) => change(edits.groups, s, { name: n.trim() === s ? "" : n.trim() }));
+            inside.forEach((c) => { if ((edits.channels[c.id] || {}).group) change(edits.channels, c.id, { group: n.trim() }); c.group = n.trim(); });
+            edits.order[i] = n.trim(); edits.order = [...new Set(edits.order)]; drawGroups(); drawChannels();
+          } }, "Rename"));
+      }));
+
+      const rows = h("div"), more = h("p", { class: "muted small" });
+      const drawChannels = () => {
+        const q = search.value.trim().toLowerCase();
+        const hits = data.channels.filter((c) => !q || c.name.toLowerCase().includes(q) || c.group.toLowerCase().includes(q));
+        fill(rows, ...hits.slice(0, 200).map((c) => {
+          const show = h("input", { type: "checkbox", class: "chk", checked: !c.hidden, "aria-label": "Show " + c.name, onchange: () => { c.hidden = !show.checked; change(edits.channels, c.id, { hide: c.hidden }); } });
+          const st = STATES[c.state];
+          return h("div", { class: "edit-row" }, show, h("span", { class: "grow" }, h("span", { class: "muted small" }, c.num + " "), c.name, " ", h("span", { class: "muted small" }, c.group), " ",
+            h("div", { class: "muted small" }, c.guide ? "Guide: " + c.guideName + (c.byHand ? " (chosen by you)" : "") : "No guide"),
+            st ? h("span", { class: "badge " + st[0] }, st[1]) : null),
+            h("button", { class: "btn sm", type: "button", onclick: async () => {
+              const v = await channelDialog(c, edits.channels[c.id] || {});
+              if (!v) return;
+              const patch = { logo: v.logo, guide: v.guide, shift: v.shift };
+              if (v.name !== c.name) patch.name = v.name === c.original ? "" : v.name;
+              if (v.num && v.num !== c.num) patch.num = v.num;
+              if (v.group !== c.group) { patch.group = v.group; if (!edits.order.includes(v.group)) edits.order.push(v.group); }
+              change(edits.channels, c.id, patch);
+              Object.assign(c, { name: v.name, num: v.num || c.num, group: v.group, logo: v.logo || c.logo, guide: v.guide === "-" ? false : c.guide || !!v.guide, guideName: v.guide ? v.guideName : c.guideName, byHand: !!v.guide });
+              drawChannels(); drawGroups();
+            } }, "Edit"));
+        }));
+        more.textContent = hits.length > 200 ? "Showing the first 200 of " + num(hits.length) + ". Search to find the rest." : "";
+      };
+      search.addEventListener("input", drawChannels);
+      const reset = h("button", { class: "btn ghost", type: "button", onclick: async () => {
+        if (!await confirmDialog("Undo all changes?", "Names, groups, numbers and hidden channels go back to what the playlist says.", "Undo all", true)) return;
+        edits = { channels: {}, groups: {}, order: [], hideDead: false, shift: 0 }; save.click();
+      } }, "Undo all changes");
+      fill(box, 
+        h("div", { class: "card" }, h("label", { class: "inline-check" }, hideDead, "Hide channels that stopped working"),
+          h("p", { class: "sub" }, "Dead means two checks in a row failed. A channel comes back when it works again."),
+          h("label", { class: "field" }, h("span", null, "Move the whole guide by minutes"), shift, h("small", { class: "muted" }, "For a guide in the wrong time zone, e.g. 60 or -120. One channel can be moved under Edit.")), h("div", { class: "btns" }, save, reset)),
+        h("div", { class: "card" }, h("h2", null, "Groups"), groupList),
+        h("div", { class: "card" }, h("h2", null, "Channels"), search, rows, more));
+      drawGroups(); drawChannels();
+    }
+    load();
+    return h("div", null, pageHead("Channels", "Changes stay when the playlist refreshes.", h("a", { class: "btn", href: "#/playlists", onclick: async (e) => {
+      if (!dirty) return;
+      e.preventDefault();
+      if (await confirmDialog("Leave without saving?", "Your changes are lost.", "Leave", true)) location.hash = "#/playlists";
+    } }, "Back")), box);
+  }
+
   // ---------- Addons ----------
   function viewAddons() {
     const matrix = h("div", null, loadingCard());
@@ -942,8 +1710,8 @@
     async function load() {
       try {
         const [lib, u] = await Promise.all([api("GET", "/api/admin/addons"), api("GET", "/api/users")]);
-        matrix.replaceChildren(lib.addons.length ? table(lib.addons, u.users) : messageCard("The library is empty. Add an addon above, then tick who gets it."));
-      } catch (e) { matrix.replaceChildren(messageCard(e.message)); }
+        fill(matrix, lib.addons.length ? table(lib.addons, u.users) : messageCard("The library is empty. Add an addon above, then tick who gets it."));
+      } catch (e) { fill(matrix, messageCard(e.message)); }
     }
 
     function table(addons, users) {
@@ -1038,12 +1806,12 @@
           try { const res = await api("POST", "/api/admin/settings/defaults/apply"); toast("Pushed to " + plural(res.users, "user") + ".", "ok"); }
           catch (e) { toast(e.message, "error"); }
         }));
-        body.replaceChildren(h("div", { class: "card" },
+        fill(body, h("div", { class: "card" },
           h("h2", null, "Defaults for all users"),
           h("p", { class: "sub" }, "Values set here are applied as managed settings to every user created from now on. Leave a setting at “— not set” to let users choose. Per-user overrides live on each user's page."),
           editor.el,
           h("div", { class: "btns end" }, push, save)));
-      } catch (e) { body.replaceChildren(messageCard(e.message)); }
+      } catch (e) { fill(body, messageCard(e.message)); }
     }
     load();
     return h("div", null, pageHead("Default settings", "Synced app settings you set for everyone."), body);
@@ -1053,14 +1821,14 @@
   function viewUser() {
     const id = qparam("id");
     const root = h("div", null, pageHead("User", null), loadingCard());
-    if (!id) { root.replaceChildren(pageHead("User", null), messageCard("No user selected.")); return root; }
+    if (!id) { fill(root, pageHead("User", null), messageCard("No user selected.")); return root; }
     const userBase = "/api/admin/users/" + enc(id);
 
     async function load() {
       try {
         const [d, conns, all] = await Promise.all([api("GET", userBase), api("GET", "/api/admin/dispatcharr"), api("GET", "/api/users")]);
         draw(d, conns.servers, all.users);
-      } catch (e) { root.replaceChildren(pageHead("User", null), messageCard(e.message)); }
+      } catch (e) { fill(root, pageHead("User", null), messageCard(e.message)); }
     }
 
     function draw(d, conns, allUsers) {
@@ -1078,7 +1846,7 @@
       const notes = [];
       if (u.disabled) notes.push(h("div", { class: "card warn-card" }, "This account is disabled. Assignments are kept and apply again when it is re-enabled."));
       if (u.role === "admin") notes.push(h("div", { class: "card note-card" }, "Administrators' own devices may change managed records of their account; members' devices can't."));
-      root.replaceChildren(...[head, ...notes, stats,
+      fill(root, ...[head, ...notes, stats,
         devicesCard(d), dispatcharrCard(d, conns), addonsCard(d), settingsCard(d), dismissedCard(d), countsCard(d)].filter(Boolean));
     }
 
@@ -1260,12 +2028,12 @@
     async function load() {
       try {
         const r = await api("GET", "/api/audit?limit=100" + (before ? "&before=" + before : ""));
-        if (first) { tbody.replaceChildren(); first = false; }
+        if (first) { fill(tbody); first = false; }
         for (const e of r.events) tbody.append(row(e));
         if (!tbody.children.length) tbody.append(h("tr", null, h("td", { colspan: 5, class: "empty" }, "No activity yet.")));
         if (r.events.length) before = r.events[r.events.length - 1].id;
         more.hidden = r.events.length < 100;
-      } catch (e) { tbody.replaceChildren(h("tr", null, h("td", { colspan: 5, class: "empty" }, e.message))); }
+      } catch (e) { fill(tbody, h("tr", null, h("td", { colspan: 5, class: "empty" }, e.message))); }
     }
     more.addEventListener("click", busy(more, load));
     function evClass(ev) {
@@ -1329,32 +2097,81 @@
       h("div", { class: "card" },
         h("h2", null, "Connect the app"),
         h("p", { class: "sub" }, "In StreamForge’s sync settings on iPhone, iPad or Android, enter the server URL above, then your username and password. On a TV, choose to pair with a code and approve it on the Pair a TV page.")),
-      h("div", { class: "card" }, h("h2", null, "Change password"), h("p", { class: "sub" }, "Devices that are already signed in stay signed in."), form));
+      h("div", { class: "card" }, h("h2", null, "Change password"), h("p", { class: "sub" }, "Devices that are already signed in stay signed in."), form),
+      twoStepCard());
+  }
+
+  function twoStepCard() {
+    const box = h("div", null, "Loading…");
+    const ask = (title, text) => promptDialog(title, text, { label: "Your password", type: "password", autocomplete: "current-password", ok: "Continue" });
+    const act = (label, cls, fn) => { const b = h("button", { class: "btn " + cls, type: "button" }, label); b.addEventListener("click", busy(b, async () => { try { await fn(); } catch (e) { toast(e.message, "error"); } })); return b; };
+    async function load() {
+      try {
+        const s = await api("GET", "/api/me/twostep");
+        if (s.enabled) {
+          fill(box, h("p", null, h("span", { class: "badge ok" }, "On"), " " + plural(s.recoveryLeft, "recovery code") + " left."),
+            h("p", { class: "sub" }, "In the StreamForge app, type your password and, right after it, the 6-digit code. Or pair the device with a code on the Pair a TV page."),
+            act("Turn off", "danger", async () => {
+              const pw = await ask("Turn off two-step sign-in", "Only your password will be needed to sign in.");
+              if (pw) { await api("POST", "/api/me/twostep/disable", { password: pw }); toast("Two-step sign-in is off."); load(); }
+            }));
+        } else {
+          fill(box, act("Turn on", "primary", async () => {
+            const pw = await ask("Turn on two-step sign-in", "You need an authenticator app, such as Passwords on iPhone or Google Authenticator.");
+            if (pw) setup(await api("POST", "/api/me/twostep", { password: pw }));
+          }));
+        }
+      } catch (e) { fill(box, e.message); }
+    }
+    function setup(s) {
+      const code = h("input", { class: "input", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "7", required: true, placeholder: "123456" });
+      const err = h("div", { class: "form-error" });
+      const btn = h("button", { class: "btn primary", type: "submit" }, "Turn on");
+      const submit = busy(btn, async () => {
+        err.textContent = "";
+        try {
+          const r = await api("POST", "/api/me/twostep/enable", { code: code.value });
+          const text = r.recoveryCodes.join("\n");
+          fill(box, h("p", null, h("b", null, "Save these recovery codes now.")), h("p", { class: "sub" }, "Each one signs you in once if you lose your phone. They aren't shown again."),
+            h("pre", { class: "mono codes" }, text), h("div", { class: "btns" }, act("Copy", "", () => copyText(text)), act("I saved them", "primary", load)));
+        } catch (e) { err.textContent = e.message; }
+      });
+      fill(box, h("form", { onsubmit: (e) => { e.preventDefault(); submit(); } },
+        h("p", null, "1. On your phone, ", h("a", { href: s.link }, "open this in your authenticator app"), ", or add the key by hand:"),
+        h("p", { class: "mono codes" }, s.secret.match(/.{1,4}/g).join(" ")),
+        h("label", { class: "field" }, h("span", null, "2. Type the 6-digit code it shows"), code), err, btn));
+    }
+    load();
+    return h("div", { class: "card" }, h("h2", null, "Two-step sign-in"), h("p", { class: "sub" }, "Asks for a code from your phone when someone signs in with your password."), box);
   }
 
   // ---------- render ----------
   function render() {
-    if (state.setup && state.setup.needsSetup) { $app.replaceChildren(viewSetup()); document.title = "Set up · StreamForge Sync"; return; }
-    if (!state.token || !state.me) { $app.replaceChildren(viewSignIn()); document.title = "Sign in · StreamForge Sync"; return; }
+    if (state.setup && state.setup.needsSetup) { fill($app, viewSetup()); document.title = "Set up · StreamForge Sync"; return; }
+    if (location.hash.startsWith("#/invite")) { fill($app, viewInvite()); document.title = "Invitation · StreamForge Sync"; return; }
+    if (!state.token || !state.me) { fill($app, viewSignIn()); document.title = "Sign in · StreamForge Sync"; return; }
     const route = currentRoute();
-    $app.replaceChildren(shell(route, route.view()));
+    fill($app, shell(route, route.view()));
     document.title = route.label + " · " + state.me.server.name;
+    // On a phone the menu is one row wider than the screen.
+    const nav = $app.querySelector(".nav"), here = nav && nav.querySelector(".active");
+    if (here) nav.scrollLeft = here.offsetLeft - nav.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;
     const auto = $app.querySelector("[autofocus]");
     if (auto) auto.focus();
   }
 
-  window.addEventListener("hashchange", () => { if (state.me) render(); });
+  window.addEventListener("hashchange", () => { if (state.me || location.hash.startsWith("#/invite")) render(); });
 
   async function boot() {
     try {
       state.setup = await api("GET", "/api/setup");
     } catch (e) {
-      $app.replaceChildren(h("div", { class: "auth" }, h("div", { class: "auth-card" }, h("h1", null, "Can't reach the server"), h("p", { class: "lead" }, e.message))));
+      fill($app, h("div", { class: "auth" }, h("div", { class: "auth-card" }, h("h1", null, "Can't reach the server"), h("p", { class: "lead" }, e.message))));
       return;
     }
     if (!state.setup.needsSetup && state.token) {
       try { state.me = await api("GET", "/api/me"); }
-      catch { state.token = null; sessionSet(TOKEN_KEY, null); }
+      catch { state.token = null; sessionSet(TOKEN_KEY, null); localSet(TOKEN_KEY, null); }
     }
     render();
   }

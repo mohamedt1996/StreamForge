@@ -185,8 +185,8 @@ internal object RemoteWire {
         Screen.Guide -> buildJsonObject { put("kind", "guide") }
         Screen.Recordings -> buildJsonObject { put("kind", "recordings") }
         Screen.Calendar -> buildJsonObject { put("kind", "calendar") }
-        // Each device would pick something else.
-        Screen.Pick -> null
+        // Each device would pick something else, and has media servers of its own.
+        Screen.Pick, is Screen.MediaServer -> null
     }
 
     fun tab(name: String?): Tab? = Tab.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }

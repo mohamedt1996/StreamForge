@@ -134,6 +134,8 @@ struct RouteView: View {
         case .settings: SettingsGate { SettingsView() }
         case .torrents: ActivityView()
         case .recordings: RecordingsView()
+        case .watchTogether: WatchPartyView()
+        case .mediaServer(let id): MediaServerView(accountID: id)
         case .person(let id, let name): PersonView(personID: id, name: name)
         case .collection(let id, let name): CollectionView(collectionID: id, name: name)
         case .upNext: UpNextListView()

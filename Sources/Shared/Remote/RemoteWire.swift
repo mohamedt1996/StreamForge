@@ -196,7 +196,7 @@ enum RemoteWire {
         case .guide: screen("guide", [:])
         case .recordings: screen("recordings", [:])
         case .calendar: screen("calendar", [:])
-        case .tmdbList, .library, .settings, .torrents, .upNext, .pick: return nil
+        case .tmdbList, .library, .settings, .torrents, .upNext, .pick, .mediaServer, .watchTogether: return nil
         }
         return o
     }

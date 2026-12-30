@@ -14,6 +14,7 @@ import com.mohamedt.streamforge.core.normalizedBase
 import com.mohamedt.streamforge.core.str
 import com.mohamedt.streamforge.dispatcharr.AuthMode
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
+import com.mohamedt.streamforge.dispatcharr.LiveMix
 import com.mohamedt.streamforge.dispatcharr.Server
 import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.Profiles
@@ -22,6 +23,7 @@ import com.mohamedt.streamforge.library.UserProfile
 import com.mohamedt.streamforge.metadata.Trakt
 import com.mohamedt.streamforge.stremio.Addon
 import com.mohamedt.streamforge.stremio.Addons
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -51,6 +53,8 @@ internal data class SyncState(
     /** Favourite channel ids per Dispatcharr server UUID (the local Library only keeps the active server's). */
     val channelFavs: MutableMap<String, List<Long>> = mutableMapOf(),
     var lastActiveServer: String? = null,
+    /** The Library also holds the other sources' favourite channels ("All sources" was on). */
+    var mixed: Boolean = false,
     /** First 8 chars of a server UUID → full UUID (local item ids only carry the prefix). */
     val serverIds: MutableMap<String, String> = mutableMapOf(),
     /** Canonical item key → when it was favourited. */
@@ -71,6 +75,8 @@ internal data class SyncState(
     var managedTracked: Boolean = false,
     /** False for state saved before Android had profiles: their records were skipped, so pull everything again once. */
     var profilesTracked: Boolean = false,
+    /** Pulled addons that couldn't be installed yet (their server was away): url → record data. */
+    val pendingAddons: MutableMap<String, JsonObject> = mutableMapOf(),
 )
 
 /** A pulled managed record kept out of the stores until the user answers the restore prompt. */
@@ -369,7 +375,7 @@ internal object SyncMapping {
         val favKeys = HashSet<String>()
         for (profile in Profiles.all.map { it.id }) collectLibrary(profile, st, active, favKeys, ::add)
         st.favoriteAddedAt.keys.retainAll(favKeys)
-        if (active != null) st.lastActiveServer = active
+        if (active != null) { st.lastActiveServer = active; st.mixed = LiveMix.on }
         st.channelFavs.keys.retainAll { key -> key.substringAfterLast('|') in serverIds }
 
         // Addons, in priority order.
@@ -468,10 +474,23 @@ internal object SyncMapping {
 
         // Channel favourites, per server.
         if (active != null) {
-            val own = stateKey(profile, active)
-            val saved = st.channelFavs[own]
-            if (st.lastActiveServer != active && st.lastActiveServer != null && saved != null) Library.syncReplaceFavoriteChannels(profile, saved)
-            else st.channelFavs[own] = Library.syncFavoriteChannels(profile).toList()
+            fun slot(server: String) = stateKey(profile, server.lowercase())
+            val mixed = LiveMix.on
+            val others = if (mixed) DispatcharrRepo.servers.filter { it.id.lowercase() != active } else emptyList()
+            val (theirs, own) = Library.syncFavoriteChannels(profile).partition { LiveMix.isOther(it) }
+            val byServer = theirs.groupBy({ LiveMix.server(it)?.id?.lowercase() }, { LiveMix.real(it) })
+            if (st.lastActiveServer == null) {
+                st.channelFavs[slot(active)] = own
+                for ((server, ids) in byServer) if (server != null && slot(server) !in st.channelFavs) st.channelFavs[slot(server)] = ids
+            }
+            if (st.lastActiveServer != active || st.mixed != mixed) {
+                // Another source, or others next to it: show the favourites kept for those.
+                Library.syncReplaceFavoriteChannels(profile, (st.channelFavs[slot(active)] ?: own) +
+                    others.flatMap { s -> st.channelFavs[slot(s.id)].orEmpty().map { LiveMix.id(s.id, it) } })
+            } else {
+                st.channelFavs[slot(active)] = own
+                for (s in others) byServer[s.id.lowercase()].orEmpty().let { if (it.isNotEmpty() || slot(s.id) in st.channelFavs) st.channelFavs[slot(s.id)] = it }
+            }
         }
         for ((key, list) in st.channelFavs) {
             val owner = if ('|' in key) key.substringBefore('|') else Profiles.DEFAULT
@@ -666,6 +685,7 @@ internal object SyncMapping {
         val current = st.channelFavs[stateKey(profile, sid)] ?: emptyList()
         st.channelFavs[stateKey(profile, sid)] = if (on) (current - ch) + ch else current - ch
         if (DispatcharrRepo.active?.id?.lowercase() == sid) Library.syncFavoriteChannel(profile, ch, on)
+        else if (st.mixed) localServerId(sid)?.let { Library.syncFavoriteChannel(profile, LiveMix.id(it, ch), on) }
         return true
     }
 
@@ -746,12 +766,13 @@ internal object SyncMapping {
     }
 
     /** Addons need their manifests fetched, so they are applied after the rest of the batch. */
-    suspend fun applyAddons(ctx: ApplyContext) {
+    suspend fun applyAddons(ctx: ApplyContext, st: SyncState) {
         if (ctx.addonOps.isEmpty()) return
         val orders = HashMap<String, Int>()
         val enabled = HashMap<String, Boolean>()
         for ((url, deleted, data) in ctx.addonOps) {
             val local = Addons.addons.firstOrNull { Addons.manifestUrl(it) == url }
+            st.pendingAddons.remove(url)
             if (deleted || data == null) {
                 local?.let { Addons.remove(it) }
                 orders.remove(url); enabled.remove(url)
@@ -759,7 +780,15 @@ internal object SyncMapping {
             }
             var installedUrl = url
             if (local == null) {
-                val installed: Addon = runCatching { Addons.install(url) }.getOrNull() ?: continue
+                val installed: Addon = try {
+                    Addons.install(url)
+                } catch (e: CancellationException) {
+                    st.pendingAddons[url] = data
+                    throw e
+                } catch (_: Exception) {
+                    st.pendingAddons[url] = data
+                    continue
+                }
                 installedUrl = Addons.manifestUrl(installed)
             }
             data.int("order")?.let { orders[installedUrl] = it }
@@ -775,6 +804,7 @@ internal object SyncMapping {
     /** Reconnects the active server when its passwords arrived/changed and nothing is loaded yet. */
     fun afterSecrets(ctx: ApplyContext) {
         val active = DispatcharrRepo.active ?: return
+        for (id in ctx.secretsChangedFor) if (id != active.id) LiveMix.refresh(only = id)
         if (active.id in ctx.secretsChangedFor && DispatcharrRepo.channels.isEmpty() && DispatcharrRepo.movieItems.isEmpty()) {
             DispatcharrRepo.activate(active.id)
         }

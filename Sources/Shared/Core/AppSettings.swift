@@ -94,6 +94,7 @@ final class AppSettings {
         var trailerAutoplayStored: Bool?
         var refreshGuideAutomaticallyStored: Bool?
         var invidiousInstanceStored: String?
+        var autoSwitchSourceStored: Bool?
 
         /// Days of programme guide to download from Dispatcharr's XMLTV (1–14).
         var guideDays: Int {
@@ -109,6 +110,11 @@ final class AppSettings {
         var invidiousInstance: String {
             get { invidiousInstanceStored ?? "" }
             set { invidiousInstanceStored = newValue.trimmingCharacters(in: .whitespacesAndNewlines) }
+        }
+        /// Play the next source by itself when a movie or episode source fails.
+        var autoSwitchSource: Bool {
+            get { autoSwitchSourceStored ?? true }
+            set { autoSwitchSourceStored = newValue }
         }
         /// Re-download the bulk guide every 6 hours.
         var refreshGuideAutomatically: Bool {

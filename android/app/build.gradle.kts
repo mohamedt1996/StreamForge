@@ -124,6 +124,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.libmpv)
     implementation(libs.okhttp)
+    implementation(libs.okhttp.dnsoverhttps)
     // Chromecast, phones and tablets only.
     "mobileImplementation"(libs.cast.framework)
     "mobileImplementation"(libs.androidx.mediarouter)

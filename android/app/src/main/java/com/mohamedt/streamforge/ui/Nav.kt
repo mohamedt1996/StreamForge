@@ -27,6 +27,7 @@ sealed interface Screen {
     /** "Pick something for me". */
     data object Pick : Screen
     data object Calendar : Screen
+    data class MediaServer(val accountId: String) : Screen
 }
 
 /** A tiny back stack: tabs at the root, pushed screens on top. */

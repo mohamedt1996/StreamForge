@@ -2,6 +2,7 @@
 package app
 
 import (
+	"context"
 	"crypto/cipher"
 	"database/sql"
 	"errors"
@@ -26,6 +27,8 @@ type Config struct {
 	AdminPassword string
 	OpenSignup    bool // allow anyone to create an account
 	TrustProxy    bool // use X-Forwarded-For for the client IP
+
+	NoUpdateCheck bool // don't ask GitHub for new versions
 
 	// BcryptCost overrides the bcrypt cost (tests use bcrypt.MinCost). 0 = default.
 	BcryptCost int
@@ -60,12 +63,30 @@ type App struct {
 
 	hub   *hub
 	pairs *pairStore
+	watch *watchStore
 
 	loginLimiter *limiter // per IP+username failures
 	ipLimiter    *limiter // per IP failures (username spraying)
 	pairLimiter  *limiter // pair/start per IP
 	codeLimiter  *limiter // wrong pairing codes per user
 	pwLimiter    *limiter // wrong current password per user
+	watchLimiter *limiter // wrong watch-together codes per user
+
+	playlistLimiter *limiter // playlist changes per user (each one downloads)
+	playlists       *playlistJobs
+
+	ctx    context.Context // ends when the server stops
+	cancel context.CancelFunc
+
+	notify    *notifyState
+	recorder  *recorder
+	ruleMu    sync.Mutex
+	releases  string // GitHub API of the repository (tests)
+	update    updateInfo
+	updateMu  sync.Mutex
+	offsiteMu sync.Mutex
+	restoreMu sync.Mutex
+	restart   chan struct{}
 
 	backupMu sync.Mutex
 	setupMu  sync.Mutex
@@ -104,6 +125,9 @@ func New(cfg Config) (*App, error) {
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
 	}
+	if err := applyRestore(cfg.DataDir); err != nil {
+		return nil, fmt.Errorf("restore backup: %w", err)
+	}
 	key, err := loadOrCreateKey(filepath.Join(cfg.DataDir, "secret.key"), cfg.Logger)
 	if err != nil {
 		return nil, err
@@ -124,21 +148,43 @@ func New(cfg Config) (*App, error) {
 		httpClient:   cfg.HTTPClient,
 		hub:          newHub(),
 		pairs:        newPairStore(),
+		watch:        newWatchStore(),
 		loginLimiter: newLimiter(10, 15*time.Minute, cfg.Now),
 		ipLimiter:    newLimiter(50, 15*time.Minute, cfg.Now),
 		pairLimiter:  newLimiter(30, 15*time.Minute, cfg.Now),
 		codeLimiter:  newLimiter(10, 15*time.Minute, cfg.Now),
 		pwLimiter:    newLimiter(10, 15*time.Minute, cfg.Now),
+		watchLimiter: newLimiter(10, 15*time.Minute, cfg.Now),
 		stop:         make(chan struct{}),
+
+		playlistLimiter: newLimiter(40, 15*time.Minute, cfg.Now),
+		playlists:       newPlaylistJobs(),
+
+		notify:   &notifyState{telegram: map[string]notifyPending{}, email: map[string]notifyPending{}, telegramAPI: "https://api.telegram.org", metaAPI: "https://v3-cinemeta.strem.io"},
+		releases: releasesAPI,
+		recorder: &recorder{running: map[string]context.CancelFunc{}},
+		restart:  make(chan struct{}, 1),
 	}
+	a.ctx, a.cancel = context.WithCancel(context.Background())
 	a.dummyHash, _ = bcrypt.GenerateFromPassword([]byte("streamforge-timing-equaliser"), cfg.BcryptCost)
 	if err := a.bootstrap(); err != nil {
 		db.Close()
 		return nil, err
 	}
 	a.handler = a.routes()
-	a.wg.Add(1)
+	a.wg.Add(2)
 	go a.janitor()
+	go a.playlistLoop()
+	// The first runs come late enough that a restart loop doesn't hammer anyone.
+	a.every(2*time.Second, 2*time.Second, a.recordTick)
+	a.every(time.Minute, time.Hour, a.checkRules)
+	a.every(20*time.Second, 20*time.Second, a.sendOutbox)
+	a.every(time.Minute, 5*time.Minute, a.checkProviders)
+	a.every(2*time.Minute, 3*time.Hour, a.checkEpisodes)
+	a.every(time.Minute, 10*time.Minute, a.copyBackups)
+	if !cfg.NoUpdateCheck && newerVersion("999.0.0", cfg.Version) {
+		a.every(30*time.Second, 12*time.Hour, a.checkUpdate)
+	}
 	return a, nil
 }
 
@@ -147,7 +193,7 @@ func (a *App) Handler() http.Handler { return a.handler }
 
 // Close stops background work and closes the database.
 func (a *App) Close() error {
-	a.stopOnce.Do(func() { close(a.stop) })
+	a.stopOnce.Do(func() { close(a.stop); a.cancel(); a.playlists.close() })
 	a.wg.Wait()
 	return a.db.Close()
 }
@@ -190,12 +236,17 @@ func (a *App) janitor() {
 	defer a.wg.Done()
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
+	minute := time.NewTicker(time.Minute)
+	defer minute.Stop()
+	a.expireUsers()
 	a.cleanup()
 	a.scheduledBackup()
 	for {
 		select {
 		case <-a.stop:
 			return
+		case <-minute.C:
+			a.expireUsers()
 		case <-t.C:
 			a.cleanup()
 			a.scheduledBackup()
@@ -213,8 +264,15 @@ func (a *App) cleanup() {
 	if _, err := a.db.Exec(`DELETE FROM audit WHERE ts < ?`, now.Add(-auditTTL).UnixMilli()); err != nil {
 		a.log.Printf("cleanup audit: %v", err)
 	}
+	for _, q := range []string{`DELETE FROM watch_log WHERE day < ?`, `DELETE FROM watch_days WHERE day < ?`} {
+		if _, err := a.db.Exec(q, now.Add(-auditTTL).Format(time.DateOnly)); err != nil {
+			a.log.Printf("cleanup history: %v", err)
+		}
+	}
+	a.sweepRecordings()
 	a.pairs.cleanup(now)
-	for _, l := range []*limiter{a.loginLimiter, a.ipLimiter, a.pairLimiter, a.codeLimiter, a.pwLimiter} {
+	a.watch.cleanup(now)
+	for _, l := range []*limiter{a.loginLimiter, a.ipLimiter, a.pairLimiter, a.codeLimiter, a.pwLimiter, a.watchLimiter, a.playlistLimiter} {
 		l.cleanup()
 	}
 }

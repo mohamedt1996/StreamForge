@@ -33,6 +33,9 @@ type pullResponse struct {
 	Rev     int64    `json:"rev"`
 	Records []Record `json:"records"`
 	More    bool     `json:"more"`
+	// Only for apps that send seen: the newest signal number and what changed since theirs.
+	Seen    *int64   `json:"seen,omitempty"`
+	Changed []string `json:"changed,omitempty"`
 }
 
 var collectionRe = regexp.MustCompile(`^[a-z][a-zA-Z0-9_.-]{0,63}$`)
@@ -70,6 +73,8 @@ func (a *App) handlePull(w http.ResponseWriter, r *http.Request, p *principal) {
 		wait = maxWaitSeconds
 	}
 
+	seen, signals := parseSeen(q.Get("seen"))
+
 	ctx := r.Context()
 	var timer *time.Timer
 	if wait > 0 {
@@ -84,10 +89,21 @@ func (a *App) handlePull(w http.ResponseWriter, r *http.Request, p *principal) {
 			writeInternal(w, a, "pull", err)
 			return
 		}
+		if signals {
+			top, changed, err := a.changedSince(p.user.ID, seen)
+			if err != nil {
+				writeInternal(w, a, "pull", err)
+				return
+			}
+			if seen < 0 { // a fresh start: only what changes from now on
+				seen, changed = top, nil
+			}
+			res.Seen, res.Changed = &top, changed
+		}
 		// Answer right away when there is anything new (including filtered-out secrets, so the
 		// client's rev advances), when the client is ahead of us (e.g. restored backup), or when
 		// this is not a long poll.
-		if len(res.Records) > 0 || res.Rev != since || timer == nil {
+		if len(res.Records) > 0 || len(res.Changed) > 0 || res.Rev != since || timer == nil {
 			a.touchDeviceSync(p)
 			writeJSON(w, http.StatusOK, res)
 			return

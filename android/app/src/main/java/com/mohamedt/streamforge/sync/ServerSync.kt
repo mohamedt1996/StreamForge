@@ -4,8 +4,11 @@ import android.app.UiModeManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,7 +26,10 @@ import com.mohamedt.streamforge.core.long
 import com.mohamedt.streamforge.core.normalizedBase
 import com.mohamedt.streamforge.core.objects
 import com.mohamedt.streamforge.core.str
+import com.mohamedt.streamforge.core.strings
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
+import com.mohamedt.streamforge.dispatcharr.GuideRepo
+import com.mohamedt.streamforge.dispatcharr.LiveMix
 import com.mohamedt.streamforge.stremio.Addons
 import java.io.File
 import java.io.IOException
@@ -134,6 +140,13 @@ object ServerSync {
     private var foreground = false
     private var inLongPoll = false
     private var loopJob: Job? = null
+    /** The pull loop is pausing after an error. */
+    private var backingOff = false
+    /** Newest change signal of the server this app knows of (PROTOCOL.md §2); -1 = none yet. */
+    private var seen = -1L
+    private var addonsTriedAt = 0L
+    /** The server tells this app right away what changed, so nothing needs to be asked for regularly. */
+    var tellsChanges by mutableStateOf(false); private set
     private var diffJob: Job? = null
     private var diffRequested = false
     private var pushJob: Job? = null
@@ -196,8 +209,9 @@ object ServerSync {
                 if (outbox.isNotEmpty()) schedulePush(0)
             }
         })
+        watchNetwork()
         // Switching the active Dispatcharr server swaps the per-server channel favourites (activate() doesn't save anything).
-        scope.launch { snapshotFlow { DispatcharrRepo.active?.id }.collect { noteChange() } }
+        scope.launch { snapshotFlow { DispatcharrRepo.active?.id to LiveMix.on }.collect { noteChange() } }
         refreshManagedPrompts()
         noteChange()
     }
@@ -431,6 +445,7 @@ object ServerSync {
         loopJob?.cancel()
         loopJob = null
         inLongPoll = false
+        backingOff = false
     }
 
     /** Ends a long poll early so the next pull happens now. */
@@ -441,13 +456,38 @@ object ServerSync {
         }
     }
 
+    /** Back online: carry on now instead of after the pause (up to a minute). */
+    private fun watchNetwork() {
+        val cm = Store.context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        runCatching {
+            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                private var first = true
+                override fun onAvailable(network: Network) {
+                    // The request held open on the previous network never gets an answer.
+                    val skip = first
+                    first = false
+                    scope.launch {
+                        if (backingOff || (!skip && inLongPoll)) {
+                            stopLoop()
+                            startLoop()
+                        }
+                    }
+                }
+            })
+        }
+    }
+
     private suspend fun pullLoop() {
         var backoff = 5_000L
         var wait = 0
         if (outbox.isNotEmpty()) pushAll()
         while (signedIn && foreground) {
             try {
-                val more = pullOnce(wait)
+                val asked = SystemClock.elapsedRealtime()
+                val news = pullOnce(wait)
+                val more = news == News.MORE
+                // A server that answers a long poll at once with nothing must not be hammered.
+                if (wait > 0 && news == News.NONE && SystemClock.elapsedRealtime() - asked < 2_000) delay(5_000)
                 backoff = 5_000L
                 wait = if (more) 0 else LONG_POLL_SECONDS
             } catch (e: CancellationException) {
@@ -457,24 +497,30 @@ object ServerSync {
                 val pause = if (e.status == 429) (e.retryAfterSeconds ?: 30) * 1000 else backoff
                 status = if (e.status == 403) "This device can't download (no read access)" else (e.message ?: "Sync error")
                 wait = 0
+                backingOff = true
                 delay(pause)
+                backingOff = false
                 backoff = minOf(backoff * 2, 60_000L)
             } catch (e: Exception) {
                 status = "Offline · retrying in ${backoff / 1000}s"
                 wait = 0
+                backingOff = true
                 delay(backoff)
+                backingOff = false
                 backoff = minOf(backoff * 2, 60_000L)
             }
         }
     }
 
-    /** One GET /api/sync. Returns true when more records are waiting. */
-    private suspend fun pullOnce(wait: Int): Boolean {
+    private enum class News { NONE, SOME, MORE }
+
+    /** One GET /api/sync. MORE: more records are waiting. */
+    private suspend fun pullOnce(wait: Int): News {
         val since = state.lastRev
         if (wait == 0 && outbox.isEmpty()) status = "Syncing…"
         inLongPoll = wait > 0
         val response = try {
-            api("GET", "/api/sync?since=$since&limit=1000&wait=$wait", longPoll = wait > 0)
+            api("GET", "/api/sync?since=$since&limit=1000&wait=$wait&seen=$seen", longPoll = wait > 0)
         } finally {
             inLongPoll = false
         }
@@ -499,7 +545,53 @@ object ServerSync {
         if (queued) schedulePush(if (reset) 0 else 3000)
         markSynced()
         refreshStatus()
-        return more || reset
+        retryAddons()
+        val changed = o.strings("changed")
+        val newest = o.long("seen")
+        if (newest != null) seen = newest
+        tellsChanges = newest != null
+        if (changed.isNotEmpty()) changedOnServer(changed)
+        return if (more || reset) News.MORE else if (records.isEmpty() && changed.isEmpty() && rev == since) News.NONE else News.SOME
+    }
+
+    /** What changed on the server besides the synced records (PROTOCOL.md §2). */
+    private fun changedOnServer(topics: List<String>) {
+        if ("lists" in topics) ServerExtras.reloadLists()
+        if ("requests" in topics) ServerExtras.reloadRequests()
+        if ("recordings" in topics) ServerExtras.recordingsChanged()
+        if ("limits" in topics) WatchTime.askAgain()
+        for (t in topics) {
+            val id = t.substringAfter(':', "")
+            // Server ids are lowercase in sync and as entered on this device.
+            val server = DispatcharrRepo.servers.firstOrNull { it.id.equals(id, ignoreCase = true) }?.id ?: continue
+            when (t.substringBefore(':')) {
+                "channels" -> DispatcharrRepo.changedOnServer(server)
+                "guide" -> GuideRepo.changedOnServer(server)
+            }
+        }
+    }
+
+    /** Addons that couldn't be installed when they arrived, every few minutes until it works. */
+    private suspend fun retryAddons() {
+        if (state.pendingAddons.isEmpty()) return
+        val now = SystemClock.elapsedRealtime()
+        if (addonsTriedAt != 0L && now - addonsTriedAt < 5 * 60_000) return
+        addonsTriedAt = now
+        mutex.withLock {
+            val queued = diffLocked(false)
+            val ctx = SyncMapping.ApplyContext(state, emptyList())
+            for ((url, data) in state.pendingAddons.toMap()) ctx.addonOps.add(Triple(url, false, data))
+            applyingRemote = true
+            try {
+                SyncMapping.applyAddons(ctx, state)
+            } finally {
+                applyingRemote = false
+            }
+            state.known.clear()
+            for ((k, r) in SyncMapping.collect(state)) state.known[k] = fingerprint(r.data)
+            persistLocked()
+            if (queued) schedulePush(3000)
+        }
     }
 
     /** Applies pulled records (LWW by updatedAt), then re-baselines so nothing applied is pushed back. */
@@ -556,7 +648,7 @@ object ServerSync {
             applyingRemote = false
         }
         try {
-            SyncMapping.applyAddons(ctx)
+            SyncMapping.applyAddons(ctx, state)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -840,6 +932,9 @@ object ServerSync {
 
     private fun raw(o: JsonObject?, key: String): String? = (o?.get(key) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
 
+    /** For [WatchParty]: a call with this device's sign-in. */
+    internal suspend fun watchRequest(method: String, path: String, body: JsonElement?, longPoll: Boolean): SyncResponse = api(method, path, body, longPoll)
+
     private suspend fun api(
         method: String,
         path: String,
@@ -1070,6 +1165,11 @@ object ServerSync {
     private fun signOutLocally(reason: String?) {
         Store.setSecret(TOKEN_KEY, "")
         signedIn = false
+        seen = -1
+        tellsChanges = false
+        WatchParty.end()
+        ServerExtras.clear()
+        WatchTime.reset()
         stopLoop()
         pushJob?.cancel()
         pushJob = null
@@ -1083,6 +1183,7 @@ object ServerSync {
         scope.launch {
             mutex.withLock {
                 outbox.clear()
+                state.pendingAddons.clear()
                 pending = 0
                 persistLocked()
             }

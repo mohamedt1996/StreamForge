@@ -55,7 +55,8 @@ final class PlayerCoordinator {
         if RemotePhone.shared.takes(channel) { return }
         #endif
         let store = DispatcharrStore.shared
-        guard let server = store.activeServer, let url = store.client?.liveURL(channel.id) else { return }
+        guard let live = store.liveSource(channel.id), let url = live.client.liveURL(live.id) else { return }
+        let server = live.server
         let source = PlaybackSource(id: "live:\(channel.id)", kind: .direct(url, headers: [:]), title: channel.name, provider: server.name)
         current = PlaybackRequest(item: channel.mediaItem(serverID: server.id), source: source, channelID: channel.id,
                                   channelList: list.isEmpty ? store.channels : list)
@@ -67,8 +68,9 @@ final class PlayerCoordinator {
         if RemotePhone.shared.takes(channel, programme: programme) { return }
         #endif
         let store = DispatcharrStore.shared
-        guard let server = store.activeServer,
-              let url = store.client?.catchupURL(channelID: channel.id, start: programme.start, end: programme.end) else { return }
+        guard let live = store.liveSource(channel.id),
+              let url = live.client.catchupURL(channelID: live.id, start: programme.start, end: programme.end) else { return }
+        let server = live.server
         let source = PlaybackSource(id: "catchup:\(channel.id):\(programme.id)", kind: .direct(url, headers: [:]),
                                     title: programme.title, provider: server.name)
         current = PlaybackRequest(item: channel.mediaItem(serverID: server.id), source: source, channelID: channel.id, catchup: programme)
@@ -82,6 +84,15 @@ final class PlayerCoordinator {
         let source = PlaybackSource(id: "rec:\(recording.id)", kind: .dispatcharrRecording(id: recording.id), title: recording.title, provider: server.name)
         let resume = LibraryStore.shared.progress(for: item)?.position
         play(PlaybackRequest(item: item, source: source, startPosition: resume))
+    }
+
+    func playRecording(_ recording: ServerRecording) {
+        guard let url = ServerExtras.shared.url(recording) else { return }
+        let item = MediaItem(id: "syncrec:\(recording.id)", type: .other, title: recording.title, origin: .tmdb(id: 0))
+        let source = PlaybackSource(id: "syncrec:\(recording.id)", kind: .direct(url, headers: [:]), title: recording.title, provider: "Sync server")
+        // One that is still being made plays from its start.
+        let resume = recording.isPending ? nil : LibraryStore.shared.progress(for: item)?.position
+        current = PlaybackRequest(item: item, source: source, startPosition: resume)
     }
 
     func playMagnet(_ magnet: String) {
@@ -143,7 +154,7 @@ enum VideoFit: String, CaseIterable {
 
 @MainActor
 @Observable
-final class PlayerModel: MPVPlayerDelegate {
+final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     private(set) var request: PlaybackRequest
     let player: MPVPlayer
 
@@ -157,16 +168,23 @@ final class PlayerModel: MPVPlayerDelegate {
     private(set) var hasStarted = false
     private(set) var statusText: String?
     private(set) var errorText: String?
+    /// Why this profile may not watch now (limits set on the sync server), or nil.
+    private(set) var limitText: String?
     private(set) var ended = false
     private(set) var isFindingAlternative = false
     @ObservationIgnored private var alternativeTask: Task<Void, Never>?
     @ObservationIgnored private var attemptedSources: Set<String> = []
+    /// Automatic switches since playback was last healthy.
+    @ObservationIgnored private var autoSwitches = 0
+    private static let maxAutoSwitches = 3
     private(set) var isHDR = false
     private(set) var speed: Double = 1
 
     // Tracks
     private(set) var audioTracks: [MPVTrack] = []
     private(set) var subtitleTracks: [MPVTrack] = []
+    /// The track shown at the top of the screen next to the main one (mpv marks both as selected).
+    private(set) var secondSubtitleID: Int?
     private(set) var videoTracks: [MPVTrack] = []
     private(set) var chapters: [MPVPlayer.Chapter] = []
     private(set) var addonSubtitles: [StremioSubtitle] = []
@@ -252,6 +270,7 @@ final class PlayerModel: MPVPlayerDelegate {
     @ObservationIgnored private var isResolving = false
     /// What the user asked for (mpv's own `pause` also flips at keep-open EOF and during hand-offs).
     @ObservationIgnored private var userPaused = false
+    @ObservationIgnored private var nextEpisodeTask: Task<Void, Never>?
     /// AirPlay / PiP own playback: the main mpv is paused on purpose and must not be "recovered".
     @ObservationIgnored private var handoffActive = false
     @ObservationIgnored private var trailerHandoffActive = false
@@ -356,6 +375,7 @@ final class PlayerModel: MPVPlayerDelegate {
 
     func start() {
         load(request)
+        WatchParty.shared.attach(self)
         tickTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -366,6 +386,8 @@ final class PlayerModel: MPVPlayerDelegate {
     }
 
     func stop() {
+        WatchParty.shared.detach(self)
+        WatchTime.shared.close()
         alternativeTask?.cancel()
         isFindingAlternative = false
         loadGeneration += 1
@@ -405,10 +427,13 @@ final class PlayerModel: MPVPlayerDelegate {
         alternativeTask?.cancel()
         alternativeTask = nil
         isFindingAlternative = false
-        if req.item.id != request.item.id || req.episode != request.episode { attemptedSources = [] }
+        if req.item.id != request.item.id || req.episode != request.episode { attemptedSources = []; autoSwitches = 0 }
         attemptedSources.insert(req.source.id)
+        let newTitle = req.item.id != request.item.id || req.episode != request.episode
+        if newTitle { WatchParty.shared.moving(self) }
         request = req
         resetState()
+        if newTitle { WatchParty.shared.changed(self) }
         loadGeneration += 1
         let generation = loadGeneration
         recoveryTask?.cancel()
@@ -422,6 +447,8 @@ final class PlayerModel: MPVPlayerDelegate {
         userPaused = false
         pausedByInterruption = false
         player.setFlag("pause", false)
+        // Track numbers belong to one file: the next one could show a random language.
+        player.set("secondary-sid", "no")
         resolveTask?.cancel()
         isResolving = true
         resolveTask = Task { [weak self] in
@@ -450,8 +477,7 @@ final class PlayerModel: MPVPlayerDelegate {
                     // E.g. the app was suspended while the torrent was still being fetched.
                     self.scheduleRecovery(reason: error.localizedDescription)
                 } else {
-                    self.errorText = error.localizedDescription
-                    self.isBuffering = false
+                    self.fail(error.localizedDescription)
                 }
             }
         }
@@ -561,6 +587,11 @@ final class PlayerModel: MPVPlayerDelegate {
     /// Pause/play on the user's behalf (controls, remote commands, PiP buttons).
     func setPausedByUser(_ paused: Bool) {
         guard !trailerHandoffActive else { return }
+        applyPause(paused)
+        WatchParty.shared.userPaused(self, paused)
+    }
+
+    private func applyPause(_ paused: Bool) {
         userPaused = paused
         pausedByInterruption = false
         // Paused time is not a stall.
@@ -577,6 +608,7 @@ final class PlayerModel: MPVPlayerDelegate {
         guard canSeek else { return }
         noteUserSeek(from: position, to: seconds)
         performSeek(to: seconds)
+        WatchParty.shared.userChanged(self)
     }
 
     func seek(by delta: Double) {
@@ -634,6 +666,7 @@ final class PlayerModel: MPVPlayerDelegate {
         autoSkipped.insert(segment.id)
         seekChainOrigin = nil
         performSeek(to: segment.end)
+        WatchParty.shared.userChanged(self)
     }
 
     private var introKey: String? {
@@ -755,6 +788,7 @@ final class PlayerModel: MPVPlayerDelegate {
         if seg.source == .learned && t < seg.start + 8 { return }
         autoSkipped.insert(seg.id)
         performSeek(to: seg.end)
+        WatchParty.shared.userChanged(self)
         showToast(seg.kind == .recap ? "Skipped recap" : "Skipped intro")
     }
 
@@ -779,6 +813,52 @@ final class PlayerModel: MPVPlayerDelegate {
         guard origin < duration * 0.15, delta >= 30, delta <= 180 else { return }
         if skipSegments.contains(where: { $0.kind == .intro && $0.source != .learned }) { return }
         IntroMemory.shared.record(key, start: origin, end: seekChainTarget)
+    }
+
+    // MARK: Watch together
+
+    var partyItem: MediaItem { request.item }
+    var partyEpisode: EpisodeRef? { request.episode }
+    var partyNextEpisode: EpisodeRef? { nextEpisode }
+    var partyPosition: Double { position }
+    var partyDuration: Double { duration }
+    var partyPaused: Bool { isPaused }
+    var partyReady: Bool { hasStarted && !isBuffering && errorText == nil && !handoffActive && !trailerHandoffActive }
+
+    func partyFollow(position: Double?, paused: Bool) {
+        if abs(speed - 1) > 0.01 { player.setDouble("speed", 1) }
+        if let position { performSeek(to: position) }
+        if paused != isPaused { applyPause(paused) }
+    }
+
+    func partyPlayNext() { playNextEpisode() }
+    func partyMessage(_ text: String) { showToast(text) }
+
+    /// Opens a room for this title.
+    func startWatchParty() {
+        Task {
+            do {
+                try await WatchParty.shared.create(self)
+            } catch {
+                showToast(error.localizedDescription)
+            }
+        }
+    }
+
+    // MARK: Recording to this device
+
+    var canRecord: Bool { isLive && LiveRecorder.isSupported && !ProfileStore.shared.isKidsMode }
+
+    func toggleRecording() {
+        let recorder = LiveRecorder.shared
+        if let active = recorder.active {
+            recorder.stop()
+            showToast("Saved the recording of \(active.channel)")
+        } else if let channel = currentChannel, let live = DispatcharrStore.shared.liveSource(channel.id),
+                  let url = live.client.liveURL(live.id) {
+            recorder.start(title: currentProgramme?.title ?? channel.name, channel: channel, url: url)
+            showToast(recorder.active != nil ? "Recording to this device" : recorder.notice ?? "Couldn't start recording")
+        }
     }
 
     // MARK: Toast
@@ -824,7 +904,17 @@ final class PlayerModel: MPVPlayerDelegate {
     func selectAudio(_ track: MPVTrack) { player.set("aid", String(track.id)); refreshTracks() }
     func selectVideo(_ track: MPVTrack) { player.set("vid", String(track.id)); refreshTracks() }
     func selectSubtitle(_ track: MPVTrack?) {
+        // mpv refuses a track that is already the second subtitle.
+        if let track, track.id == secondSubtitleID { player.set("secondary-sid", "no") }
         player.set("sid", track.map { String($0.id) } ?? "no")
+        refreshTracks()
+    }
+
+    var mainSubtitleID: Int? { subtitleTracks.first { $0.isSelected && $0.id != secondSubtitleID }?.id }
+
+    /// Nil turns the second subtitle off.
+    func selectSecondSubtitle(_ track: MPVTrack?) {
+        player.set("secondary-sid", track.map { String($0.id) } ?? "no")
         refreshTracks()
     }
 
@@ -837,7 +927,10 @@ final class PlayerModel: MPVPlayerDelegate {
         player.command("sub-add", sub.url.absoluteString, "select", "\(sub.languageName) · Addon", sub.lang)
     }
 
-    func setSpeed(_ value: Double) { player.setDouble("speed", value) }
+    func setSpeed(_ value: Double) {
+        if value != 1, WatchParty.shared.locksSpeed(self) { return showToast("The speed stays normal while watching together") }
+        player.setDouble("speed", value)
+    }
 
     func setFit(_ f: VideoFit) {
         fit = f
@@ -898,8 +991,29 @@ final class PlayerModel: MPVPlayerDelegate {
         load(next)
     }
 
+    /// The current source is given up on: move to the next one when that's allowed, otherwise show the error.
+    private func fail(_ message: String) {
+        guard !isFindingAlternative else { return }
+        // Never start something new while the user isn't watching (paused, in the background, AirPlay / PiP).
+        if AppSettings.shared.values.autoSwitchSource, canTryAnotherSource, autoSwitches < Self.maxAutoSwitches,
+           !isInBackground, !userPaused, !pausedByInterruption, !handoffActive, !pipBusy {
+            autoSwitches += 1
+            errorText = nil
+            isBuffering = true
+            statusText = "That source failed. Trying another…"
+            findAlternative(automaticAfter: message)
+        } else {
+            statusText = nil
+            errorText = message
+            isBuffering = false
+        }
+    }
+
     /// Explicit fallback after retries fail; never repeatedly cycles through failed sources.
-    func tryAnotherSource() {
+    func tryAnotherSource() { findAlternative(automaticAfter: nil) }
+
+    /// `automaticAfter`: the failure that triggered an automatic switch, shown if nothing else is playable.
+    private func findAlternative(automaticAfter failure: String?) {
         guard canTryAnotherSource, !isFindingAlternative else { return }
         isFindingAlternative = true
         recoveryTask?.cancel()
@@ -916,12 +1030,20 @@ final class PlayerModel: MPVPlayerDelegate {
             self.isFindingAlternative = false
             guard let replacement = sources.sorted.first(where: {
                 if case .external = $0.kind { return false }
+                // Torrents share the user's IP address with peers: only switch to one by itself from another torrent.
+                if failure != nil, $0.isTorrent, !original.source.isTorrent { return false }
                 return !self.attemptedSources.contains($0.id) && $0.kind != original.source.kind
             }) else {
-                self.errorText = "No other playable source is available. Try again later or check your providers."
+                self.statusText = nil
+                self.isBuffering = false
+                self.errorText = failure ?? "No other playable source is available. Try again later or check your providers."
                 return
             }
             self.saveProgress(force: true)
+            if let hash = self.resolvedTorrentHash {
+                self.resolvedTorrentHash = nil
+                Task { await TorrentEngine.shared.drop(hash) }
+            }
             var next = original
             next.source = replacement
             next.startPosition = resumeAt
@@ -959,10 +1081,13 @@ final class PlayerModel: MPVPlayerDelegate {
     // MARK: Episodes / channels
 
     func playNextEpisode() {
-        guard let next = request.upcoming.first else { return }
+        guard nextEpisodeTask == nil, let next = request.upcoming.first else { return }
         saveProgress(force: true)
         scrobble(.stop)
-        Task { await startEpisode(next, remaining: Array(request.upcoming.dropFirst())) }
+        nextEpisodeTask = Task {
+            await startEpisode(next, remaining: Array(request.upcoming.dropFirst()))
+            nextEpisodeTask = nil
+        }
     }
 
     private func startEpisode(_ episode: EpisodeRef, remaining: [EpisodeRef]) async {
@@ -1003,7 +1128,8 @@ final class PlayerModel: MPVPlayerDelegate {
 
     func switchChannel(_ channel: XCChannel) {
         let store = DispatcharrStore.shared
-        guard let server = store.activeServer, let url = store.client?.liveURL(channel.id) else { return }
+        guard let live = store.liveSource(channel.id), let url = live.client.liveURL(live.id) else { return }
+        let server = live.server
         if let current = request.channelID, current != channel.id { previousChannelID = current }
         var req = request
         req.item = channel.mediaItem(serverID: server.id)
@@ -1159,8 +1285,7 @@ final class PlayerModel: MPVPlayerDelegate {
                 scheduleRecovery(reason: error)
                 return
             }
-            errorText = lastFailure
-            isBuffering = false
+            fail(lastFailure ?? error)
         } else if isLive && !handoffActive {
             // A live stream doesn't end: it was cut. Re-tune.
             scheduleRecovery(reason: "stream ended")
@@ -1173,6 +1298,7 @@ final class PlayerModel: MPVPlayerDelegate {
         let all = player.tracks()
         audioTracks = all.filter { $0.kind == .audio }
         subtitleTracks = all.filter { $0.kind == .sub }
+        secondSubtitleID = player.int("secondary-sid")
         videoTracks = all.filter { $0.kind == .video }
     }
 
@@ -1183,6 +1309,7 @@ final class PlayerModel: MPVPlayerDelegate {
         if canTryAnotherSource { SourceChoices.shared.played(request.source, item: request.item, episode: request.episode) }
         scrobble(.start)
         updateNowPlaying()
+        WatchParty.shared.started(self)
     }
 
     /// mpv (keep-open) reports EOF both at the real end and when the connection died mid-file
@@ -1239,6 +1366,11 @@ final class PlayerModel: MPVPlayerDelegate {
         trackHealth()
         if case .at(let date) = sleepTimer, Date() >= date { fallAsleep() }
         commitSeekChain()
+        WatchParty.shared.tick(self)
+        // Playing on through AirPlay counts too.
+        let limit = WatchTime.shared.tick(watching, running: handoffActive || (partyReady && !isPaused))
+        if limit != limitText { limitText = limit }
+        if limit != nil, !isPaused { applyPause(true) }
         if timeshiftActive { refreshLiveWindow() }
         if showStats { refreshStats() }
         if let hash = resolvedTorrentHash {
@@ -1251,6 +1383,23 @@ final class PlayerModel: MPVPlayerDelegate {
         sampleThroughput()
         if isLive, let p = currentProgramme, p.end < Date(), let id = request.channelID {
             await refreshProgramme(id)
+        }
+    }
+
+    private var watching: WatchTime.Playing {
+        let item = request.item
+        let id = item.imdbID ?? item.tmdbID.map { "tmdb:\($0)" } ?? item.id
+        if isLive {
+            return .init(kind: "live", key: "live:\(request.channelID ?? 0)", title: item.title, detail: currentProgramme?.title ?? "")
+        }
+        if let catchup = request.catchup {
+            return .init(kind: "live", key: "catchup:\(request.channelID ?? 0):\(Int(catchup.start.timeIntervalSince1970))", title: catchup.title, detail: item.title)
+        }
+        switch item.type {
+        case .series:
+            return .init(kind: "series", key: "series:\(id):\(request.episode?.code ?? "")", title: item.title, detail: request.displaySubtitle ?? "")
+        case .movie: return .init(kind: "movie", key: "movie:\(id)", title: item.title)
+        default: return .init(kind: "other", key: item.id, title: item.title)
         }
     }
 
@@ -1426,6 +1575,7 @@ final class PlayerModel: MPVPlayerDelegate {
             healthyTicks += 1
             if healthyTicks >= 20 {
                 recoveryAttempts = 0
+                autoSwitches = 0
                 lastFailure = nil
                 if !isInBackground { unhealthySinceBackground = false }
             }
@@ -1451,9 +1601,7 @@ final class PlayerModel: MPVPlayerDelegate {
         guard recoveryTask == nil, !handoffActive, !isFindingAlternative else { return }
         recoveryAttempts += 1
         guard recoveryAttempts <= Self.maxRecoveryAttempts else {
-            isBuffering = false
-            statusText = nil
-            errorText = lastFailure ?? (isLive ? "The channel stopped responding." : "Playback stopped: \(reason)")
+            fail(lastFailure ?? (isLive ? "The channel stopped responding." : "Playback stopped: \(reason)"))
             return
         }
         let attempt = recoveryAttempts
@@ -1472,7 +1620,7 @@ final class PlayerModel: MPVPlayerDelegate {
             // Pooled connections may be dead after a suspension.
             await HTTPClient.shared.flushConnections()
             var source = req.source
-            if req.isLive, let id = req.channelID, let url = DispatcharrStore.shared.client?.liveURL(id) {
+            if req.isLive, let id = req.channelID, let live = DispatcharrStore.shared.liveSource(id), let url = live.client.liveURL(live.id) {
                 source.kind = .direct(url, headers: [:])
             }
             do {
