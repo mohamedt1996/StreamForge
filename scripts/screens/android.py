@@ -225,7 +225,7 @@ def phone(id):
     tap("Filter"); tap("Country"); tap("Egypt"); tap("Check result"); tap("Works"); tap("Close"); shoot("phone-8-away-filtered")
     tap("Nile News", exact=False, wait=0); live("phone-8-away-live", "Works", away=True)
     expect(not asks(), "phone: away, playing a playlist channel doesn't ask for Tailscale")
-    tap("Settings", wait=2); tap("Sync", wait=2); tap("Sync now", wait=14); shoot("phone-9-away-sync")
+    tap("Home", wait=3); tap("Settings", wait=2); tap("Sync", wait=2); tap("Sync now", wait=20); shoot("phone-9-away-sync")
     expect(asks(), "phone: away, syncing by hand asks for Tailscale")
     home(True)
 
