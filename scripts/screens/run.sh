@@ -8,9 +8,10 @@ rm -rf "$OUT"; mkdir -p "$OUT/done"
 
 # The remote's pages need a TV; the tour fills these in itself. Changed in this checkout only.
 sed -i '' 's/^    private(set) var/    var/' Sources/Shared/Remote/RemotePhone.swift
-# Lets the tour open Live TV with a filter chosen.
+# Lets the tour open Live TV with a filter chosen, and see what the player does.
 sed -i '' 's/@State private var narrow = ChannelFilter()/@State private var narrow = ScreensTour.filter/' Sources/Shared/Features/LiveTV/LiveTVView.swift
-echo '@MainActor enum ScreensTour { static var filter = ChannelFilter() }' >> Sources/Shared/Dispatcharr/ChannelFilter.swift
+sed -i '' 's/if model == nil { model = PlayerModel(request: request) }/if model == nil { model = PlayerModel(request: request); ScreensTour.player = model }/' Sources/Shared/Player/PlayerView.swift
+echo '@MainActor enum ScreensTour { static var filter = ChannelFilter(); static weak var player: PlayerModel? }' >> Sources/Shared/Dispatcharr/ChannelFilter.swift
 # The test app isn't signed, and an unsigned app has no keychain: playlists would open without their password.
 sed -i '' 's/^enum Keychain {/enum SignedKeychain {/' Sources/Shared/Core/Storage.swift
 cat >> Sources/Shared/Core/Storage.swift <<'SWIFT'
@@ -60,7 +61,7 @@ tour() {
     SF_TMDB_KEY="${SF_TMDB_KEY:-}" SF_OMDB_KEY="${SF_OMDB_KEY:-}" > "$1-$LOG" 2>&1
   STATUS=$?
   kill "$CAMERA"
-  grep -E "error: |Executed [0-9]+ test|^SHOT |\*\* TEST" "$1-$LOG" | sort -u | head -40
+  grep -E "error: |Executed [0-9]+ test|^SHOT |^LIVE |\*\* TEST" "$1-$LOG" | sort -u | head -40
   [[ $STATUS -ne 0 ]] && tail -40 "$1-$LOG"
   xcrun simctl shutdown "$ID"
   return $STATUS

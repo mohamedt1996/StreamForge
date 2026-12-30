@@ -50,10 +50,43 @@ def playlist():
     return id, (secret if isinstance(secret, dict) else json.loads(secret))["xcPassword"]
 
 
+def sample(path):
+    with urllib.request.urlopen("http://127.0.0.1:8485/" + path, timeout=10) as r: return json.loads(r.read())
+
+
+def live(name, back):
+    """The filtered list's first channel plays: the next ones are the filter's next, and a slow line brings the lower quality."""
+    def until(channel, quality, seconds):
+        end = time.time() + seconds
+        while time.time() < end:
+            if [channel, quality] in sample("seen")[begin:]: return print("LIVE", channel, quality, flush=True)
+            time.sleep(0.5)
+        picture("-stuck")
+        raise RuntimeError(f"no {channel} in {quality}, only {sample('seen')[begin:][-5:]}")
+
+    def picture(what):
+        if not alive(): raise RuntimeError("the app closed in the player")
+        (OUT / (name + what + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
+    begin = len(sample("seen"))
+    until("NileNews", "360", 40); time.sleep(8); picture("-high")
+    key("CHANNEL_UP"); until("NileCinemaHD", "360", 30); time.sleep(4)
+    key("CHANNEL_UP"); until("AlexandriaTV", "360", 30); time.sleep(4)
+    sample("speed/700"); until("AlexandriaTV", "180", 90); time.sleep(12); picture("-low")
+    begin = len(sample("seen")); time.sleep(8)
+    print("LIVE then", sample("seen")[begin:])
+    sample("speed/0")
+    for _ in range(3):
+        if b"PlayerActivity" not in adb("shell", "dumpsys activity activities | grep -m1 ResumedActivity", check=False): break
+        key("BACK", wait=2)
+    if find(back, exact=False) is None: raise RuntimeError("the filter is gone after the player")
+
+
 def install(flavor, id, password):
     apk = sorted(glob.glob(str(ROOT / f"android/app/build/outputs/apk/{flavor}/debug/*universal*.apk")))[0]
     adb("uninstall", PKG, check=False)
     print(adb("install", "-g", apk).decode().strip())
+    adb("reverse", "tcp:8485", "tcp:8485") # the channels' addresses say 127.0.0.1
+    sample("speed/0")
     servers = [{"id": id, "name": "Sample channels", "baseUrl": f"http://10.0.2.2:8484/playlists/{id}", "username": "sample", "authMode": "XC"}]
     prefs = f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"active.server\">{id}</string><string name=\"secret.dispatcharr.xc.{id}\">{password}</string></map>"
     for path, text in [("files/servers.json", json.dumps(servers)), ("shared_prefs/streamforge.xml", prefs)]:
@@ -148,6 +181,7 @@ def phone(id, password):
     tap("Egypt"); tap("Check result"); shoot("phone-4-result")
     tap("Works"); shoot("phone-5-chosen")
     tap("Close"); shoot("phone-6-filtered")
+    tap("Nile News (1080p)", wait=0); live("phone-7-live", "Works")
 
 
 def tv(id, password):
@@ -165,6 +199,8 @@ def tv(id, password):
     go("DPAD_DOWN", "Egypt"); key("DPAD_CENTER", wait=1.5); shoot("tv-5-chosen")
     go("DPAD_UP", "Check result"); key("DPAD_CENTER", wait=1.5); go("DPAD_DOWN", "Works"); key("DPAD_CENTER", wait=1.5)
     key("BACK", wait=2); shoot("tv-6-filtered")
+    go("DPAD_RIGHT", "Nile News"); key("DPAD_CENTER", wait=0); live("tv-6-live", "Works")
+    go("DPAD_LEFT", "All Channels", "Filter", "News", "Movies")
     # Back in the filter, one step up at a time: out of the choices, then out of the filter.
     go("DPAD_UP", "Filter"); key("DPAD_CENTER", wait=1.5); go("DPAD_DOWN", "Quality"); key("DPAD_CENTER", wait=1.5)
     key("BACK", wait=1.5); shoot("tv-7-back"); go("DPAD_DOWN", "Clear filters"); key("DPAD_CENTER", wait=2); shoot("tv-8-cleared")

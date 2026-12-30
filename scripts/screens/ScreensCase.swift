@@ -31,6 +31,12 @@ class ScreensCase: XCTestCase {
     }
 
     func page<V: View>(_ name: String, seconds: Double, _ view: V) async {
+        let host = show(view)
+        await shoot(name, after: seconds)
+        await close(host)
+    }
+
+    private func show(_ view: some View) -> UIViewController {
         let host = UIHostingController(rootView: NavigationStack { inline(view) }
             .environment(AppSettings.shared).environment(DispatcharrStore.shared).environment(AddonManager.shared).environment(LibraryStore.shared)
             .environment(TorrentEngine.shared).environment(TraktService.shared).environment(PlayerCoordinator.shared).environment(AppRouter.shared)
@@ -39,7 +45,10 @@ class ScreensCase: XCTestCase {
         host.modalPresentationStyle = UIModalPresentationStyle.fullScreen
         host.overrideUserInterfaceStyle = .dark
         presenter?.present(host, animated: false)
-        await shoot(name, after: seconds)
+        return host
+    }
+
+    private func close(_ host: UIViewController) async {
         host.dismiss(animated: false)
         await wait(1)
     }
@@ -98,11 +107,46 @@ class ScreensCase: XCTestCase {
         ScreensTour.filter = ChannelFilter(picks: [.country: "EG", .state: "ok"])
         await page("filter-chosen", seconds: 4, LiveTVView())
         ScreensTour.filter = ChannelFilter()
+        try await live(ChannelFilter(picks: [.country: "EG", .state: "ok"]).apply(store.channels))
         #if os(iOS)
         let signIn = try XCTUnwrap(sync.dashboardSignIn)
         for (name, address) in [("filter-web-playlists", "/#/playlists"), ("filter-web", "/#/channels?id=\(id)&state=blocked")] {
             await page(name, seconds: 6, WebPicture(url: URL(string: server + address)!, token: signIn.token))
         }
         #endif
+    }
+    /// Plays the filtered channels: the next one is the filter's next, and a slow line brings the lower quality.
+    private func live(_ list: [XCChannel]) async throws {
+        XCTAssertEqual(list.map(\.name), ["Nile News (1080p)", "Nile Cinema HD", "Alexandria TV (576p)"])
+        func line(_ kbps: Int) async throws { _ = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:8485/speed/\(kbps)")!) }
+        try await line(0)
+        PlayerCoordinator.shared.playChannel(try XCTUnwrap(list.first), in: list)
+        let request = try XCTUnwrap(PlayerCoordinator.shared.current)
+        PlayerCoordinator.shared.current = nil // shown here, not by the app underneath
+        let host = show(PlayerView(request: request))
+        func playing(_ name: String, _ height: Int, within seconds: Double) async {
+            let end = Date().addingTimeInterval(seconds)
+            var now = ""
+            while Date() < end {
+                if let p = ScreensTour.player {
+                    let shown = p.livePlan.flatMap { plan in plan.master.map { $0.variants[plan.index].height ?? 0 } } ?? 0
+                    now = "\(p.currentChannel?.name ?? "-") \(shown)p started \(p.hasStarted) waiting \(p.isBuffering) \(p.errorText ?? "")"
+                    if p.currentChannel?.name == name, shown == height, p.hasStarted, !p.isBuffering { return print("LIVE", now) }
+                }
+                await wait(0.5)
+            }
+            XCTFail("\(name) in \(height)p, but: \(now)")
+        }
+        await playing(list[0].name, 360, within: 60)
+        await shoot("live-1-high", after: 3)
+        ScreensTour.player?.zap(1)
+        await playing(list[1].name, 360, within: 40)
+        ScreensTour.player?.zap(1)
+        await playing(list[2].name, 360, within: 40)
+        try await line(700)
+        await playing(list[2].name, 180, within: 90)
+        await shoot("live-2-low", after: 3)
+        try await line(0)
+        await close(host)
     }
 }

@@ -3,8 +3,10 @@
 
 python3 scripts/screens/sample.py [port]  →  http://127.0.0.1:8485/sample.m3u
 Some channels answer, some refuse (403) and some are gone (404), so the server's channel check has something to find.
+Those that answer play an endless picture in two qualities, LOW and HIGH, to try the change of quality with:
+/speed/600 sends the pictures at 600 kbit/s from then on (0: as fast as it goes), /seen says what was fetched, newest last.
 """
-import http.server, sys, time
+import http.server, json, pathlib, sys, threading, time
 from xml.sax.saxutils import escape
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8485
@@ -45,17 +47,82 @@ def guide():
     return "\n".join(out + ["</tv>"])
 
 
+LENGTH, WINDOW, BEGAN = 2, 6, time.time()
+QUALITIES = {"180": 400, "360": 2500}  # height: kbit/s, padded to that
+CLIPS = {q: (pathlib.Path(__file__).parent / f"live-{q}.ts").read_bytes() for q in QUALITIES}
+speed, seen, turn = 0, [], threading.Lock()
+
+
+def piece(quality, n):
+    """The n-th two seconds of the endless picture: always the same clip, with its clock moved on."""
+    clip, out, counts, of = CLIPS[quality], bytearray(), {}, {}
+    packets = [clip[i:i + 188] for i in range(0, len(clip), 188)]
+    pid = lambda p: (p[1] & 0x1F) << 8 | p[2]
+    for p in packets:
+        if p[3] & 0x10: of[pid(p)] = of.get(pid(p), 0) + 1
+    ahead = n * LENGTH * 90000
+    for p in map(bytearray, packets):
+        id, at = pid(p), 4
+        if p[3] & 0x10:
+            p[3] = p[3] & 0xF0 | (n * of[id] + counts.get(id, 0)) % 16
+            counts[id] = counts.get(id, 0) + 1
+        if p[3] & 0x20:
+            if p[4] and p[5] & 0x10:
+                clock = (int.from_bytes(p[6:10], "big") << 1 | p[10] >> 7) + ahead
+                p[6:10] = (clock >> 1 & 0xFFFFFFFF).to_bytes(4, "big"); p[10] = p[10] & 0x7F | (clock & 1) << 7
+            at += 1 + p[4]
+        if p[1] & 0x40 and p[at:at + 3] == b"\0\0\1":
+            for stamp in range(at + 9, at + 9 + 5 * (p[at + 7] >> 6).bit_count(), 5):  # when to show it, when to decode it
+                b = p[stamp:stamp + 5]
+                t = ((b[0] >> 1 & 7) << 30 | b[1] << 22 | (b[2] >> 1) << 15 | b[3] << 7 | b[4] >> 1) + ahead
+                p[stamp:stamp + 5] = bytes([b[0] & 0xF1 | (t >> 30 & 7) << 1, t >> 22 & 255, (t >> 15 & 127) << 1 | 1, t >> 7 & 255, (t & 127) << 1 | 1])
+        out += p
+    empty = b"\x47\x1f\xff\x10" + b"\xff" * 184
+    return bytes(out) + empty * max(0, (QUALITIES[quality] * 125 * LENGTH - len(out)) // 188)
+
+
+def master(name):
+    return "#EXTM3U\n#EXT-X-VERSION:3\n" + "".join(
+        f'#EXT-X-STREAM-INF:BANDWIDTH={rate * 1000},RESOLUTION={int(q) * 16 // 9}x{q},CODECS="avc1.4d400d"\n/live/{name}/{q}/list.m3u8\n' for q, rate in QUALITIES.items())
+
+
+def window():
+    now = int((time.time() - BEGAN) / LENGTH) + WINDOW
+    return f"#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:{LENGTH}\n#EXT-X-MEDIA-SEQUENCE:{now - WINDOW}\n" + "".join(
+        f"#EXTINF:{LENGTH}.0,\n{n}.ts\n" for n in range(now - WINDOW, now))
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        global speed
         path = self.path.split("?")[0]
         kind = path.split("/")[1]
-        status, body = {"no": (403, ""), "gone": (404, ""), "ok": (200, "#EXTM3U\n#EXT-X-VERSION:3\n"),
+        if kind == "live": return self.live(*path.split("/")[2:])
+        if kind == "speed": speed = int(path.split("/")[2])
+        status, body = {"no": (403, ""), "gone": (404, ""), "ok": (200, master(path.split("/")[-1].removesuffix(".m3u8"))),
+                        "speed": (200, str(speed)), "seen": (200, json.dumps(seen)),
                         "sample.m3u": (200, playlist(self.headers["Host"])), "guide.xml": (200, guide())}.get(kind, (404, ""))
         data = body.encode()
         self.send_response(status)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+    def live(self, name, quality, file):
+        if file == "list.m3u8":
+            data = window().encode()
+        else:
+            data = piece(quality, int(file.removesuffix(".ts")))
+            seen.append([name, quality])
+        self.send_response(200)
+        self.send_header("Content-Type", "application/vnd.apple.mpegurl" if file == "list.m3u8" else "video/mp2t")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        for i in range(0, len(data), 8192):
+            if speed and file != "list.m3u8":
+                with turn: time.sleep(8192 / (speed * 125))  # all share the one slow line
+            try: self.wfile.write(data[i:i + 8192])
+            except OSError: return
 
     def log_message(self, *_): pass
 
