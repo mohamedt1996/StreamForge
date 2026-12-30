@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,9 +35,11 @@ import com.mohamedt.streamforge.sync.SyncDevice
 import com.mohamedt.streamforge.sync.SyncUser
 import com.mohamedt.streamforge.ui.Dims
 import com.mohamedt.streamforge.ui.EmptyState
+import com.mohamedt.streamforge.ui.InitialFocus
 import com.mohamedt.streamforge.ui.Loading
 import com.mohamedt.streamforge.ui.PageTitle
 import com.mohamedt.streamforge.ui.Palette
+import com.mohamedt.streamforge.ui.SfButton
 import com.mohamedt.streamforge.ui.SfDialog
 import com.mohamedt.streamforge.ui.SfListRow
 import com.mohamedt.streamforge.ui.isTv
@@ -110,6 +113,8 @@ private fun TvDashboard() {
         }
     }
 
+    val first = remember { FocusRequester() }
+    InitialFocus(first, enabled = loaded && health != null)
     if (!loaded) { Box(Modifier.fillMaxSize()) { Loading() }; return }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Dims.gutter(), end = Dims.gutter(), top = Dims.overscanY, bottom = Dims.overscanY + 40.dp)) {
         item { PageTitle(tr("Dashboard")) }
@@ -119,7 +124,7 @@ private fun TvDashboard() {
                 Section("Server health") {
                     update?.let { Text(tr("Version %s is out", it), color = Palette.accent) }
                     Text("${tr("Version")} ${h.version} · ${tr("%s devices in the last 15 minutes", h.recentDevices)} · ${"%.1f".format(h.databaseBytes / 1048576.0)} MB")
-                    ActionText(enabled = !busy, onClick = { error = null; note = null; revision++ }) { Text(tr("Refresh")) }
+                    SfButton("Refresh", { error = null; note = null; revision++ }, focusRequester = first)
                 }
             }
         }
