@@ -66,6 +66,7 @@ final class LiveQualityTests: XCTestCase {
             XCTAssertTrue(HLSMaster.mayBeList(yes), yes)
         }
         for no in ["http://a.example:8080/user/pass/1234", "https://a.example/two.ts", "http://a.example/live/u/p/9.ts?x=1", "rtmp://a.example/x",
+                   "http://192.168.1.2:9191/proxy/ts/stream/0b1c-9f", "http://192.168.1.3:5004/auto/v5.1",
                    "https://a.example/", "https://a.example"] {
             XCTAssertFalse(HLSMaster.mayBeList(no), no)
         }

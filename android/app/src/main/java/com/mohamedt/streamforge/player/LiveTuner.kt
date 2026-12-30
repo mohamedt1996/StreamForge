@@ -11,6 +11,7 @@ import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.torrent.StartEstimator
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -62,11 +63,11 @@ object LiveTuner {
     /** Null when the address didn't answer. */
     private fun read(address: String, saved: Boolean, tile: Boolean): LivePlan? {
         val asIs = LivePlan(address, fromMemory = saved)
-        if (!HlsMaster.mayBeList(address)) return asIs
+        if (address in streams || !HlsMaster.mayBeList(address)) return asIs
         val began = System.nanoTime()
         val page = look(address) ?: return null
         return when (val found = page.text?.let { HlsMaster.parse(it, page.url) }) {
-            null -> asIs
+            null -> asIs.also { streams += address }
             HlsMaster.Found.Single -> write(HlsMaster.wrap(page.url))?.let { LivePlan(it, page.headers, ownList = true, fromMemory = saved) } ?: asIs
             is HlsMaster.Found.Master -> {
                 val far = System.nanoTime() - began > 600_000_000L
@@ -99,6 +100,9 @@ object LiveTuner {
         val file = write(master.only(index, Settings.values.audioLanguage, plan.slow)) ?: return null
         return LivePlan(file, plan.headers, ownList = true, plan.fromMemory, master, index, plan.slow)
     }
+
+    /** Addresses that turned out to be no list, so they aren't opened twice again. */
+    private val streams: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     // MARK: Looking
 

@@ -73,12 +73,12 @@ enum LiveTuner {
         /// Nil when the address didn't answer.
         private func read(_ address: String, saved: Bool) async -> LivePlan? {
             var plan = LivePlan(address: address, fromMemory: saved)
-            guard HLSMaster.mayBeList(address), let url = URL(string: address) else { return plan }
+            guard HLSMaster.mayBeList(address), !Streams.known(address), let url = URL(string: address) else { return plan }
             let began = Date()
             guard let page = await open(url) else { return nil }
             switch page.text.flatMap({ HLSMaster.parse($0, base: page.url) }) {
             case nil:
-                break
+                Streams.note(address)
             case .single:
                 plan.headers = page.headers
                 plan.list = HLSMaster.wrap(page.url.absoluteString)
@@ -154,6 +154,15 @@ enum LiveTuner {
                 return nil
             }
         }
+    }
+
+    /// Addresses that turned out to be no list, so they aren't opened twice again.
+    private enum Streams {
+        private static let lock = NSLock()
+        private static var all: Set<String> = []
+
+        static func known(_ address: String) -> Bool { lock.withLock { all.contains(address) } }
+        static func note(_ address: String) { lock.withLock { _ = all.insert(address) } }
     }
 
     /// The server's answer is where to go, not what is there.

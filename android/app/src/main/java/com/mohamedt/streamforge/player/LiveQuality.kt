@@ -105,6 +105,8 @@ class HlsMaster(val variants: List<Variant>, private val renditions: List<Rendit
         fun mayBeList(url: String): Boolean {
             if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return false
             if (url.contains("m3u8", true)) return true
+            // Dispatcharr's and HDHomeRun's streams have no ending.
+            if (url.contains("/proxy/ts/", true) || url.contains("/auto/v", true)) return false
             val last = url.substringBefore('?').substringBefore('#').substringAfter("://").substringAfter('/', "").trimEnd('/').substringAfterLast('/')
             return last.isNotEmpty() && !last.all { it.isDigit() } && last.substringAfterLast('.', "").lowercase() !in STREAMS
         }

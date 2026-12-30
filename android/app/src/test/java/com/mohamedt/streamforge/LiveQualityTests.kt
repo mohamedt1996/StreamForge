@@ -61,7 +61,7 @@ class LiveQualityTests {
         assertNull(HlsMaster.parse("#EXTM3U\n#EXT-X-DEFINE:NAME=\"q\",VALUE=\"1\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\n{\$q}.m3u8\n", "https://a.example/x"))
         assertNull(HlsMaster.parse("#EXTM3U\n", "https://a.example/x"))
         for (yes in listOf("https://a.example/live/x.m3u8?t=1", "http://a.example/play?id=4&type=m3u8", "https://a.example/stvp-USBD1", "https://a.example/hls/channel")) assertTrue(yes, HlsMaster.mayBeList(yes))
-        for (no in listOf("http://a.example:8080/user/pass/1234", "https://a.example/two.ts", "http://a.example/live/u/p/9.ts?x=1", "rtmp://a.example/x", "https://a.example/", "https://a.example"))
+        for (no in listOf("http://a.example:8080/user/pass/1234", "https://a.example/two.ts", "http://a.example/live/u/p/9.ts?x=1", "rtmp://a.example/x", "http://192.168.1.2:9191/proxy/ts/stream/0b1c-9f", "http://192.168.1.3:5004/auto/v5.1", "https://a.example/", "https://a.example"))
             assertFalse(no, HlsMaster.mayBeList(no))
     }
 

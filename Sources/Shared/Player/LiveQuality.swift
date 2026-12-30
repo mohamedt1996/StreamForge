@@ -154,6 +154,8 @@ struct HLSMaster: Sendable {
         let lower = address.lowercased()
         guard lower.hasPrefix("http://") || lower.hasPrefix("https://") else { return false }
         if lower.contains("m3u8") { return true }
+        // Dispatcharr's and HDHomeRun's streams have no ending.
+        if lower.contains("/proxy/ts/") || lower.contains("/auto/v") { return false }
         let path = lower.prefix { $0 != "?" && $0 != "#" }.components(separatedBy: "://").dropFirst().joined(separator: "://")
         let parts = path.split(separator: "/", omittingEmptySubsequences: true)
         guard parts.count > 1, let last = parts.last else { return false }
