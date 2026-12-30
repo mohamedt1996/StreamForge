@@ -19,9 +19,9 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 -ignorewarnings
-# Hero trailer WebView bridge: called from JavaScript by name.
+# WebView bridges (trailers, the server's dashboard): called from JavaScript by name.
 -keepattributes JavascriptInterface
--keepclassmembers class com.mohamedt.streamforge.ui.TrailerController$Bridge {
+-keepclassmembers class com.mohamedt.streamforge.** {
     @android.webkit.JavascriptInterface <methods>;
 }
 # Named in the phone app's manifest for the Cast SDK.

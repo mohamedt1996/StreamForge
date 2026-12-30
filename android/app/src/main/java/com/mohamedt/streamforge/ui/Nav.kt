@@ -27,6 +27,8 @@ sealed interface Screen {
     /** "Pick something for me". */
     data object Pick : Screen
     data object Calendar : Screen
+    /** The sync server's admin page. */
+    data object Dashboard : Screen
     data class MediaServer(val accountId: String) : Screen
 }
 

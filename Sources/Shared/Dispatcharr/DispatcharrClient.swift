@@ -54,7 +54,7 @@ struct DispatcharrServer: Codable, Hashable, Identifiable {
         nonmutating set { Keychain.set(newValue.trimmed, for: "dispatcharr.apikey.\(id)") }
     }
 
-    var url: URL? { URL.normalizedBase(baseURL) }
+    var url: URL? { HomeServer.live(URL.normalizedBase(baseURL)) }
 
     /// Whether the REST API (DVR, profiles, /me) can be used.
     var hasRESTAccess: Bool {

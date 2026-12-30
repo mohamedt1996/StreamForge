@@ -170,6 +170,9 @@ No programme information	لا توجد معلومات عن البرنامج	Aucu
 No recordings yet	لا توجد تسجيلات بعد	Aucun enregistrement pour l'instant	Aún no hay grabaciones
 No sources found. Add stream addons in Settings.	لم يتم العثور على مصادر. أضف إضافات البث من الإعدادات.	Aucune source trouvée. Ajoutez des extensions de streaming dans les réglages.	No se encontraron fuentes. Añade complementos de streaming en Ajustes.
 Not now	ليس الآن	Pas maintenant	Ahora no
+Can't see your server	تعذر العثور على خادمك	Votre serveur est introuvable	No se encuentra tu servidor
+Open Tailscale	فتح Tailscale	Ouvrir Tailscale	Abrir Tailscale
+StreamForge can't see your server. Open Tailscale and connect to it, then come back here. If you are at home, check that the server is on.	لا يستطيع StreamForge العثور على خادمك. افتح Tailscale واتصل به، ثم عد إلى هنا. إذا كنت في المنزل، فتأكد من أن الخادم يعمل.	StreamForge ne trouve pas votre serveur. Ouvrez Tailscale et connectez-vous, puis revenez ici. Si vous êtes chez vous, vérifiez que le serveur est allumé.	StreamForge no encuentra tu servidor. Abre Tailscale y conéctate, luego vuelve aquí. Si estás en casa, comprueba que el servidor está encendido.
 Nothing here	لا شيء هنا	Rien ici	Nada por aquí
 Nothing here yet	لا شيء هنا بعد	Rien pour l'instant	Aún no hay nada
 Nothing here.	لا شيء هنا.	Rien ici.	Nada por aquí.
@@ -672,6 +675,69 @@ On this device	على هذا الجهاز	Sur cet appareil	En este dispositivo
 In Dispatcharr	في Dispatcharr	Dans Dispatcharr	En Dispatcharr
 Address	العنوان	Adresse	Dirección
 Invidious instance	خادم Invidious	Instance Invidious	Instancia de Invidious
+Dashboard	لوحة التحكم	Tableau de bord	Panel
+Open the dashboard	فتح لوحة التحكم	Ouvrir le tableau de bord	Abrir el panel
+Can't open the dashboard	تعذّر فتح لوحة التحكم	Impossible d'ouvrir le tableau de bord	No se puede abrir el panel
+Only for admins	للمشرفين فقط	Réservé aux administrateurs	Solo para administradores
+Sign in with an admin account to see the dashboard.	سجّل الدخول بحساب مشرف لرؤية لوحة التحكم.	Connectez-vous avec un compte administrateur pour voir le tableau de bord.	Inicia sesión con una cuenta de administrador para ver el panel.
+Users, new accounts, addons, servers and backups. Only admins see this.	المستخدمون والحسابات الجديدة والإضافات والخوادم والنسخ الاحتياطية. يراها المشرفون فقط.	Utilisateurs, nouveaux comptes, extensions, serveurs et sauvegardes. Visible par les administrateurs seulement.	Usuarios, cuentas nuevas, complementos, servidores y copias de seguridad. Solo lo ven los administradores.
+Create an Account	إنشاء حساب	Créer un compte	Crear una cuenta
+Create Account	إنشاء الحساب	Créer le compte	Crear cuenta
+Create it	إنشاؤه	Le créer	Crearla
+Repeat the password	أعد كتابة كلمة المرور	Répétez le mot de passe	Repite la contraseña
+The passwords don't match.	كلمتا المرور غير متطابقتين.	Les mots de passe ne correspondent pas.	Las contraseñas no coinciden.
+There is no account called %s yet	لا يوجد حساب باسم %s بعد	Il n'y a pas encore de compte nommé %s	Todavía no hay ninguna cuenta llamada %s
+There is no account called %s yet. Check the spelling, or create it.	لا يوجد حساب باسم %s بعد. تحقق من الكتابة أو أنشئه.	Il n'y a pas encore de compte nommé %s. Vérifiez l'orthographe ou créez-le.	Todavía no hay ninguna cuenta llamada %s. Revisa cómo está escrito o créala.
+Check the spelling first if you already have an account.	إذا كان لديك حساب بالفعل فتحقق من الكتابة أولاً.	Vérifiez d'abord l'orthographe si vous avez déjà un compte.	Si ya tienes una cuenta, revisa primero cómo está escrito.
+New to this server? Make your own account here, without opening the server's web page.	جديد على هذا الخادم؟ أنشئ حسابك هنا دون فتح صفحة الخادم.	Nouveau sur ce serveur ? Créez votre compte ici, sans ouvrir la page web du serveur.	¿Nuevo en este servidor? Crea tu cuenta aquí, sin abrir la página web del servidor.
+This server has no accounts yet. Yours will be its admin account.	لا توجد حسابات على هذا الخادم بعد. سيكون حسابك هو حساب المشرف.	Ce serveur n'a pas encore de compte. Le vôtre sera le compte administrateur.	Este servidor aún no tiene cuentas. La tuya será la de administrador.
+At least 8 characters. Your account has its own library, progress and settings.	8 أحرف على الأقل. لحسابك مكتبته وتقدمه وإعداداته الخاصة.	8 caractères au minimum. Votre compte a sa propre bibliothèque, sa progression et ses réglages.	Al menos 8 caracteres. Tu cuenta tiene su propia biblioteca, progreso y ajustes.
+This server doesn't take new accounts from here. Its admin can allow them in the dashboard, under Users, or add you there.	لا يقبل هذا الخادم حسابات جديدة من هنا. يمكن للمشرف السماح بها في لوحة التحكم ضمن المستخدمين أو إضافتك هناك.	Ce serveur n'accepte pas de nouveaux comptes d'ici. Son administrateur peut les autoriser dans le tableau de bord, sous Utilisateurs, ou vous y ajouter.	Este servidor no acepta cuentas nuevas desde aquí. Su administrador puede permitirlas en el panel, en Usuarios, o añadirte allí.
+Users	المستخدمون	Utilisateurs	Usuarios
+Add a User	إضافة مستخدم	Ajouter un utilisateur	Añadir un usuario
+Admin	مشرف	Administrateur	Administrador
+Member	عضو	Membre	Miembro
+Disabled	معطّل	Désactivé	Desactivado
+Enable	تفعيل	Activer	Activar
+Disable	تعطيل	Désactiver	Desactivar
+New accounts	الحسابات الجديدة	Nouveaux comptes	Cuentas nuevas
+Who can create an account	من يمكنه إنشاء حساب	Qui peut créer un compte	Quién puede crear una cuenta
+Who can create an account in the app by themselves. They always become members, never admins.	من يمكنه إنشاء حساب بنفسه في التطبيق. يصبحون أعضاء دائماً وليسوا مشرفين.	Qui peut créer un compte dans l'application. Ce sont toujours des membres, jamais des administrateurs.	Quién puede crear su propia cuenta en la app. Siempre son miembros, nunca administradores.
+Home network or VPN	الشبكة المنزلية أو VPN	Réseau domestique ou VPN	Red doméstica o VPN
+Anyone	أي شخص	Tout le monde	Cualquiera
+Nobody	لا أحد	Personne	Nadie
+People on your home network or VPN	من هم على شبكتك المنزلية أو VPN	Les personnes sur votre réseau domestique ou VPN	Personas en tu red doméstica o VPN
+Anyone who can reach this server	أي شخص يمكنه الوصول إلى الخادم	Tous ceux qui peuvent accéder à ce serveur	Cualquiera que pueda acceder a este servidor
+Nobody, only admins add users	لا أحد، المشرفون فقط يضيفون المستخدمين	Personne, seuls les administrateurs ajoutent des utilisateurs	Nadie, solo los administradores añaden usuarios
+Server health	حالة الخادم	État du serveur	Estado del servidor
+Version %s is out	صدر الإصدار %s	La version %s est sortie	Ya salió la versión %s
+%s devices in the last 15 minutes	%s أجهزة في آخر 15 دقيقة	%s appareils ces 15 dernières minutes	%s dispositivos en los últimos 15 minutos
+Devices seen in the last 15 minutes	الأجهزة النشطة في آخر 15 دقيقة	Appareils vus ces 15 dernières minutes	Dispositivos vistos en los últimos 15 minutos
+Storage	التخزين	Stockage	Almacenamiento
+Requests	الطلبات	Demandes	Solicitudes
+Decline	رفض	Refuser	Rechazar
+Ready to watch	جاهز للمشاهدة	Prêt à regarder	Listo para ver
+Backups	النسخ الاحتياطية	Sauvegardes	Copias de seguridad
+Last backup	آخر نسخة احتياطية	Dernière sauvegarde	Última copia
+Daily backups	نسخ احتياطي يومي	Sauvegardes quotidiennes	Copias diarias
+Back Up Now	النسخ الاحتياطي الآن	Sauvegarder maintenant	Hacer copia ahora
+Backup ready.	النسخة الاحتياطية جاهزة.	Sauvegarde prête.	Copia lista.
+None	لا يوجد	Aucune	Ninguna
+Show activity	عرض النشاط	Afficher l'activité	Ver la actividad
+The dashboard on a phone or tablet has everything the server's web page has, such as playlists, Dispatcharr servers and default settings.	تحتوي لوحة التحكم على الهاتف أو الجهاز اللوحي على كل ما في صفحة الخادم، مثل قوائم التشغيل وخوادم Dispatcharr والإعدادات الافتراضية.	Le tableau de bord sur téléphone ou tablette contient tout ce que propose la page web du serveur, comme les playlists, les serveurs Dispatcharr et les réglages par défaut.	El panel en un teléfono o tableta tiene todo lo de la página web del servidor, como listas, servidores Dispatcharr y ajustes predeterminados.
+Press again to sign it out	اضغط مرة أخرى لتسجيل خروجه	Appuyez encore pour le déconnecter	Pulsa otra vez para cerrar su sesión
+No devices.	لا توجد أجهزة.	Aucun appareil.	No hay dispositivos.
+For all users	لكل المستخدمين	Pour tous les utilisateurs	Para todos los usuarios
+Reset Password	إعادة تعيين كلمة المرور	Réinitialiser le mot de passe	Restablecer contraseña
+Password changed.	تم تغيير كلمة المرور.	Mot de passe modifié.	Contraseña cambiada.
+At least 8 characters for the password.	8 أحرف على الأقل لكلمة المرور.	Au moins 8 caractères pour le mot de passe.	Al menos 8 caracteres para la contraseña.
+At least 8 characters.	8 أحرف على الأقل.	Au moins 8 caractères.	Al menos 8 caracteres.
+Press again. They're signed out everywhere, and their data is kept.	اضغط مرة أخرى. سيتم تسجيل خروجه من كل الأجهزة مع الاحتفاظ ببياناته.	Appuyez encore. L'utilisateur est déconnecté partout et ses données sont conservées.	Pulsa otra vez. Se cierra su sesión en todas partes y se conservan sus datos.
+Press again. The account, its devices and all its data are deleted for good.	اضغط مرة أخرى. سيُحذف الحساب وأجهزته وكل بياناته نهائياً.	Appuyez encore. Le compte, ses appareils et toutes ses données sont supprimés définitivement.	Pulsa otra vez. La cuenta, sus dispositivos y todos sus datos se borran para siempre.
+Couldn't download the file	تعذّر تنزيل الملف	Impossible de télécharger le fichier	No se pudo descargar el archivo
+Downloading…	جارٍ التنزيل…	Téléchargement…	Descargando…
+Saved.	تم الحفظ.	Enregistré.	Guardado.
+Something went wrong.	حدث خطأ ما.	Une erreur s'est produite.	Algo salió mal.
 Enter the TV's address	أدخل عنوان التلفزيون	Saisir l'adresse de la TV	Introducir la dirección de la TV
 Connect	اتصال	Se connecter	Conectar
 On the TV, Settings > Phone as TV remote shows it.	يظهر على التلفزيون في الإعدادات > الهاتف كجهاز تحكم للتلفزيون.	La TV l'affiche dans Réglages > Téléphone comme télécommande.	La TV la muestra en Ajustes > Teléfono como control de la TV.

@@ -5,11 +5,15 @@
   const TOKEN_KEY = "sf_token";
   const $app = document.getElementById("app");
   const $dialog = document.getElementById("dialog");
+  // Set when the page is the dashboard inside the StreamForge app, which is signed in already:
+  // {download(path, name), copy(text)}. The app saves files itself, because its page can't.
+  const inApp = window.StreamForgeApp || null;
 
   const state = {
     token: sessionGet(TOKEN_KEY) || localGet(TOKEN_KEY),
     me: null,       // {user, device, server}
     setup: null,    // {needsSetup, openSignup, name, version}
+    signup: null,   // username typed so far, while creating an account
   };
 
   function sessionGet(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
@@ -254,10 +258,38 @@
         if (e.code === "code_required") {
           if (!codeRow.hidden) err.textContent = "That code isn't right, or it was already used.";
           codeRow.hidden = false; c.value = ""; c.focus();
+        } else if (e.code === "no_account") {
+          fill(err, "There is no account called “" + u.value.trim() + "” yet. ", h("button", { class: "linkish", type: "button", onclick: () => createAccount(u.value.trim()) }, "Create it"));
         } else { err.textContent = e.message; p.select(); }
       }
     });
-    return authCard("Sign in", "Manage devices, pair a TV and control access.", form);
+    const createAccount = (name) => { state.signup = name; render(); };
+    return authCard("Sign in", "Manage devices, pair a TV and control access.", h("div", null, form,
+      state.setup && state.setup.openSignup ? h("button", { class: "btn ghost block", type: "button", onclick: () => createAccount(u.value.trim()) }, "Create an account") : null));
+  }
+
+  function viewSignUp() {
+    const err = h("div", { class: "form-error", role: "alert" });
+    const u = h("input", { class: "input", autocomplete: "username", required: true, value: state.signup });
+    const p1 = h("input", { class: "input", type: "password", autocomplete: "new-password", required: true, minlength: 8 });
+    const p2 = h("input", { class: "input", type: "password", autocomplete: "new-password", required: true, minlength: 8 });
+    const btn = h("button", { class: "btn primary block", type: "submit" }, "Create account");
+    const submit = busy(btn, async () => {
+      err.textContent = "";
+      if (p1.value !== p2.value) { err.textContent = "Passwords don't match."; return; }
+      try {
+        const r = await api("POST", "/api/auth/signup", { username: u.value.trim(), password: p1.value, device: { name: browserName(), platform: "web" } });
+        state.signup = null;
+        await signIn(r.token);
+        toast("Welcome! Your account is ready.", "ok");
+      } catch (e) { err.textContent = e.message; }
+    });
+    return authCard("Create an account", "It has its own library, progress and settings.", h("div", null,
+      h("form", { onsubmit: (e) => { e.preventDefault(); submit(); } },
+        h("label", { class: "field" }, h("span", null, "Username"), u),
+        h("label", { class: "field" }, h("span", null, "Password (at least 8 characters)"), p1),
+        h("label", { class: "field" }, h("span", null, "Confirm password"), p2), err, btn),
+      h("button", { class: "btn ghost block", type: "button", onclick: () => { state.signup = null; render(); } }, "I have an account")));
   }
 
   // Opened from an invite link: #/invite?t=… (after the #, so it stays out of server logs).
@@ -339,7 +371,7 @@
         h("div", { class: "sidebar-foot" },
           h("div", { class: "avatar", "aria-hidden": "true" }, me.user.username.slice(0, 1).toUpperCase()),
           h("div", { class: "who" }, h("b", null, me.user.username), h("small", null, me.user.role === "admin" ? "Administrator" : "Member")),
-          h("button", { class: "btn ghost sm", title: "Sign out", "aria-label": "Sign out", onclick: signOut }, icon("logout")))),
+          inApp ? null : h("button", { class: "btn ghost sm", title: "Sign out", "aria-label": "Sign out", onclick: signOut }, icon("logout")))),
       h("main", { class: "main" }, content));
   }
 
@@ -438,6 +470,7 @@
       finally { daily.disabled = false; }
     });
     async function download(name, button) {
+      if (inApp) { inApp.download("/api/admin/backups/" + enc(name), name); return; }
       button.disabled = true;
       try {
         const r = await fetch("/api/admin/backups/" + enc(name), { headers: { Authorization: "Bearer " + state.token }, cache: "no-store", credentials: "omit" });
@@ -1068,7 +1101,7 @@
     return h("div", null,
       pageHead("Users", "Each user has their own completely separate library, progress and settings."),
       h("div", { class: "card" }, h("h2", null, "Add a user"), h("p", { class: "sub" }, "They sign in from the app with this username and password. Default settings and addons for all users are applied automatically."), form),
-      invitesCard(),
+      signupCard(), invitesCard(),
       h("div", { class: "card" }, h("div", { class: "table-wrap" },
         h("table", null, h("thead", null, h("tr", null, h("th", null, "User"), h("th", null, "Role"), h("th", null, "Status"), h("th", null, "Created"), h("th", null, ""))), tbody))));
   }
@@ -1089,7 +1122,24 @@
     });
   }
   async function copyText(text) {
+    if (inApp) { inApp.copy(text); toast("Copied.", "ok"); return; }
     try { await navigator.clipboard.writeText(text); toast("Copied.", "ok"); } catch { toast("Select the text and copy it yourself."); }
+  }
+
+  function signupCard() {
+    const mode = h("select", { class: "input", "aria-label": "Who can create an account", disabled: true },
+      h("option", { value: "home" }, "People on your home network or VPN"), h("option", { value: "anyone" }, "Anyone who can reach this server"), h("option", { value: "off" }, "Nobody, only admins add users"));
+    let saved = "";
+    const show = (r) => { saved = mode.value = r.mode; };
+    api("GET", "/api/admin/signup").then((r) => { show(r); mode.disabled = false; }).catch((e) => toast(e.message, "error"));
+    mode.addEventListener("change", async () => {
+      if (mode.value === "anyone" && !await confirmDialog("Let anyone create an account?", "Everyone who can open this server's address can then sign up and gets the addons and default settings you gave to all users.", "Allow", true)) { mode.value = saved; return; }
+      mode.disabled = true;
+      try { show(await api("PUT", "/api/admin/signup", { mode: mode.value })); toast("Saved.", "ok"); } catch (e) { mode.value = saved; toast(e.message, "error"); }
+      mode.disabled = false;
+    });
+    return h("div", { class: "card" }, h("h2", null, "New accounts"), h("p", { class: "sub" }, "Who can create an account in the app by themselves. They always become members, never admins."),
+      h("label", { class: "field" }, h("span", null, "Who can create an account"), mode));
   }
 
   function invitesCard() {
@@ -2149,6 +2199,8 @@
   function render() {
     if (state.setup && state.setup.needsSetup) { fill($app, viewSetup()); document.title = "Set up · StreamForge Sync"; return; }
     if (location.hash.startsWith("#/invite")) { fill($app, viewInvite()); document.title = "Invitation · StreamForge Sync"; return; }
+    if (inApp && (!state.token || !state.me)) { fill($app, authCard("Signed out", "Close this page, then open the dashboard again. If that doesn't help, sign in again in the app's settings.", null)); return; }
+    if (state.signup !== null && !state.me) { fill($app, viewSignUp()); document.title = "Create an account · StreamForge Sync"; return; }
     if (!state.token || !state.me) { fill($app, viewSignIn()); document.title = "Sign in · StreamForge Sync"; return; }
     const route = currentRoute();
     fill($app, shell(route, route.view()));
@@ -2160,6 +2212,10 @@
     if (auto) auto.focus();
   }
 
+  if (inApp) document.addEventListener("click", (e) => {
+    const a = e.target instanceof Element && e.target.closest("a[download]");
+    if (a) { e.preventDefault(); inApp.download(a.getAttribute("href"), a.getAttribute("download")); }
+  });
   window.addEventListener("hashchange", () => { if (state.me || location.hash.startsWith("#/invite")) render(); });
 
   async function boot() {

@@ -27,6 +27,7 @@ import com.mohamedt.streamforge.core.normalizedBase
 import com.mohamedt.streamforge.core.objects
 import com.mohamedt.streamforge.core.str
 import com.mohamedt.streamforge.core.strings
+import com.mohamedt.streamforge.core.tr
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.dispatcharr.LiveMix
@@ -120,6 +121,13 @@ object ServerSync {
     /** Managed items this account continues without (restorable in Settings). */
     var dismissedItems by mutableStateOf<List<ManagedItem>>(emptyList()); private set
 
+    /** The home server answers on neither of its addresses. */
+    var homeUnreachable by mutableStateOf(false); private set
+    /** Ask the user to open Tailscale. */
+    var homePrompt by mutableStateOf(false); private set
+    private var homePromptSnoozedUntil = 0L
+    const val HOME_HELP = "StreamForge can't see your server. Open Tailscale and connect to it, then come back here. If you are at home, check that the server is on."
+
     /** A TV waiting for its code to be approved. */
     data class Pairing(val serverUrl: String, val code: String, val pairId: String, val expiresAt: Long, val failed: String? = null)
 
@@ -162,6 +170,7 @@ object ServerSync {
         started = true
         val p = Store.prefs
         serverUrl = p.getString("sync.url", "") ?: ""
+        if (HomeServer.isHome(serverUrl)) HomeServer.current = serverUrl
         username = p.getString("sync.username", "") ?: ""
         userRole = p.getString("sync.role", "") ?: ""
         deviceId = p.getString("sync.deviceId", "") ?: ""
@@ -480,15 +489,24 @@ object ServerSync {
     private suspend fun pullLoop() {
         var backoff = 5_000L
         var wait = 0
-        if (outbox.isNotEmpty()) pushAll()
+        // Find the address that works first; again after a request fails, right away the first time.
+        var findHome = HomeServer.isHome(serverUrl)
+        var mayHurry = true
+        if (!findHome && outbox.isNotEmpty()) pushAll()
         while (signedIn && foreground) {
             try {
+                if (findHome) {
+                    if (!reachHome()) throw IOException("Neither address answers")
+                    findHome = false
+                    if (outbox.isNotEmpty()) pushAll()
+                }
                 val asked = SystemClock.elapsedRealtime()
                 val news = pullOnce(wait)
                 val more = news == News.MORE
                 // A server that answers a long poll at once with nothing must not be hammered.
                 if (wait > 0 && news == News.NONE && SystemClock.elapsedRealtime() - asked < 2_000) delay(5_000)
                 backoff = 5_000L
+                mayHurry = true
                 wait = if (more) 0 else LONG_POLL_SECONDS
             } catch (e: CancellationException) {
                 throw e
@@ -502,14 +520,99 @@ object ServerSync {
                 backingOff = false
                 backoff = minOf(backoff * 2, 60_000L)
             } catch (e: Exception) {
-                status = "Offline · retrying in ${backoff / 1000}s"
                 wait = 0
+                if (HomeServer.isHome(serverUrl)) {
+                    findHome = true
+                    if (mayHurry && !homeUnreachable) {
+                        mayHurry = false
+                        continue
+                    }
+                }
+                status = if (homeUnreachable) tr("Can't see your server") else "Offline · retrying in ${backoff / 1000}s"
                 backingOff = true
                 delay(backoff)
                 backingOff = false
                 backoff = minOf(backoff * 2, 60_000L)
             }
         }
+    }
+
+    // MARK: Home server
+
+    /**
+     * Uses whichever of the home server's addresses answers. False when neither does, which also asks
+     * the user to open Tailscale, unless the device has no network at all.
+     */
+    private suspend fun reachHome(): Boolean {
+        // Wi-Fi may still be waking up: a second look before bothering anyone.
+        val found = findHome() || run { delay(2_000); findHome() }
+        if (found) {
+            homeUnreachable = false
+            homePrompt = false
+            homePromptSnoozedUntil = 0L
+        } else if (online()) {
+            homeUnreachable = true
+            if (SystemClock.elapsedRealtime() >= homePromptSnoozedUntil) homePrompt = true
+        }
+        return found
+    }
+
+    private suspend fun findHome(): Boolean {
+        val up = HomeServer.answering()
+        if (serverUrl in up) {
+            HomeServer.current = serverUrl
+            return true
+        }
+        val key = token
+        for (address in up) {
+            // Only when it knows this device: another server there must not sign it out or get its library.
+            val me = try {
+                SyncApi.request(address, "GET", "/api/me", key).obj
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            val device = decodeDevice(me?.child("device")) ?: continue
+            if (deviceId.isNotEmpty() && device.id != deviceId) continue
+            if (!signedIn || token != key) return false
+            saveIdentity(address, null, null)
+            HomeServer.current = address
+            return true
+        }
+        return false
+    }
+
+    /** For signing in or making an account: the home address that answers; any other address as it is. */
+    internal suspend fun reachable(base: String): String {
+        if (!HomeServer.isHome(base)) return base
+        val up = HomeServer.answering()
+        val address = up.firstOrNull { it.equals(base, ignoreCase = true) } ?: up.firstOrNull()
+        if (address == null) {
+            if (online()) homePrompt = true
+            throw IOException(tr("Can't see your server"))
+        }
+        HomeServer.current = address
+        homePrompt = false
+        return address
+    }
+
+    private fun online(): Boolean =
+        (Store.context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.activeNetwork != null
+
+    fun closeHomePrompt() { homePrompt = false }
+
+    /** "Close": not again for an hour. */
+    fun snoozeHomePrompt() {
+        homePrompt = false
+        homePromptSnoozedUntil = SystemClock.elapsedRealtime() + 3_600_000L
+    }
+
+    fun retryHome() {
+        homePrompt = false
+        if (!signedIn) return
+        stopLoop()
+        startLoop()
     }
 
     private enum class News { NONE, SOME, MORE }
@@ -989,8 +1092,9 @@ object ServerSync {
 
     /** Password sign-in. Throws with a readable message on failure. */
     suspend fun signIn(rawUrl: String, user: String, password: String) {
-        val base = normalizedBase(rawUrl) ?: throw IllegalArgumentException("Enter the server address")
+        val entered = normalizedBase(rawUrl) ?: throw IllegalArgumentException("Enter the server address")
         if (user.isBlank() || password.isEmpty()) throw IllegalArgumentException("Enter your username and password")
+        val base = reachable(entered)
         val body = buildJsonObject {
             put("username", user.trim())
             put("password", password)
@@ -999,6 +1103,36 @@ object ServerSync {
         val o = api("POST", "/api/auth/login", body, base = base, auth = false).obj ?: throw IOException("Unexpected response from the server")
         completeSignIn(base, o)
     }
+
+    /** What the server says about new accounts. */
+    data class Setup(val base: String, val needsSetup: Boolean, val openSignup: Boolean) {
+        /** The first account becomes the admin; later ones only where the server lets this device make them. */
+        val canCreate: Boolean get() = needsSetup || openSignup
+    }
+
+    suspend fun setup(rawUrl: String): Setup {
+        val base = reachable(normalizedBase(rawUrl) ?: throw IllegalArgumentException("Enter the server address"))
+        val o = api("GET", "/api/setup", base = base, auth = false).obj ?: throw IOException("Unexpected response from the server")
+        fun flag(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull == "true"
+        return Setup(base, flag("needsSetup"), flag("openSignup"))
+    }
+
+    suspend fun createAccount(rawUrl: String, user: String, password: String) {
+        val setup = setup(rawUrl)
+        val body = buildJsonObject {
+            put("username", user.trim())
+            put("password", password)
+            put("device", deviceJson())
+        }
+        val o = api("POST", if (setup.needsSetup) "/api/setup" else "/api/auth/signup", body, base = setup.base, auth = false).obj
+            ?: throw IOException("Unexpected response from the server")
+        completeSignIn(setup.base, o)
+    }
+
+    val isAdmin: Boolean get() = signedIn && userRole == "admin"
+
+    /** For the dashboard's web page, which is signed in as this device. */
+    internal val dashboardToken: String get() = if (isAdmin) token else ""
 
     private suspend fun completeSignIn(base: String, o: JsonObject) {
         val newToken = raw(o, "token") ?: throw IOException("The server didn't return a device token")
@@ -1032,8 +1166,8 @@ object ServerSync {
 
     /** TV pairing: get a code, show it, poll every 2 s until another device approves it. */
     fun startPairing(rawUrl: String) {
-        val base = normalizedBase(rawUrl)
-        if (base == null) {
+        val entered = normalizedBase(rawUrl)
+        if (entered == null) {
             pairMessage = "Enter the server address"
             return
         }
@@ -1042,6 +1176,7 @@ object ServerSync {
         pairing = null
         pairJob = scope.launch {
             try {
+                val base = reachable(entered)
                 val o = api("POST", "/api/auth/pair/start", buildJsonObject { put("device", deviceJson()) }, base = base, auth = false).obj
                     ?: throw IOException("Unexpected response from the server")
                 val pairId = raw(o, "pairId") ?: throw IOException("The server didn't return a pairing id")
@@ -1171,6 +1306,8 @@ object ServerSync {
         ServerExtras.clear()
         WatchTime.reset()
         stopLoop()
+        homeUnreachable = false
+        homePrompt = false
         pushJob?.cancel()
         pushJob = null
         devices = emptyList()

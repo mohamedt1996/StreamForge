@@ -190,6 +190,7 @@ class MainActivity : ComponentActivity() {
                 // "Set up by your server" questions from the sync server (admin-managed items).
                 com.mohamedt.streamforge.sync.ManagedSyncPrompts()
                 com.mohamedt.streamforge.ui.UpdatePrompt()
+                com.mohamedt.streamforge.ui.TailscalePrompt()
                 com.mohamedt.streamforge.ui.RemoteRequest()
                 com.mohamedt.streamforge.ui.RemoteSheet()
             }
@@ -448,6 +449,7 @@ private fun ScreenContent(nav: Navigator, tab: Tab, select: (Tab) -> Unit) {
                         Screen.Guide -> com.mohamedt.streamforge.ui.LeftToRight { GuideScreen() }
                         Screen.Recordings -> RecordingsScreen()
                         Screen.Calendar -> com.mohamedt.streamforge.ui.screens.CalendarScreen()
+                        Screen.Dashboard -> com.mohamedt.streamforge.ui.screens.DashboardScreen()
                         Screen.Pick -> com.mohamedt.streamforge.ui.screens.PickScreen()
                         is Screen.MediaServer -> MediaServerScreen(top.accountId)
                     }

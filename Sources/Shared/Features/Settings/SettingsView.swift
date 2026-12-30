@@ -64,6 +64,11 @@ struct SettingsView: View {
                     row("StreamForge Server", icon: "arrow.triangle.2.circlepath.circle", tint: Color(red: 0.12, green: 0.62, blue: 0.71),
                         value: ServerSync.shared.isSignedIn ? (ServerSync.shared.username ?? "Signed in") : "Off")
                 }
+                if ServerSync.shared.isAdmin {
+                    NavigationLink { ServerDashboardView() } label: {
+                        row("Dashboard", icon: "gauge.with.dots.needle.bottom.50percent", tint: Color(red: 0.55, green: 0.36, blue: 0.96), value: nil)
+                    }
+                }
             }
             Section("Household") {
                 NavigationLink { ProfilesSettingsView() } label: {

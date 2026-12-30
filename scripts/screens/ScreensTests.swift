@@ -43,6 +43,28 @@ final class ScreensTests: XCTestCase {
         await wait(1)
     }
 
+    /// Against the real sync server that run.sh starts: a first account, then the dashboard signed in with it.
+    func testDashboard() async throws {
+        let server = "http://127.0.0.1:8484"
+        let setup = try await ServerSync.shared.setup(serverURL: server)
+        XCTAssertTrue(setup.setup.needsSetup)
+        await page("sign-in", seconds: 3, ServerSyncView())
+        await page("create-account", seconds: 4, ServerSignUpView(url: server, username: "sara", password: "sample-password"))
+        try await ServerSync.shared.createAccount(serverURL: server, username: "mohamed", password: "sample-password")
+        XCTAssertTrue(ServerSync.shared.isAdmin)
+        do {
+            try await ServerSync.shared.signIn(serverURL: server, username: "nobody", password: "sample-password")
+            XCTFail("signed in without an account")
+        } catch SyncServerError.noAccount {}
+        try await ServerAdmin.addUser("sara", password: "sample-password", admin: false)
+        await page("account", seconds: 4, ServerSyncView())
+        await page("dashboard", seconds: 8, ServerDashboardView())
+        // The page signs in by itself only when the hand-over worked: the server then saw this device open it.
+        let web = try await ServerAdmin.users()
+        XCTAssertEqual(web.count, 2)
+        await ServerSync.shared.signOut()
+    }
+
     private struct SavedCalendar: Codable { var profile: UUID; var at: Date; var entries: [Release] }
 
     func testTour() async throws {

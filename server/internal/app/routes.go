@@ -102,6 +102,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/devices/{id}", a.authed(a.handleDeleteDevice))
 
 	// Users (admin)
+	mux.HandleFunc("GET /api/admin/signup", a.adminOnly(a.handleGetSignup))
+	mux.HandleFunc("PUT /api/admin/signup", a.adminOnly(a.handleSetSignup))
 	mux.HandleFunc("GET /api/users", a.adminOnly(a.handleListUsers))
 	mux.HandleFunc("POST /api/users", a.adminOnly(a.handleCreateUser))
 	mux.HandleFunc("PATCH /api/users/{id}", a.adminOnly(a.handlePatchUser))

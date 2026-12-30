@@ -26,6 +26,7 @@ type Config struct {
 	AdminUser     string // bootstrap admin (only used when there are no users yet)
 	AdminPassword string
 	OpenSignup    bool // allow anyone to create an account
+	HomeSignup    bool // allow it from the home network or a VPN; an admin's choice wins over both
 	TrustProxy    bool // use X-Forwarded-For for the client IP
 
 	NoUpdateCheck bool // don't ask GitHub for new versions

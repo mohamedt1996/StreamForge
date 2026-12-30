@@ -54,6 +54,10 @@ final class ServerSync {
     private(set) var pairingError: String?
     private(set) var devices: [SyncDevice] = []
     private(set) var isSyncingNow = false
+    /// The home server answers on neither of its addresses.
+    private(set) var homeUnreachable = false
+    /// Ask the user to open Tailscale.
+    var homePrompt = false
     /// Admin-managed items the user removed on this device that sync brought back: the app asks
     /// "Restore from sync" / "Continue without it" (see ManagedConfig.swift).
     var restorePrompt: [ManagedItem] = []
@@ -152,6 +156,7 @@ final class ServerSync {
     /// Newest change signal of the server this app knows of (PROTOCOL.md §2); -1 = none yet.
     @ObservationIgnored private var seen: Int64 = -1
     @ObservationIgnored private var addonsTriedAt = Date.distantPast
+    @ObservationIgnored private var homePromptSnoozedUntil = Date.distantPast
     /// The server tells this app right away what changed, so nothing needs to be asked for regularly.
     @ObservationIgnored private(set) var tellsChanges = false
     @ObservationIgnored private var scanTask: Task<Void, Never>?
@@ -180,6 +185,7 @@ final class ServerSync {
         lastSync = last > 0 ? Date(timeIntervalSince1970: last) : nil
         token = Keychain.get(Self.tokenKey)
         isSignedIn = token != nil && !serverURL.isEmpty
+        if HomeServer.isHome(serverURL) { HomeServer.current = serverURL }
         if isSignedIn {
             // A missing state file (e.g. tvOS purged its caches) simply means a fresh first sync.
             state = FileStore.load(State.self, Self.stateFile) ?? State()
@@ -209,6 +215,7 @@ final class ServerSync {
             if pendingCount > 0, !canWrite { return "Read-only device" }
             if pendingCount > 0 { return "\(pendingCount) change\(pendingCount == 1 ? "" : "s") waiting to upload" }
             return lastSync == nil ? "Connecting…" : "Up to date"
+        case .offline where homeUnreachable: return "Can't see your server".localizedUI
         case .offline(let why): return "Can't reach the server — \(why)"
         case .error(let why): return why
         }
@@ -237,6 +244,14 @@ final class ServerSync {
     func extraRequest(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data? = nil) async throws -> Data {
         guard isSignedIn, let api = api() else { throw SyncServerError.transport("Sign in to your sync server first") }
         return try await api.extra(method, path, query: query, body: body)
+    }
+
+    var isAdmin: Bool { isSignedIn && userRole == "admin" }
+
+    /// For the dashboard's web page, which is signed in as this device.
+    var dashboardSignIn: (base: URL, token: String)? {
+        guard isAdmin, let token, let base = URL(string: serverURL) else { return nil }
+        return (base, token)
     }
 
     func leaveWatch(_ code: String) async { try? await api()?.leaveWatch(code) }
@@ -346,8 +361,17 @@ final class ServerSync {
     private func loop() async {
         var backoff: Double = 5
         var wait = 0
+        // Find the address that works first; again after a request fails, right away the first time.
+        var findHome = HomeServer.isHome(serverURL)
+        var mayHurry = true
         while !Task.isCancelled, isSignedIn, foreground {
             do {
+                if findHome {
+                    let reached = await reachHome()
+                    try Task.checkCancellation()
+                    if !reached { throw SyncServerError.transport("no answer") }
+                    findHome = false
+                }
                 let started = Date()
                 let received = try await pullOnce(wait: wait)
                 // A server that answers a long poll instantly with nothing must not be hammered.
@@ -356,10 +380,19 @@ final class ServerSync {
                 }
                 wait = 50
                 backoff = 5
+                mayHurry = true
             } catch is CancellationError {
                 return
             } catch {
                 guard handle(error) else { return }
+                if let e = error as? SyncServerError, case .transport = e, HomeServer.isHome(serverURL) {
+                    findHome = true
+                    if mayHurry, !homeUnreachable {
+                        mayHurry = false
+                        wait = 0
+                        continue
+                    }
+                }
                 var delay = backoff
                 if let e = error as? SyncServerError, case .rateLimited(let s) = e { delay = max(1, s) }
                 backoff = min(60, backoff * 2)
@@ -367,6 +400,75 @@ final class ServerSync {
                 try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             }
         }
+    }
+
+    // MARK: Home server
+
+    /// Uses whichever of the home server's addresses answers. False when neither does, which also asks
+    /// the user to open Tailscale, unless the device has no network at all.
+    private func reachHome() async -> Bool {
+        var found = await findHome()
+        if !found {
+            // Wi-Fi may still be waking up: a second look before bothering anyone.
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if Task.isCancelled { return false }
+            found = await findHome()
+        }
+        if Task.isCancelled { return false }
+        if found {
+            homeUnreachable = false
+            homePrompt = false
+            homePromptSnoozedUntil = .distantPast
+        } else if NetworkStatus.shared.isOnline {
+            homeUnreachable = true
+            if Date() >= homePromptSnoozedUntil { homePrompt = true }
+        }
+        return found
+    }
+
+    private func findHome() async -> Bool {
+        let up = await HomeServer.answering()
+        if up.contains(serverURL) {
+            HomeServer.current = serverURL
+            return true
+        }
+        let key = token
+        for address in up {
+            // Only when it knows this device: another server there must not sign it out or get its library.
+            guard let base = URL(string: address), let me = try? await SyncServerAPI(base: base, token: key).me(),
+                  deviceID == nil || me.device.id == deviceID else { continue }
+            guard isSignedIn, token == key else { return false }
+            serverURL = address
+            HomeServer.current = address
+            persistConfig()
+            return true
+        }
+        return false
+    }
+
+    /// For signing in or making an account: the home address that answers; any other address as it is.
+    func reachable(_ base: URL) async throws -> URL {
+        guard HomeServer.isHome(base.absoluteString) else { return base }
+        let up = await HomeServer.answering()
+        try Task.checkCancellation()
+        guard let address = up.first(where: { $0 == base.absoluteString.lowercased() }) ?? up.first, let url = URL(string: address) else {
+            if NetworkStatus.shared.isOnline { homePrompt = true }
+            throw SyncServerError.transport("Can't see your server".localizedUI)
+        }
+        HomeServer.current = address
+        homePrompt = false
+        return url
+    }
+
+    /// "Not now": not again for an hour.
+    func snoozeHomePrompt() {
+        homePrompt = false
+        homePromptSnoozedUntil = Date().addingTimeInterval(3600)
+    }
+
+    func retryHome() {
+        homePrompt = false
+        if isSignedIn, foreground { startLoop() }
     }
 
     /// First sign-in (or lost state): queue every local record, then pull everything from rev 0.
@@ -413,7 +515,7 @@ final class ServerSync {
         case .transport(let message):
             phase = .offline(message)
             return true
-        case .badURL, .gone, .status, .decoding:
+        case .badURL, .gone, .status, .decoding, .noAccount:
             phase = .error(e.localizedDescription)
             return true
         }
@@ -730,10 +832,26 @@ final class ServerSync {
     // MARK: Account
 
     func signIn(serverURL raw: String, username user: String, password: String) async throws {
-        guard let base = SyncServerAPI.normalize(raw) else { throw SyncServerError.badURL }
+        guard let entered = SyncServerAPI.normalize(raw) else { throw SyncServerError.badURL }
+        let base = try await reachable(entered)
         let api = SyncServerAPI(base: base, token: nil)
         let auth = try await api.login(username: user.trimmingCharacters(in: .whitespacesAndNewlines), password: password,
                                        deviceName: SyncService.deviceName, platform: Self.platform)
+        completeSignIn(base: base, auth: auth)
+    }
+
+    /// What the server at this address says about new accounts, and the address that answered.
+    func setup(serverURL raw: String) async throws -> (setup: SyncServerSetup, base: URL) {
+        guard let entered = SyncServerAPI.normalize(raw) else { throw SyncServerError.badURL }
+        let base = try await reachable(entered)
+        return (try await SyncServerAPI(base: base, token: nil).setup(), base)
+    }
+
+    func createAccount(serverURL raw: String, username user: String, password: String) async throws {
+        let (setup, base) = try await setup(serverURL: raw)
+        let auth = try await SyncServerAPI(base: base, token: nil)
+            .createAccount(first: setup.needsSetup, username: user.trimmingCharacters(in: .whitespacesAndNewlines), password: password,
+                           deviceName: SyncService.deviceName, platform: Self.platform)
         completeSignIn(base: base, auth: auth)
     }
 
@@ -780,6 +898,8 @@ final class ServerSync {
         isSignedIn = false
         seen = -1
         tellsChanges = false
+        homeUnreachable = false
+        homePrompt = false
         WatchParty.shared.reset()
         ServerExtras.shared.clear()
         WatchTime.shared.reset()
@@ -882,11 +1002,12 @@ final class ServerSync {
     func startPairing(serverURL raw: String) async {
         cancelPairing()
         pairingError = nil
-        guard let base = SyncServerAPI.normalize(raw) else {
+        guard let entered = SyncServerAPI.normalize(raw) else {
             pairingError = SyncServerError.badURL.localizedDescription
             return
         }
         do {
+            let base = try await reachable(entered)
             let res = try await SyncServerAPI(base: base, token: nil).pairStart(deviceName: SyncService.deviceName, platform: Self.platform)
             serverURL = base.absoluteString
             defaults.set(serverURL, forKey: "serversync.url")

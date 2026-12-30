@@ -187,7 +187,7 @@ func (a *App) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"needsSetup": n == 0,
-		"openSignup": a.cfg.OpenSignup,
+		"openSignup": n > 0 && a.signupAllowed(r),
 		"name":       a.cfg.Name,
 		"version":    a.cfg.Version,
 	})
@@ -271,11 +271,12 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, hash, err := a.userByName(uname)
-	ok, needCode := false, false
+	ok, needCode, unknown := false, false, false
 	switch {
 	case errors.Is(err, errNotFound) || uname == "":
 		// Spend the same time as a real check so usernames can't be probed by timing.
 		_ = bcrypt.CompareHashAndPassword(a.dummyHash, []byte(req.Password))
+		unknown = uname != ""
 	case err != nil:
 		writeInternal(w, a, "login lookup", err)
 		return
@@ -297,6 +298,12 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 		a.loginLimiter.hit(key)
 		a.ipLimiter.hit(ip)
 		a.audit(u.ID, uname, "", "login.failed", "wrong username or password", ip)
+		// Whoever may create accounts can learn which names are taken anyway, so tell the app
+		// that it can offer to create this one.
+		if unknown && validateUsername(uname) == "" && a.signupAllowed(r) {
+			writeErr(w, http.StatusUnauthorized, "no_account", "there is no account with that name on this server")
+			return
+		}
 		writeErr(w, http.StatusUnauthorized, "invalid_credentials", "wrong username or password")
 		return
 	}
@@ -321,8 +328,20 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleSignup(w http.ResponseWriter, r *http.Request) {
-	if !a.cfg.OpenSignup {
-		writeErr(w, http.StatusForbidden, "signup_disabled", "open sign-up is disabled; ask an admin for an account")
+	if !a.signupAllowed(r) {
+		msg := "this server doesn't take new accounts; ask its admin for one"
+		if a.signupMode() == signupHome {
+			msg = "new accounts can only be created on the server's home network or its VPN"
+		}
+		writeErr(w, http.StatusForbidden, "signup_disabled", msg)
+		return
+	}
+	// The first account is the admin's and comes from the setup page.
+	if n, err := a.userCount(); err != nil {
+		writeInternal(w, a, "signup", err)
+		return
+	} else if n == 0 {
+		writeErr(w, http.StatusConflict, "needs_setup", "this server isn't set up yet; create its admin account first")
 		return
 	}
 	ip := a.clientIP(r)

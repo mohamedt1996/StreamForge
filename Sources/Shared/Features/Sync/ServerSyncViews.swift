@@ -35,6 +35,8 @@ struct ServerSyncSignInView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var loaded = false
+    @State private var askCreate = false
+    @State private var creating = false
 
     var body: some View {
         List {
@@ -69,13 +71,30 @@ struct ServerSyncSignInView: View {
             case .pair: pairSection
             case .password: passwordSection
             }
+            Section {
+                Button { creating = true } label: {
+                    Label("Create an Account", systemImage: "person.crop.circle.badge.plus")
+                }
+                .disabled(busy || url.trimmed.isEmpty)
+            } footer: {
+                Text("New to this server? Make your own account here, without opening the server's web page.")
+            }
+        }
+        .alert(String(localized: "There is no account called \(username.trimmed) yet"), isPresented: $askCreate) {
+            Button("Create it") { creating = true }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Check the spelling first if you already have an account.")
+        }
+        .sheet(isPresented: $creating) {
+            ServerSignUpView(url: url, username: username, password: password)
         }
         .hiddenListBackground()
         .screenBackground()
         .onAppear {
             guard !loaded else { return }
             loaded = true
-            url = sync.serverURL
+            url = sync.serverURL.isEmpty ? HomeServer.addresses[0] : sync.serverURL
             username = sync.username ?? ""
         }
         .onDisappear { sync.cancelPairing() }
@@ -207,6 +226,8 @@ struct ServerSyncSignInView: View {
         do {
             try await sync.signIn(serverURL: url, username: username, password: password)
             password = ""
+        } catch SyncServerError.noAccount {
+            askCreate = true
         } catch {
             self.error = error.localizedDescription
         }
@@ -220,14 +241,114 @@ struct ServerSyncSignInView: View {
     }
 }
 
+// MARK: - Create an account
+
+struct ServerSignUpView: View {
+    let url: String
+    @State var username: String
+    /// What was typed when signing in, so it only needs to be repeated.
+    @State var password: String
+    @State private var again = ""
+    @State private var setup: SyncServerSetup?
+    @State private var busy = false
+    @State private var error: String?
+    @Environment(\.dismiss) private var dismiss
+
+    init(url: String, username: String, password: String) {
+        self.url = url
+        _username = State(initialValue: username)
+        _password = State(initialValue: password)
+    }
+
+    private var allowed: Bool { setup.map { $0.needsSetup || $0.openSignup } ?? false }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Username", text: $username)
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .textContentType(.username)
+                        #endif
+                    SecureField("Password", text: $password)
+                        #if os(iOS)
+                        .textContentType(.newPassword)
+                        #endif
+                    SecureField("Repeat the password", text: $again)
+                        #if os(iOS)
+                        .textContentType(.newPassword)
+                        #endif
+                } footer: {
+                    if setup?.needsSetup == true {
+                        Text("This server has no accounts yet. Yours will be its admin account.")
+                    } else {
+                        Text("At least 8 characters. Your account has its own library, progress and settings.")
+                    }
+                }
+                Section {
+                    Button { Task { await create() } } label: {
+                        HStack {
+                            Label("Create Account", systemImage: "person.crop.circle.badge.plus")
+                            Spacer()
+                            if busy { ProgressView() }
+                        }
+                    }
+                    .disabled(busy || !allowed || username.trimmed.isEmpty || password.count < 8 || password != again)
+                    if !again.isEmpty, password != again {
+                        Text("The passwords don't match.").font(.footnote).foregroundStyle(Theme.gold)
+                    }
+                    if setup != nil, !allowed {
+                        Text("This server doesn't take new accounts from here. Its admin can allow them in the dashboard, under Users, or add you there.")
+                            .font(.footnote).foregroundStyle(Theme.gold)
+                    }
+                    if let error {
+                        Label(error, systemImage: "xmark.octagon.fill").font(.footnote).foregroundStyle(Theme.live)
+                    }
+                }
+            }
+            .navigationTitle("Create an Account")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+        }
+        .task {
+            do { setup = try await ServerSync.shared.setup(serverURL: url).setup } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func create() async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            try await ServerSync.shared.createAccount(serverURL: url, username: username, password: password)
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
 // MARK: - Signed in
 
 struct ServerSyncAccountView: View {
     private var sync: ServerSync { .shared }
+    @Environment(\.openURL) private var openURL
     @State private var confirmSignOut = false
 
     var body: some View {
         List {
+            if sync.isAdmin {
+                Section {
+                    NavigationLink { ServerDashboardView() } label: {
+                        Label("Dashboard", systemImage: "gauge.with.dots.needle.bottom.50percent")
+                    }
+                } footer: {
+                    Text("Users, new accounts, addons, servers and backups. Only admins see this.")
+                }
+            }
             Section {
                 LabeledContent("Server", value: sync.serverName.map { "\($0) · \(sync.serverHost)" } ?? sync.serverHost)
                 LabeledContent("Account", value: (sync.username ?? "—") + (sync.userRole == "admin" ? " (admin)" : ""))
@@ -255,6 +376,13 @@ struct ServerSyncAccountView: View {
                     }
                 }
                 .disabled(sync.isSyncingNow)
+                #if os(iOS)
+                if sync.homeUnreachable {
+                    Button { HomeServer.openTailscale(openURL) } label: {
+                        Label("Open Tailscale", systemImage: "network")
+                    }
+                }
+                #endif
             } header: {
                 Text("Sync")
             } footer: {

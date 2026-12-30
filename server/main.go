@@ -48,6 +48,7 @@ func main() {
 		AdminUser:     os.Getenv("STREAMFORGE_ADMIN_USER"),
 		AdminPassword: os.Getenv("STREAMFORGE_ADMIN_PASSWORD"),
 		OpenSignup:    envBool("STREAMFORGE_OPEN_SIGNUP"),
+		HomeSignup:    strings.TrimSpace(os.Getenv("STREAMFORGE_OPEN_SIGNUP")) == "",
 		TrustProxy:    envBool("STREAMFORGE_TRUST_PROXY"),
 		Logger:        logger,
 	}
