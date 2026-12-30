@@ -1,5 +1,6 @@
 /* Made by Localization/generate.py */
 "%@ active" = "%@ نشط";
+"%@ channels" = "%@ قناة";
 "%@ channels, %@ movies, %@ series" = "%@ قناة، %@ فيلم، %@ مسلسل";
 "%@ channels, %@ movies, %lld series" = "%@ قناة، %@ فيلم، %lld مسلسل";
 "%@ channels, %lld movies, %@ series" = "%@ قناة، %lld فيلم، %@ مسلسل";
@@ -28,6 +29,7 @@
 "%@'s PIN" = "رمز %@";
 "%@'s pin" = "رمز %@";
 "%lld active" = "%lld نشط";
+"%lld channels" = "%lld قناة";
 "%lld channels, %@ movies, %@ series" = "%lld قناة، %@ فيلم، %@ مسلسل";
 "%lld channels, %@ movies, %lld series" = "%lld قناة، %@ فيلم، %lld مسلسل";
 "%lld channels, %lld movies, %@ series" = "%lld قناة، %lld فيلم، %@ مسلسل";
@@ -55,6 +57,7 @@
 "%lld were already there" = "%lld كانت موجودة بالفعل";
 "%lld's PIN" = "رمز %lld";
 "%lld's pin" = "رمز %lld";
+"1 channel" = "قناة واحدة";
 "1 thing needs attention" = "شيء واحد يحتاج إلى انتباه";
 "10 min" = "10 دقائق";
 "2 min" = "دقيقتان";
@@ -185,6 +188,7 @@
 "Chapters" = "الفصول";
 "Check again" = "تحقق مجددًا";
 "Check for updates" = "البحث عن تحديثات";
+"Check result" = "نتيجة الفحص";
 "Check that the server is on and that its address is right." = "تأكد من أن الخادم يعمل وأن عنوانه صحيح.";
 "Check that your TorrServer is on, and its address in Settings > Torrent Streaming." = "تأكد من أن TorrServer يعمل ومن عنوانه في الإعدادات > بث التورنت.";
 "Check that your TorrServer is on, and its address in Settings > Torrents and downloads." = "تأكد من أن TorrServer يعمل ومن عنوانه في الإعدادات > التورنت والتنزيلات.";
@@ -249,6 +253,7 @@
 "Couldn't load this list" = "تعذر تحميل هذه القائمة";
 "Couldn't look for TVs on this network" = "تعذّر البحث عن أجهزة التلفزيون على هذه الشبكة";
 "Couldn't look for tvs on this network" = "تعذّر البحث عن أجهزة التلفزيون على هذه الشبكة";
+"Country" = "البلد";
 "Create Account" = "إنشاء الحساب";
 "Create Backup" = "إنشاء نسخة احتياطية";
 "Create account" = "إنشاء الحساب";
@@ -340,6 +345,8 @@
 "From a file" = "من ملف";
 "From addons" = "من الإضافات";
 "From letterboxd, imdb and trakt" = "من Letterboxd وIMDb وTrakt";
+"From the last check on your sync server. A channel that refused your server may still play here." = "من آخر فحص على خادم المزامنة. قد تعمل هنا قناة رفضت خادمك.";
+"From the last check on your sync server. a channel that refused your server may still play here." = "من آخر فحص على خادم المزامنة. قد تعمل هنا قناة رفضت خادمك.";
 "From the start" = "من البداية";
 "From trakt" = "من Trakt";
 "Full screen" = "ملء الشاشة";
@@ -473,6 +480,7 @@
 "NEW SERIES" = "مسلسل جديد";
 "Name" = "الاسم";
 "Name (optional)" = "الاسم (اختياري)";
+"Name or number" = "الاسم أو الرقم";
 "Needs %@/s, about %@/s expected" = "يحتاج %@/ث، والمتوقع نحو %@/ث";
 "Needs %@/s, about %lld/s expected" = "يحتاج %@/ث، والمتوقع نحو %lld/ث";
 "Needs %lld/s, about %@/s expected" = "يحتاج %lld/ث، والمتوقع نحو %@/ث";
@@ -539,6 +547,7 @@
 "Not tested on mobile data. the test downloads about 27 mb." = "لم يُختبر على بيانات الهاتف. ينزّل الاختبار نحو 27 ميغابايت.";
 "Not tested, because the internet didn't answer." = "لم يُختبر لأن الإنترنت لم يستجب.";
 "Not used" = "غير مستخدم";
+"Not working" = "لا تعمل";
 "Nothing arrives" = "لا يصل شيء";
 "Nothing coming up yet" = "لا شيء قادم بعد";
 "Nothing fits that" = "لا شيء يناسب ذلك";
@@ -650,6 +659,7 @@
 "Profiles and layout" = "الملفات الشخصية والواجهة";
 "Programme Guide" = "دليل البرامج";
 "Programme guide" = "دليل البرامج";
+"Quality" = "الجودة";
 "Quality, skipping, subtitles" = "الجودة والتخطي والترجمة";
 "Rating" = "التقييم";
 "Reading the lists…" = "جارٍ قراءة القوائم…";
@@ -675,6 +685,7 @@
 "Refresh Guide Now" = "تحديث الدليل الآن";
 "Refresh guide now" = "تحديث الدليل الآن";
 "Refresh library" = "تحديث المكتبة";
+"Refused your server" = "رفضت خادمك";
 "Release calendar" = "تقويم الإصدارات";
 "Reminders" = "التذكيرات";
 "Remote" = "جهاز التحكم";
@@ -861,6 +872,7 @@
 "There is no account called %lld yet" = "لا يوجد حساب باسم %lld بعد";
 "There is no account called %lld yet. Check the spelling, or create it." = "لا يوجد حساب باسم %lld بعد. تحقق من الكتابة أو أنشئه.";
 "There is no account called %lld yet. check the spelling, or create it." = "لا يوجد حساب باسم %lld بعد. تحقق من الكتابة أو أنشئه.";
+"These channels don't say their country, language or quality." = "لا تذكر هذه القنوات بلدها أو لغتها أو جودتها.";
 "This TV doesn't let apps be its screensaver. The one above still works inside StreamForge." = "لا يسمح هذا التلفاز للتطبيقات بأن تكون شاشة التوقف. الخيار أعلاه يعمل داخل StreamForge.";
 "This TV's voice service didn't start. Press OK on the search field and use the keyboard's microphone." = "لم تبدأ خدمة الصوت في هذا التلفاز. اضغط موافق على حقل البحث واستخدم ميكروفون لوحة المفاتيح.";
 "This address only works on your home network. Check that this device is on the same Wi-Fi and that the server is on." = "يعمل هذا العنوان على شبكة المنزل فقط. تأكد من أن هذا الجهاز على نفس الواي فاي وأن الخادم يعمل.";

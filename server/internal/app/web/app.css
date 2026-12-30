@@ -434,3 +434,11 @@ th.center, td.center { text-align: center; }
 .invite-row { flex-wrap: wrap; }
 .invite-row .btns { gap: 6px; flex-wrap: wrap; margin: 0; }
 .linkish { background: none; border: 0; padding: 0; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.filters { align-items: stretch; margin-top: 12px; }
+.filters > .field { flex: 1 1 150px; min-width: 0; }
+.filters > .field.grow2 { flex: 1 1 100%; }
+.found { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 0 8px; border-bottom: 1px solid var(--line-2); }
+.found .grow { flex: 1 1 140px; }
+.fold > summary { cursor: pointer; }
+.fold > summary h2 { display: inline; margin-right: 8px; }
+.fold[open] > summary { margin-bottom: 8px; }

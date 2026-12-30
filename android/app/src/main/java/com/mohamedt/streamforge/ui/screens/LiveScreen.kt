@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LiveTv
@@ -57,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -68,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import com.mohamedt.streamforge.MultiviewActivity
 import com.mohamedt.streamforge.core.Settings
 import com.mohamedt.streamforge.dispatcharr.Channel
+import com.mohamedt.streamforge.dispatcharr.ChannelFilter
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.GuideRepo
 import com.mohamedt.streamforge.dispatcharr.LiveMix
@@ -140,12 +143,19 @@ fun LiveScreen() {
     val context = LocalContext.current
     val tv = isTv()
     var filter by rememberSaveable(stateSaver = LiveFilter.Saver) { mutableStateOf<LiveFilter>(if (Library.favoriteChannels.isNotEmpty()) LiveFilter.Favorites else LiveFilter.All) }
-    var query by remember { mutableStateOf("") }
+    var narrow by rememberSaveable(stateSaver = ChannelFilterSaver) { mutableStateOf(ChannelFilter()) }
+    var narrowing by remember { mutableStateOf(false) }
     var programmeFor by remember { mutableStateOf<Channel?>(null) }
     var numberEntry by remember { mutableStateOf("") }
 
-    // Categories belong to one server or playlist.
-    LaunchedEffect(DispatcharrRepo.activeId) { if (filter is LiveFilter.Category) filter = LiveFilter.All }
+    // Categories belong to one server or playlist, and so do the countries and languages in it.
+    var source by rememberSaveable { mutableStateOf(DispatcharrRepo.activeId) }
+    LaunchedEffect(DispatcharrRepo.activeId) {
+        if (source == DispatcharrRepo.activeId) return@LaunchedEffect // only came back to this page
+        source = DispatcharrRepo.activeId
+        if (filter is LiveFilter.Category) filter = LiveFilter.All
+        narrow = narrow.copy(picks = emptyMap())
+    }
 
     when {
         !DispatcharrRepo.isConfigured -> { EmptyState("No channels yet", "Sign in to your Dispatcharr server in Settings, or add a playlist on your StreamForge Sync server, to watch live channels with the full TV guide.", icon = Icons.Filled.LiveTv); return }
@@ -161,17 +171,16 @@ fun LiveScreen() {
         DispatcharrRepo.channels.isEmpty() -> { Loading("Loading channels…"); return }
     }
 
-    val list: List<Channel> = remember(filter, query, DispatcharrRepo.channels, Library.favoriteChannels, Library.recentChannels, GuideRepo.programmes) {
-        val base = when (val f = filter) {
+    val inGroup: List<Channel> = remember(filter, DispatcharrRepo.channels, Library.favoriteChannels, Library.recentChannels, GuideRepo.programmes) {
+        when (val f = filter) {
             LiveFilter.Favorites -> Library.favoriteChannels.mapNotNull { DispatcharrRepo.channel(it) }
             LiveFilter.Recent -> Library.recentChannels.mapNotNull { DispatcharrRepo.channel(it) }
             LiveFilter.Sports -> DispatcharrRepo.channels.filter { GuideRepo.isSportsChannel(it) }
             LiveFilter.All -> DispatcharrRepo.channels.filter { !Library.isHidden("live:${it.categoryId}") }
             is LiveFilter.Category -> DispatcharrRepo.channelsByCategory[f.id] ?: emptyList()
         }
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) base else base.filter { it.name.lowercase().contains(q) || it.number?.toString() == q }
     }
+    val list = remember(inGroup, narrow) { narrow.apply(inGroup) }
 
     val entries = buildList {
         add(Triple<LiveFilter, String, Int>(LiveFilter.Favorites, "★ Favorites", Library.favoriteChannels.size))
@@ -195,7 +204,7 @@ fun LiveScreen() {
 
     if (tv) {
         LiveTv(
-            entries = entries, filter = filter, onFilter = { filter = it }, list = list, query = query, onQuery = { query = it },
+            entries = entries, filter = filter, onFilter = { filter = it }, list = list, narrow = narrow, onNarrow = { narrow = it }, onNarrowing = { narrowing = true },
             numberEntry = numberEntry, onDigit = { d -> numberEntry = (numberEntry + d).take(5) },
             onSchedule = { programmeFor = it },
         )
@@ -203,6 +212,7 @@ fun LiveScreen() {
         val filters: @Composable (Boolean) -> Unit = { vertical ->
             if (vertical) {
                 LazyColumn(Modifier.width(260.dp).fillMaxHeight(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    item(key = "narrow") { SfListRow(tr("Filter"), { narrowing = true }, detail = narrow.summary, selected = narrow.summary != null) }
                     items(entries) { (f, name, count) ->
                         Row(Modifier.fillMaxWidth().card({ filter = f }, shape = RoundedCornerShape(10.dp))
                             .background(if (filter == f) Palette.surfaceHigh else Palette.background).padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -214,8 +224,23 @@ fun LiveScreen() {
             } else {
                 // Opens on the chosen group: with favorites, recents and sports in front, it can be off screen.
                 val row = rememberLazyListState(initialFirstVisibleItemIndex = (entries.indexOfFirst { it.first == filter } - 1).coerceAtLeast(0))
-                LazyRow(state = row, contentPadding = PaddingValues(horizontal = Dims.gutter(), vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(entries) { (f, name, _) -> Chip(name, filter == f) { filter = f } }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Beside the groups, not among them: they scroll.
+                    Box(Modifier.padding(start = Dims.gutter()).size(width = 48.dp, height = 40.dp).card({ narrowing = true }, shape = RoundedCornerShape(24.dp))
+                        .background(if (narrow.summary != null) Palette.gradient else SolidColor(Palette.surface)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.FilterList, tr("Filter"), modifier = Modifier.size(22.dp))
+                    }
+                    LazyRow(state = row, contentPadding = PaddingValues(start = 8.dp, end = Dims.gutter(), top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(entries) { (f, name, _) -> Chip(name, filter == f) { filter = f } }
+                    }
+                }
+                narrow.summary?.let { summary ->
+                    Row(Modifier.fillMaxWidth().padding(start = Dims.gutter(), end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(summary, Modifier.weight(1f, fill = false), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(channelCount(list.size), Modifier.padding(start = 10.dp), fontSize = 14.sp, color = Palette.secondary, maxLines = 1)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { narrow = narrow.copy(picks = emptyMap()) }) { Text(tr("Clear")) }
+                    }
                 }
             }
         }
@@ -233,11 +258,13 @@ fun LiveScreen() {
                     HeaderAction(Icons.Filled.FiberManualRecord, "Recordings", showLabel = wide) { nav.push(Screen.Recordings) }
                 }
             }
-            SearchField(query, { query = it }, "Filter channels", Modifier.padding(horizontal = Dims.gutter()))
+            SearchField(narrow.query, { narrow = narrow.copy(query = it) }, "Filter channels", Modifier.padding(horizontal = Dims.gutter()))
         }
 
         val channelList: @Composable () -> Unit = {
-            if (list.isEmpty()) {
+            if (list.isEmpty() && narrow.active) {
+                EmptyState("Nothing here", "No channels match.", "Clear filters", Icons.Filled.LiveTv) { narrow = ChannelFilter() }
+            } else if (list.isEmpty()) {
                 EmptyState(if (filter == LiveFilter.Favorites) "No favorites yet" else "Nothing here",
                     if (filter == LiveFilter.Favorites) "Tap the clock next to a channel, then Add to favorites." else "No channels match.", icon = if (filter == LiveFilter.Favorites) Icons.Filled.Star else Icons.Filled.LiveTv)
             } else {
@@ -265,6 +292,7 @@ fun LiveScreen() {
     }
 
     programmeFor?.let { ch -> ProgrammeDialog(ch) { programmeFor = null } }
+    if (narrowing) ChannelFilterDialog(narrow, inGroup, { narrow = it }) { narrowing = false }
 }
 
 /** Which server or playlist (by its label) the channels come from. Only shown when there is a choice. */
@@ -304,8 +332,9 @@ private fun LiveTv(
     filter: LiveFilter,
     onFilter: (LiveFilter) -> Unit,
     list: List<Channel>,
-    query: String,
-    onQuery: (String) -> Unit,
+    narrow: ChannelFilter,
+    onNarrow: (ChannelFilter) -> Unit,
+    onNarrowing: () -> Unit,
     numberEntry: String,
     onDigit: (Int) -> Unit,
     onSchedule: (Channel) -> Unit,
@@ -335,7 +364,7 @@ private fun LiveTv(
         Column(Modifier.fillMaxSize().padding(top = Dims.overscanY)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter()).height(66.dp.withText()), verticalAlignment = Alignment.CenterVertically) {
                 PageTitle("Live TV", Modifier.weight(1f))
-                SfTextField(query, onQuery, "Filter channels", Modifier.width(300.dp), icon = Icons.Filled.Search)
+                SfTextField(narrow.query, { onNarrow(narrow.copy(query = it)) }, "Filter channels", Modifier.width(300.dp), icon = Icons.Filled.Search)
                 Spacer(Modifier.width(14.dp))
                 if (DispatcharrRepo.servers.size > 1) { SourceButton(); Spacer(Modifier.width(14.dp)) }
                 SfButton("Guide", { nav.push(Screen.Guide) }, icon = Icons.Filled.CalendarMonth)
@@ -354,13 +383,16 @@ private fun LiveTv(
                     contentPadding = PaddingValues(start = Dims.gutter() - 12.dp, end = 8.dp, bottom = Dims.overscanY),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    item(key = "narrow") { SfListRow(tr("Filter"), onNarrowing, detail = narrow.summary, selected = narrow.summary != null) }
                     items(entries, key = { it.second + it.first.toString() }) { (f, name, count) ->
                         SfListRow(name, { onFilter(f) }, selected = filter == f, trailing = if (count > 0) "$count" else null)
                     }
                 }
                 // Channels
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    if (list.isEmpty()) {
+                    if (list.isEmpty() && narrow.active) {
+                        EmptyState("Nothing here", "No channels match.", "Clear filters") { onNarrow(ChannelFilter()) }
+                    } else if (list.isEmpty()) {
                         EmptyState(if (filter == LiveFilter.Favorites) "No favorites yet" else "Nothing here",
                             if (filter == LiveFilter.Favorites) "Open a channel's schedule and choose Add to favorites." else "No channels match.")
                     } else {

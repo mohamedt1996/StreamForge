@@ -1,5 +1,6 @@
 /* Made by Localization/generate.py */
 "%@ active" = "%@ actifs";
+"%@ channels" = "%@ chaînes";
 "%@ channels, %@ movies, %@ series" = "%@ chaînes, %@ films, %@ séries";
 "%@ channels, %@ movies, %lld series" = "%@ chaînes, %@ films, %lld séries";
 "%@ channels, %lld movies, %@ series" = "%@ chaînes, %lld films, %@ séries";
@@ -28,6 +29,7 @@
 "%@'s PIN" = "Code PIN de %@";
 "%@'s pin" = "Code PIN de %@";
 "%lld active" = "%lld actifs";
+"%lld channels" = "%lld chaînes";
 "%lld channels, %@ movies, %@ series" = "%lld chaînes, %@ films, %@ séries";
 "%lld channels, %@ movies, %lld series" = "%lld chaînes, %@ films, %lld séries";
 "%lld channels, %lld movies, %@ series" = "%lld chaînes, %lld films, %@ séries";
@@ -55,6 +57,7 @@
 "%lld were already there" = "%lld y étaient déjà";
 "%lld's PIN" = "Code PIN de %lld";
 "%lld's pin" = "Code PIN de %lld";
+"1 channel" = "1 chaîne";
 "1 thing needs attention" = "1 point à voir";
 "10 min" = "10 min";
 "2 min" = "2 min";
@@ -185,6 +188,7 @@
 "Chapters" = "Chapitres";
 "Check again" = "Vérifier à nouveau";
 "Check for updates" = "Rechercher des mises à jour";
+"Check result" = "Résultat du contrôle";
 "Check that the server is on and that its address is right." = "Vérifiez que le serveur est allumé et que son adresse est correcte.";
 "Check that your TorrServer is on, and its address in Settings > Torrent Streaming." = "Vérifiez que votre TorrServer est allumé, et son adresse dans Réglages > Streaming torrent.";
 "Check that your TorrServer is on, and its address in Settings > Torrents and downloads." = "Vérifiez que votre TorrServer est allumé, et son adresse dans Réglages > Torrents et téléchargements.";
@@ -249,6 +253,7 @@
 "Couldn't load this list" = "Impossible de charger cette liste";
 "Couldn't look for TVs on this network" = "Impossible de chercher des TV sur ce réseau";
 "Couldn't look for tvs on this network" = "Impossible de chercher des TV sur ce réseau";
+"Country" = "Pays";
 "Create Account" = "Créer le compte";
 "Create Backup" = "Créer une sauvegarde";
 "Create account" = "Créer le compte";
@@ -340,6 +345,8 @@
 "From a file" = "Depuis un fichier";
 "From addons" = "Depuis les extensions";
 "From letterboxd, imdb and trakt" = "Depuis Letterboxd, IMDb et Trakt";
+"From the last check on your sync server. A channel that refused your server may still play here." = "D'après le dernier contrôle de votre serveur de synchronisation. Une chaîne qui a refusé votre serveur peut quand même fonctionner ici.";
+"From the last check on your sync server. a channel that refused your server may still play here." = "D'après le dernier contrôle de votre serveur de synchronisation. Une chaîne qui a refusé votre serveur peut quand même fonctionner ici.";
 "From the start" = "Depuis le début";
 "From trakt" = "Depuis Trakt";
 "Full screen" = "Plein écran";
@@ -473,6 +480,7 @@
 "NEW SERIES" = "NOUVELLE SÉRIE";
 "Name" = "Nom";
 "Name (optional)" = "Nom (facultatif)";
+"Name or number" = "Nom ou numéro";
 "Needs %@/s, about %@/s expected" = "Nécessite %@/s, environ %@/s attendus";
 "Needs %@/s, about %lld/s expected" = "Nécessite %@/s, environ %lld/s attendus";
 "Needs %lld/s, about %@/s expected" = "Nécessite %lld/s, environ %@/s attendus";
@@ -539,6 +547,7 @@
 "Not tested on mobile data. the test downloads about 27 mb." = "Non testée en données mobiles. Le test télécharge environ 27 Mo.";
 "Not tested, because the internet didn't answer." = "Non testée, car Internet n'a pas répondu.";
 "Not used" = "Non utilisé";
+"Not working" = "Ne fonctionne pas";
 "Nothing arrives" = "Rien n'arrive";
 "Nothing coming up yet" = "Rien à venir pour l'instant";
 "Nothing fits that" = "Rien ne correspond";
@@ -650,6 +659,7 @@
 "Profiles and layout" = "Profils et interface";
 "Programme Guide" = "Guide des programmes";
 "Programme guide" = "Guide des programmes";
+"Quality" = "Qualité";
 "Quality, skipping, subtitles" = "Qualité, sauts, sous-titres";
 "Rating" = "Note";
 "Reading the lists…" = "Lecture des listes…";
@@ -675,6 +685,7 @@
 "Refresh Guide Now" = "Actualiser le guide maintenant";
 "Refresh guide now" = "Actualiser le guide maintenant";
 "Refresh library" = "Actualiser la bibliothèque";
+"Refused your server" = "A refusé votre serveur";
 "Release calendar" = "Calendrier des sorties";
 "Reminders" = "Rappels";
 "Remote" = "Télécommande";
@@ -861,6 +872,7 @@
 "There is no account called %lld yet" = "Il n'y a pas encore de compte nommé %lld";
 "There is no account called %lld yet. Check the spelling, or create it." = "Il n'y a pas encore de compte nommé %lld. Vérifiez l'orthographe ou créez-le.";
 "There is no account called %lld yet. check the spelling, or create it." = "Il n'y a pas encore de compte nommé %lld. Vérifiez l'orthographe ou créez-le.";
+"These channels don't say their country, language or quality." = "Ces chaînes n'indiquent ni pays, ni langue, ni qualité.";
 "This TV doesn't let apps be its screensaver. The one above still works inside StreamForge." = "Cette TV n'accepte pas les économiseurs d'autres applis. Celui ci-dessus marche dans StreamForge.";
 "This TV's voice service didn't start. Press OK on the search field and use the keyboard's microphone." = "Le service vocal de cette TV n'a pas démarré. Appuyez sur OK dans le champ de recherche et utilisez le micro du clavier.";
 "This address only works on your home network. Check that this device is on the same Wi-Fi and that the server is on." = "Cette adresse ne marche que sur votre réseau domestique. Vérifiez que cet appareil est sur le même Wi-Fi et que le serveur est allumé.";

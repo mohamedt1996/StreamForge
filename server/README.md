@@ -198,6 +198,11 @@ Details: [PROTOCOL.md §7](PROTOCOL.md#7-playlists).
 channels* to find dead ones (also daily, if you like, and hidden from the apps). Admins can share a
 playlist with users. More than one link or file can go under one label.
 
+Above the list, filters narrow it by group, check result, country, language, quality, guide and whether your
+devices see the channel, as far as the playlist says these; **Hide all** and **Show all** then change every
+match at once. The numbers of dead and refused channels on **Playlists** open the list filtered to them. The
+apps have the same filter in *Live TV*, under **Filter**.
+
 For the guide: up to five guide links in the order you want, a whole guide or one channel moved by some
 minutes, and in a channel's **Edit** the guide channel it belongs to when the automatic match is wrong, and
 its logo. Channels without a logo take the guide's.

@@ -81,10 +81,16 @@ struct XCChannel: Codable, Hashable, Identifiable {
     var isAdult: Bool
     var hasArchive: Bool
     var archiveDays: Int
+    /// To filter by, see ChannelFacet. `state` is what the sync server's last check found: ok, failing, dead or blocked.
+    var state: String?
+    var country: String?
+    var languages: [String]
+    var quality: String?
 
     enum CodingKeys: String, CodingKey {
         case num, name, stream_type, stream_id, stream_icon, epg_channel_id, category_id
         case tv_archive, tv_archive_duration, is_adult
+        case sf_state, sf_country, sf_languages, sf_quality
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -101,6 +107,10 @@ struct XCChannel: Codable, Hashable, Identifiable {
         isAdult = c.flexBool(.is_adult)
         hasArchive = c.flexBool(.tv_archive)
         archiveDays = c.flexInt(.tv_archive_duration) ?? 0
+        state = c.flexString(.sf_state)
+        country = c.flexString(.sf_country)
+        languages = c.flexStringArray(.sf_languages)
+        quality = c.flexString(.sf_quality) ?? ChannelQuality.of(name)
     }
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -114,6 +124,10 @@ struct XCChannel: Codable, Hashable, Identifiable {
         try c.encode(isAdult ? 1 : 0, forKey: .is_adult)
         try c.encode(hasArchive ? 1 : 0, forKey: .tv_archive)
         try c.encode(archiveDays, forKey: .tv_archive_duration)
+        try c.encodeIfPresent(state, forKey: .sf_state)
+        try c.encodeIfPresent(country, forKey: .sf_country)
+        if !languages.isEmpty { try c.encode(languages, forKey: .sf_languages) }
+        try c.encodeIfPresent(quality, forKey: .sf_quality)
     }
 }
 

@@ -148,6 +148,9 @@ func TestChannelCheck(t *testing.T) {
 		t.Fatalf("second check: %s", got)
 	}
 	call := e.xc(admin.Token, v.ID)
+	if got := column(call("get_live_streams"), "sf_state"); got != "ok,dead,dead,blocked" {
+		t.Fatalf("the apps don't get the results: %s", got)
+	}
 	if got := column(call("get_live_streams"), "name"); got != "Good,Gone,Page,Region" {
 		t.Fatalf("hidden without asking: %s", got)
 	}

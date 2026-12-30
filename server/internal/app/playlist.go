@@ -1162,6 +1162,7 @@ func (a *App) handlePlaylistAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out := []map[string]any{}
+		health, facts := p.openHealth(), channelsByID(list) // from the source: a renamed channel stays HD
 		list, _ = p.edited(list)
 		for _, c := range list {
 			gid := groupID(c.Group)
@@ -1172,10 +1173,25 @@ func (a *App) handlePlaylistAPI(w http.ResponseWriter, r *http.Request) {
 			if c.Radio {
 				kind = "radio_streams"
 			}
-			out = append(out, map[string]any{
+			row := map[string]any{
 				"num": c.Num, "name": c.Name, "stream_type": kind, "stream_id": c.ID, "stream_icon": c.Logo,
 				"epg_channel_id": c.Guide, "category_id": gid, "is_adult": 0, "tv_archive": 0, "tv_archive_duration": 0,
-			})
+			}
+			// For the apps' channel filter; other players ignore them.
+			src := facts[c.ID]
+			if s := health[strconv.FormatInt(c.ID, 10)].state(); s != "" {
+				row["sf_state"] = s
+			}
+			if s := src.country(); s != "" {
+				row["sf_country"] = s
+			}
+			if l := src.languages(); len(l) > 0 {
+				row["sf_languages"] = l
+			}
+			if s := src.quality(); s != "" {
+				row["sf_quality"] = s
+			}
+			out = append(out, row)
 		}
 		sort.SliceStable(out, func(i, j int) bool { return out[i]["num"].(int) < out[j]["num"].(int) })
 		writeJSON(w, http.StatusOK, out)

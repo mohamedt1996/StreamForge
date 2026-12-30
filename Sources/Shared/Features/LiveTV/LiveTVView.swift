@@ -10,7 +10,8 @@ struct LiveTVView: View {
     @Environment(AppRouter.self) private var router
     @State private var filter: LiveFilter = .all
     @State private var openedBefore = false
-    @State private var query = ""
+    @State private var narrow = ChannelFilter()
+    @State private var narrowing = false
     @State private var programmeChannel: XCChannel?
 
     var body: some View {
@@ -53,8 +54,12 @@ struct LiveTVView: View {
         }
         #endif
         .sheet(item: $programmeChannel) { ChannelProgrammeSheet(channel: $0) }
-        // Categories belong to one server or playlist.
-        .onChange(of: store.activeServer?.id) { if case .category = filter { filter = .all } }
+        .sheet(isPresented: $narrowing) { ChannelFilterSheet(filter: $narrow, channels: inGroup) }
+        // Categories belong to one server or playlist, and so do the countries and languages in it.
+        .onChange(of: store.activeServer?.id) {
+            if case .category = filter { filter = .all }
+            narrow.picks = [:]
+        }
         .onAppear {
             // Only the first time: this also runs on coming back from the guide or the player, which
             // must not take someone from All Channels to Favorites.
@@ -77,6 +82,7 @@ struct LiveTVView: View {
                     .font(.callout.weight(.semibold))
                     .padding(.bottom, 10)
                     sourceMenu
+                    narrowRow
                     filterButtons(vertical: true)
                 }
                 .padding(.vertical, 20)
@@ -89,6 +95,7 @@ struct LiveTVView: View {
         if UIDevice.current.userInterfaceIdiom == .pad {
             HStack(spacing: 0) {
                 List {
+                    narrowRow.listRowBackground(Color.clear)
                     filterButtons(vertical: true)
                 }
                 .listStyle(.sidebar)
@@ -97,23 +104,64 @@ struct LiveTVView: View {
                 Divider()
                 channelList
             }
-            .searchable(text: $query, prompt: "Filter channels")
+            .searchable(text: $narrow.query, prompt: "Filter channels")
         } else {
             VStack(spacing: 0) {
-                ScrollViewReader { proxy in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) { filterButtons(vertical: false) }
-                            .padding(.horizontal, Theme.gutter)
-                            .padding(.vertical, 8)
+                HStack(spacing: 8) {
+                    // Beside the groups, not among them: they scroll.
+                    Button { narrowing = true } label: {
+                        Image(systemName: "line.3.horizontal.decrease")
+                            .font(.subheadline.weight(.bold))
+                            .frame(width: 44, height: 38)
+                            .background(narrow.summary == nil ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(Theme.accentGradient), in: Capsule())
                     }
-                    // The chosen group can be off screen behind Favorites, Recent and Sports.
-                    .onAppear { proxy.scrollTo(filter, anchor: .center) }
-                    .onChange(of: filter) { withAnimation { proxy.scrollTo(filter, anchor: .center) } }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Filter")
+                    .accessibilityValue(narrow.summary ?? "")
+                    .padding(.leading, Theme.gutter)
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) { filterButtons(vertical: false) }
+                                .padding(.trailing, Theme.gutter)
+                                .padding(.vertical, 8)
+                        }
+                        // The chosen group can be off screen behind Favorites, Recent and Sports.
+                        .onAppear { proxy.scrollTo(filter, anchor: .center) }
+                        .onChange(of: filter) { withAnimation { proxy.scrollTo(filter, anchor: .center) } }
+                    }
+                }
+                if let summary = narrow.summary {
+                    HStack(spacing: 10) {
+                        Text(summary).fontWeight(.semibold).lineLimit(1)
+                        Text(ChannelFilter.counted(filtered.count)).foregroundStyle(Theme.secondaryText).lineLimit(1).layoutPriority(1)
+                        Spacer(minLength: 0)
+                        Button("Clear") { narrow.picks = [:] }.fontWeight(.semibold).frame(minHeight: 36)
+                    }
+                    .font(.footnote)
+                    .padding(.horizontal, Theme.gutter)
                 }
                 channelList
             }
-            .searchable(text: $query, prompt: "Filter channels")
+            .searchable(text: $narrow.query, prompt: "Filter channels")
         }
+        #endif
+    }
+
+    /// Opens the filter, and says what is chosen (TV and iPad).
+    private var narrowRow: some View {
+        // The TV types the name in the filter itself.
+        let words = narrow.query.trimmed
+        let label = [narrow.summary, words.isEmpty ? nil : "“\(words)”"].compactMap { $0 }.joined(separator: " · ")
+        return HStack(spacing: 10) {
+            Button { narrowing = true } label: {
+                Label(label.nilIfEmpty ?? "Filter".localizedUI, systemImage: "line.3.horizontal.decrease").labelStyle(.titleAndIcon).lineLimit(1)
+            }
+            if narrow.isActive {
+                Button { narrow = ChannelFilter() } label: { Image(systemName: "xmark") }.accessibilityLabel("Clear filters")
+            }
+        }
+        #if os(iOS)
+        .buttonStyle(.bordered) // or a tap anywhere in the row presses both
         #endif
     }
 
@@ -188,19 +236,17 @@ struct LiveTVView: View {
         }
     }
 
-    private var filtered: [XCChannel] {
-        var list: [XCChannel]
+    private var inGroup: [XCChannel] {
         switch filter {
-        case .favorites: list = library.favoriteChannelIDs.compactMap { store.channel($0) }
-        case .recents: list = library.recentChannelIDs.compactMap { store.channel($0) }
-        case .sports: list = sportsChannels
-        case .all: list = store.channels.filter { !library.isHidden(category: "live:\($0.categoryID)") }
-        case .category(let id): list = store.channelsByCategory[id] ?? []
+        case .favorites: library.favoriteChannelIDs.compactMap { store.channel($0) }
+        case .recents: library.recentChannelIDs.compactMap { store.channel($0) }
+        case .sports: sportsChannels
+        case .all: store.channels.filter { !library.isHidden(category: "live:\($0.categoryID)") }
+        case .category(let id): store.channelsByCategory[id] ?? []
         }
-        let q = query.trimmed.lowercased()
-        if !q.isEmpty { list = list.filter { $0.name.lowercased().contains(q) || String($0.number ?? -1) == q } }
-        return list
     }
+
+    private var filtered: [XCChannel] { narrow.apply(inGroup) }
 
     /// Channels airing sport right now (bulk guide), then channels in sports groups.
     private var sportsChannels: [XCChannel] {
@@ -221,7 +267,9 @@ struct LiveTVView: View {
     private var channelList: some View {
         let list = filtered
         return Group {
-            if list.isEmpty {
+            if list.isEmpty, narrow.isActive {
+                EmptyStateView(icon: "tv", title: "Nothing here", message: "No channels match.", actionTitle: "Clear filters") { narrow = ChannelFilter() }
+            } else if list.isEmpty {
                 EmptyStateView(icon: filter == .favorites ? "star" : (filter == .sports ? "sportscourt" : "tv"),
                                title: filter == .favorites ? "No favorites yet" : (filter == .sports ? "No sports on right now" : "Nothing here"),
                                message: filter == .favorites ? "Long-press a channel and choose Add to Favorites."

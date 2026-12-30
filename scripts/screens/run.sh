@@ -8,6 +8,9 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 
 # The remote's pages need a TV; the tour fills these in itself. Changed in this checkout only.
 sed -i '' 's/^    private(set) var/    var/' Sources/Shared/Remote/RemotePhone.swift
+# Lets the tour open Live TV with a filter chosen.
+sed -i '' 's/@State private var narrow = ChannelFilter()/@State private var narrow = ScreensTour.filter/' Sources/Shared/Features/LiveTV/LiveTVView.swift
+echo '@MainActor enum ScreensTour { static var filter = ChannelFilter() }' >> Sources/Shared/Dispatcharr/ChannelFilter.swift
 cp scripts/screens/project.yml screens.yml
 xcodegen generate --spec screens.yml || exit 1
 
@@ -33,6 +36,7 @@ CAMERA=$!
 
 # A sync server of its own for the dashboard; the simulator shares this Mac's network.
 (cd server && go build -o /tmp/sf-server .) || { echo "::error::The sync server didn't build"; kill "$CAMERA"; exit 1; }
+python3 scripts/screens/sample.py &
 STREAMFORGE_DATA=$(mktemp -d) STREAMFORGE_NAME=Home STREAMFORGE_NO_UPDATE_CHECK=1 /tmp/sf-server >/tmp/sf-server.log 2>&1 &
 for _ in $(seq 20); do curl -fs http://127.0.0.1:8484/api/setup >/dev/null && break; sleep 1; done
 curl -sS -i http://127.0.0.1:8484/api/setup || cat /tmp/sf-server.log
