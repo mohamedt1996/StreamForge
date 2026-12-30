@@ -1334,6 +1334,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             pipSync?()
             if hasStarted { scrobble(isPaused ? .pause : .start) }
         case "paused-for-cache":
+            // Between two channels nothing is loaded, and the spinner stays.
+            guard isFileLoaded || !isLive else { return }
             let waiting = (value as? Bool) ?? false
             if waiting, !isBuffering, hasPlayedFile, isLive { ranDry() }
             isBuffering = waiting

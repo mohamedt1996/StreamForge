@@ -866,7 +866,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 if (now != paused && started && scrobbling) scrobble(if (now) "pause" else "start")
                 paused = now
             }
-            "paused-for-cache" -> {
+            // Between two channels nothing is loaded, and the spinner stays.
+            "paused-for-cache" -> if (fileLoaded || !isLive) {
                 val now = value as? Boolean ?: false
                 if (now && !buffering && playedFile && isLive) ranDry()
                 buffering = now
