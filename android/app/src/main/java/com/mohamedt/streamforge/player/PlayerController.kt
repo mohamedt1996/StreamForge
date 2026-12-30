@@ -109,7 +109,6 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     var error by mutableStateOf<String?>(null); private set
     /** What Control D has to do with the error, once that is known. */
     var controlDFinding by mutableStateOf<String?>(null); private set
-    private var playingUrl: String? = null
     /** Torrents don't use a name of their own; everything else may be blocked or sent elsewhere by Control D. */
     val canPlayWithoutControlD: Boolean get() = ControlD.isOn && torrentSource == null
     var audioTracks by mutableStateOf<List<Track>>(emptyList()); private set
@@ -282,7 +281,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         playingUrl = null
         if (newTitle) WatchParty.changed(this)
         positionMs = 0; durationMs = 0; cachedMs = 0; started = false; buffering = true; error = null; status = null
-        playingUrl = null; controlDFinding = null
+        controlDFinding = null
         fileStarted = false; fileLoaded = false
         segments = emptyList(); addonSubtitles = emptyList(); autoSkipped.clear()
         loadGeneration++
@@ -305,7 +304,6 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 val start = r.startMs?.let { it / 1000.0 } ?: resume(r)
                 lastProgressAt = SystemClock.elapsedRealtime()
                 playingUrl = url; playingHeaders = headers
-                playingUrl = url
                 mpv.load(url, start, headers, r.isLive, r.catchup?.title ?: r.item.title)
                 resolving = false
                 if (r.isLive) refreshProgramme()
@@ -735,7 +733,6 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 recoveryJob = null
                 mpv.setFlag("pause", stayPaused)
                 playingUrl = url; playingHeaders = headers
-                playingUrl = url
                 mpv.load(url, resumeAt, headers, r.isLive, r.catchup?.title ?: r.item.title)
             } catch (e: CancellationException) {
                 throw e
