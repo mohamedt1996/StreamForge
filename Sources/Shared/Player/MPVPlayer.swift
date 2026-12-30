@@ -306,6 +306,10 @@ final class MPVPlayer {
         mpv_set_property(mpv, name, MPV_FORMAT_DOUBLE, &v)
     }
 
+    /// Whether `start` in the next `load` is exact, or the keyframe just before it (quicker on slow
+    /// sources). `seek` commands name their own precision, so this doesn't affect them.
+    func setStartPrecision(exact: Bool) { set("hr-seek", exact ? "yes" : "no") }
+
     func string(_ name: String) -> String? {
         guard let mpv = handle, let c = mpv_get_property_string(mpv, name) else { return nil }
         defer { mpv_free(c) }

@@ -217,7 +217,13 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
     fun int(name: String): Int? = if (destroyed) null else lib.getPropertyInt(name)
     fun flag(name: String): Boolean = if (destroyed) false else lib.getPropertyBoolean(name) ?: false
 
-    fun seek(seconds: Double, relative: Boolean = false) = command("seek", "%.3f".format(java.util.Locale.US, seconds), if (relative) "relative" else "absolute+exact")
+    /** [exact] false lands on the keyframe just before [seconds]. */
+    fun seek(seconds: Double, relative: Boolean = false, exact: Boolean = true) = command("seek", "%.3f".format(java.util.Locale.US, seconds),
+        if (relative) "relative" else if (exact) "absolute+exact" else "absolute+keyframes")
+
+    /** Whether `start` in the next [load] is exact, or the keyframe just before it (quicker on slow
+     *  sources). [seek] names its own precision, except when relative (live TV only). */
+    fun setStartPrecision(exact: Boolean) = set("hr-seek", if (exact) "yes" else "no")
 
     fun tracks(): List<Track> {
         val json = string("track-list") ?: return emptyList()

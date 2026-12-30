@@ -160,6 +160,12 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private var lastProgressPos = -1L
     private var healthyTicks = 0
     private var recoveryAttempts = 0
+    /** Where playback last failed. The retry budget only resets once playback is well past it: reloading
+     *  starts a little earlier, so a spot that always fails would otherwise replay forever. */
+    private var failureMs: Long? = null
+    /** When the engine last answered for this torrent, and when it last received data for it. */
+    private var torrentAnsweredAt = Long.MIN_VALUE / 2
+    private var torrentDataAt = Long.MIN_VALUE / 2
     private var recoveryJob: Job? = null
     private var foregroundJob: Job? = null
     private var lastFailure: String? = null
@@ -274,7 +280,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         loadGeneration++
         val generation = loadGeneration
         recoveryJob?.cancel(); recoveryJob = null
-        recoveryAttempts = 0; lastFailure = null
+        recoveryAttempts = 0; failureMs = null; lastFailure = null
         lastProgressAt = SystemClock.elapsedRealtime(); lastProgressPos = -1
         // New content always plays: mpv keeps `pause` across loadfile (and keep-open pauses at EOF).
         userPaused = false; pausedForBackground = false; asleep = false
@@ -287,6 +293,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             try {
                 val (url, headers) = resolve(r.source)
                 if (generation != loadGeneration) return@launch
+                mpv.setStartPrecision(exact = !r.source.isTorrent)
                 val start = r.startMs?.let { it / 1000.0 } ?: resume(r)
                 lastProgressAt = SystemClock.elapsedRealtime()
                 playingUrl = url; playingHeaders = headers
@@ -407,16 +414,22 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         mpv.setFlag("pause", pause)
     }
 
-    fun seekTo(ms: Long) {
+    /** Long jumps in a torrent land on the keyframe just before the target, usually a few seconds early,
+     *  unless [exact] is set. */
+    fun seekTo(ms: Long, exact: Boolean = false) {
         if (isLive && !Settings.values.timeshiftMinutes.let { it > 0 }) return
-        jumpTo(ms)
+        jumpTo(ms, exact)
         WatchParty.userChanged(this)
     }
 
-    private fun jumpTo(ms: Long) {
+    private fun jumpTo(ms: Long, exact: Boolean = true) {
         val target = if (durationMs > 0) ms.coerceIn(0L, maxOf(0L, durationMs - 1000L)) else maxOf(0, ms)
+        // An exact seek first downloads everything from the keyframe to the target, which on a torrent
+        // about doubles the wait.
+        failureMs = null
+        val toKeyframe = !exact && request.source.isTorrent && kotlin.math.abs(target - positionMs) > 60_000
         positionMs = target
-        mpv.seek(target / 1000.0)
+        mpv.seek(target / 1000.0, exact = !toKeyframe)
     }
 
     fun seekBy(deltaMs: Long) {
@@ -428,7 +441,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     fun skipSegment() {
         val s = activeSegment ?: return
-        if (s.kind == "credits" && nextEpisode != null) playNextEpisode() else seekTo(s.end)
+        if (s.kind == "credits" && nextEpisode != null) playNextEpisode() else seekTo(s.end, exact = true)
     }
 
     fun markIntro(start: Boolean) {
@@ -615,9 +628,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         val progressing = now - lastProgressAt < 2_500
         if (progressing && !paused) {
             healthyTicks++
-            if (healthyTicks >= 20) {
+            if (healthyTicks >= 20 && isPastFailure) {
                 recoveryAttempts = 0
                 autoSwitches = 0
+                failureMs = null
                 lastFailure = null
                 if (!inBackground) unhealthySinceBackground = false
             }
@@ -626,9 +640,22 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         }
         if (!unhealthySinceBackground || inBackground || recoveryJob != null || findingAlternative || resolving || userPaused || pausedForBackground ||
             error != null || !fileStarted || !(started || isLive)) return
-        val limit = if (isLive) 15_000L else if (torrentHash != null) 30_000L else 20_000L
+        val limit = if (isLive) 15_000L else if (torrentHash != null) torrentStallLimit else 20_000L
         if (now - lastProgressAt > limit) scheduleRecovery("playback stalled")
     }
+
+    private val isPastFailure: Boolean
+        get() = failureMs?.let { positionMs > it + 20_000 } ?: true
+
+    /** How long a torrent may stall before it is reloaded. mpv carries on by itself when peers come back,
+     *  while a reload throws the buffer away and repeats the last seconds, so be patient as long as the
+     *  engine answers, and more so while data still arrives. */
+    private val torrentStallLimit: Long
+        get() {
+            val now = SystemClock.elapsedRealtime()
+            if (now - torrentAnsweredAt > 15_000) return 30_000L
+            return if (now - torrentDataAt < 15_000) 180_000L else 90_000L
+        }
 
     /**
      * Reloads the current source behind the buffering UI: VOD/torrent/catch-up at the last position
@@ -647,9 +674,12 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         val wait = delayMs ?: longArrayOf(500L, 2_000L, 5_000L)[minOf(attempt - 1, 2)]
         val r = request
         val generation = loadGeneration
+        // A reload that failed before reaching its start position can report 0: keep the real one.
+        val from = if (positionMs < 5_000) maxOf(positionMs, failureMs ?: 0L) else positionMs
+        if (started && !r.isLive) failureMs = maxOf(from, failureMs ?: 0L)
         val resumeAt: Double? = when {
             r.isLive -> null
-            started -> maxOf(0L, positionMs - 2_000L) / 1000.0
+            started -> maxOf(0L, from - 2_000L) / 1000.0
             else -> r.startMs?.let { it / 1000.0 } ?: resume(r)
         }
         val stayPaused = userPaused || pausedForBackground
@@ -669,6 +699,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 }
                 val (url, headers) = resolve(source)
                 if (generation != loadGeneration) return@launch
+                // Exact, also for torrents: starting at the keyframe would repeat more of what was just seen.
+                mpv.setStartPrecision(exact = true)
                 // Events of the file being replaced must not count for the new one.
                 fileStarted = false; fileLoaded = false
                 lastProgressAt = SystemClock.elapsedRealtime(); lastProgressPos = -1; healthyTicks = 0
@@ -873,13 +905,15 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         if (limit != null && !paused) applyPause(true)
         activeSegment?.let { s ->
             if (Settings.values.autoSkip && s.kind != "credits" && autoSkipped.add("${s.kind}${s.start}")) {
-                seekTo(s.end)
+                seekTo(s.end, exact = true)
                 showToast(s.label.replace("Skip", "Skipped"))
             }
         }
         val hash = torrentHash
         if (hash != null) {
             runCatching { TorrServer.status(hash) }.getOrNull()?.let {
+                torrentAnsweredAt = SystemClock.elapsedRealtime()
+                if (it.downloadSpeed > 10_000) torrentDataAt = torrentAnsweredAt
                 if (buffering && !started) status = "Buffering · ${it.activePeers} peers · ${(it.downloadSpeed / 1024 / 1024).let { s -> "%.1f".format(s) }} MB/s"
                 if (!isLive) {
                     throughputContext = true to (request.source.seeders ?: it.seeders)
