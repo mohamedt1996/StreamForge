@@ -14,7 +14,7 @@ struct SettingsView: View {
                     row("Dispatcharr", icon: "server.rack", tint: Color(red: 0.88, green: 0.28, blue: 0.30), value: store.activeServer?.name ?? "Not connected")
                 }
                 NavigationLink { MediaServersSettingsView() } label: {
-                    row("Jellyfin and Plex", icon: "server.rack", value: MediaServers.shared.accounts.isEmpty ? "Off" : "\(MediaServers.shared.accounts.count)")
+                    row("Jellyfin and Plex", icon: "play.square.stack", tint: Color(red: 0.55, green: 0.33, blue: 0.75), value: MediaServers.shared.accounts.isEmpty ? "Off" : "\(MediaServers.shared.accounts.count)")
                 }
                 NavigationLink { AddonsSettingsView() } label: {
                     row("Stremio Addons", icon: "puzzlepiece.extension", tint: Color(red: 0.55, green: 0.36, blue: 0.96), value: "\(addons.enabled.count) enabled")
@@ -24,7 +24,7 @@ struct SettingsView: View {
                 }
             }
             Section("Network") {
-                NavigationLink { ControlDSettingsView() } label: { row("Control D DNS", icon: "network", value: nil) }
+                NavigationLink { ControlDSettingsView() } label: { row("Control D DNS", icon: "network", tint: Color(red: 0.12, green: 0.62, blue: 0.71), value: nil) }
             }
             Section("Metadata") {
                 NavigationLink { MetadataSettingsView() } label: {
