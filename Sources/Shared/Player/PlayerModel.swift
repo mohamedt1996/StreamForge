@@ -538,6 +538,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         addonSubtitles = []; loadedAddonSubtitleIDs = []; lastSavedPosition = 0; didScrobbleStart = false
         currentProgramme = nil; nextProgramme = nil
         resolvedURL = nil; resolvedHeaders = [:]
+        livePlan = nil; liveJudge = nil
         controlDTask?.cancel(); controlDFinding = nil
         skipSegments = []; aniSkipSegments = []; autoSkipped = []; seekChainOrigin = nil
         aniSkipTask?.cancel()

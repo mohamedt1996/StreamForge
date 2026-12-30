@@ -285,6 +285,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         if (newTitle) WatchParty.moving(this)
         request = r
         playingUrl = null
+        livePlan = null; liveJudge = null
         if (newTitle) WatchParty.changed(this)
         positionMs = 0; durationMs = 0; cachedMs = 0; started = false; buffering = true; error = null; status = null
         controlDFinding = null

@@ -32,6 +32,8 @@ class LivePlan(
     val master: HlsMaster? = null,
     val index: Int = 0,
     val slow: Boolean = false,
+    /** Where the channel is, also when [url] is a list. */
+    val address: String = url,
 )
 
 /** Finds out what a playlist channel offers before the player opens it. See [HlsMaster] for why. */
@@ -68,7 +70,7 @@ object LiveTuner {
         val page = look(address) ?: return null
         return when (val found = page.text?.let { HlsMaster.parse(it, page.url) }) {
             null -> asIs.also { streams += address }
-            HlsMaster.Found.Single -> write(HlsMaster.wrap(page.url))?.let { LivePlan(it, page.headers, ownList = true, fromMemory = saved) } ?: asIs
+            HlsMaster.Found.Single -> write(HlsMaster.wrap(page.url))?.let { LivePlan(it, page.headers, ownList = true, fromMemory = saved, address = address) } ?: asIs
             is HlsMaster.Found.Master -> {
                 val far = System.nanoTime() - began > 600_000_000L
                 val speed = if (tile) minOf(expected(far) ?: CAREFUL, CAREFUL) else expected(far)
@@ -98,7 +100,7 @@ object LiveTuner {
     fun open(plan: LivePlan, index: Int): LivePlan? {
         val master = plan.master ?: return null
         val file = write(master.only(index, Settings.values.audioLanguage, plan.slow)) ?: return null
-        return LivePlan(file, plan.headers, ownList = true, plan.fromMemory, master, index, plan.slow)
+        return LivePlan(file, plan.headers, ownList = true, plan.fromMemory, master, index, plan.slow, plan.address)
     }
 
     /** Addresses that turned out to be no list, so they aren't opened twice again. */
