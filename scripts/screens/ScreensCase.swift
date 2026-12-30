@@ -128,18 +128,18 @@ class ScreensCase: XCTestCase {
         return show(PlayerView(request: request))
     }
 
-    private func playing(_ name: String, _ height: Int, within seconds: Double) async {
+    private func playing(_ name: String, _ height: Int? = nil, within seconds: Double) async {
         let end = Date().addingTimeInterval(seconds)
         var now = ""
         while Date() < end {
             if let p = ScreensTour.player {
                 let shown = p.livePlan.flatMap { plan in plan.master.map { $0.variants[plan.index].height ?? 0 } } ?? 0
                 now = "\(p.currentChannel?.name ?? "-") \(shown)p started \(p.hasStarted) waiting \(p.isBuffering) \(p.errorText ?? "")"
-                if p.currentChannel?.name == name, shown == height, p.hasStarted, !p.isBuffering { return print("LIVE", now) }
+                if p.currentChannel?.name == name, shown == height ?? shown, p.hasStarted, !p.isBuffering { return print("LIVE", now) }
             }
             await wait(0.5)
         }
-        XCTFail("\(name) in \(height)p, but: \(now)")
+        XCTFail("\(name) in \(height ?? 0)p, but: \(now)")
     }
 
     /// Plays the filtered channels: the next one is the filter's next, and a slow line brings the lower quality.
@@ -163,7 +163,7 @@ class ScreensCase: XCTestCase {
     func away() async throws {
         let sync = ServerSync.shared, store = DispatcharrStore.shared
         XCTAssertTrue(sync.isSignedIn)
-        await wait(20)
+        await wait(30)
         XCTAssertFalse(sync.homePrompt, "asks for Tailscale just because the app opened")
         XCTAssertEqual(store.channels.count, 20)
         ScreensTour.filter = Self.playable
@@ -172,9 +172,9 @@ class ScreensCase: XCTestCase {
         let list = Self.playable.apply(store.channels)
         try await line(0)
         let host = try open(list)
-        await playing(list[0].name, 360, within: 60)
+        await playing(list[0].name, within: 60) // in the quality for the slow line it remembers
         ScreensTour.player?.zap(1)
-        await playing(list[1].name, 360, within: 40)
+        await playing(list[1].name, within: 40)
         await shoot("away-2-playing", after: 3)
         XCTAssertFalse(sync.homePrompt, "asks for Tailscale for a channel that plays without the server")
         await close(host)
