@@ -123,8 +123,6 @@ ID=$(simulator iOS iPhone Pro)
 if [[ -z "$ID" ]]; then echo "::error::No iPhone simulator on this runner"; exit 1; fi
 xcrun simctl bootstatus "$ID" -b
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-tour StreamForge "$ID" || STATUS=1
-pictures
 ID=$(simulator tvOS "Apple TV")
 if [[ -z "$ID" ]]; then echo "::error::No Apple TV simulator on this runner"; exit 1; fi
 tour StreamForgeTV "$ID" || STATUS=1
