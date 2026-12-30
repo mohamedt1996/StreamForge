@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
+import com.mohamedt.streamforge.sync.ServerSync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,11 +96,13 @@ class Multiview(private val context: Context, private val limit: Int) {
             fileStarted = false
             opening?.cancel()
             val showing = channel
-            val url = DispatcharrRepo.liveSource(showing.id)?.let { it.client.liveUrl(it.id) }
+            // The saved address may have changed: another try asks the server, when it can be reached.
+            val asksServer = attempts > 0 && !ServerSync.homeUnreachable
+            val url = DispatcharrRepo.liveSource(showing.id)?.let { if (asksServer) it.client.liveUrl(it.id) else it.client.playUrl(it.id) }
             if (url == null) { failed = true; buffering = false; return }
             opening = scope.launch {
                 val plan = try {
-                    LiveTuner.plan(showing.id, url, fresh = attempts > 0, tile = true)
+                    LiveTuner.plan(showing.id, url, tile = true)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

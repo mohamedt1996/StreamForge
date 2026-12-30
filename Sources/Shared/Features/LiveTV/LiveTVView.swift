@@ -85,6 +85,7 @@ struct LiveTVView: View {
                     narrowRow
                     filterButtons(vertical: true)
                 }
+                .tint(nil) // tvOS 26 fills a button with its tint, and writes on it in the same color
                 .padding(.vertical, 20)
             }
             .frame(width: 420)
@@ -130,6 +131,7 @@ struct LiveTVView: View {
                         .onChange(of: filter) { withAnimation { proxy.scrollTo(filter, anchor: .center) } }
                     }
                 }
+                .padding(.top, 1) // Touching the bar above, the row would stretch under it and scroll up out of sight.
                 if let summary = narrow.summary {
                     HStack(spacing: 10) {
                         Text(summary).fontWeight(.semibold).lineLimit(1)

@@ -367,13 +367,13 @@ object DispatcharrRepo {
      */
     internal fun changedOnServer(server: String) {
         if (active?.id == server) return refreshAll(force = true)
-        if (!LiveMix.on) renewAddresses(age = 0, only = server)
+        renewAddresses(age = 0, only = server)
         LiveMix.refresh(force = true, only = server)
     }
 
     /**
-     * The home server has answered: loads what couldn't be loaded before, and where the channels of all
-     * playlists really are, so they also play later when it can't be reached. Most calls have nothing to do.
+     * The home server has answered: loads what couldn't be loaded before, and the addresses of the
+     * playlists that aren't shown when they got old. Most calls have nothing to do.
      * `returned`: it didn't answer until now.
      */
     internal fun renew(returned: Boolean = false) {
@@ -385,10 +385,17 @@ object DispatcharrRepo {
         renewAddresses(age = 6 * 3_600_000L)
     }
 
+    /**
+     * The playlists that aren't shown: their lists are loaded only for the channels' addresses
+     * ([ChannelAddresses]), so they also play later, when the home server can't be reached.
+     */
     private fun renewAddresses(age: Long, only: String? = null) {
-        for (s in servers) if (s.isPlaylist && (only == null || s.id == only)) {
-            ChannelAddresses.renew(s, runCatching { XtreamClient(s).addressesUrl }.getOrNull() ?: continue, age)
+        if (LiveMix.on) return
+        val old = servers.filter {
+            it.id != active?.id && (only == null || it.id == only) && ChannelAddresses.isPlaylist(it) &&
+                System.currentTimeMillis() - ChannelAddresses.loadedAt(it.id) >= age
         }
+        if (old.isNotEmpty()) scope.launch(Dispatchers.IO) { for (s in old) runCatching { LiveMix.client(s).channels() } }
     }
 
     /** Streamer-level users can't use the REST API, only Xtream Codes. */

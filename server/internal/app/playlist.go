@@ -1176,6 +1176,8 @@ func (a *App) handlePlaylistAPI(w http.ResponseWriter, r *http.Request) {
 			row := map[string]any{
 				"num": c.Num, "name": c.Name, "stream_type": kind, "stream_id": c.ID, "stream_icon": c.Logo,
 				"epg_channel_id": c.Guide, "category_id": gid, "is_adult": 0, "tv_archive": 0, "tv_archive_duration": 0,
+				// So the apps can play it while they can't reach this server; handlePlaylistLive gives the same.
+				"direct_source": c.URL,
 			}
 			// For the apps' channel filter; other players ignore them.
 			src := facts[c.ID]
@@ -1195,19 +1197,6 @@ func (a *App) handlePlaylistAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		sort.SliceStable(out, func(i, j int) bool { return out[i]["num"].(int) < out[j]["num"].(int) })
 		writeCompressed(w, r, out)
-	case "get_live_addresses":
-		// Not part of Xtream Codes: where handlePlaylistLive would send the device, for every channel at
-		// once. The apps keep them, so starting a channel needs no trip to this server.
-		list, ok := a.playlistReady(w, p)
-		if !ok {
-			return
-		}
-		list, _ = p.edited(list)
-		out := make(map[string]string, len(list))
-		for _, c := range list {
-			out[strconv.FormatInt(c.ID, 10)] = c.URL
-		}
-		writeCompressed(w, r, map[string]any{"addresses": out})
 	case "get_short_epg", "get_simple_data_table":
 		writeJSON(w, http.StatusOK, map[string]any{"epg_listings": []any{}}) // everything is in xmltv.php
 	case "get_vod_categories", "get_vod_streams", "get_series_categories", "get_series":

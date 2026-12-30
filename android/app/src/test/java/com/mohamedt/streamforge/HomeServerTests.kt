@@ -15,6 +15,11 @@ class HomeServerTests {
         assertFalse(HomeServer.isHome("http://192.168.8.209:9191") || HomeServer.isHome("https://sync.example.com") || HomeServer.isHome(""))
     }
 
+    @Test fun whatRunsNextToTheServerIsNear() {
+        assertTrue(HomeServer.isNear("http://192.168.8.208:8484/live/u/p/1.ts") && HomeServer.isNear("http://192.168.8.50:9191/x"))
+        assertFalse(HomeServer.isNear("http://192.168.80.5/x") || HomeServer.isNear("https://tv.example.com/192.168.8.208") || HomeServer.isNear("http://192.168.8.example.com/x"))
+    }
+
     @Test fun playlistsFollowTheAddressThatWorks() {
         HomeServer.current = "http://192.168.8.209:8484"
         assertEquals("http://192.168.8.209:8484/playlists/a", HomeServer.live("http://192.168.8.208:8484/playlists/a"))
