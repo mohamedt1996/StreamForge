@@ -33,8 +33,8 @@ final class ScreensTests: XCTestCase {
             .environment(AppSettings.shared).environment(DispatcharrStore.shared).environment(AddonManager.shared).environment(LibraryStore.shared)
             .environment(TorrentEngine.shared).environment(TraktService.shared).environment(PlayerCoordinator.shared).environment(AppRouter.shared)
             .environment(ProfileStore.shared).environment(GuideStore.shared).environment(ReminderCenter.shared).environment(DownloadManager.shared)
-            .preferredColorScheme(.dark).tint(Theme.accent).font(.body))
-        host.modalPresentationStyle = .fullScreen
+            .preferredColorScheme(.dark).tint(Theme.accent))
+        host.modalPresentationStyle = UIModalPresentationStyle.fullScreen
         presenter?.present(host, animated: false)
         await shoot(name, after: seconds)
         host.dismiss(animated: false)

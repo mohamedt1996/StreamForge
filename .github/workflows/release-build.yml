@@ -1,0 +1,68 @@
+name: Release a tested build
+
+# Publishes the files of a finished build as a release, without merging into main.
+# Change RUN_ID, BUILD and COMMIT below; that push publishes it.
+on:
+  push:
+    branches: [claude/phone-remote]
+    paths: [".github/workflows/release-build.yml"]
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  RUN_ID: "52609339822"
+  BUILD: "97"
+  COMMIT: 3ea70c04085357e1ed876f53a44856748563bce7
+
+jobs:
+  release:
+    name: Publish release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: StreamForge-*
+          merge-multiple: true
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ github.token }}
+      - name: Check that nothing is missing
+        run: |
+          ls -l
+          for f in StreamForge-unsigned.ipa StreamForgeTV-unsigned.ipa StreamForge-{tv,mobile}-{arm64-v8a,armeabi-v7a,universal}.apk \
+                   streamforge-sync-{linux-amd64,linux-arm64,darwin-arm64,windows-amd64.exe}; do
+            [ -s "$f" ] || { echo "::error::$f is missing"; exit 1; }
+          done
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ env.BUILD }}
+          name: StreamForge 0.1.${{ env.BUILD }}
+          target_commitish: ${{ env.COMMIT }}
+          make_latest: true
+          body: |
+            Built from ${{ env.COMMIT }}. The iPhone and Apple TV files are unsigned: sign and sideload them with AltStore, SideStore, Sideloadly or similar.
+
+            **New**
+            - New look, font and sources menu on every device; film trailers on Android
+            - Use a phone or tablet as the TV's remote: search, pick and play on the TV
+            - Release calendar, "Pick something for me", list import from Letterboxd, IMDb and Trakt
+            - Automatic episode downloads (phones and tablets) and preview pictures while seeking (not on Apple TV)
+            - "Is everything working?" check in Settings and when a stream stops
+            - Android TV: voice search, screensaver, larger text
+            - Android: profiles, multiview, widgets, downloads, reminders, Trakt, Chromecast
+            - TV guide and live rewind upgrades, sleep timer, in-app update notice, Arabic, French and Spanish
+
+            Checked by automatic builds and tests, not yet on real devices.
+
+            **Files**
+            - `StreamForge-unsigned.ipa`: iPhone and iPad (iOS 17+)
+            - `StreamForgeTV-unsigned.ipa`: Apple TV (tvOS 17+)
+            - Android TV / Google TV (Android 8+): `StreamForge-tv-armeabi-v7a.apk` for Chromecast with Google TV and most TV boxes; `StreamForge-tv-arm64-v8a.apk` for 64-bit TV devices; `StreamForge-tv-universal.apk` if unsure
+            - Android phones and tablets (Android 8+): `StreamForge-mobile-arm64-v8a.apk` for most devices, `StreamForge-mobile-armeabi-v7a.apk` for older ones, `StreamForge-mobile-universal.apk` if unsure
+            - `streamforge-sync-*`: self-hosted sync server (no changes since 0.1.57)
+          files: |
+            StreamForge-unsigned.ipa
+            StreamForgeTV-unsigned.ipa
+            StreamForge-*.apk
+            streamforge-sync-*
