@@ -11,7 +11,10 @@ sed -i '' 's/^    private(set) var/    var/' Sources/Shared/Remote/RemotePhone.s
 # Lets the tour open Live TV with a filter chosen, and see what the player does.
 sed -i '' 's/@State private var narrow = ChannelFilter()/@State private var narrow = ScreensTour.filter/' Sources/Shared/Features/LiveTV/LiveTVView.swift
 sed -i '' 's/if model == nil { model = PlayerModel(request: request) }/if model == nil { model = PlayerModel(request: request); ScreensTour.player = model }/' Sources/Shared/Player/PlayerView.swift
-echo '@MainActor enum ScreensTour { static var filter = ChannelFilter(); static weak var player: PlayerModel? }' >> Sources/Shared/Dispatcharr/ChannelFilter.swift
+echo '@MainActor enum ScreensTour { static var filter = ChannelFilter(); static weak var player: PlayerModel?
+  nonisolated static let vo = ProcessInfo.processInfo.environment["SF_VO"] ?? "null" }' >> Sources/Shared/Dispatcharr/ChannelFilter.swift
+# The simulator on an Intel Mac may have no graphics the player can draw with: channels play without a picture.
+sed -i '' 's/("vo", "gpu-next")/("vo", ScreensTour.vo)/' Sources/Shared/Player/MPVPlayer.swift
 # The test app isn't signed, and an unsigned app has no keychain: playlists would open without their password.
 sed -i '' 's/^enum Keychain {/enum SignedKeychain {/' Sources/Shared/Core/Storage.swift
 cat >> Sources/Shared/Core/Storage.swift <<'SWIFT'
@@ -48,9 +51,32 @@ home() { sudo ifconfig lo0 "$1" 192.168.8.208; }
 tour() {
   local TESTS STATUS; [[ $1 == *TV ]] && TESTS=StreamForgeTVTests/ScreensTVTests/testAway || TESTS=StreamForgeTests/ScreensTests/testAway
   home alias
-  pages "$1" "$2" test "-skip-testing:$TESTS"; STATUS=$?
+  pages "$1" "$2" test "-skip-testing:$TESTS" "-skip-testing:${TESTS%testAway}testPicture"; STATUS=$?
   home -alias
-  pages "$1" "$2" test-without-building "-only-testing:$TESTS" && return $STATUS
+  pages "$1" "$2" test-without-building "-only-testing:$TESTS" || STATUS=1
+  # With the picture, to see whether this simulator can; it doesn't count.
+  TEST_RUNNER_SF_VO=gpu-next pages "$1" "$2" test-without-building "-only-testing:${TESTS%testAway}testPicture"
+  crash
+  return $STATUS
+}
+
+# Why the app ended, when it did.
+crash() {
+  local f
+  for f in $(ls -t ~/Library/Logs/DiagnosticReports/StreamForge*.ips 2>/dev/null | head -2); do
+    python3 - "$f" <<'PY'
+import json, sys
+head, body = open(sys.argv[1]).read().split("\n", 1)
+b = json.loads(body)
+print("CRASH", b.get("procName"), b.get("captureTime"), json.dumps(b.get("exception")), json.dumps(b.get("termination")), json.dumps(b.get("asi"))[:600])
+images = b["usedImages"]
+for t in b["threads"]:
+    if t.get("triggered"):
+        print("CRASH thread", t.get("name") or t.get("queue"))
+        for x in t["frames"][:22]: print("CRASH  ", images[x["imageIndex"]].get("name"), x.get("symbol"), x.get("sourceFile", ""), x.get("sourceLine", ""))
+PY
+    mv "$f" "$f.seen"
+  done
 }
 
 pages() {
@@ -65,14 +91,15 @@ pages() {
       sleep 0.3
     done ) &
   CAMERA=$!
-  xcodebuild "$3" "$4" -project StreamForge.xcodeproj -scheme "$1" -destination "id=$ID" \
+  xcodebuild "$3" "${@:4}" -project StreamForge.xcodeproj -scheme "$1" -destination "id=$ID" \
     -derivedDataPath build-screens -clonedSourcePackagesDirPath .build/spm \
     -skipPackagePluginValidation -skipMacroValidation \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
     SF_TMDB_KEY="${SF_TMDB_KEY:-}" SF_OMDB_KEY="${SF_OMDB_KEY:-}" > "$1-$3-$LOG" 2>&1
   STATUS=$?
   kill "$CAMERA"
-  grep -E "error: |Executed [0-9]+ test|^SHOT |^LIVE |\*\* TEST" "$1-$3-$LOG" | sort -u | head -40
+  crash
+  grep -E "error: |Executed [0-9]+ test|^SHOT |^LIVE |\*\* TEST|Test Case .*(passed|failed|crashed)" "$1-$3-$LOG" | sort -u | head -40
   [[ $STATUS -ne 0 ]] && tail -40 "$1-$3-$LOG"
   xcrun simctl shutdown "$ID"
   return $STATUS
