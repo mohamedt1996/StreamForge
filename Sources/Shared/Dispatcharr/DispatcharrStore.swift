@@ -79,6 +79,12 @@ final class DispatcharrStore {
     @ObservationIgnored private var diskLoadTask: Task<Void, Never>?
     @ObservationIgnored private var liveFromNetwork = false
     @ObservationIgnored private var vodFromNetwork = false
+    // Keeping channels fresh, see `renewChannels`.
+    @ObservationIgnored private var liveLoadedAt: Date?
+    @ObservationIgnored private var hasLoaded = false
+    @ObservationIgnored private var loading = 0
+    @ObservationIgnored private var wantsChannels = false
+    @ObservationIgnored private var renewTriedAt = Date.distantPast
 
     /// Channel profiles from the REST API (empty without REST access).
     private(set) var channelProfiles: [DispatcharrChannelProfile] = []
@@ -328,6 +334,7 @@ final class DispatcharrStore {
         diskLoadTask?.cancel(); diskLoadTask = nil
         isBuildingVOD = false
         liveFromNetwork = false; vodFromNetwork = false
+        liveLoadedAt = nil; lastRefresh = nil
         epgCache = [:]
         liveState = .idle; vodState = .idle
         channelProfileNote = nil
@@ -345,15 +352,20 @@ final class DispatcharrStore {
     func refreshAll(force: Bool = false) async {
         guard activeServer != nil else { return }
         if !force, let lastRefresh, Date().timeIntervalSince(lastRefresh) < 15 * 60, !channels.isEmpty { return }
+        hasLoaded = true
+        loading += 1
+        defer { loading -= 1 }
         await syncCredentials(force: force)
         guard let client else { return }
         if channelProfiles.isEmpty, activeServer?.hasRESTAccess == true {
             Task { await loadChannelProfiles() }
         }
         LiveMix.shared.refresh(force: force)
-        async let live: Void = refreshLive(client)
-        async let vod: Void = refreshVOD(client)
-        _ = await (live, vod)
+        async let live = refreshLive(client)
+        async let vod = refreshVOD(client)
+        let (gotLive, gotVOD) = await (live, vod)
+        // Nothing answered: `renewChannels` tries again instead of waiting out the 15 minutes.
+        guard gotLive || gotVOD else { return }
         lastRefresh = Date()
         saveDiskCache()
         if let id = activeServer?.id { NewEpisodeTracker.shared.noteServerSeries(rawSeries, serverID: id) }
@@ -363,24 +375,68 @@ final class DispatcharrStore {
     /// The sync server changed this playlist's channels. Another one than the active is loaded
     /// when it's switched to, or now with "All sources".
     func changedOnServer(_ id: UUID) {
-        guard activeServer?.id == id else { return LiveMix.shared.refresh(only: id) }
+        guard activeServer?.id == id else {
+            if !LiveMix.shared.on { renewAddresses(olderThan: 0, only: id) }
+            return LiveMix.shared.refresh(only: id)
+        }
         Task { await refreshAll(force: true) }
     }
 
-    private func refreshLive(_ client: XtreamClient) async {
+    /// The app is on screen again, on another network, or the home server answers again after it didn't.
+    func cameBack() {
+        wantsChannels = true
+        renewTriedAt = .distantPast
+    }
+
+    /// Loads what went old or failed while the app was away: the channels of every source shown, and where the
+    /// channels of all playlists really are. ServerSync calls it each time the home server answered, so at
+    /// home it happens by itself; most calls have nothing to do.
+    func renewChannels() async {
+        guard hasLoaded, loading == 0, Date().timeIntervalSince(renewTriedAt) > 300 else { return }
+        renewTriedAt = Date()
+        if lastRefresh == nil {
+            await refreshAll()
+        } else if wantsChannels || liveLoadedAt == nil, let client {
+            loading += 1
+            defer { loading -= 1 }
+            LiveMix.shared.refresh()
+            let isFresh = liveLoadedAt.map { Date().timeIntervalSince($0) < 15 * 60 } ?? false
+            if isFresh { wantsChannels = false } else if await refreshLive(client, quietly: true) { wantsChannels = false }
+        }
+        renewAddresses(olderThan: 6 * 3600)
+    }
+
+    private func renewAddresses(olderThan age: TimeInterval, only: UUID? = nil) {
+        for server in servers where server.isPlaylist && (only == nil || server.id == only) {
+            guard let url = XtreamClient(server: server).addressesURL else { continue }
+            ChannelAddresses.renew(server.id, from: url, olderThan: age)
+        }
+    }
+
+    /// False when the server didn't answer. `quietly`: the lists on screen are only touched when something changed.
+    private func refreshLive(_ client: XtreamClient, quietly: Bool = false) async -> Bool {
         if ownChannels.isEmpty { liveState = .loading }
         do {
             async let cats = client.liveCategories()
             async let chans = client.liveChannels()
             let (c, ch) = try await (cats, chans)
-            guard activeServer?.id == client.server.id else { return }
+            guard activeServer?.id == client.server.id else { return false }
             liveFromNetwork = true
-            applyLive(categories: c, channels: ch)
+            liveLoadedAt = Date()
+            if !quietly || ch != rawChannels || c.filter({ $0.id != "__other" }) != rawLiveCategories {
+                applyLive(categories: c, channels: ch)
+                if quietly {
+                    if vodState == .loaded { saveDiskCache() }
+                    SnapshotPublisher.schedule()
+                }
+            }
             liveState = .loaded
+            return true
         } catch {
             let message = Self.loadErrorMessage(error, server: client.server)
             if client.server.usesRESTStreaming, case HTTPError.unauthorized = error { credentialWarning = message }
             liveState = ownChannels.isEmpty ? .failed(message) : .loaded
+            return false
         }
     }
 
@@ -392,7 +448,7 @@ final class DispatcharrStore {
         return error.localizedDescription
     }
 
-    private func refreshVOD(_ client: XtreamClient) async {
+    private func refreshVOD(_ client: XtreamClient) async -> Bool {
         if movies.isEmpty && series.isEmpty { vodState = .loading }
         do {
             async let mc = client.vodCategories()
@@ -401,16 +457,18 @@ final class DispatcharrStore {
             async let s = client.series()
             let (mcv, mv) = try await (mc, m)
             let (scv, sv) = try await (sc, s)
-            guard activeServer?.id == client.server.id else { return }
+            guard activeServer?.id == client.server.id else { return false }
             vodFromNetwork = true
             // Decoding already happened off the main thread (nonisolated client); dedupe, MediaItems,
             // slices and indexes are built in the background too. Wait for them so the cache save and
             // `vodState` follow the published library.
             _ = await applyVOD(movieCategories: mcv, movies: mv, seriesCategories: scv, series: sv)?.value
-            guard activeServer?.id == client.server.id else { return }
+            guard activeServer?.id == client.server.id else { return false }
             vodState = .loaded
+            return true
         } catch {
             vodState = (movies.isEmpty && series.isEmpty) ? .failed(Self.loadErrorMessage(error, server: client.server)) : .loaded
+            return false
         }
     }
 

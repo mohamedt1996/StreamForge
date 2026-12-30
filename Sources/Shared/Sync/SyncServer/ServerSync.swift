@@ -346,6 +346,7 @@ final class ServerSync {
     /// Back online or on another network: carry on now instead of after the pause, or after a request
     /// the old network will never answer.
     func networkReturned() {
+        DispatcharrStore.shared.cameBack()
         guard isSignedIn, foreground, loopTask != nil else { return }
         startLoop()
     }
@@ -374,6 +375,7 @@ final class ServerSync {
                 }
                 let started = Date()
                 let received = try await pullOnce(wait: wait)
+                Task(priority: .utility) { await DispatcharrStore.shared.renewChannels() }
                 // A server that answers a long poll instantly with nothing must not be hammered.
                 if wait > 0, received == 0, Date().timeIntervalSince(started) < 2 {
                     try await Task.sleep(nanoseconds: 5_000_000_000)
@@ -416,6 +418,7 @@ final class ServerSync {
         }
         if Task.isCancelled { return false }
         if found {
+            if homeUnreachable { DispatcharrStore.shared.cameBack() }
             homeUnreachable = false
             homePrompt = false
             homePromptSnoozedUntil = .distantPast

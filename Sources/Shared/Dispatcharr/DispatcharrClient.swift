@@ -153,9 +153,12 @@ struct XtreamClient {
             return categoryID.map { id in all.filter { $0.categoryID == id } } ?? all
         }
         let list = try await http.get(LossyArray<XCChannel>.self, try api("get_live_streams", ["category_id": categoryID]), timeout: 120).elements
-        if server.isPlaylist, let url = try? api("get_live_addresses") { ChannelAddresses.refresh(server.id, from: url) }
+        if let url = addressesURL { ChannelAddresses.refresh(server.id, from: url) }
         return list
     }
+
+    /// Where a playlist's channels really are, see `ChannelAddresses`.
+    var addressesURL: URL? { server.isPlaylist ? try? api("get_live_addresses") : nil }
 
     func shortEPG(channelID: Int, limit: Int = 8) async throws -> [XCEPGListing] {
         if let catalog { return try await catalog.programmes(channelID: channelID, limit: limit, includePast: false) }

@@ -86,6 +86,7 @@ struct StreamForgeApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:
+                        dispatcharr.cameBack()
                         ServerSync.shared.setForeground(true)
                         setRemoteForeground(true)
                         // Drop connections that died while suspended and revive the torrent engine,
@@ -95,6 +96,11 @@ struct StreamForgeApp: App {
                             await guide.refreshIfStale()
                             await trakt.refreshUpNext()
                             await AutoDownloads.shared.run()
+                        }
+                        Task {
+                            // With a sync server, that finds the address that works first and then does this.
+                            try? await Task.sleep(nanoseconds: ServerSync.shared.isSignedIn ? 10_000_000_000 : 1_000_000_000)
+                            await dispatcharr.renewChannels()
                         }
                     case .background:
                         torrents.noteBackground()

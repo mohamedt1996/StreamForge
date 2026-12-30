@@ -30,41 +30,54 @@ object ChannelAddresses {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val loaded = ConcurrentHashMap<String, Saved>()
     private val none = Saved(0, emptyMap())
+    private val asking: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     private fun file(server: String) = Store.file("addresses-$server.enc")
 
     /** Fetched along with the channels. Never holds them up, and older servers don't know the question. */
-    fun refresh(server: Server, url: String) {
+    fun refresh(server: Server, url: String) = renew(server, url, 0)
+
+    /** The same, when what is saved is older than `age`: a playlist that isn't open now still has to play later. */
+    fun renew(server: Server, url: String, age: Long) {
         if (!server.isPlaylist) return
         scope.launch {
-            val list = try {
-                Http.json(url, timeoutSeconds = 60).obj()?.child("addresses") ?: return@launch
-            } catch (e: HttpException) {
-                if (e.code == 401) forget(server.id)
-                return@launch
-            } catch (_: Exception) {
-                return@launch
-            }
-            val saved = Saved(System.currentTimeMillis(), list.keys.mapNotNull { k -> list.str(k)?.let { k to it } }.toMap())
-            loaded[server.id] = saved
-            // Without a working keystore they are only kept while the app runs.
-            val sealed = SecretBox.seal(AppJson.encodeToString(Saved.serializer(), saved))
-            val target = file(server.id)
-            if (sealed == null) { target.delete(); return@launch }
-            runCatching {
-                val tmp = File(target.parentFile, target.name + ".tmp")
-                tmp.writeText(sealed)
-                tmp.renameTo(target)
-            }
+            if (age > 0 && System.currentTimeMillis() - saved(server.id).at < age) return@launch
+            // One question at a time.
+            if (!asking.add(server.id)) return@launch
+            try { ask(server.id, url) } finally { asking.remove(server.id) }
         }
+    }
+
+    private suspend fun ask(server: String, url: String) {
+        val list = try {
+            Http.json(url, timeoutSeconds = 60).obj()?.child("addresses") ?: return
+        } catch (e: HttpException) {
+            if (e.code == 401) forget(server)
+            return
+        } catch (_: Exception) {
+            return
+        }
+        val saved = Saved(System.currentTimeMillis(), list.keys.mapNotNull { k -> list.str(k)?.let { k to it } }.toMap())
+        loaded[server] = saved
+        // Without a working keystore they are only kept while the app runs.
+        val sealed = SecretBox.seal(AppJson.encodeToString(Saved.serializer(), saved))
+        val target = file(server)
+        if (sealed == null) { target.delete(); return }
+        runCatching {
+            val tmp = File(target.parentFile, target.name + ".tmp")
+            tmp.writeText(sealed)
+            tmp.renameTo(target)
+        }
+    }
+
+    private fun saved(server: String): Saved = loaded.getOrPut(server) {
+        runCatching { SecretBox.open(file(server).readText())?.let { AppJson.decodeFromString(Saved.serializer(), it) } }.getOrNull() ?: none
     }
 
     /** Reads a file the first time: call it off the main thread. */
     fun of(server: Server, channel: Long): String? {
         if (!server.isPlaylist) return null
-        val saved = loaded.getOrPut(server.id) {
-            runCatching { SecretBox.open(file(server.id).readText())?.let { AppJson.decodeFromString(Saved.serializer(), it) } }.getOrNull() ?: none
-        }
+        val saved = saved(server.id)
         return saved.addresses[channel.toString()].takeIf { System.currentTimeMillis() - saved.at in 0..KEEP_MS }
     }
 

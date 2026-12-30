@@ -502,6 +502,7 @@ object ServerSync {
                 }
                 val asked = SystemClock.elapsedRealtime()
                 val news = pullOnce(wait)
+                DispatcharrRepo.renew()
                 val more = news == News.MORE
                 // A server that answers a long poll at once with nothing must not be hammered.
                 if (wait > 0 && news == News.NONE && SystemClock.elapsedRealtime() - asked < 2_000) delay(5_000)
@@ -547,6 +548,7 @@ object ServerSync {
         // Wi-Fi may still be waking up: a second look before bothering anyone.
         val found = findHome() || run { delay(2_000); findHome() }
         if (found) {
+            if (homeUnreachable) DispatcharrRepo.renew(returned = true)
             homeUnreachable = false
             homePrompt = false
             homePromptSnoozedUntil = 0L

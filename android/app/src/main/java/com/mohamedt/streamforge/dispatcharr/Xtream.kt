@@ -208,8 +208,11 @@ class XtreamClient(val server: Server, private val rest: DispatcharrRest? = null
 
     suspend fun channels(): List<Channel> = catalog?.channels() ?: xcChannels()
 
+    /** Where a playlist's channels really are, see ChannelAddresses. */
+    val addressesUrl: String get() = api("get_live_addresses")
+
     private suspend fun xcChannels(): List<Channel> =
-        Http.json(api("get_live_streams"), timeoutSeconds = 120).also { ChannelAddresses.refresh(server, api("get_live_addresses")) }.arr()?.mapNotNull { e ->
+        Http.json(api("get_live_streams"), timeoutSeconds = 120).also { ChannelAddresses.refresh(server, addressesUrl) }.arr()?.mapNotNull { e ->
             val o = e.obj() ?: return@mapNotNull null
             val id = o.long("stream_id") ?: return@mapNotNull null
             Channel(

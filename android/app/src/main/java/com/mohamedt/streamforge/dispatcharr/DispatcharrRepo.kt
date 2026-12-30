@@ -114,6 +114,7 @@ object DispatcharrRepo {
     /** The server didn't answer the last refresh; what is shown was saved earlier. */
     var offline by mutableStateOf(false); private set
     private var refreshJob: Job? = null
+    private var renewTriedAt = 0L
     /** Newest 30 movies / series (by added / last update), for Home and the VOD shelves. */
     var recentMovies by mutableStateOf<List<MediaItem>>(emptyList()); private set
     var recentSeries by mutableStateOf<List<MediaItem>>(emptyList()); private set
@@ -323,7 +324,7 @@ object DispatcharrRepo {
         movieIndex = MatchIndex(); seriesIndex = MatchIndex()
         ownLive = null
         liveGen++; vodGen++
-        liveFromNetwork = false; vodFromNetwork = false; offline = false
+        liveFromNetwork = false; vodFromNetwork = false; offline = false; lastRefresh = 0
         liveState = LoadState.Idle; vodState = LoadState.Idle
     }
 
@@ -365,7 +366,29 @@ object DispatcharrRepo {
      * it's switched to, or now with "All sources".
      */
     internal fun changedOnServer(server: String) {
-        if (active?.id == server) refreshAll(force = true) else LiveMix.refresh(force = true, only = server)
+        if (active?.id == server) return refreshAll(force = true)
+        if (!LiveMix.on) renewAddresses(age = 0, only = server)
+        LiveMix.refresh(force = true, only = server)
+    }
+
+    /**
+     * The home server has answered: loads what couldn't be loaded before, and where the channels of all
+     * playlists really are, so they also play later when it can't be reached. Most calls have nothing to do.
+     * `returned`: it didn't answer until now.
+     */
+    internal fun renew(returned: Boolean = false) {
+        if (returned) { renewTriedAt = 0; LiveMix.refresh() }
+        val now = System.currentTimeMillis()
+        if (refreshJob?.isActive == true || now - renewTriedAt in 0 until 5 * 60_000) return
+        renewTriedAt = now
+        if (offline || lastRefresh == 0L) refreshAll()
+        renewAddresses(age = 6 * 3_600_000L)
+    }
+
+    private fun renewAddresses(age: Long, only: String? = null) {
+        for (s in servers) if (s.isPlaylist && (only == null || s.id == only)) {
+            ChannelAddresses.renew(s, runCatching { XtreamClient(s).addressesUrl }.getOrNull() ?: continue, age)
+        }
     }
 
     /** Streamer-level users can't use the REST API, only Xtream Codes. */

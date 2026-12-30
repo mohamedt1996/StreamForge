@@ -16,28 +16,50 @@ enum ChannelAddresses {
     private static let keep: TimeInterval = 7 * 24 * 3600
     private static let lock = NSLock()
     private static var loaded: [UUID: Saved] = [:]
+    private static var asking: Set<UUID> = []
 
     private static func file(_ server: UUID) -> String { "addresses-\(server.uuidString).enc" }
 
     /// Fetched along with the channels. Never holds them up, and older servers don't know the question.
     static func refresh(_ server: UUID, from url: URL) {
+        guard begin(server) else { return }
+        Task.detached(priority: .utility) { await ask(server, url) }
+    }
+
+    /// The same, when what is saved is older than `age`: a playlist that isn't open now still has to play later.
+    static func renew(_ server: UUID, from url: URL, olderThan age: TimeInterval) {
         Task.detached(priority: .utility) {
-            do {
-                let reply = try await HTTPClient.shared.get(Reply.self, url, timeout: 60)
-                store(Saved(at: Date(), addresses: reply.addresses), for: server)
-            } catch HTTPError.unauthorized {
-                forget(server)
-            } catch {}
+            if Date().timeIntervalSince(saved(server).at) >= age, begin(server) { await ask(server, url) }
         }
     }
 
     /// Reads a file the first time: call it off the main thread.
     static func address(_ server: UUID, channel: Int) -> String? {
+        let known = saved(server)
+        guard (0...keep).contains(Date().timeIntervalSince(known.at)) else { return nil }
+        return known.addresses[String(channel)]
+    }
+
+    /// One question at a time.
+    private static func begin(_ server: UUID) -> Bool { lock.withLock { asking.insert(server).inserted } }
+
+    private static func ask(_ server: UUID, _ url: URL) async {
+        do {
+            let reply = try await HTTPClient.shared.get(Reply.self, url, timeout: 60)
+            store(Saved(at: Date(), addresses: reply.addresses), for: server)
+        } catch HTTPError.unauthorized {
+            forget(server)
+        } catch {}
+        lock.withLock { _ = asking.remove(server) }
+    }
+
+    private static func saved(_ server: UUID) -> Saved {
         lock.lock()
         defer { lock.unlock() }
-        if loaded[server] == nil { loaded[server] = read(server) ?? Saved(at: .distantPast, addresses: [:]) }
-        guard let saved = loaded[server], (0...keep).contains(Date().timeIntervalSince(saved.at)) else { return nil }
-        return saved.addresses[String(channel)]
+        if let known = loaded[server] { return known }
+        let known = read(server) ?? Saved(at: .distantPast, addresses: [:])
+        loaded[server] = known
+        return known
     }
 
     static func forget(_ server: UUID) {
