@@ -25,9 +25,10 @@ final class ControlDTests: XCTestCase {
 
     func testDNSMessages() {
         XCTAssertEqual(ControlD.query("a.bc").suffix(10), Data([1, 97, 2, 98, 99, 0, 0, 1, 0, 1]))
-        XCTAssertTrue(ControlD.isAnswer(Data([0, 0, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0])))
-        XCTAssertFalse(ControlD.isAnswer(Data([0, 0, 0x81, 0x83, 0, 1, 0, 0, 0, 0, 0, 0])))
-        XCTAssertFalse(ControlD.isAnswer(Data()))
+        // No such name, and a resolver in trouble.
+        XCTAssertEqual(ControlDCheck.addresses(in: Data([0, 0, 0x81, 0x83, 0, 0, 0, 0, 0, 0, 0, 0])), [])
+        XCTAssertNil(ControlDCheck.addresses(in: Data([0, 0, 0x81, 0x82, 0, 0, 0, 0, 0, 0, 0, 0])))
+        XCTAssertNil(ControlDCheck.addresses(in: Data()))
     }
 
     func testReadsAddressesFromAnAnswer() {

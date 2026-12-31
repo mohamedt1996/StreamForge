@@ -57,8 +57,8 @@ struct ControlDResolver: Equatable {
     }
 
     /// Control D's published bootstrap addresses, so finding the resolver doesn't need the system DNS.
-    var bootstrap: [NWEndpoint] {
-        let n = host == Self.freeHost ? "11" : "22"
+    static func bootstrap(_ host: String) -> [NWEndpoint] {
+        let n = host == freeHost ? "11" : "22"
         return ["76.76.2.\(n)", "76.76.10.\(n)", "2606:1a40::\(n)", "2606:1a40:1::\(n)"].map {
             .hostPort(host: NWEndpoint.Host($0), port: 443)
         }
@@ -76,9 +76,10 @@ enum ControlDError: LocalizedError {
     }
 }
 
-/// Optional Control D DNS for the app's own traffic. The default privacy context covers URLSession and
-/// getaddrinfo, which libmpv uses, so the video player follows it too. A DNS profile or VPN set up for
-/// the whole device takes precedence (Apple's rule).
+/// Optional Control D DNS, for live TV only: channels, their previews and recordings, catch-up, and what the app
+/// asks a channel itself. All of that goes through `LiveProxy`, which asks here where a name leads; torrents, films,
+/// add-ons, artwork and downloads keep the device's own DNS. iOS has a DNS setting for apps too, but only one for
+/// everything an app does (`PrivacyContext.default`; it takes no notice of one on another context).
 enum ControlD {
     private static let key = "controld.resolver"
 
@@ -87,80 +88,124 @@ enum ControlD {
 
     /// "Play without Control D": off until the app starts again or it is turned back on in Settings.
     private(set) static var paused = false
-    /// The resolver the app uses right now.
+    /// The resolver live TV uses right now.
     static var active: ControlDResolver? { paused ? nil : current }
 
-    static func pause() async {
-        paused = true
-        apply(nil)
-        await HTTPClient.shared.flushConnections()
-    }
+    static func pause() { paused = true }
+    static func resume() { paused = false }
 
-    static func resume() async {
-        paused = false
-        apply(current)
-        await HTTPClient.shared.flushConnections()
-    }
-
-    /// Call before anything goes online.
-    static func applySaved() {
-        if let resolver = current { apply(resolver) }
-    }
-
-    /// Checks the resolver answers before switching to it, so a typo can't cut the app off.
+    /// Checks the resolver answers before switching to it, so a typo can't cut the channels off.
     static func enable(_ raw: String) async throws {
         guard let resolver = ControlDResolver(raw) else { throw ControlDError.invalid }
-        guard await answers(resolver) else { throw ControlDError.noAnswer }
+        // Unknown IDs still resolve controld.com itself, so ask for another name.
+        guard let found = await addresses(of: "example.com", from: resolver), !found.isEmpty else { throw ControlDError.noAnswer }
         Keychain.set(resolver.url.absoluteString, for: key)
         paused = false
-        apply(resolver)
-        await HTTPClient.shared.flushConnections()
     }
 
-    static func disable() async {
+    static func disable() {
         Keychain.set(nil, for: key)
         paused = false
-        apply(nil)
-        await HTTPClient.shared.flushConnections()
     }
 
-    private static func apply(_ resolver: ControlDResolver?) {
-        let context = NWParameters.PrivacyContext.default
-        if let resolver {
-            context.requireEncryptedNameResolution(true, fallbackResolver: .https(resolver.url, serverAddresses: resolver.bootstrap))
-        } else {
-            context.requireEncryptedNameResolution(false, fallbackResolver: nil)
+    // MARK: Live TV
+
+    /// For mpv's `http-proxy` when it plays live TV; "" when Control D is off.
+    static var playerProxy: String { active == nil ? "" : LiveProxy.shared.url }
+
+    /// For the app's own requests to a channel.
+    static func cover(_ configuration: URLSessionConfiguration) {
+        if active != nil { configuration.proxyConfigurations = [LiveProxy.shared.configuration] }
+    }
+
+    /// Where a connection of live TV may go, the best first. Empty when Control D blocks the name or can't be
+    /// reached: there is no fallback to the device's DNS, which would go around the person's own rules.
+    static func places(_ host: String, _ port: NWEndpoint.Port) async -> [NWEndpoint] {
+        let name = host.lowercased()
+        for known in [ControlDResolver.personalHost, ControlDResolver.freeHost] where name == known {
+            return ControlDResolver.bootstrap(known)
         }
-        context.flushCache()
+        guard let resolver = active, name != "localhost", !ControlDCheck.isAddress(name), !ControlDCheck.isHomeName(name) else {
+            return [.hostPort(host: NWEndpoint.Host(host), port: port)]
+        }
+        return await Known.addresses(of: name, from: resolver).map { .hostPort(host: NWEndpoint.Host($0), port: port) }
     }
 
-    /// Asks the resolver for a name directly over DNS-over-HTTPS (RFC 8484). Unknown IDs still resolve
-    /// controld.com itself, so it asks for another one.
-    private static func answers(_ resolver: ControlDResolver) async -> Bool {
-        var request = URLRequest(url: resolver.url, timeoutInterval: 10)
+    /// Answers are kept for a minute, and for longer when Control D can't be asked again.
+    private enum Known {
+        private static let lock = NSLock()
+        private static var all: [String: (at: Date, addresses: [String])] = [:]
+
+        static func addresses(of name: String, from resolver: ControlDResolver) async -> [String] {
+            let key = "\(resolver.url) \(name)"
+            let known = lock.withLock { all[key] }
+            if let known, (0..<60).contains(Date().timeIntervalSince(known.at)) { return known.addresses }
+            guard let found = await ControlD.addresses(of: name, from: resolver) else { return known?.addresses ?? [] }
+            // A blocked name gets 0.0.0.0, which would lead to this device.
+            let usable = found.filter { !ControlDCheck.isNowhere($0) }
+            lock.withLock {
+                if all.count > 500 { all.removeAll() }
+                all[key] = (Date(), usable)
+            }
+            return usable
+        }
+    }
+
+    // MARK: Asking
+
+    /// The addresses a resolver gives for a name, IPv4 first, over DNS-over-HTTPS (RFC 8484). Nil when it couldn't
+    /// be reached; empty when the name has none.
+    static func addresses(of host: String, from resolver: ControlDResolver) async -> [String]? {
+        async let v4 = ask(host, 1, resolver)
+        async let v6 = ask(host, 28, resolver)
+        let (a, b) = await (v4, v6)
+        let found = (a ?? []) + (b ?? [])
+        return found.isEmpty && (a == nil || b == nil) ? nil : found
+    }
+
+    private static func ask(_ host: String, _ type: UInt8, _ resolver: ControlDResolver) async -> [String]? {
+        var request = URLRequest(url: resolver.url, timeoutInterval: 6)
         request.httpMethod = "POST"
         request.setValue("application/dns-message", forHTTPHeaderField: "Content-Type")
         request.setValue("application/dns-message", forHTTPHeaderField: "Accept")
-        request.httpBody = query("example.com")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return false }
-        return isAnswer(data)
+        request.httpBody = query(host, type: type)
+        // Again when the open connection turns out to be dead.
+        for _ in 0..<2 {
+            if let (data, response) = try? await Line.session.data(for: request) {
+                return (response as? HTTPURLResponse)?.statusCode == 200 ? ControlDCheck.addresses(in: data) : nil
+            }
+        }
+        return nil
+    }
+
+    /// One open connection for all questions. It goes through `LiveProxy` too, which knows Control D's own
+    /// addresses, so finding it doesn't need the device's DNS.
+    private enum Line {
+        private static let lock = NSLock()
+        private static var open: (proxy: String, session: URLSession)?
+
+        static var session: URLSession {
+            let proxy = LiveProxy.shared.url
+            return lock.withLock {
+                if let open, open.proxy == proxy { return open.session }
+                let configuration = URLSessionConfiguration.ephemeral
+                configuration.proxyConfigurations = [LiveProxy.shared.configuration]
+                open?.session.finishTasksAndInvalidate()
+                let session = URLSession(configuration: configuration)
+                open = (proxy, session)
+                return session
+            }
+        }
     }
 
     /// A DNS question, with recursion desired: type 1 for IPv4 addresses, 28 for IPv6.
     static func query(_ name: String, type: UInt8 = 1) -> Data {
         var d = Data([0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0])
         for label in name.split(separator: ".") {
-            d.append(UInt8(label.utf8.count))
+            d.append(UInt8(truncatingIfNeeded: label.utf8.count))
             d.append(contentsOf: label.utf8)
         }
         d.append(contentsOf: [0, 0, type, 0, 1])
         return d
-    }
-
-    /// True for a DNS response without an error code that carries at least one answer.
-    static func isAnswer(_ data: Data) -> Bool {
-        let b = [UInt8](data.prefix(12))
-        return b.count == 12 && b[2] & 0x80 != 0 && b[3] & 0x0F == 0 && (b[6] != 0 || b[7] != 0)
     }
 }

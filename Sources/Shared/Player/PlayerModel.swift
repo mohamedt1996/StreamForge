@@ -19,6 +19,8 @@ struct PlaybackRequest: Identifiable {
     var catchup: XCEPGListing?
 
     var isLive: Bool { channelID != nil && catchup == nil }
+    /// A channel, live or catch-up. Control D is for these only.
+    var isTV: Bool { channelID != nil }
 
     var displayTitle: String {
         if let catchup { return catchup.title }
@@ -504,7 +506,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
                 self.lastProgressAt = Date()
                 self.player.setStartPrecision(exact: !req.source.isTorrent)
                 self.follow(plan)
-                self.player.load(url, start: start, headers: headers, title: req.displayTitle, live: req.isLive, timeshift: timeshift, plan: plan)
+                self.player.load(url, start: start, headers: headers, title: req.displayTitle, tv: req.isTV, live: req.isLive, timeshift: timeshift, plan: plan)
                 self.isResolving = false
                 self.updateNowPlaying()
                 await self.loadAddonSubtitles(for: req)
@@ -1085,8 +1087,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         }
     }
 
-    /// Torrents don't use a name of their own; everything else may be blocked or sent elsewhere by Control D.
-    var canPlayWithoutControlD: Bool { ControlD.active != nil && torrentSource == nil && !homeLost }
+    /// Only channels use Control D, which may block their address or send it elsewhere.
+    var canPlayWithoutControlD: Bool { request.isTV && ControlD.active != nil && !homeLost }
 
     /// For something on the home network that doesn't start: with the home server out of reach, say so
     /// (Tailscale is off) instead of retrying for nothing.
@@ -1159,10 +1161,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     func playWithoutControlD() {
         controlDFinding = nil
-        Task {
-            await ControlD.pause()
-            retry()
-        }
+        ControlD.pause()
+        retry()
     }
 
     /// Explicit fallback after retries fail; never repeatedly cycles through failed sources.
@@ -1231,7 +1231,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         Duration: \(duration.isFinite ? String(format: "%.1f", duration) : "unknown")
         Recovery attempts: \(recoveryAttempts)
         Connection: \(NetworkStatus.shared.liveLink)\(liveReport)
-        Control D: \(ControlD.current == nil ? "off" : ControlD.paused ? "paused" : "on")\(controlDFinding.map { ", " + $0.label } ?? "")
+        Control D: \(!request.isTV ? "live TV only" : ControlD.current == nil ? "off" : ControlD.paused ? "paused" : "on")\(controlDFinding.map { ", " + $0.label } ?? "")
         Video size: \(player.int("video-params/w") ?? 0) × \(player.int("video-params/h") ?? 0)
         Audio tracks: \(audioTracks.count), subtitle tracks: \(subtitleTracks.count)
         """
@@ -1427,7 +1427,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         isBuffering = true
         liveRangeStart = 0
         liveRangeEnd = 0
-        player.load(url, headers: resolvedHeaders, title: request.displayTitle, live: true, timeshift: timeshiftConfig(for: request), plan: plan)
+        player.load(url, headers: resolvedHeaders, title: request.displayTitle, tv: true, live: true, timeshift: timeshiftConfig(for: request), plan: plan)
     }
 
     /// A live channel ran dry: each time, gather a little more before going on, so it stops less often.
@@ -1993,7 +1993,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
                 // Exact, also for torrents: starting at the keyframe would repeat more of what was just seen.
                 self.player.setStartPrecision(exact: true)
                 self.follow(plan)
-                self.player.load(url, start: resumeAt, headers: headers, title: req.displayTitle, live: req.isLive, timeshift: timeshift, plan: plan)
+                self.player.load(url, start: resumeAt, headers: headers, title: req.displayTitle, tv: req.isTV, live: req.isLive, timeshift: timeshift, plan: plan)
                 self.updateNowPlaying()
             } catch {
                 guard !Task.isCancelled, generation == self.loadGeneration else { return }

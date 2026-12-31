@@ -74,8 +74,8 @@
 "4-digit PIN (empty for none)" = "PIN de 4 dígitos (vacío para ninguno)";
 "4-digit pin (empty for none)" = "PIN de 4 dígitos (vacío para ninguno)";
 "5 min" = "5 min";
-"A DNS of your own, for StreamForge only" = "Tu propio DNS, solo para StreamForge";
-"A dns of your own, for streamforge only" = "Tu propio DNS, solo para StreamForge";
+"A DNS of your own, for live TV only" = "Tu propio DNS, solo para la TV en directo";
+"A dns of your own, for live tv only" = "Tu propio DNS, solo para la TV en directo";
 "A title or a channel" = "Un título o un canal";
 "API key" = "Clave API";
 "API keys" = "Claves API";

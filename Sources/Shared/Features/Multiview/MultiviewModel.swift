@@ -58,7 +58,7 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
             guard let self, !Task.isCancelled, let url = URL(string: next.address) else { return }
             if self.finding == nil, finding.answer != .fine { self.finding = finding }
             self.plan = next
-            self.player.load(url, title: title, live: true, plan: next)
+            self.player.load(url, title: title, tv: true, live: true, plan: next)
         }
         return true
     }
@@ -71,7 +71,7 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
                 let plan = try await LiveTuner.plan(channel: channel.id, url: url, tile: true)
                 guard let self, !Task.isCancelled else { return }
                 self.plan = plan
-                self.player.load(url, title: channel.name, live: true, plan: plan)
+                self.player.load(url, title: channel.name, tv: true, live: true, plan: plan)
             } catch {
                 guard let self, !Task.isCancelled else { return }
                 self.mpvEndFile(error: error.localizedDescription)

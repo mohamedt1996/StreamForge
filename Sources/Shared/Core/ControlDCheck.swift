@@ -1,14 +1,13 @@
 import Foundation
 import Network
 
-/// Says why something doesn't play while Control D is on: what the resolver answers for each address on
+/// Says why a channel doesn't play while Control D is on: what the resolver answers for each address on
 /// the way to the stream, compared with Control D's unfiltered resolver.
 enum ControlDCheck {
     enum Finding: Equatable {
         case blocked(String)
         case redirected(String)
         case refused(String, Int)
-        case homeName(String)
         case clean
 
         var text: String {
@@ -16,7 +15,6 @@ enum ControlDCheck {
             case .blocked(let host): return "Your Control D profile blocks \(host). Add it there as a Bypass rule, or play without Control D."
             case .redirected(let host): return "Your Control D profile sends \(host) to an address that doesn't answer. Add it there as a Bypass rule, or play without Control D."
             case .refused(let host, let code): return "\(host) refused this device (error \(code))."
-            case .homeName(let host): return "Control D doesn't know the home name \(host). Use the server's IP address, or play without Control D."
             case .clean: return "Control D doesn't block this address, so the problem is likely elsewhere."
             }
         }
@@ -27,7 +25,6 @@ enum ControlDCheck {
             case .blocked: return "blocked"
             case .redirected: return "redirected, no answer"
             case .refused(_, let code): return "refused \(code)"
-            case .homeName: return "home name"
             case .clean: return "not blocked"
             }
         }
@@ -42,10 +39,9 @@ enum ControlDCheck {
             guard !Task.isCancelled, let scheme = next.scheme?.lowercased(), scheme == "http" || scheme == "https",
                   let host = next.host(percentEncoded: false)?.lowercased() else { return nil }
             let port = UInt16(exactly: next.port ?? (scheme == "https" ? 443 : 80)) ?? 443
-            if !isAddress(host), seen.insert("\(host):\(port)").inserted {
-                if isHomeName(host) { return .homeName(host) }
-                async let mine = addresses(of: host, from: resolver)
-                async let plain = addresses(of: host, from: unfiltered)
+            if !isAddress(host), !isHomeName(host), seen.insert("\(host):\(port)").inserted {
+                async let mine = ControlD.addresses(of: host, from: resolver)
+                async let plain = ControlD.addresses(of: host, from: unfiltered)
                 guard let own = await mine else { return nil }
                 let others = await plain ?? []
                 let usable = own.filter { !isNowhere($0) }
@@ -73,6 +69,7 @@ enum ControlDCheck {
 
     static func isAddress(_ host: String) -> Bool { IPv4Address(host) != nil || IPv6Address(host) != nil }
 
+    /// Only the home network knows these; Control D isn't asked for them.
     static func isHomeName(_ host: String) -> Bool {
         !host.contains(".") ? host != "localhost" : [".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa"].contains { host.hasSuffix($0) }
     }
@@ -80,29 +77,11 @@ enum ControlDCheck {
     /// Control D answers a blocked name with 0.0.0.0 and ::.
     static func isNowhere(_ address: String) -> Bool { address == "0.0.0.0" || address == "::" }
 
-    /// Nil when the resolver couldn't be reached; empty when the name has no address.
-    private static func addresses(of host: String, from resolver: ControlDResolver) async -> [String]? {
-        async let v4 = ask(host, 1, resolver)
-        async let v6 = ask(host, 28, resolver)
-        let (a, b) = await (v4, v6)
-        return a == nil && b == nil ? nil : (a ?? []) + (b ?? [])
-    }
-
-    private static func ask(_ host: String, _ type: UInt8, _ resolver: ControlDResolver) async -> [String]? {
-        var request = URLRequest(url: resolver.url, timeoutInterval: 6)
-        request.httpMethod = "POST"
-        request.setValue("application/dns-message", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/dns-message", forHTTPHeaderField: "Accept")
-        request.httpBody = ControlD.query(host, type: type)
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return addresses(in: data)
-    }
-
     /// The A and AAAA records of a DNS answer. Nil when it can't be read.
     static func addresses(in data: Data) -> [String]? {
         let b = [UInt8](data)
-        guard b.count >= 12, b[2] & 0x80 != 0 else { return nil }
+        // 0 is an answer, 3 says that there is no such name.
+        guard b.count >= 12, b[2] & 0x80 != 0, [0, 3].contains(b[3] & 0x0F) else { return nil }
         func word(_ i: Int) -> Int { Int(b[i]) << 8 | Int(b[i + 1]) }
         func skipName(_ start: Int) -> Int? {
             var i = start
@@ -170,9 +149,13 @@ enum ControlDCheck {
     private static func open(_ url: URL) async -> Step {
         var request = URLRequest(url: url, timeoutInterval: 8)
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        guard let (bytes, response) = try? await URLSession.shared.bytes(for: request, delegate: StayPut()),
+        // The way of the channel.
+        let config = URLSessionConfiguration.ephemeral
+        ControlD.cover(config)
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        guard let (bytes, response) = try? await session.bytes(for: request, delegate: StayPut()),
               let http = response as? HTTPURLResponse else { return .failed }
-        defer { bytes.task.cancel() }
         if (300..<400).contains(http.statusCode) {
             guard let to = http.value(forHTTPHeaderField: "Location").flatMap({ URL(string: $0, relativeTo: url)?.absoluteURL }) else { return .failed }
             return .moved(to)

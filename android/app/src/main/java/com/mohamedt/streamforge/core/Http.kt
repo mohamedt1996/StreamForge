@@ -22,8 +22,10 @@ object Http {
         .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)
         .retryOnConnectionFailure(true)
-        .dns(ControlD)
         .build()
+
+    /** For what the app asks a channel itself: the only requests that use Control D, when it is on. */
+    val live: OkHttpClient = client.newBuilder().dns(ControlD).build()
 
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 

@@ -98,9 +98,9 @@ final class MPVSoftwareRenderer: @unchecked Sendable {
 
     // MARK: Control
 
-    func load(_ url: URL, start: Double?, headers: [String: String], live: Bool, plan: LivePlan? = nil) {
+    func load(_ url: URL, start: Double?, headers: [String: String], tv: Bool, live: Bool, plan: LivePlan? = nil) {
         guard let mpv = handle else { return }
-        let target = MPVPlayer.prepare(mpv, url, headers: headers, plan: plan)
+        let target = MPVPlayer.prepare(mpv, url, headers: headers, tv: tv, plan: plan)
         mpv_set_property_string(mpv, "start", start.map { String(format: "%.2f", max(0, $0)) } ?? "none")
         mpv_set_property_string(mpv, "cache-pause-initial", live ? "yes" : "no")
         command(["loadfile", target, "replace"])

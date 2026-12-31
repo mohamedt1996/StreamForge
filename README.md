@@ -13,7 +13,7 @@ A media hub for **iPhone, iPad, Apple TV, Android phones/tablets and Android TV*
 - **Sync server extras**: record live TV and whole series on the server and watch it anywhere, shared watchlists, title requests, watch history with time limits per profile, invite links, guests, two-step sign-in, and Telegram or email messages ([details](server/README.md)).
 - **Watch together**: share play, pause and seeking with others on your sync server; join with a code, everyone plays their own source.
 - **Record live TV to the device** (iPhone, iPad, Android) while the app is open, **two subtitles at once**, and **automatic switching** to another source when one fails.
-- **Control D DNS** (optional): enter your resolver ID in Settings and the app, including the video player, uses it on any network.
+- **Control D DNS** (optional): enter your resolver ID in Settings and live TV (channels, catch-up, recording a channel) uses it on any network. Torrents, films, series and downloads keep the device's own DNS, also while a channel plays. Channels that aren't web addresses (rtmp, rtsp, udp) keep it too.
 
 ### Also on Apple platforms
 - Player: skip intro/recap/credits (TheIntroDB, chapter names, your own per-series markers), subtitle styling, audio boost and night mode, AirPlay, frame-rate and HDR matching on Apple TV, Picture-in-Picture (also for MKV and live TV via mpv's software renderer).
