@@ -279,10 +279,11 @@ final class MPVPlayer {
             .map { "\($0.key): \($0.value.replacingOccurrences(of: ",", with: "\\,"))" }.joined(separator: ",")
         if fields.isEmpty {
             // Set to nothing, mpv sends an empty line in their place: the request ends there, before the proxy's password.
-            var clear: [UnsafePointer<CChar>?] = ["change-list", "http-header-fields", "clr", ""].map { UnsafePointer(strdup($0)) }
-            clear.append(nil)
-            mpv_command(mpv, &clear)
-            for text in clear where text != nil { free(UnsafeMutablePointer(mutating: text)) }
+            let clear: [String] = ["change-list", "http-header-fields", "clr", ""]
+            var words: [UnsafePointer<CChar>?] = clear.map { UnsafePointer(strdup($0)) }
+            words.append(nil)
+            mpv_command(mpv, &words)
+            for word in words where word != nil { free(UnsafeMutablePointer(mutating: word)) }
         } else {
             mpv_set_property_string(mpv, "http-header-fields", fields)
         }

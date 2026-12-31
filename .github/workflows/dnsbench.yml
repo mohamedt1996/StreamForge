@@ -57,11 +57,11 @@ jobs:
           scutil --dns | head -12
           ID=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" >/dev/null
-          xcrun simctl spawn "$ID" "$PWD/probe" > raw.txt 2>&1 || { echo "exit $?"; tail -20 raw.txt; }
-          cp /tmp/probe.txt out.txt
+          date; perl -e 'alarm 150; exec @ARGV' xcrun simctl spawn "$ID" "$PWD/probe" > raw.txt 2>&1 || { echo "exit $?"; tail -20 raw.txt; }
+          cp /tmp/probe.txt out.txt; date; cat out.txt; sample $(pgrep -x probe | head -1) 2 2>/dev/null | grep -v "^$" | head -150 || true; pkill -9 -x probe || true
           { echo "== normal DNS was asked for:"; grep -oE "dns (doubleclick.net|film.*|tracker.*|test-streams.*|example.net|example.org|.*controld.com|.*torrent.*|.*tracker.*) [0-9]+" /tmp/net.log | sort | uniq -c; echo "== trackers reached:"; grep " tracker " /tmp/net.log | cut -d' ' -f3- | sort | uniq -c; } >> out.txt
           for ip in 76.76.2.11 76.76.10.11; do sudo route -n add -host $ip 127.0.0.1 -blackhole || true; done
-          xcrun simctl spawn "$ID" "$PWD/probe" dead > raw2.txt 2>&1 || tail -20 raw2.txt
+          date; perl -e 'alarm 100; exec @ARGV' xcrun simctl spawn "$ID" "$PWD/probe" dead > raw2.txt 2>&1 || tail -20 raw2.txt
           { echo "== with Control D blocked on this Mac:"; cat /tmp/probe.txt; } >> out.txt
           cat out.txt
           echo "::notice title=iphone::$(python3 -c 'print(open("out.txt").read()[:3900].replace("%","%25").replace("\n","%0A"))')"

@@ -4,7 +4,8 @@ setvbuf(stdout, nil, _IONBF, 0)
 // The torrent engine takes over the standard output.
 FileManager.default.createFile(atPath: "/tmp/probe.txt", contents: nil)
 let file = FileHandle(forWritingAtPath: "/tmp/probe.txt")!
-func print(_ parts: String...) { file.write(Data((parts.joined(separator: " ") + "\n").utf8)) }
+let began = Date()
+func print(_ parts: String...) { file.write(Data("\(Int(Date().timeIntervalSince(began)))s \(parts.joined(separator: " "))\n".utf8)) }
 
 func lookup(_ name: String) -> String {
     var hints = addrinfo(); hints.ai_family = AF_INET; hints.ai_socktype = SOCK_STREAM
