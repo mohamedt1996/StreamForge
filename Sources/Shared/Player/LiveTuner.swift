@@ -15,6 +15,8 @@ struct LivePlan: Sendable {
     var channel: Int?
     /// Everything the channel offers, opened by the player itself: the app's own list didn't work. What to take then, in bits per second.
     var whole = false
+    /// Copy protected in every quality that was looked at: the player can't open that by any way.
+    var isLocked = false
     /// The second quality tried.
     var isSecond = false
     var limit: Double?
@@ -67,15 +69,21 @@ enum LiveTuner {
         let spares = plan.isSecond ? [] : plan.master?.instead(of: plan.index) ?? []
         async let candidate = LiveCheck.firstFine(plan, spares, agent: agent)
         let finding = await LiveCheck.look(plan, agent: agent)
-        if finding.answer != .fine, let index = await candidate, var master = plan.master {
-            master.broken.insert(plan.index)
-            Broken.note(plan)
-            var next = plan
-            next.master = master
-            next.isSecond = true
-            if let next = change(next, to: index) { return (next, finding) }
+        var isLocked = false
+        if finding.answer != .fine {
+            let others = await candidate
+            isLocked = finding.answer == .locked && others.locked
+            if let index = others.index, var master = plan.master {
+                master.broken.insert(plan.index)
+                Broken.note(plan)
+                var next = plan
+                next.master = master
+                next.isSecond = true
+                if let next = change(next, to: index) { return (next, finding) }
+            }
         }
         var next = plan
+        next.isLocked = isLocked
         next.list = nil
         next.headers = [:]
         next.whole = true

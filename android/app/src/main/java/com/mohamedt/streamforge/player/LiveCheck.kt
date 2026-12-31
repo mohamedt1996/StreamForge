@@ -32,6 +32,8 @@ object LiveCheck {
         data object Notice : Answer
         /** Copy protected. */
         data object Locked : Answer
+        /** Copy protected where the player starts. Other parts aren't: an ad break, or all but the ad break. */
+        data object LockedNow : Answer
         /** Something, but no video the app has heard of. */
         data object Unknown : Answer
         data object Silent : Answer
@@ -58,6 +60,7 @@ object LiveCheck {
             Answer.Nothing -> tr("The channel answered, but sent no video. It may be off air, or not available in your region.")
             Answer.Notice -> tr("The channel sent a message instead of video. It may be off air, or not available in your region.")
             Answer.Locked -> tr("This channel is copy protected (DRM), so it can't play here.")
+            Answer.LockedNow -> tr("What this channel shows right now is copy protected (DRM), so it can't play here. Other parts may play.")
             Answer.Unknown -> tr("The player doesn't know this channel's video format.")
             Answer.Silent -> tr("%s isn't answering.", host)
         }
@@ -84,78 +87,95 @@ object LiveCheck {
                 return@repeat
             }
             val media = Media(text)
-            if (media.isLocked) return finding(Answer.Locked)
+            if (media.isLocked) return finding(if (media.hasOpen) Answer.LockedNow else Answer.Locked)
             if (!opens(text)) return finding(Answer.Unknown)
-            val at = media.entry?.let { piece.url.resolve(it) } ?: return finding(Answer.Nothing)
-            media.key?.let { piece.url.resolve(it) }?.let { key ->
+            val entry = media.entry ?: return finding(Answer.Nothing)
+            val at = piece.url.resolve(entry.address) ?: return finding(Answer.Nothing)
+            entry.key?.let { piece.url.resolve(it) }?.let { key ->
                 val k = get(key, plan.headers, agent, 64) ?: return Finding(Step.KEY, Answer.Silent, key.host)
                 if (k.code !in 200..299) return Finding(Step.KEY, Answer.Refused(k.code), k.url.host)
                 if (k.bytes.size != 16) return Finding(Step.KEY, if (k.bytes.isEmpty()) Answer.Nothing else Answer.Notice, k.url.host)
             }
-            media.map?.let { piece.url.resolve(it) }?.let { map ->
-                val head = get(map, plan.headers, agent, 16 * 1024, media.mapFrom) ?: return Finding(Step.VIDEO, Answer.Silent, map.host)
+            entry.map?.let { piece.url.resolve(it) }?.let { map ->
+                val head = get(map, plan.headers, agent, 16 * 1024, entry.mapFrom) ?: return Finding(Step.VIDEO, Answer.Silent, map.host)
                 if (head.code !in 200..299) return Finding(Step.VIDEO, Answer.Refused(head.code), head.url.host)
-                if (media.key == null && isLocked(head.bytes)) return Finding(Step.VIDEO, Answer.Locked, head.url.host)
+                // A list that tells which parts are protected is right about the others: they can share this head.
+                if (entry.key == null && !media.tellsLocks && isLocked(head.bytes))
+                    return Finding(Step.VIDEO, if (media.parts.any { it.map != entry.map }) Answer.LockedNow else Answer.Locked, head.url.host)
             }
-            val video = get(at, plan.headers, agent, 4 * 1024, media.entryFrom) ?: return Finding(Step.VIDEO, Answer.Silent, at.host)
+            val video = get(at, plan.headers, agent, 4 * 1024, entry.from) ?: return Finding(Step.VIDEO, Answer.Silent, at.host)
             if (video.code !in 200..299) return Finding(Step.VIDEO, Answer.Refused(video.code), video.url.host)
             // Behind a key it can't be told from noise.
-            return Finding(Step.VIDEO, if (media.key != null && video.bytes.isNotEmpty()) Answer.Fine else sniff(video.bytes), video.url.host)
+            return Finding(Step.VIDEO, if (entry.key != null && video.bytes.isNotEmpty()) Answer.Fine else sniff(video.bytes), video.url.host)
         }
         return Finding(step, Answer.Unknown, next.toHttpUrlOrNull()?.host.orEmpty())
     }
 
-    /** The first of these qualities that sends video. */
-    suspend fun firstFine(plan: LivePlan, indices: List<Int>, agent: String): Int? = coroutineScope {
-        val looks = indices.map { i -> i to async { look(plan.at(i), agent).isFine } }
+    /** The first of these qualities that sends video, and whether every one is copy protected. */
+    suspend fun firstFine(plan: LivePlan, indices: List<Int>, agent: String): Pair<Int?, Boolean> = coroutineScope {
+        val looks = indices.map { i -> i to async { look(plan.at(i), agent) } }
         // The best one that is known, once all before it are.
-        val index = looks.firstOrNull { it.second.await() }?.first
+        val index = looks.firstOrNull { it.second.await().isFine }?.first
+        val locked = index == null && looks.all { it.second.await().answer == Answer.Locked }
         coroutineContext.cancelChildren()
-        index
+        index to locked
     }
 
     // MARK: Reading
 
     /** What matters here of the list of one quality. */
     internal class Media(text: String) {
-        /** The third piece from the end, where the player starts a live channel. */
-        val entry: String?
-        val entryFrom: Long?
-        var map: String? = null; private set
-        var mapFrom: Long? = null; private set
-        /** Where the key is that opens the pieces. */
-        var key: String? = null; private set
-        var isLocked = false; private set
+        /** A piece of video, with the key and the head that the list gives for it. [key]: where the key is that opens it. [isMapLocked]: the head is behind such a lock too. */
+        data class Part(val address: String, val from: Long?, val key: String?, val map: String?, val mapFrom: Long?, val isLocked: Boolean, val isMapLocked: Boolean)
+
+        val parts: List<Part>
+        /** The list says itself what is copy protected. */
+        val tellsLocks: Boolean
 
         init {
-            val pieces = mutableListOf<Pair<String, Long?>>()
+            val all = mutableListOf<Part>()
             var from: Long? = null
+            var key: String? = null
+            var map: String? = null
+            var mapFrom: Long? = null
+            var locked = false
+            var mapLocked = false
+            var tells = false
             var end = 0L
             for (line in text.lineSequence().map { it.trim() }) when {
                 line.startsWith("#EXT-X-KEY:") -> {
+                    // Several keys can be offered for the same pieces. The player takes the last one.
                     val a = HlsMaster.attributes(line.substringAfter(':'))
                     val method = a["METHOD"] ?: "NONE"
                     val uri = a["URI"].orEmpty()
-                    key = if (method == "AES-128") uri else null
-                    if (method != "NONE" && ((a["KEYFORMAT"] ?: "identity").lowercase() != "identity" || uri.startsWith("skd:", true) || method.startsWith("SAMPLE-AES-"))) isLocked = true
+                    locked = method != "NONE" && ((a["KEYFORMAT"] ?: "identity").lowercase() != "identity" || uri.startsWith("skd:", true) || method.startsWith("SAMPLE-AES-"))
+                    key = if (method == "AES-128" && !locked) uri else null
+                    if (locked) tells = true
                 }
                 line.startsWith("#EXT-X-MAP:") -> {
                     val a = HlsMaster.attributes(line.substringAfter(':'))
                     map = a["URI"]
+                    mapLocked = locked
                     mapFrom = a["BYTERANGE"]?.substringAfter('@', "0")?.toLongOrNull()
                 }
                 line.startsWith("#EXT-X-BYTERANGE:") -> {
-                    val parts = line.substringAfter(':').split('@')
-                    val start = if (parts.size > 1) parts[1].toLongOrNull() ?: 0L else end
+                    val range = line.substringAfter(':').split('@')
+                    val start = if (range.size > 1) range[1].toLongOrNull() ?: 0L else end
                     from = start
-                    end = start + (parts[0].toLongOrNull() ?: 0L)
+                    end = start + (range[0].toLongOrNull() ?: 0L)
                 }
-                line.isNotEmpty() && !line.startsWith("#") -> { pieces += line to from; from = null }
+                line.isNotEmpty() && !line.startsWith("#") -> { all += Part(line, from, key, map, mapFrom, locked, mapLocked); from = null }
             }
-            val piece = pieces.takeLast(3).firstOrNull()
-            entry = piece?.first
-            entryFrom = piece?.second
+            parts = all
+            tellsLocks = tells
         }
+
+        /** A live channel starts at the third piece from the end. The player goes on from there and leaves out what it has no key for. */
+        private val ahead = parts.takeLast(3)
+        val entry: Part? = ahead.firstOrNull { !it.isLocked } ?: ahead.firstOrNull()
+        /** Nothing from there on can play. A head that it has no key for is no piece to leave out: the player gives up on it. */
+        val isLocked: Boolean = ahead.isNotEmpty() && (ahead.all { it.isLocked } || ahead.first().isMapLocked)
+        val hasOpen: Boolean = parts.any { !it.isLocked }
     }
 
     internal fun isList(text: String) = text.trimStart { it.isWhitespace() || it == '\uFEFF' }.startsWith("#EXTM3U")
@@ -188,7 +208,7 @@ object LiveCheck {
     /** Marks of a protected track in the head of an MP4. */
     private fun isLocked(b: ByteArray): Boolean {
         val text = String(b, Charsets.ISO_8859_1)
-        return listOf("encv", "enca", "pssh").any { it in text }
+        return listOf("encv", "enca").any { it in text }
     }
 
     private class Piece(val code: Int, val url: HttpUrl, val bytes: ByteArray)

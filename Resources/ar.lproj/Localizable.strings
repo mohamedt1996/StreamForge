@@ -1024,6 +1024,8 @@
 "Watchlist" = "قائمة المشاهدة";
 "Welcome to StreamForge" = "مرحبًا بك في StreamForge";
 "Welcome to streamforge" = "مرحبًا بك في StreamForge";
+"What this channel shows right now is copy protected (DRM), so it can't play here. Other parts may play." = "ما تعرضه هذه القناة الآن محمي ضد النسخ (DRM)، لذا لا يمكن تشغيله هنا. قد تعمل أجزاء أخرى.";
+"What this channel shows right now is copy protected (drm), so it can't play here. other parts may play." = "ما تعرضه هذه القناة الآن محمي ضد النسخ (DRM)، لذا لا يمكن تشغيله هنا. قد تعمل أجزاء أخرى.";
 "What you pick here plays on the TV" = "ما تختاره هنا يعمل على التلفزيون";
 "What you pick here plays on the tv" = "ما تختاره هنا يعمل على التلفزيون";
 "What's wrong?" = "ما المشكلة؟";

@@ -43,6 +43,8 @@ data class LivePlan(
     val isSecond: Boolean = false,
     /** Everything the channel offers, opened by the player itself: the app's own list didn't work. [limit]: what to take then, in bits per second. */
     val whole: Boolean = false,
+    /** Copy protected in every quality that was looked at: the player can't open that by any way. */
+    val isLocked: Boolean = false,
     val limit: Long? = null,
 ) {
     fun at(index: Int) = copy(index = index)
@@ -97,14 +99,14 @@ object LiveTuner {
         val spares = if (plan.isSecond) emptyList() else plan.master?.insteadOf(plan.index).orEmpty()
         val candidate = async { LiveCheck.firstFine(plan, spares, agent) }
         val finding = LiveCheck.look(plan, agent)
-        val index = if (finding.isFine) null else candidate.await()
+        val (index, locked) = if (finding.isFine) null to false else candidate.await()
         candidate.cancel()
         val master = plan.master
         if (index != null && master != null) {
             Broken.note(plan)
             open(plan.copy(master = master.without(master.broken + plan.index), isSecond = true), index)?.let { return@coroutineScope it to finding }
         }
-        whole(plan, expected(plan.slow)) to finding
+        whole(plan, expected(plan.slow)).copy(isLocked = locked && finding.answer == LiveCheck.Answer.Locked) to finding
     }
 
     private fun whole(plan: LivePlan, speed: Double?) = LivePlan(plan.address, fromMemory = plan.fromMemory, slow = plan.slow, channel = plan.channel, master = plan.master, index = plan.index,

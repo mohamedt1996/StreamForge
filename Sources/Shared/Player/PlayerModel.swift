@@ -1360,8 +1360,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             // What was wrong with the first one is what there is to tell when none works.
             if self.liveFinding == nil, finding.answer != .fine { self.liveFinding = finding }
             guard !self.hasStarted, self.recoveryTask == nil, self.errorText == nil, let url = self.resolvedURL else { return }
-            // Copy protected in every quality: the player can't open that by any way.
-            if next.whole, finding.answer == .locked {
+            if next.isLocked {
                 self.player.command("stop")
                 return self.fail(finding.text ?? "")
             }

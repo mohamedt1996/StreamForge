@@ -17,6 +17,8 @@ enum LiveCheck {
         case notice
         /// Copy protected.
         case locked
+        /// Copy protected where the player starts. Other parts aren't: an ad break, or all but the ad break.
+        case lockedNow
         /// Something, but no video the app has heard of.
         case unknown
         case silent
@@ -49,6 +51,7 @@ enum LiveCheck {
             case .nothing: return "The channel answered, but sent no video. It may be off air, or not available in your region.".localizedUI
             case .notice: return "The channel sent a message instead of video. It may be off air, or not available in your region.".localizedUI
             case .locked: return "This channel is copy protected (DRM), so it can't play here.".localizedUI
+            case .lockedNow: return "What this channel shows right now is copy protected (DRM), so it can't play here. Other parts may play.".localizedUI
             case .unknown: return "The player doesn't know this channel's video format.".localizedUI
             case .silent: return String(format: "%@ isn't answering.".localizedUI, host)
             }
@@ -63,6 +66,7 @@ enum LiveCheck {
             case .nothing: what = "empty"
             case .notice: what = "a message instead of video"
             case .locked: what = "copy protected"
+            case .lockedNow: what = "copy protected for now"
             case .unknown: what = "unknown format"
             case .silent: what = "no answer"
             }
@@ -96,50 +100,53 @@ enum LiveCheck {
                 continue
             }
             let media = Media(text)
-            if media.isLocked { return finding(step, .locked, piece.url) }
+            if media.isLocked { return finding(step, media.hasOpen ? .lockedNow : .locked, piece.url) }
             if !opens(text) { return finding(step, .unknown, piece.url) }
-            guard let entry = media.entry, let at = URL(string: entry, relativeTo: piece.url)?.absoluteURL else { return finding(step, .nothing, piece.url) }
-            if let key = media.key.flatMap({ URL(string: $0, relativeTo: piece.url)?.absoluteURL }), key.scheme?.hasPrefix("http") == true {
+            guard let entry = media.entry, let at = URL(string: entry.address, relativeTo: piece.url)?.absoluteURL else { return finding(step, .nothing, piece.url) }
+            if let key = entry.key.flatMap({ URL(string: $0, relativeTo: piece.url)?.absoluteURL }), key.scheme?.hasPrefix("http") == true {
                 guard let k = await get(key, plan.headers, agent, limit: 64) else { return finding(.key, .silent, key) }
                 guard (200..<300).contains(k.status) else { return finding(.key, .refused(k.status), k.url) }
                 if k.bytes.count != 16 { return finding(.key, k.bytes.isEmpty ? .nothing : .notice, k.url) }
             }
-            if let map = media.map.flatMap({ URL(string: $0, relativeTo: piece.url)?.absoluteURL }) {
-                guard let head = await get(map, plan.headers, agent, limit: 16 * 1024, from: media.mapFrom) else { return finding(.video, .silent, map) }
+            if let map = entry.map.flatMap({ URL(string: $0, relativeTo: piece.url)?.absoluteURL }) {
+                guard let head = await get(map, plan.headers, agent, limit: 16 * 1024, from: entry.mapFrom) else { return finding(.video, .silent, map) }
                 guard (200..<300).contains(head.status) else { return finding(.video, .refused(head.status), head.url) }
-                if media.key == nil, isLocked(head.bytes) { return finding(.video, .locked, head.url) }
+                // A list that tells which parts are protected is right about the others: they can share this head.
+                if entry.key == nil, !media.tellsLocks, isLocked(head.bytes) {
+                    return finding(.video, media.parts.contains { $0.map != entry.map } ? .lockedNow : .locked, head.url)
+                }
             }
-            guard let video = await get(at, plan.headers, agent, limit: 4 * 1024, from: media.entryFrom) else { return finding(.video, .silent, at) }
+            guard let video = await get(at, plan.headers, agent, limit: 4 * 1024, from: entry.from) else { return finding(.video, .silent, at) }
             guard (200..<300).contains(video.status) else { return finding(.video, .refused(video.status), video.url) }
             // Behind a key it can't be told from noise.
-            let answer = media.key != nil && !video.bytes.isEmpty ? .fine : sniff(video.bytes)
+            let answer = entry.key != nil && !video.bytes.isEmpty ? .fine : sniff(video.bytes)
             return finding(.video, answer, video.url)
         }
         return finding(step, .unknown, URL(string: next))
     }
 
-    /// The first of these qualities that sends video.
-    static func firstFine(_ plan: LivePlan, _ indices: [Int], agent: String) async -> Int? {
-        await withTaskGroup(of: (Int, Bool).self) { group in
+    /// The first of these qualities that sends video, and whether every one is copy protected.
+    static func firstFine(_ plan: LivePlan, _ indices: [Int], agent: String) async -> (index: Int?, locked: Bool) {
+        await withTaskGroup(of: (Int, Answer).self) { group in
             for index in indices {
                 var other = plan
                 other.index = index
                 let candidate = other
-                group.addTask { (index, await look(candidate, agent: agent).answer == .fine) }
+                group.addTask { (index, await look(candidate, agent: agent).answer) }
             }
-            var known: [Int: Bool] = [:]
-            for await (index, fine) in group {
-                known[index] = fine
+            var known: [Int: Answer] = [:]
+            for await (index, answer) in group {
+                known[index] = answer
                 // The best one that is known, once all before it are.
                 for index in indices {
-                    guard let fine = known[index] else { break }
-                    if fine {
+                    guard let answer = known[index] else { break }
+                    if answer == .fine {
                         group.cancelAll()
-                        return index
+                        return (index, false)
                     }
                 }
             }
-            return nil
+            return (nil, known.values.allSatisfy { $0 == .locked })
         }
     }
 
@@ -147,42 +154,56 @@ enum LiveCheck {
 
     /// What matters here of the list of one quality.
     struct Media {
-        /// The third piece from the end, where the player starts a live channel.
-        private(set) var entry: String?
-        private(set) var entryFrom: Int?
-        private(set) var map: String?
-        private(set) var mapFrom: Int?
-        /// Where the key is that opens the pieces.
-        private(set) var key: String?
-        private(set) var isLocked = false
+        /// A piece of video, with the key and the head that the list gives for it.
+        struct Part: Equatable {
+            var address: String
+            var from: Int?
+            /// Where the key is that opens it.
+            var key: String?
+            var map: String?
+            var mapFrom: Int?
+            var isLocked = false
+            /// The head is behind such a lock too.
+            var isMapLocked = false
+        }
+
+        private(set) var parts: [Part] = []
+        /// The list says itself what is copy protected.
+        private(set) var tellsLocks = false
+
+        /// A live channel starts at the third piece from the end. The player goes on from there and leaves out what it has no key for.
+        private var ahead: ArraySlice<Part> { parts.suffix(3) }
+        var entry: Part? { ahead.first { !$0.isLocked } ?? ahead.first }
+        /// Nothing from there on can play. A head that it has no key for is no piece to leave out: the player gives up on it.
+        var isLocked: Bool { !parts.isEmpty && (ahead.allSatisfy(\.isLocked) || ahead.first?.isMapLocked == true) }
+        var hasOpen: Bool { parts.contains { !$0.isLocked } }
 
         init(_ text: String) {
-            var pieces: [(String, Int?)] = []
-            var from: Int?
+            var part = Part(address: "")
             var end = 0
             for raw in text.split(whereSeparator: \.isNewline) {
                 let line = raw.trimmingCharacters(in: .whitespaces)
                 if line.hasPrefix("#EXT-X-KEY:") {
+                    // Several keys can be offered for the same pieces. The player takes the last one.
                     let a = HLSMaster.attributes(line)
                     let method = a["METHOD"] ?? "NONE", format = a["KEYFORMAT"]?.lowercased() ?? "identity", uri = a["URI"] ?? ""
-                    key = method == "AES-128" ? uri : nil
-                    if method != "NONE", format != "identity" || uri.lowercased().hasPrefix("skd:") || method.hasPrefix("SAMPLE-AES-") { isLocked = true }
+                    part.isLocked = method != "NONE" && (format != "identity" || uri.lowercased().hasPrefix("skd:") || method.hasPrefix("SAMPLE-AES-"))
+                    part.key = method == "AES-128" && !part.isLocked ? uri : nil
+                    if part.isLocked { tellsLocks = true }
                 } else if line.hasPrefix("#EXT-X-MAP:") {
                     let a = HLSMaster.attributes(line)
-                    map = a["URI"]
-                    mapFrom = a["BYTERANGE"].map { $0.contains("@") ? Int($0.split(separator: "@").last ?? "0") ?? 0 : 0 }
+                    part.map = a["URI"]
+                    part.isMapLocked = part.isLocked
+                    part.mapFrom = a["BYTERANGE"].map { $0.contains("@") ? Int($0.split(separator: "@").last ?? "0") ?? 0 : 0 }
                 } else if line.hasPrefix("#EXT-X-BYTERANGE:") {
-                    let parts = line.dropFirst("#EXT-X-BYTERANGE:".count).split(separator: "@")
-                    from = parts.count > 1 ? Int(parts[1]) : end
-                    end = (from ?? 0) + (parts.first.flatMap { Int($0) } ?? 0)
+                    let range = line.dropFirst("#EXT-X-BYTERANGE:".count).split(separator: "@")
+                    part.from = range.count > 1 ? Int(range[1]) : end
+                    end = (part.from ?? 0) + (range.first.flatMap { Int($0) } ?? 0)
                 } else if !line.isEmpty, !line.hasPrefix("#") {
-                    pieces.append((line, from))
-                    from = nil
+                    part.address = line
+                    parts.append(part)
+                    part.from = nil
                 }
-            }
-            if let piece = pieces.suffix(3).first {
-                entry = piece.0
-                entryFrom = piece.1
             }
         }
     }
@@ -220,7 +241,7 @@ enum LiveCheck {
     /// Marks of a protected track in the head of an MP4.
     static func isLocked(_ b: [UInt8]) -> Bool {
         let data = Data(b)
-        return ["encv", "enca", "pssh"].contains { data.range(of: Data($0.utf8)) != nil }
+        return ["encv", "enca"].contains { data.range(of: Data($0.utf8)) != nil }
     }
 
     private struct Piece { var status: Int; var url: URL; var bytes: [UInt8] }

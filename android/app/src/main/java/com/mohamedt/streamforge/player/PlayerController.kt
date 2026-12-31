@@ -591,8 +591,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             // What was wrong with the first one is what there is to tell when none works.
             if (liveFinding == null && !finding.isFine) liveFinding = finding
             if (started || recoveryJob != null || error != null || mpv.destroyed) return@launch
-            // Copy protected in every quality: the player can't open that by any way.
-            if (next.whole && finding.answer == LiveCheck.Answer.Locked) {
+            if (next.isLocked) {
                 fileStarted = false
                 mpv.command("stop")
                 return@launch fail(finding.text.orEmpty())
