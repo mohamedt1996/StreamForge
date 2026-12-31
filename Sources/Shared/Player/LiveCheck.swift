@@ -33,6 +33,9 @@ enum LiveCheck {
         /// Waiting or trying the same again won't make a picture of it.
         var isFinal: Bool { answer != .fine && answer != .silent }
 
+        /// Already tells that this host refused with this code.
+        func tells(_ host: String, _ code: Int) -> Bool { answer == .refused(code) && self.host.lowercased() == host.lowercased() }
+
         /// Nil when there is nothing wrong with what the channel sends.
         var text: String? {
             switch answer {

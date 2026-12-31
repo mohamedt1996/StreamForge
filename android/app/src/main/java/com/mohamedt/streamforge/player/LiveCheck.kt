@@ -43,6 +43,9 @@ object LiveCheck {
         /** Waiting or trying the same again won't make a picture of it. */
         val isFinal: Boolean get() = !isFine && answer != Answer.Silent
 
+        /** Already tells that this host refused with this code. */
+        fun tells(host: String, code: Int): Boolean = answer == Answer.Refused(code) && this.host.equals(host, ignoreCase = true)
+
         /** Null when there is nothing wrong with what the channel sends. */
         val text: String? get() = when (answer) {
             Answer.Fine -> null

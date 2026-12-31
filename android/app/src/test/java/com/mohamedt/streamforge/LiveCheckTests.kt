@@ -38,6 +38,14 @@ class LiveCheckTests {
         assertEquals("i.mp4", parts.map); assertEquals(0L, parts.mapFrom); assertEquals(700L, parts.entryFrom)
     }
 
+    /** The Control D check may find the same: once is enough. */
+    @Test fun tellsARefusalOnce() {
+        val refused = LiveCheck.Finding(LiveCheck.Step.QUALITY, Answer.Refused(403), "cdn.example")
+        assertTrue(refused.tells("CDN.example", 403))
+        assertFalse(refused.tells("cdn.example", 451)); assertFalse(refused.tells("other.example", 403))
+        assertFalse(refused.copy(answer = Answer.Silent).tells("cdn.example", 403))
+    }
+
     @Test fun tellsAKeyFromCopyProtection() {
         fun media(key: String) = LiveCheck.Media("#EXTM3U\n#EXT-X-KEY:$key\n#EXTINF:4,\na.ts\n")
         val open = media("METHOD=AES-128,URI=\"https://k.example/1.key\",IV=0x1")

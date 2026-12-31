@@ -141,7 +141,7 @@ object ControlD : Dns {
                 client.newCall(okhttp3.Request.Builder().url(next).build()).execute().use { r ->
                     when {
                         r.isRedirect -> r.header("Location")?.let { next.resolve(it) } ?: return null
-                        r.code in listOf(401, 403, 451) -> return Finding("$host refused this device (error ${r.code}).")
+                        r.code in listOf(401, 403, 451) -> return Finding("$host refused this device (error ${r.code}).", host, r.code)
                         !r.isSuccessful -> null
                         else -> {
                             val source = r.body.source()
@@ -160,7 +160,8 @@ object ControlD : Dns {
         return CLEAN
     }
 
-    class Finding(val text: String) { val isClean: Boolean get() = this === CLEAN }
+    /** [host] and [code]: who refused this device, and how. */
+    class Finding(val text: String, val host: String? = null, val code: Int? = null) { val isClean: Boolean get() = this === CLEAN }
     private val CLEAN = Finding("Control D doesn't block this address, so the problem is likely elsewhere.")
 
     private fun answers(list: List<InetAddress>, port: Int) = list.take(3).any { address ->

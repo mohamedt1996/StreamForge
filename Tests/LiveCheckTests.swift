@@ -55,6 +55,10 @@ final class LiveCheckTests: XCTestCase {
         XCTAssertEqual(refused.label, "quality gives error 403, another host than the channel's")
         XCTAssertTrue(refused.isFinal)
         XCTAssertTrue(refused.text?.contains("cdn.example") == true && refused.text?.contains("403") == true)
+        // The Control D check may find the same: once is enough.
+        XCTAssertTrue(refused.tells("CDN.example", 403))
+        XCTAssertFalse(refused.tells("cdn.example", 451))
+        XCTAssertFalse(refused.tells("other.example", 403))
         XCTAssertFalse(LiveCheck.Finding(step: .video, answer: .silent, host: "cdn.example").isFinal)
         XCTAssertNil(LiveCheck.Finding(step: .video, answer: .fine, host: "cdn.example").text)
         for answer: LiveCheck.Answer in [.nothing, .notice, .locked, .unknown, .refused(451), .refused(404), .refused(500)] {

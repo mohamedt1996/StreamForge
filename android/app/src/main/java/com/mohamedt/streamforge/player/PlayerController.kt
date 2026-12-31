@@ -111,7 +111,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     var status by mutableStateOf<String?>(null); private set
     var error by mutableStateOf<String?>(null); private set
     /** What Control D has to do with the error, once that is known. */
-    var controlDFinding by mutableStateOf<String?>(null); private set
+    private var controlDFound by mutableStateOf<ControlD.Finding?>(null)
+    /** What to show of it: a refusal that the error tells already isn't said twice. */
+    val controlDFinding: String? get() = controlDFound?.takeUnless { it.host != null && it.code != null && liveFinding?.tells(it.host, it.code) == true }?.text
     /** Torrents don't use a name of their own; everything else may be blocked or sent elsewhere by Control D. */
     val canPlayWithoutControlD: Boolean get() = ControlD.isOn && torrentSource == null && !homeLost
     /** The error shown is that the home server can't be reached: Tailscale is needed. */
@@ -189,7 +191,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private var liveWay: Job? = null
     /** Asks what a channel that doesn't start sends instead. */
     private var liveWhy: Job? = null
-    private var liveFinding: LiveCheck.Finding? = null
+    private var liveFinding by mutableStateOf<LiveCheck.Finding?>(null)
     /** Ways tried since the channel was chosen. */
     private var liveTries = 0
     private var openedAt = 0L
@@ -306,7 +308,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         liveWay?.cancel(); liveWay = null; liveWhy?.cancel(); liveWhy = null; liveFinding = null; liveTries = 0
         if (newTitle) WatchParty.changed(this)
         positionMs = 0; durationMs = 0; cachedMs = 0; started = false; buffering = true; error = null; status = null
-        controlDFinding = null
+        controlDFound = null
         homeJob?.cancel(); homeJob = null
         fileStarted = false; fileLoaded = false
         segments = emptyList(); addonSubtitles = emptyList(); autoSkipped.clear()
@@ -517,7 +519,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     fun retry() {
-        controlDFinding = null
+        controlDFound = null
         if (started) {
             // Pick up where playback stopped (re-resolving the source), not from the original start.
             recoveryJob?.cancel(); recoveryJob = null
@@ -666,7 +668,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     private fun askControlD() {
-        controlDFinding = null
+        controlDFound = null
         val url = playingUrl
         if (!canPlayWithoutControlD || url == null) return
         val generation = loadGeneration
@@ -674,7 +676,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             // Each quality can have a host of its own, and Control D goes by host.
             val quality = livePlan?.let { it.master?.variants?.getOrNull(it.index)?.url }
             val found = withContext(Dispatchers.IO) { runCatching { ControlD.diagnose(url)?.let { if (it.isClean && quality != null) ControlD.diagnose(quality) ?: it else it } }.getOrNull() }
-            if (generation == loadGeneration && error != null) controlDFinding = found?.text
+            if (generation == loadGeneration && error != null) controlDFound = found
         }
     }
 

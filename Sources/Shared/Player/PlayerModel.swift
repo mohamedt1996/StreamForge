@@ -283,7 +283,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     @ObservationIgnored private var liveWay: Task<Void, Never>?
     /// Asks what a channel that doesn't start sends instead.
     @ObservationIgnored private var liveWhy: Task<Void, Never>?
-    @ObservationIgnored private var liveFinding: LiveCheck.Finding?
+    private var liveFinding: LiveCheck.Finding?
     /// For the report: what was opened since the channel was chosen, and what the player said last.
     @ObservationIgnored private var liveTries: [String] = []
     @ObservationIgnored private var playerError: String?
@@ -1135,6 +1135,12 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     /// Moving since it was last loaded.
     private var isPlayingOn: Bool { hasStarted && errorText == nil && lastProgressPosition >= 0 && Date().timeIntervalSince(lastProgressAt) < 2.5 }
+
+    /// What to show of it: a refusal that the error tells already isn't said twice.
+    var controlDNote: String? {
+        if case .refused(let host, let code)? = controlDFinding, liveFinding?.tells(host, code) == true { return nil }
+        return controlDFinding?.text
+    }
 
     private func askControlD() {
         controlDTask?.cancel()
