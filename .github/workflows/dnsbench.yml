@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: dnsbench2
+  group: dnsbench2b
   cancel-in-progress: true
 jobs:
   iphone:
@@ -66,4 +66,4 @@ jobs:
           cat out.txt
           echo "::notice title=iphone::$(python3 -c 'print(open("out.txt").read()[:3900].replace("%","%25").replace("\n","%0A"))')"
           echo "::notice title=iphone2::$(python3 -c 'print(open("out.txt").read()[3900:7800].replace("%","%25").replace("\n","%0A"))')"
-          sudo pkill -f net.py || true; pkill -f site.py || true
+          networksetup -listallnetworkservices | tail -n +2 | while read -r s; do sudo networksetup -setdnsservers "$s" Empty || true; done; sudo pkill -f net.py || true; pkill -f site.py || true
