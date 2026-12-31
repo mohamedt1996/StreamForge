@@ -74,8 +74,8 @@
 "4-digit PIN (empty for none)" = "رمز من 4 أرقام (اتركه فارغًا لإلغائه)";
 "4-digit pin (empty for none)" = "رمز من 4 أرقام (اتركه فارغًا لإلغائه)";
 "5 min" = "5 دقائق";
-"A DNS of your own, for StreamForge only" = "خادم DNS خاص بك، لتطبيق StreamForge فقط";
-"A dns of your own, for streamforge only" = "خادم DNS خاص بك، لتطبيق StreamForge فقط";
+"A DNS of your own, for live TV only" = "خادم DNS خاص بك، للبث التلفزيوني المباشر فقط";
+"A dns of your own, for live tv only" = "خادم DNS خاص بك، للبث التلفزيوني المباشر فقط";
 "A title or a channel" = "عنوان أو قناة";
 "API key" = "مفتاح API";
 "API keys" = "مفاتيح API";

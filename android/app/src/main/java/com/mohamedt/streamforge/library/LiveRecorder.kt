@@ -42,7 +42,7 @@ data class LocalRecording(
 object LiveRecorder {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val serializer = ListSerializer(LocalRecording.serializer())
-    private val client by lazy { Http.client.newBuilder().readTimeout(20, TimeUnit.SECONDS).build() }
+    private val client by lazy { Http.live.newBuilder().readTimeout(20, TimeUnit.SECONDS).build() }
 
     var active by mutableStateOf<LocalRecording?>(null); private set
     var recordings by mutableStateOf<List<LocalRecording>>(emptyList()); private set

@@ -235,11 +235,12 @@ final class MPVPlayer {
 
     // MARK: Commands
 
+    /// `tv`: a channel, live or catch-up.
     @MainActor
-    func load(_ url: URL, start: Double? = nil, headers: [String: String] = [:], title: String? = nil, live: Bool = false,
+    func load(_ url: URL, start: Double? = nil, headers: [String: String] = [:], title: String? = nil, tv: Bool, live: Bool,
               timeshift: Timeshift? = nil, plan: LivePlan? = nil) {
         guard let mpv = handle else { return }
-        let target = Self.prepare(mpv, url, headers: headers, plan: plan)
+        let target = Self.prepare(mpv, url, headers: headers, tv: tv, plan: plan)
         mpv_set_property_string(mpv, "start", start.map { String(format: "%.2f", $0) } ?? "none")
         mpv_set_property_string(mpv, "force-media-title", title ?? "")
         // Live streams: small cache, no back-buffer, don't cache forever.
@@ -270,11 +271,21 @@ final class MPVPlayer {
     }
 
     /// Sets what belongs to one address, and returns what to open: with a plan for a live channel, that.
-    static func prepare(_ mpv: OpaquePointer, _ url: URL, headers: [String: String], plan: LivePlan?) -> String {
+    static func prepare(_ mpv: OpaquePointer, _ url: URL, headers: [String: String], tv: Bool, plan: LivePlan?) -> String {
+        // Control D is for channels only: they connect through the app, everything else by itself.
+        mpv_set_property_string(mpv, "http-proxy", tv ? ControlD.playerProxy : "")
         // The fields are told apart by commas, which values may hold too.
         let fields = headers.merging(plan?.headers ?? [:]) { $1 }
             .map { "\($0.key): \($0.value.replacingOccurrences(of: ",", with: "\\,"))" }.joined(separator: ",")
-        mpv_set_property_string(mpv, "http-header-fields", fields)
+        if fields.isEmpty {
+            // Set to nothing, mpv sends an empty line in their place: the request ends there, before the proxy's password.
+            var clear: [UnsafePointer<CChar>?] = ["change-list", "http-header-fields", "clr", ""].map { UnsafePointer(strdup($0)) }
+            clear.append(nil)
+            mpv_command(mpv, &clear)
+            for text in clear where text != nil { free(UnsafeMutablePointer(mutating: text)) }
+        } else {
+            mpv_set_property_string(mpv, "http-header-fields", fields)
+        }
         let list = plan?.list.flatMap { LiveTuner.write($0) }
         mpv_set_property_string(mpv, "demuxer-lavf-o", list == nil ? "" : LiveTuner.listOptions)
         // When ffmpeg can't open that list, mpv would take it for a plain playlist and play what it finds there one by one.

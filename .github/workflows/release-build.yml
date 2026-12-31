@@ -51,7 +51,7 @@ jobs:
             - Record a series, and record live TV on the server or the device
             - Jellyfin and Plex titles on Home and in the sources menu
             - Watch together, two subtitles at once, automatic switch to another source when one fails
-            - Control D DNS for the app only
+            - Control D DNS for live TV only
             - Faster torrent start, and torrents that recover instead of looping
             - Changes on the server appear in open apps right away
             - Sync server: channel editor, dead channel check, shared lists, requests, invite links, guest access, kids' limits, alerts, two-step sign-in, backups and watch history

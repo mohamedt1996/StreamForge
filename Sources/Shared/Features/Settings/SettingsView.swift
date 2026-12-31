@@ -956,7 +956,7 @@ struct LiveSettingsView: View {
 }
 
 
-/// Control D DNS for this app only.
+/// Control D DNS for live TV only.
 struct ControlDSettingsView: View {
     @State private var saved = ControlD.current
     @State private var paused = ControlD.paused
@@ -996,22 +996,18 @@ struct ControlDSettingsView: View {
                 .disabled(checking || text.trimmed.isEmpty)
                 if saved != nil, paused {
                     Button("Turn Back On") {
-                        Task {
-                            await ControlD.resume()
-                            paused = false
-                            message = "Control D is on"
-                        }
+                        ControlD.resume()
+                        paused = false
+                        message = "Control D is on"
                     }
                     .disabled(checking)
                 }
                 if saved != nil {
                     Button("Turn Off", role: .destructive) {
-                        Task {
-                            await ControlD.disable()
-                            saved = nil
-                            paused = false
-                            message = "Control D is off"
-                        }
+                        ControlD.disable()
+                        saved = nil
+                        paused = false
+                        message = "Control D is off"
                     }
                     .disabled(checking)
                 }
@@ -1019,7 +1015,7 @@ struct ControlDSettingsView: View {
                     Text(note).font(.footnote).foregroundStyle(Theme.secondaryText)
                 }
             } footer: {
-                Text("Only StreamForge uses it, on this device, including the video player. Web trailers may keep the system DNS, and a DNS profile or VPN for the whole device takes precedence. If your server's address is a local name such as nas.local, use its IP address instead. If a channel plays only without Control D, your profile blocks or redirects its address: the player names it, and a Bypass rule in the Control D dashboard fixes it.")
+                Text("For live TV only, on this device: channels, catch-up and recording a channel. Torrents, films, series and downloads keep the device's own DNS. A DNS profile or VPN for the whole device takes precedence. If a channel plays only without Control D, your profile blocks or redirects its address: the player names it, and a Bypass rule in the Control D dashboard fixes it.")
             }
         }
         .hiddenListBackground()

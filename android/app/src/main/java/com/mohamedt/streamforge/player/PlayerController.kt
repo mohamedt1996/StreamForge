@@ -53,6 +53,8 @@ data class PlaybackRequest(
     val catchup: Programme? = null,
 ) {
     val isLive get() = channelId != null && catchup == null
+    /** A channel, live or catch-up. Control D is for these only. */
+    val isTv get() = channelId != null
 }
 
 /** Hands a request to PlayerActivity. */
@@ -114,8 +116,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private var controlDFound by mutableStateOf<ControlD.Finding?>(null)
     /** What to show of it: a refusal that the error tells already isn't said twice. */
     val controlDFinding: String? get() = controlDFound?.takeUnless { it.host != null && it.code != null && liveFinding?.tells(it.host, it.code) == true }?.text
-    /** Torrents don't use a name of their own; everything else may be blocked or sent elsewhere by Control D. */
-    val canPlayWithoutControlD: Boolean get() = ControlD.isOn && torrentSource == null && !homeLost
+    /** Only channels use Control D, which may block their address or send it elsewhere. */
+    val canPlayWithoutControlD: Boolean get() = request.isTv && ControlD.isOn && !homeLost
     /** The error shown is that the home server can't be reached: Tailscale is needed. */
     val homeLost: Boolean get() = error == tr(ServerSync.HOME_HELP)
     private var homeJob: Job? = null
@@ -339,7 +341,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 lastProgressAt = SystemClock.elapsedRealtime()
                 playingUrl = url; playingHeaders = headers
                 follow(plan)
-                mpv.load(plan?.url ?: url, start, headers + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit)
+                mpv.load(plan?.url ?: url, start, headers + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
                 resolving = false
                 if (r.isLive) refreshProgramme()
                 loadSubtitles(r)
@@ -895,7 +897,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 mpv.setFlag("pause", stayPaused)
                 playingUrl = url; playingHeaders = headers
                 follow(plan)
-                mpv.load(plan?.url ?: url, resumeAt, headers + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit)
+                mpv.load(plan?.url ?: url, resumeAt, headers + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

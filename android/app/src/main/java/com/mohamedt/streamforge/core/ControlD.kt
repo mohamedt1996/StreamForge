@@ -52,9 +52,10 @@ data class ControlDResolver(val host: String, val path: String) {
 }
 
 /**
- * Optional Control D DNS for the app's own traffic: every OkHttp client resolves through [Dns] below,
- * and the video player goes through [DnsProxy], because libmpv can only use the system resolver.
- * There is no silent fallback to the system DNS: that would bypass the user's rules.
+ * Optional Control D DNS, for live TV only: channels, their previews and recordings, catch-up, and what the app
+ * asks a channel itself. [Http.live] resolves through [Dns] below, and the video player goes through [DnsProxy] when
+ * it plays a channel, because libmpv can only use the system resolver. Torrents, films, addons, artwork and downloads
+ * keep the device's own DNS. For channels there is no silent fallback to that: it would bypass the user's rules.
  */
 object ControlD : Dns {
     private const val KEY = "controld.resolver"
@@ -83,14 +84,14 @@ object ControlD : Dns {
         Http.client.connectionPool.evictAll()
     }
 
-    /** For mpv's `http-proxy`; "" when Control D is off. */
+    /** For mpv's `http-proxy` when it plays live TV; "" when Control D is off. */
     val playerProxy: String get() = if (active == null) "" else proxy.url
 
     fun init() {
         active = ControlDResolver.parse(Store.secret(KEY))?.let { Active(it, dns(it)) }
     }
 
-    /** Checks the resolver answers before switching to it, so a typo can't cut the app off. Blocking. */
+    /** Checks the resolver answers before switching to it, so a typo can't cut the channels off. Blocking. */
     fun enable(raw: String) {
         val resolver = ControlDResolver.parse(raw)
             ?: throw IllegalArgumentException("That isn't a Control D resolver ID or link")
@@ -114,14 +115,14 @@ object ControlD : Dns {
     }
 
     /**
-     * Why something doesn't play while Control D is on: follows [url] like the player does (redirects, then
+     * Why a channel doesn't play while Control D is on: follows [url] like the player does (redirects, then
      * an HLS playlist to its first stream and segment) and compares each answer with Control D's unfiltered
      * resolver. Null when nothing can be said. Blocking.
      */
     fun diagnose(url: String): Finding? {
         val a = active ?: return null
         val plain = dns(ControlDResolver.parse("p0")!!)
-        val client = Http.client.newBuilder().followRedirects(false).followSslRedirects(false)
+        val client = Http.live.newBuilder().followRedirects(false).followSslRedirects(false)
             .connectTimeout(6, TimeUnit.SECONDS).callTimeout(10, TimeUnit.SECONDS).build()
         var next = url.toHttpUrlOrNull() ?: return null
         val seen = HashSet<String>()

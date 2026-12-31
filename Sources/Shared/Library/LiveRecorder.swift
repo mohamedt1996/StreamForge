@@ -135,6 +135,7 @@ private final class StreamCopy: NSObject, URLSessionDataDelegate, @unchecked Sen
         config.timeoutIntervalForRequest = 20
         config.timeoutIntervalForResource = 24 * 3600
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        ControlD.cover(config)
         let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         self.session = session
         var request = URLRequest(url: url)

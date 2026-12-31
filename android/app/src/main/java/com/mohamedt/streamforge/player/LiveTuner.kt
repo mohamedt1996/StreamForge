@@ -183,7 +183,7 @@ object LiveTuner {
     /** Null when nothing usable answered. A page without text is something else than a list. */
     private fun look(url: String): Page? {
         val jar = Jar()
-        val client = Http.client.newBuilder().cookieJar(jar).connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
+        val client = Http.live.newBuilder().cookieJar(jar).connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
             .callTimeout(12, TimeUnit.SECONDS).build()
         val request = runCatching { Request.Builder().url(url).header("User-Agent", agent).build() }
             .getOrNull() ?: return null

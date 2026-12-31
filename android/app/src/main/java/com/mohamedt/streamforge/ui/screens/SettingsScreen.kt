@@ -328,7 +328,7 @@ private val settingsGroups = listOf(
         item { SyncServerSection() }
         if (ServerSync.signedIn) item { WatchPartySection() }
     },
-    SettingsGroup("Control D DNS", "A DNS of your own, for StreamForge only", Icons.Filled.Language, Color(0xFF3C7A89)) { _ -> item { ControlDSection() } },
+    SettingsGroup("Control D DNS", "A DNS of your own, for live TV only", Icons.Filled.Language, Color(0xFF3C7A89)) { _ -> item { ControlDSection() } },
     SettingsGroup("Is everything working?", "Checks each part and says what to do", Icons.Filled.MonitorHeart, Color(0xFF2FA36B)) { _ -> item { com.mohamedt.streamforge.ui.SelfCheckSection() } },
     SettingsGroup("About and updates", "Version, new builds", Icons.Filled.Info, Color(0xFF6B7080)) { s -> item { AboutSection(s) } },
 )
@@ -752,7 +752,7 @@ fun MediaServerScreen(accountId: String) {
     }
 }
 
-/** Control D DNS for this app only. */
+/** Control D DNS for live TV only. */
 @Composable
 private fun ControlDSection() {
     val scope = rememberCoroutineScope()
@@ -761,8 +761,8 @@ private fun ControlDSection() {
     var text by remember { mutableStateOf(saved) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    Section("Control D DNS", "Only StreamForge uses it, on this device. Covers the guide, artwork, addons and the video player; " +
-        "torrents and web trailers keep the system DNS. If Control D can't be reached, the app doesn't fall back to another DNS.") {
+    Section("Control D DNS", "For live TV only, on this device: channels, catch-up and recording a channel. Torrents, films, series and downloads " +
+        "keep the device's own DNS. If Control D can't be reached, channels don't fall back to another DNS.") {
         Field("Resolver ID or link, e.g. abcd1234", text) { text = it }
         Row {
             ActionPrimary(enabled = !busy && text.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Palette.accent), onClick = {

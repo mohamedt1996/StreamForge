@@ -220,6 +220,7 @@ enum LiveTuner {
             config.timeoutIntervalForRequest = 8
             config.timeoutIntervalForResource = 12
             config.requestCachePolicy = .reloadIgnoringLocalCacheData
+            ControlD.cover(config)
             let session = URLSession(configuration: config)
             defer { session.invalidateAndCancel() }
             var request = URLRequest(url: url)

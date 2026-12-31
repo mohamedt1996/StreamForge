@@ -215,7 +215,7 @@ object LiveCheck {
 
     /** Null when nothing answered in time. Of anything but a text, the first bytes do. */
     private fun get(url: HttpUrl, headers: Map<String, String>, agent: String, limit: Long = 512 * 1024, from: Long? = null): Piece? {
-        val client = Http.client.newBuilder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS).build()
+        val client = Http.live.newBuilder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS).build()
         val request = Request.Builder().url(url).header("User-Agent", agent)
         for ((name, value) in headers) request.header(name, value)
         if (from != null) request.header("Range", "bytes=$from-${from + limit - 1}")
