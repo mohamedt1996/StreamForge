@@ -121,11 +121,11 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
     }
     fun setSurfaceSize(w: Int, h: Int) { if (!destroyed) lib.setPropertyString("android-surface-size", "${w}x$h") }
 
-    /** [ownList]: [url] is a list the app wrote for a live channel, see [LiveTuner]. */
-    fun load(url: String, start: Double? = null, headers: Map<String, String> = emptyMap(), live: Boolean = false, title: String? = null, ownList: Boolean = false) {
+    /** [ownList]: [url] is a list the app wrote for a live channel, see [LiveTuner]. [limit]: the most to take of a channel with several qualities. */
+    fun load(url: String, start: Double? = null, headers: Map<String, String> = emptyMap(), live: Boolean = false, title: String? = null, ownList: Boolean = false, limit: Long? = null) {
         if (destroyed) return
         if (!surfaceAttached && !videoDropped) {
-            pendingLoad = { load(url, start, headers, live, title, ownList) }
+            pendingLoad = { load(url, start, headers, live, title, ownList, limit) }
             return
         }
         val s = Settings.values
@@ -134,6 +134,9 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
         // The fields are told apart by commas, which values may hold too.
         lib.setPropertyString("http-header-fields", headers.entries.joinToString(",") { "${it.key}: ${it.value.replace(",", "\\,")}" })
         lib.setPropertyString("demuxer-lavf-o", if (ownList) LiveTuner.LIST_OPTIONS else "")
+        // When ffmpeg can't open that list, mpv would take it for a plain playlist and play what it finds there one by one.
+        lib.setPropertyString("demuxer", if (ownList) "lavf" else "")
+        lib.setPropertyString("hls-bitrate", limit?.coerceAtMost(2_000_000_000)?.toString() ?: "max")
         lib.setPropertyString("start", start?.let { "%.2f".format(java.util.Locale.US, it) } ?: "none")
         lib.setPropertyString("force-media-title", title ?: "")
         if (preview) {

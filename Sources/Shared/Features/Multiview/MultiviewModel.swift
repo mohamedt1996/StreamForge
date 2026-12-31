@@ -37,11 +37,31 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
         isBuffering = true
         hasStarted = false
         plan = nil
+        finding = nil
+        askedHome = false
         open(url)
     }
 
     private var plan: LivePlan?
     private var opening: Task<Void, Never>?
+    /// What the channel sent instead of video.
+    private var finding: LiveCheck.Finding?
+    private var askedHome = false
+
+    /// Another quality, or the channel's address as it is. False when that was tried.
+    private func openAnotherWay() -> Bool {
+        guard !hasStarted, let plan, plan.list != nil else { return false }
+        let title = channel.name
+        opening?.cancel()
+        opening = Task { [weak self] in
+            let (next, finding) = await LiveTuner.another(plan)
+            guard let self, !Task.isCancelled, let url = URL(string: next.address) else { return }
+            if self.finding == nil, finding.answer != .fine { self.finding = finding }
+            self.plan = next
+            self.player.load(url, title: title, live: true, plan: next)
+        }
+        return true
+    }
 
     private func open(_ url: URL) {
         opening?.cancel()
@@ -90,6 +110,7 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
             if let v = value as? Double, v > 0.3, !hasStarted {
                 hasStarted = true
                 isBuffering = false
+                if let plan { LiveTuner.worked(plan) }
             }
         case "paused-for-cache":
             isBuffering = (value as? Bool) ?? false
@@ -104,12 +125,14 @@ final class MultiviewTile: Identifiable, MPVPlayerDelegate {
 
     func mpvEndFile(error: String?) {
         if let error {
-            if plan?.fromMemory == true, !hasStarted, !ServerSync.shared.homeUnreachable, let live = DispatcharrStore.shared.liveSource(channel.id), let url = live.client.liveURL(live.id) {
+            if openAnotherWay() { return }
+            if !askedHome, plan?.fromMemory == true, !hasStarted, !ServerSync.shared.homeUnreachable, let live = DispatcharrStore.shared.liveSource(channel.id), let url = live.client.liveURL(live.id) {
                 // The saved address may be what failed.
                 plan = nil
+                askedHome = true
                 return open(url)
             }
-            errorText = error
+            errorText = hasStarted ? error : finding?.text ?? error
             isBuffering = false
         }
     }

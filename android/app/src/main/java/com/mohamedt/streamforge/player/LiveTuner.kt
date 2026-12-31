@@ -16,6 +16,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runInterruptible
 import okhttp3.Cookie
 import okhttp3.CookieJar
@@ -23,8 +25,10 @@ import okhttp3.HttpUrl
 import okhttp3.Request
 
 /** How a live channel is opened: the address, or a list of the app's own with one quality of it. */
-class LivePlan(
+data class LivePlan(
     val url: String,
+    /** The channel's own, also when [url] is a list of the app. */
+    val address: String = url,
     val headers: Map<String, String> = emptyMap(),
     /** [url] is a list written by [LiveTuner]. */
     val ownList: Boolean = false,
@@ -33,7 +37,16 @@ class LivePlan(
     val master: HlsMaster? = null,
     val index: Int = 0,
     val slow: Boolean = false,
-)
+    /** The playlist channel, as the app numbers it. */
+    val channel: Long? = null,
+    /** The second quality tried. */
+    val isSecond: Boolean = false,
+    /** Everything the channel offers, opened by the player itself: the app's own list didn't work. [limit]: what to take then, in bits per second. */
+    val whole: Boolean = false,
+    val limit: Long? = null,
+) {
+    fun at(index: Int) = copy(index = index)
+}
 
 /** Finds out what a playlist channel offers before the player opens it. See [HlsMaster] for why. */
 object LiveTuner {
@@ -58,29 +71,79 @@ object LiveTuner {
                 val saved = source.client.savedUrl(source.id)
                 val now = ask(url, saved)
                 val first = now ?: saved ?: return@runInterruptible LivePlan(url)
-                return@runInterruptible read(first, now == null, tile, began) ?: LivePlan(first, fromMemory = now == null)
+                return@runInterruptible read(first, now == null, tile, began, channelId) ?: LivePlan(first, fromMemory = now == null)
             }
-            read(url, true, tile, began) ?: run {
+            read(url, true, tile, began, channelId) ?: run {
                 // The saved address didn't answer: the server may know a newer one.
                 val newer = if (canAsk && home != null) ask(home, url)?.takeIf { it != url } else null
-                if (newer == null) LivePlan(url, fromMemory = true) else read(newer, false, tile, began) ?: LivePlan(newer)
+                if (newer == null) LivePlan(url, fromMemory = true) else read(newer, false, tile, began, channelId) ?: LivePlan(newer)
             }
+        }.copy(channel = channelId)
+    }
+
+    private val agent: String get() = Settings.values.userAgent.ifEmpty { "StreamForge/1.0 (Android; mpv)" }
+
+    // MARK: When it doesn't open
+
+    /** Why the channel in [plan] doesn't start. */
+    suspend fun why(plan: LivePlan): LiveCheck.Finding = LiveCheck.look(plan, agent)
+
+    /**
+     * The way to go when the app's own list didn't open: another quality that does send video, or else the channel's
+     * address as it is, so that a channel never plays less than it would without the app's list.
+     */
+    suspend fun another(plan: LivePlan): Pair<LivePlan, LiveCheck.Finding> = coroutineScope {
+        // One that sends video and still doesn't open: the list is what the player can't handle.
+        val spares = if (plan.isSecond) emptyList() else plan.master?.insteadOf(plan.index).orEmpty()
+        val candidate = async { LiveCheck.firstFine(plan, spares, agent) }
+        val finding = LiveCheck.look(plan, agent)
+        val index = if (finding.isFine) null else candidate.await()
+        candidate.cancel()
+        val master = plan.master
+        if (index != null && master != null) {
+            Broken.note(plan)
+            open(plan.copy(master = master.without(master.broken + plan.index), isSecond = true), index)?.let { return@coroutineScope it to finding }
         }
+        whole(plan, expected(plan.slow)) to finding
+    }
+
+    private fun whole(plan: LivePlan, speed: Double?) = LivePlan(plan.address, fromMemory = plan.fromMemory, slow = plan.slow, channel = plan.channel, master = plan.master, index = plan.index,
+        whole = true, limit = speed?.let { (it / HlsMaster.ROOM).toLong() })
+
+    /** The player plays what it was given: a channel that needs its whole address gets that at once next time. */
+    fun worked(plan: LivePlan) { if (plan.whole) Broken.noteList(plan) }
+
+    /** This quality showed nothing. */
+    fun failed(plan: LivePlan) { if (plan.ownList) Broken.note(plan) }
+
+    /** What didn't open in the last hour. */
+    private object Broken {
+        private val qualities = ConcurrentHashMap<Pair<Long, Long>, Long>()
+        private val lists = ConcurrentHashMap<Long, Long>()
+
+        fun note(plan: LivePlan) {
+            qualities[(plan.channel ?: return) to (plan.master?.variants?.getOrNull(plan.index)?.bandwidth ?: return)] = System.nanoTime()
+        }
+        fun noteList(plan: LivePlan) { lists[plan.channel ?: return] = System.nanoTime() }
+        fun list(channel: Long) = isRecent(lists[channel])
+        fun mark(master: HlsMaster, channel: Long) = master.without(master.variants.indices.filter { isRecent(qualities[channel to master.variants[it].bandwidth]) }.toSet())
+        private fun isRecent(at: Long?) = at != null && System.nanoTime() - at < 3_600_000_000_000L
     }
 
     /** Null when the address didn't answer. */
-    private fun read(address: String, saved: Boolean, tile: Boolean, began: Long): LivePlan? {
+    private fun read(address: String, saved: Boolean, tile: Boolean, began: Long, channel: Long): LivePlan? {
         val asIs = LivePlan(address, fromMemory = saved)
         if (address in streams || !HlsMaster.mayBeList(address)) return asIs
         val page = look(address) ?: return null
         return when (val found = page.text?.let { HlsMaster.parse(it, page.url) }) {
             null -> asIs.also { streams += address }
-            HlsMaster.Found.Single -> write(HlsMaster.wrap(page.url))?.let { LivePlan(it, page.headers, ownList = true, fromMemory = saved) } ?: asIs
+            HlsMaster.Found.Single -> write(HlsMaster.wrap(page.url))?.let { LivePlan(it, address, page.headers, ownList = true, fromMemory = saved) } ?: asIs
             is HlsMaster.Found.Master -> {
                 val far = System.nanoTime() - began > 600_000_000L
                 val speed = if (tile) minOf(expected(far) ?: CAREFUL, CAREFUL) else expected(far)
-                val plan = LivePlan(address, page.headers, fromMemory = saved, master = found.master, slow = far || speed != null && speed <= CAREFUL)
-                open(plan, found.master.choose(speed)) ?: asIs
+                val master = Broken.mark(found.master, channel)
+                val plan = LivePlan(address, headers = page.headers, fromMemory = saved, master = master, slow = far || speed != null && speed <= CAREFUL)
+                if (Broken.list(channel)) whole(plan, speed) else open(plan, master.choose(speed)) ?: asIs
             }
         }
     }
@@ -105,7 +168,7 @@ object LiveTuner {
     fun open(plan: LivePlan, index: Int): LivePlan? {
         val master = plan.master ?: return null
         val file = write(master.only(index, Settings.values.audioLanguage, plan.slow)) ?: return null
-        return LivePlan(file, plan.headers, ownList = true, plan.fromMemory, master, index, plan.slow)
+        return plan.copy(url = file, ownList = true, index = index)
     }
 
     /** Addresses that turned out to be no list, so they aren't opened twice again. */
@@ -120,7 +183,7 @@ object LiveTuner {
         val jar = Jar()
         val client = Http.client.newBuilder().cookieJar(jar).connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
             .callTimeout(12, TimeUnit.SECONDS).build()
-        val request = runCatching { Request.Builder().url(url).header("User-Agent", Settings.values.userAgent.ifEmpty { "StreamForge/1.0 (Android; mpv)" }).build() }
+        val request = runCatching { Request.Builder().url(url).header("User-Agent", agent).build() }
             .getOrNull() ?: return null
         return try {
             client.newCall(request).execute().use { r ->

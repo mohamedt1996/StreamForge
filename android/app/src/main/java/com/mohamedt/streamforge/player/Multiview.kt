@@ -109,8 +109,28 @@ class Multiview(private val context: Context, private val limit: Int) {
                     opening = null
                     return@launch lost()
                 }
-                mpv.load(plan.url, headers = plan.headers, live = true, title = showing.name, ownList = plan.ownList)
+                show(plan)
             }
+        }
+
+        private var plan: LivePlan? = null
+        private var started = false
+        private var files = 0
+
+        private fun show(next: LivePlan) {
+            plan = next
+            started = false
+            fileStarted = false
+            mpv.load(next.url, headers = next.headers, live = true, title = channel.name, ownList = next.ownList, limit = next.limit)
+        }
+
+        /** Another quality, or the channel's address as it is. False when that was tried. */
+        private fun openAnotherWay(): Boolean {
+            val failed = plan?.takeIf { it.ownList && !started && !stopped } ?: return false
+            buffering = true
+            opening?.cancel()
+            opening = scope.launch { show(LiveTuner.another(failed).first) }
+            return true
         }
 
         fun stop() {
@@ -143,15 +163,25 @@ class Multiview(private val context: Context, private val limit: Int) {
             when (name) {
                 "paused-for-cache" -> buffering = value as? Boolean ?: false
                 "core-idle" -> if (value == false) buffering = false
-                "time-pos" -> if (((value as? Double) ?: 0.0) > 10) attempts = 0
+                "time-pos" -> {
+                    val at = (value as? Double) ?: 0.0
+                    if (at > 10) attempts = 0
+                    if (at > 0.3 && !started && fileStarted) { started = true; plan?.let { LiveTuner.worked(it) } }
+                }
                 // Live streams have no end: the connection was cut.
                 "eof-reached" -> if (value == true) lost()
             }
         }
 
         override fun onEvent(id: Int) {
-            if (id == Mpv.EVENT_START_FILE) fileStarted = true
-            if (id == Mpv.EVENT_END_FILE && fileStarted) { fileStarted = false; lost() }
+            if (id == Mpv.EVENT_START_FILE) { fileStarted = true; files++ }
+            if (id == Mpv.EVENT_END_FILE && fileStarted) { 
+                fileStarted = false
+                if (openAnotherWay()) return
+                val file = files
+                // A plain playlist ends too, and what it names starts after it.
+                scope.launch { delay(500); if (file == files) lost() }
+            }
         }
     }
 }

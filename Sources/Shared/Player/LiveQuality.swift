@@ -33,10 +33,13 @@ struct HLSMaster: Sendable {
 
     var variants: [Variant]
     var renditions: [Rendition]
+    /// Qualities that didn't open.
+    var broken: Set<Int> = []
 
     /// The best quality that fits `speed` (bits per second) with some room to spare; the best of all when it isn't known.
     func choose(_ speed: Double?) -> Int {
-        var playable = variants.indices.filter { variants[$0].hasVideo }
+        var playable = variants.indices.filter { variants[$0].hasVideo && !broken.contains($0) }
+        if playable.isEmpty { playable = variants.indices.filter { variants[$0].hasVideo } }
         if playable.isEmpty { playable = Array(variants.indices) }
         let fits = speed.map { limit in playable.filter { Double(variants[$0].bandwidth) * Self.room <= limit } } ?? playable
         func less(_ a: Int, _ b: Int) -> Bool { variants[a].bandwidth < variants[b].bandwidth }
@@ -46,8 +49,17 @@ struct HLSMaster: Sendable {
     /// The next quality down, or nil at the lowest.
     func below(_ index: Int) -> Int? {
         variants.indices
-            .filter { variants[$0].hasVideo == variants[index].hasVideo && variants[$0].bandwidth < variants[index].bandwidth }
+            .filter { variants[$0].hasVideo == variants[index].hasVideo && variants[$0].bandwidth < variants[index].bandwidth && !broken.contains($0) }
             .max { variants[$0].bandwidth < variants[$1].bandwidth }
+    }
+
+    /// What to try when this quality doesn't open: the next ones down, then up.
+    func instead(of index: Int) -> [Int] {
+        let now = variants[index].bandwidth
+        let others = variants.indices.filter { $0 != index && variants[$0].hasVideo && !broken.contains($0) }
+        let down = others.filter { variants[$0].bandwidth <= now }.sorted { variants[$0].bandwidth > variants[$1].bandwidth }
+        let up = others.filter { variants[$0].bandwidth > now }.sorted { variants[$0].bandwidth < variants[$1].bandwidth }
+        return Array((down.prefix(3) + up).prefix(4))
     }
 
     /// A list with only this quality. Its sound and subtitle tracks stay; each separate sound track is one
@@ -76,13 +88,15 @@ struct HLSMaster: Sendable {
 
     /// Nil for anything that isn't an HLS list, or one that is safer left to the player.
     static func parse(_ text: String, base: URL) -> Found? {
-        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        var lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         guard var first = lines.first else { return nil }
         if first.hasPrefix("\u{FEFF}") { first.removeFirst() }
         guard first.hasPrefix("#EXTM3U") else { return nil }
-        if lines.contains(where: { $0.hasPrefix("#EXTINF") || $0.hasPrefix("#EXT-X-TARGETDURATION") }) { return .single }
-        // Variables aren't filled in here.
-        if lines.contains(where: { $0.hasPrefix("#EXT-X-DEFINE") }) { return nil }
+        if lines.contains(where: { $0.hasPrefix("#EXTINF") || $0.hasPrefix("#EXT-X-TARGETDURATION") }) {
+            // Without a mark of HLS it is a plain playlist, with addresses of whole streams.
+            return lines.contains { $0.hasPrefix("#EXT-X-") } ? .single : nil
+        }
+        guard fillIn(&lines, base) else { return nil }
         var variants: [Variant] = []
         var renditions: [Rendition] = []
         var pending: String?
@@ -116,13 +130,27 @@ struct HLSMaster: Sendable {
         return variants.isEmpty ? nil : .master(HLSMaster(variants: variants, renditions: renditions))
     }
 
+    /// Puts the values of the list's own variables in place, which the player can't. False when one isn't known here.
+    private static func fillIn(_ lines: inout [String], _ base: URL) -> Bool {
+        guard lines.contains(where: { $0.hasPrefix("#EXT-X-DEFINE") }) else { return true }
+        let query = URLComponents(url: base, resolvingAgainstBaseURL: true)?.queryItems ?? []
+        for line in lines where line.hasPrefix("#EXT-X-DEFINE:") {
+            let a = attributes(line)
+            let asked = a["QUERYPARAM"]
+            guard let name = a["NAME"] ?? asked, let value = a["VALUE"] ?? query.first(where: { $0.name == asked })?.value else { return false }
+            lines = lines.map { $0.replacingOccurrences(of: "{$\(name)}", with: value) }
+        }
+        lines.removeAll { $0.hasPrefix("#EXT-X-DEFINE") }
+        return !lines.contains { $0.contains("{$") }
+    }
+
     /// A list that holds one stream, so the player doesn't ask for its address twice.
     static func wrap(_ url: String) -> String { "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n\(url)\n" }
 
     private static let video = ["avc", "hvc", "hev", "dvh", "vp0", "vp8", "vp9", "av01", "mp4v"]
 
     /// KEY=value,KEY="value, with commas"
-    private static func attributes(_ line: String) -> [String: String] {
+    static func attributes(_ line: String) -> [String: String] {
         var out: [String: String] = [:]
         var key = "", value = ""
         var inKey = true, quoted = false

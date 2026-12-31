@@ -1,6 +1,7 @@
 package com.mohamedt.streamforge.player
 
 import java.net.URI
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * What an HLS channel offers. libmpv (ffmpeg) opens every quality of a channel, one after the other,
@@ -8,21 +9,31 @@ import java.net.URI
  * link with a long way to go (a VPN, Tailscale, mobile data) that takes half a minute. So the app reads the
  * list itself, picks one quality, and gives the player a list with only that one. Same rules as LiveQuality.swift.
  */
-class HlsMaster(val variants: List<Variant>, private val renditions: List<Rendition>) {
+class HlsMaster(val variants: List<Variant>, private val renditions: List<Rendition>, val broken: Set<Int> = emptySet()) {
+    /** The same list, knowing that these qualities didn't open. */
+    fun without(broken: Set<Int>) = HlsMaster(variants, renditions, broken)
+
     /** [bandwidth] is what it needs in bits per second. */
     data class Variant(val bandwidth: Long, val height: Int?, val hasVideo: Boolean, val groups: Map<String, String>, val line: String, val url: String)
     data class Rendition(val type: String, val group: String, val language: String?, val isDefault: Boolean, val line: String)
 
     /** The best quality that fits [speed] (bits per second) with some room to spare; the best of all when it isn't known. */
     fun choose(speed: Double?): Int {
-        val playable = variants.indices.filter { variants[it].hasVideo }.ifEmpty { variants.indices.toList() }
+        val playable = variants.indices.filter { variants[it].hasVideo && it !in broken }.ifEmpty { variants.indices.filter { variants[it].hasVideo } }.ifEmpty { variants.indices.toList() }
         val fits = if (speed == null) playable else playable.filter { variants[it].bandwidth * ROOM <= speed }
         return fits.maxByOrNull { variants[it].bandwidth } ?: playable.minBy { variants[it].bandwidth }
     }
 
     /** The next quality down, or null at the lowest. */
-    fun below(index: Int): Int? = variants.indices.filter { variants[it].hasVideo == variants[index].hasVideo && variants[it].bandwidth < variants[index].bandwidth }
+    fun below(index: Int): Int? = variants.indices.filter { variants[it].hasVideo == variants[index].hasVideo && variants[it].bandwidth < variants[index].bandwidth && it !in broken }
         .maxByOrNull { variants[it].bandwidth }
+
+    /** What to try when this quality doesn't open: the next ones down, then up. */
+    fun insteadOf(index: Int): List<Int> {
+        val now = variants[index].bandwidth
+        val (down, up) = variants.indices.filter { it != index && variants[it].hasVideo && it !in broken }.partition { variants[it].bandwidth <= now }
+        return (down.sortedByDescending { variants[it].bandwidth }.take(3) + up.sortedBy { variants[it].bandwidth }).take(4)
+    }
 
     /**
      * A list with only this quality. Its sound and subtitle tracks stay; each separate sound track is one
@@ -49,11 +60,11 @@ class HlsMaster(val variants: List<Variant>, private val renditions: List<Rendit
 
         /** Null for anything that isn't an HLS list, or one that is safer left to the player. */
         fun parse(text: String, base: String): Found? {
-            val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+            var lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
             if (lines.firstOrNull()?.removePrefix("\uFEFF")?.startsWith("#EXTM3U") != true) return null
-            if (lines.any { it.startsWith("#EXTINF") || it.startsWith("#EXT-X-TARGETDURATION") }) return Found.Single
-            // Variables aren't filled in here.
-            if (lines.any { it.startsWith("#EXT-X-DEFINE") }) return null
+            // Without a mark of HLS it is a plain playlist, with addresses of whole streams.
+            if (lines.any { it.startsWith("#EXTINF") || it.startsWith("#EXT-X-TARGETDURATION") }) return if (lines.any { it.startsWith("#EXT-X-") }) Found.Single else null
+            lines = fillIn(lines, base) ?: return null
             val variants = mutableListOf<Variant>()
             val renditions = mutableListOf<Rendition>()
             var pending: String? = null
@@ -84,13 +95,27 @@ class HlsMaster(val variants: List<Variant>, private val renditions: List<Rendit
             return if (variants.isEmpty()) null else Found.Master(HlsMaster(variants, renditions))
         }
 
+        /** Puts the values of the list's own variables in place, which the player can't. Null when one isn't known here. */
+        private fun fillIn(lines: List<String>, base: String): List<String>? {
+            if (lines.none { it.startsWith("#EXT-X-DEFINE") }) return lines
+            var all = lines
+            for (line in lines) if (line.startsWith("#EXT-X-DEFINE:")) {
+                val a = attributes(line.substringAfter(':'))
+                val asked = a["QUERYPARAM"]
+                val name = a["NAME"] ?: asked ?: return null
+                val value = a["VALUE"] ?: asked?.let { base.toHttpUrlOrNull()?.queryParameter(it) } ?: return null
+                all = all.map { it.replace("{\$$name}", value) }
+            }
+            return all.filterNot { it.startsWith("#EXT-X-DEFINE") }.takeIf { left -> left.none { "{\$" in it } }
+        }
+
         /** A list that holds one stream, so the player doesn't ask for its address twice. */
         fun wrap(url: String) = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n$url\n"
 
         private val VIDEO = listOf("avc", "hvc", "hev", "dvh", "vp0", "vp8", "vp9", "av01", "mp4v")
         private val ATTRIBUTE = Regex("([A-Z0-9-]+)=(\"[^\"]*\"|[^,]*)")
 
-        private fun attributes(s: String): Map<String, String> = ATTRIBUTE.findAll(s).associate { it.groupValues[1] to it.groupValues[2].trim().trim('"') }
+        internal fun attributes(s: String): Map<String, String> = ATTRIBUTE.findAll(s).associate { it.groupValues[1] to it.groupValues[2].trim().trim('"') }
 
         private fun resolve(base: String, link: String): String? {
             if (link.any { it.isWhitespace() || it == '"' }) return null

@@ -58,11 +58,31 @@ class LiveQualityTests {
     @Test fun leavesTheRestToThePlayer() {
         assertSame(HlsMaster.Found.Single, HlsMaster.parse("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n", "https://a.example/x"))
         assertNull(HlsMaster.parse("<html>", "https://a.example/x"))
-        assertNull(HlsMaster.parse("#EXTM3U\n#EXT-X-DEFINE:NAME=\"q\",VALUE=\"1\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\n{\$q}.m3u8\n", "https://a.example/x"))
+        // A plain playlist, and a variable nobody knows.
+        assertNull(HlsMaster.parse("#EXTM3U\n#EXTINF:-1,Radio\nhttp://a.example/radio\n", "https://a.example/x"))
+        assertNull(HlsMaster.parse("#EXTM3U\n#EXT-X-DEFINE:IMPORT=\"q\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\n{\$q}.m3u8\n", "https://a.example/x"))
         assertNull(HlsMaster.parse("#EXTM3U\n", "https://a.example/x"))
         for (yes in listOf("https://a.example/live/x.m3u8?t=1", "http://a.example/play?id=4&type=m3u8", "https://a.example/stvp-USBD1", "https://a.example/hls/channel")) assertTrue(yes, HlsMaster.mayBeList(yes))
         for (no in listOf("http://a.example:8080/user/pass/1234", "https://a.example/two.ts", "http://a.example/live/u/p/9.ts?x=1", "rtmp://a.example/x", "http://192.168.1.2:9191/proxy/ts/stream/0b1c-9f", "http://192.168.1.3:5004/auto/v5.1", "https://a.example/", "https://a.example"))
             assertFalse(no, HlsMaster.mayBeList(no))
+    }
+
+    @Test fun fillsInTheListsOwnVariables() {
+        val m = master("#EXTM3U\n#EXT-X-DEFINE:NAME=\"q\",VALUE=\"hd/1\"\n#EXT-X-DEFINE:QUERYPARAM=\"k\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\n{\$q}.m3u8?k={\$k}\n")
+        assertEquals("https://cdn.example/live/hd/1.m3u8?k=1", m.variants[0].url)
+        assertFalse("DEFINE" in m.only(0, "en", slow = false))
+    }
+
+    @Test fun leavesOutWhatDidNotOpen() {
+        val m = master()
+        // 720p: the next one down, then up. Never the one without a picture.
+        assertEquals(listOf(0, 1), m.insteadOf(2))
+        val without = m.without(setOf(2))
+        assertEquals(480, m.variants[without.choose(4_000_000.0)].height)
+        assertEquals(0, without.below(1))
+        assertEquals(listOf(0), without.insteadOf(1))
+        // Something is better than nothing.
+        assertEquals(720, m.variants[m.without(setOf(0, 1, 2)).choose(4_000_000.0)].height)
     }
 
     @Test fun movesDownWhenItRunsDry() {

@@ -277,6 +277,9 @@ final class MPVPlayer {
         mpv_set_property_string(mpv, "http-header-fields", fields)
         let list = plan?.list.flatMap { LiveTuner.write($0) }
         mpv_set_property_string(mpv, "demuxer-lavf-o", list == nil ? "" : LiveTuner.listOptions)
+        // When ffmpeg can't open that list, mpv would take it for a plain playlist and play what it finds there one by one.
+        mpv_set_property_string(mpv, "demuxer", list == nil ? "" : "lavf")
+        mpv_set_property_string(mpv, "hls-bitrate", plan?.limit.map { String(Int(min($0, 2_000_000_000))) } ?? "max")
         return list ?? plan?.address ?? url.absoluteString
     }
 

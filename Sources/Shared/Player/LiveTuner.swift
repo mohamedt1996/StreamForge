@@ -11,6 +11,13 @@ struct LivePlan: Sendable {
     var master: HLSMaster?
     var index = 0
     var slow = false
+    /// The playlist channel, as the app numbers it.
+    var channel: Int?
+    /// Everything the channel offers, opened by the player itself: the app's own list didn't work. What to take then, in bits per second.
+    var whole = false
+    /// The second quality tried.
+    var isSecond = false
+    var limit: Double?
 }
 
 /// Finds out what a playlist channel offers before the player opens it. See `HLSMaster` for why.
@@ -35,10 +42,81 @@ enum LiveTuner {
         }
         let settings = AppSettings.shared.values
         let link = NetworkStatus.shared.liveLink
-        let look = Look(agent: settings.customUserAgent.nilIfEmpty ?? "StreamForge/1.0 (mpv)", language: settings.preferredAudioLanguage,
-                        best: settings.bestLiveQuality, link: link, tile: tile)
+        let look = Look(agent: agent, language: settings.preferredAudioLanguage, best: settings.bestLiveQuality, link: link, tile: tile, channel: channel)
         let saved = source.client.savedURL(source.id)?.absoluteString
-        return try await look.plan(url, home: source.client.liveURL(source.id), saved: saved, canAsk: !ServerSync.shared.homeUnreachable)
+        var plan = try await look.plan(url, home: source.client.liveURL(source.id), saved: saved, canAsk: !ServerSync.shared.homeUnreachable)
+        plan.channel = channel
+        return plan
+    }
+
+    @MainActor private static var agent: String { AppSettings.shared.values.customUserAgent.nilIfEmpty ?? "StreamForge/1.0 (mpv)" }
+
+    // MARK: When it doesn't open
+
+    /// Why the channel in `plan` doesn't start.
+    @MainActor
+    static func why(_ plan: LivePlan) async -> LiveCheck.Finding { await LiveCheck.look(plan, agent: agent) }
+
+    /// The way to go when the app's own list didn't open: another quality that does send video, or else the channel's
+    /// address as it is, so that a channel never plays less than it would without the app's list.
+    @MainActor
+    static func another(_ plan: LivePlan) async -> (LivePlan, LiveCheck.Finding) {
+        let settings = AppSettings.shared.values
+        let link = NetworkStatus.shared.liveLink, agent = self.agent
+        // One that sends video and still doesn't open: the list is what the player can't handle.
+        let spares = plan.isSecond ? [] : plan.master?.instead(of: plan.index) ?? []
+        async let candidate = LiveCheck.firstFine(plan, spares, agent: agent)
+        let finding = await LiveCheck.look(plan, agent: agent)
+        if finding.answer != .fine, let index = await candidate, var master = plan.master {
+            master.broken.insert(plan.index)
+            Broken.note(plan)
+            var next = plan
+            next.master = master
+            next.isSecond = true
+            if let next = change(next, to: index) { return (next, finding) }
+        }
+        var next = plan
+        next.list = nil
+        next.headers = [:]
+        next.whole = true
+        next.limit = expected(link, far: plan.slow, best: settings.bestLiveQuality).map { $0 / HLSMaster.room }
+        return (next, finding)
+    }
+
+    /// The player plays what it was given: a channel that needs its whole address gets that at once next time.
+    static func worked(_ plan: LivePlan) {
+        if plan.whole { Broken.noteList(plan) }
+    }
+
+    /// This quality showed nothing.
+    static func failed(_ plan: LivePlan) {
+        if plan.list != nil, plan.master != nil { Broken.note(plan) }
+    }
+
+    /// What didn't open in the last hour.
+    private enum Broken {
+        private static let lock = NSLock()
+        private static var qualities: [Int: [Int: Date]] = [:]
+        private static var lists: [Int: Date] = [:]
+
+        static func note(_ plan: LivePlan) {
+            guard let channel = plan.channel, let master = plan.master, master.variants.indices.contains(plan.index) else { return }
+            lock.withLock { qualities[channel, default: [:]][master.variants[plan.index].bandwidth] = Date() }
+        }
+
+        static func noteList(_ plan: LivePlan) {
+            guard let channel = plan.channel else { return }
+            lock.withLock { lists[channel] = Date() }
+        }
+
+        static func list(_ channel: Int) -> Bool { lock.withLock { isRecent(lists[channel]) } }
+
+        static func mark(_ master: inout HLSMaster, _ channel: Int) {
+            let known = lock.withLock { qualities[channel] ?? [:] }
+            master.broken = Set(master.variants.indices.filter { isRecent(known[master.variants[$0].bandwidth]) })
+        }
+
+        private static func isRecent(_ date: Date?) -> Bool { date.map { Date().timeIntervalSince($0) < 3600 } ?? false }
     }
 
     /// The same channel in another quality.
@@ -57,6 +135,7 @@ enum LiveTuner {
         var best: Bool
         var link: String
         var tile: Bool
+        var channel: Int?
 
         func plan(_ url: URL, home: URL?, saved: String?, canAsk: Bool) async throws -> LivePlan {
             let began = Date()
@@ -87,10 +166,18 @@ enum LiveTuner {
             case .single:
                 plan.headers = page.headers
                 plan.list = HLSMaster.wrap(page.url.absoluteString)
-            case .master(let master):
+            case .master(var master):
                 let far = Date().timeIntervalSince(began) > 0.6
                 var speed = LiveTuner.expected(link, far: far, best: best)
                 if tile { speed = min(speed ?? LiveTuner.careful, LiveTuner.careful) }
+                if let channel {
+                    if Broken.list(channel) {
+                        plan.whole = true
+                        plan.limit = speed.map { $0 / HLSMaster.room }
+                        return plan
+                    }
+                    Broken.mark(&master, channel)
+                }
                 plan.headers = page.headers
                 plan.master = master
                 plan.slow = far || speed.map { $0 <= LiveTuner.careful } ?? false

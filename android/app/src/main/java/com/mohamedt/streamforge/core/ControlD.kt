@@ -160,7 +160,7 @@ object ControlD : Dns {
         return CLEAN
     }
 
-    class Finding(val text: String)
+    class Finding(val text: String) { val isClean: Boolean get() = this === CLEAN }
     private val CLEAN = Finding("Control D doesn't block this address, so the problem is likely elsewhere.")
 
     private fun answers(list: List<InetAddress>, port: Int) = list.take(3).any { address ->

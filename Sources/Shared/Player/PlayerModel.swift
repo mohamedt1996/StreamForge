@@ -279,6 +279,15 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     @ObservationIgnored private var lastFailure: String?
     // Live: how the channel was opened, whether its quality fits, how often it ran dry and when it last got data.
     @ObservationIgnored private(set) var livePlan: LivePlan?
+    /// Looking for another way to open a channel that didn't start.
+    @ObservationIgnored private var liveWay: Task<Void, Never>?
+    /// Asks what a channel that doesn't start sends instead.
+    @ObservationIgnored private var liveWhy: Task<Void, Never>?
+    @ObservationIgnored private var liveFinding: LiveCheck.Finding?
+    /// For the report: what was opened since the channel was chosen, and what the player said last.
+    @ObservationIgnored private var liveTries: [String] = []
+    @ObservationIgnored private var playerError: String?
+    @ObservationIgnored private var openedAt = Date.distantPast
     @ObservationIgnored private var liveJudge: LiveJudge?
     @ObservationIgnored private var liveSpeed = 0.0
     @ObservationIgnored private var liveStalls = 0
@@ -429,6 +438,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         toastTask?.cancel()
         recoveryTask?.cancel()
         recoveryTask = nil
+        liveWay?.cancel()
+        liveWhy?.cancel()
         foregroundTask?.cancel()
         for o in lifecycleObservers { NotificationCenter.default.removeObserver(o) }
         lifecycleObservers = []
@@ -544,6 +555,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         currentProgramme = nil; nextProgramme = nil
         resolvedURL = nil; resolvedHeaders = [:]
         livePlan = nil; liveJudge = nil
+        liveWay?.cancel(); liveWay = nil; liveWhy?.cancel(); liveWhy = nil
+        liveFinding = nil; liveTries = []; playerError = nil
         controlDTask?.cancel(); controlDFinding = nil
         homeTask?.cancel(); homeTask = nil
         skipSegments = []; aniSkipSegments = []; autoSkipped = []; seekChainOrigin = nil
@@ -1050,9 +1063,25 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             findAlternative(automaticAfter: message)
         } else {
             statusText = nil
-            errorText = message
+            errorText = liveFinding?.text ?? message
             isBuffering = false
+            askWhy()
             askControlD()
+        }
+    }
+
+    /// A playlist channel that never started: what it sends says more than what the player makes of it.
+    private func askWhy() {
+        guard isLive, !hasStarted, liveFinding == nil, let plan = livePlan, plan.channel != nil else { return }
+        let generation = loadGeneration
+        liveWhy?.cancel()
+        liveWhy = Task { [weak self] in
+            let finding = await LiveTuner.why(plan)
+            guard let self, !Task.isCancelled, generation == self.loadGeneration else { return }
+            self.liveWhy = nil
+            guard self.errorText != nil, !self.homeLost else { return }
+            self.liveFinding = finding
+            if let text = finding.text { self.errorText = text }
         }
     }
 
@@ -1112,8 +1141,11 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         controlDFinding = nil
         guard canPlayWithoutControlD, let resolver = ControlD.active, let url = resolvedURL else { return }
         let generation = loadGeneration
+        // Each quality can have a host of its own, and Control D goes by host.
+        let quality = livePlan.flatMap { plan in plan.master.flatMap { URL(string: $0.variants[plan.index].url) } }
         controlDTask = Task { [weak self] in
-            let finding = await ControlDCheck.diagnose(url, with: resolver)
+            var finding = await ControlDCheck.diagnose(url, with: resolver)
+            if finding == .clean, let quality, let other = await ControlDCheck.diagnose(quality, with: resolver) { finding = other }
             guard let self, !Task.isCancelled, generation == self.loadGeneration, self.errorText != nil else { return }
             self.controlDFinding = finding
         }
@@ -1203,10 +1235,13 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     private var liveReport: String {
         guard isLive, let plan = livePlan else { return "" }
         var lines = ["", "Channel address: \(plan.fromMemory ? "saved on this device" : "from the server"), \(HomeServer.isPrivate(plan.address) ? "home network" : "internet")"]
-        if let m = plan.master {
+        if let m = plan.master, plan.list != nil {
             lines.append("Quality: \(m.variants[plan.index].height ?? 0)p, \(m.variants[plan.index].bandwidth / 1000) kbps, one of \(m.variants.count)")
         }
         lines.append("Speed seen: \(Int(liveSpeed / 1000)) kbps, ran dry: \(liveStalls)")
+        if !liveTries.isEmpty { lines.append("Opened: \(liveTries.joined(separator: ", then "))") }
+        if let playerError { lines.append("Player said: \(playerError)") }
+        if let liveFinding { lines.append("Start check: \(liveFinding.label)") }
         return lines.joined(separator: "\n")
     }
 
@@ -1282,9 +1317,18 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     private func follow(_ plan: LivePlan?) {
         livePlan = plan
-        liveJudge = LiveTuner.adapts ? plan?.master.map { LiveJudge(master: $0, index: plan?.index ?? 0) } : nil
+        liveJudge = LiveTuner.adapts && plan?.list != nil ? plan?.master.map { LiveJudge(master: $0, index: plan?.index ?? 0) } : nil
         liveStalls = 0
         opening()
+        if isLive { liveTries = liveTries.suffix(7) + [tryLabel] }
+    }
+
+    private var tryLabel: String {
+        guard let plan = livePlan else { return "as it is" }
+        if plan.whole { return "all qualities" }
+        guard plan.list != nil else { return "as it is" }
+        guard let master = plan.master else { return "one stream" }
+        return master.variants[plan.index].height.map { "\($0)p" } ?? "quality \(plan.index + 1)"
     }
 
     /// What the player reports from here on is about another file.
@@ -1293,6 +1337,60 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         hasPlayedFile = false
         liveDataAt = .distantPast
         liveDataUntil = 0
+        openedAt = Date()
+    }
+
+    /// For a channel that didn't start from the app's own list. False when there is nothing else to try.
+    private func openAnotherWay() -> Bool {
+        guard isLive, !hasStarted, !handoffActive, liveTries.count < 6, let plan = livePlan, plan.list != nil else { return false }
+        guard liveWay == nil else { return true }
+        isBuffering = true
+        statusText = "Trying another way…".localizedUI
+        let generation = loadGeneration
+        liveWay = Task { [weak self] in
+            let (next, finding) = await LiveTuner.another(plan)
+            guard let self, !Task.isCancelled, generation == self.loadGeneration else { return }
+            self.liveWay = nil
+            // What was wrong with the first one is what there is to tell when none works.
+            if self.liveFinding == nil, finding.answer != .fine { self.liveFinding = finding }
+            guard !self.hasStarted, self.recoveryTask == nil, self.errorText == nil, let url = self.resolvedURL else { return }
+            // Copy protected in every quality: the player can't open that by any way.
+            if next.whole, finding.answer == .locked {
+                self.player.command("stop")
+                return self.fail(finding.text ?? "")
+            }
+            self.follow(next)
+            self.reopen(url, next)
+        }
+        return true
+    }
+
+    /// Nothing opened after a while: look what the channel sends in the meantime. What can't become a picture isn't worth the wait.
+    private func lookEarly() {
+        guard isLive, !hasStarted, !isFileLoaded, liveWay == nil, liveWhy == nil, recoveryTask == nil, !isResolving, errorText == nil,
+              !handoffActive, !pipBusy, !isInBackground, let plan = livePlan, plan.channel != nil else { return }
+        let waited = Date().timeIntervalSince(openedAt)
+        if plan.list == nil {
+            if waited > 30, liveFinding?.isFinal == true {
+                player.command("stop")
+                fail(liveFinding?.text ?? "The channel stopped responding.")
+            }
+            return
+        }
+        guard waited > 10 else { return }
+        let generation = loadGeneration, since = openedAt
+        liveWhy = Task { [weak self] in
+            let finding = await LiveTuner.why(plan)
+            guard let self, !Task.isCancelled, generation == self.loadGeneration else { return }
+            self.liveWhy = nil
+            guard finding.answer != .fine, !self.hasStarted, !self.isFileLoaded, self.openedAt == since, self.recoveryTask == nil, self.errorText == nil else {
+                // Enough video comes: the player just needs its time.
+                if self.openedAt == since { self.openedAt = Date().addingTimeInterval(10) }
+                return
+            }
+            if self.liveFinding == nil { self.liveFinding = finding }
+            _ = self.openAnotherWay()
+        }
     }
 
     /// Once a second: another quality when this one doesn't fit the connection.
@@ -1301,7 +1399,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             liveDataUntil = cachedUntil
             liveDataAt = Date()
         }
-        guard isFileLoaded, liveJudge != nil, recoveryTask == nil, !isResolving, !handoffActive, !pipBusy, !isInBackground,
+        guard isFileLoaded, liveJudge != nil, recoveryTask == nil, liveWay == nil, !isResolving, !handoffActive, !pipBusy, !isInBackground,
               !userPaused, !pausedByInterruption, errorText == nil, let url = resolvedURL else { return }
         let speed = (player.double("cache-speed") ?? 0) * 8
         let next = liveJudge?.tick(speed: speed, waiting: !hasStarted || isBuffering, started: hasStarted)
@@ -1313,6 +1411,11 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         liveJudge?.opened(next)
         livePlan = plan
         opening()
+        reopen(url, plan)
+    }
+
+    /// The same channel from another list or address, without the start of a new one.
+    private func reopen(_ url: URL, _ plan: LivePlan) {
         lastProgressAt = Date()
         lastProgressPosition = -1
         healthyTicks = 0
@@ -1466,15 +1569,20 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     func mpvEndFile(error: String?) {
         // The file being replaced by a recovery reload: its failure is why we're reloading.
-        guard recoveryTask == nil else { return }
+        guard recoveryTask == nil, liveWay == nil else { return }
         if let error {
-            lastFailure = isLive ? "The channel stopped responding (\(error))." : "Playback failed: \(error)"
+            playerError = error
+            lastFailure = isLive ? hasStarted ? "The channel stopped responding (\(error))." : String(format: "The player can't open this channel (%@).".localizedUI, error)
+                : "Playback failed: \(error)"
+            // The next try leaves out a quality that never showed a picture.
+            if isLive, hasStarted, !hasPlayedFile, let livePlan { LiveTuner.failed(livePlan) }
             // Network errors during/right after a background period, or after playback had started,
             // are retried (with backoff) before anything is shown.
             if (unhealthySinceBackground || hasStarted) && !handoffActive {
                 scheduleRecovery(reason: error)
                 return
             }
+            if openAnotherWay() { return }
             fail(lastFailure ?? error)
         } else if isLive && !handoffActive {
             // A live stream doesn't end: it was cut. Re-tune.
@@ -1496,6 +1604,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         hasStarted = true
         isBuffering = false
         statusText = nil
+        if let livePlan { LiveTuner.worked(livePlan) }
         if canTryAnotherSource { SourceChoices.shared.played(request.source, item: request.item, episode: request.episode) }
         scrobble(.start)
         updateNowPlaying()
@@ -1554,7 +1663,10 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     private func tick() async {
         saveProgress(force: false)
         trackHealth()
-        if isLive { checkQuality() }
+        if isLive {
+            checkQuality()
+            lookEarly()
+        }
         if case .at(let date) = sleepTimer, Date() >= date { fallAsleep() }
         commitSeekChain()
         WatchParty.shared.tick(self)
@@ -1784,11 +1896,12 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         }
 
         // Stall watchdog: only while foreground playback is expected to advance.
-        guard !isInBackground, recoveryTask == nil, !isFindingAlternative, !isResolving, !handoffActive, !pipBusy,
+        guard !isInBackground, recoveryTask == nil, liveWay == nil, !isFindingAlternative, !isResolving, !handoffActive, !pipBusy,
               !userPaused, !pausedByInterruption, !ended, errorText == nil, resolvedURL != nil,
               hasStarted || isLive else { return }
         let limit: TimeInterval = isLive ? liveStallLimit : (resolvedTorrentHash != nil ? torrentStallLimit : 20)
         if Date().timeIntervalSince(lastProgressAt) > limit {
+            if openAnotherWay() { return }
             scheduleRecovery(reason: "playback stalled")
         }
     }
@@ -1821,6 +1934,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     /// `maxRecoveryAttempts` failures in a row the error is shown.
     private func scheduleRecovery(reason: String, delay: Double? = nil) {
         guard recoveryTask == nil, !handoffActive, !isFindingAlternative, !homeLost else { return }
+        liveWay?.cancel(); liveWay = nil
+        liveWhy?.cancel(); liveWhy = nil
         recoveryAttempts += 1
         guard recoveryAttempts <= Self.maxRecoveryAttempts else {
             fail(lastFailure ?? (isLive ? "The channel stopped responding." : "Playback stopped: \(reason)"))

@@ -185,6 +185,16 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private var liveSpeed = 0.0
     private var liveStalls = 0
     private var playedFile = false
+    /** Looking for another way to open a channel that didn't start. */
+    private var liveWay: Job? = null
+    /** Asks what a channel that doesn't start sends instead. */
+    private var liveWhy: Job? = null
+    private var liveFinding: LiveCheck.Finding? = null
+    /** Ways tried since the channel was chosen. */
+    private var liveTries = 0
+    private var openedAt = 0L
+    /** Files the player began with. */
+    private var files = 0
     private var foregroundJob: Job? = null
     private var lastFailure: String? = null
     // Falling back to other sources of the same movie / episode.
@@ -292,6 +302,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         request = r
         playingUrl = null
         livePlan = null; liveJudge = null
+        liveWay?.cancel(); liveWay = null; liveWhy?.cancel(); liveWhy = null; liveFinding = null; liveTries = 0
         if (newTitle) WatchParty.changed(this)
         positionMs = 0; durationMs = 0; cachedMs = 0; started = false; buffering = true; error = null; status = null
         controlDFinding = null
@@ -325,7 +336,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 lastProgressAt = SystemClock.elapsedRealtime()
                 playingUrl = url; playingHeaders = headers
                 follow(plan)
-                mpv.load(plan?.url ?: url, start, headers + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true)
+                mpv.load(plan?.url ?: url, start, headers + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit)
                 resolving = false
                 if (r.isLive) refreshProgramme()
                 loadSubtitles(r)
@@ -539,9 +550,82 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             findAlternative(message)
         } else {
             status = null
-            error = message
+            error = liveFinding?.text ?: message
             buffering = false
+            askWhy()
             askControlD()
+        }
+    }
+
+    /** A playlist channel that never started: what it sends says more than what the player makes of it. */
+    private fun askWhy() {
+        val plan = livePlan?.takeIf { it.channel != null } ?: return
+        if (!isLive || started || liveFinding != null) return
+        val generation = loadGeneration
+        liveWhy?.cancel()
+        liveWhy = scope.launch {
+            val finding = LiveTuner.why(plan)
+            if (generation != loadGeneration) return@launch
+            liveWhy = null
+            if (error == null || homeLost) return@launch
+            liveFinding = finding
+            finding.text?.let { error = it }
+        }
+    }
+
+    /** For a channel that didn't start from the app's own list. False when there is nothing else to try. */
+    private fun openAnotherWay(): Boolean {
+        val plan = livePlan?.takeIf { it.ownList } ?: return false
+        if (!isLive || started || liveTries >= 6 || mpv.destroyed) return false
+        if (liveWay != null) return true
+        buffering = true
+        status = tr("Trying another way…")
+        val generation = loadGeneration
+        liveWay = scope.launch {
+            val (next, finding) = LiveTuner.another(plan)
+            if (generation != loadGeneration) return@launch
+            liveWay = null
+            // What was wrong with the first one is what there is to tell when none works.
+            if (liveFinding == null && !finding.isFine) liveFinding = finding
+            if (started || recoveryJob != null || error != null || mpv.destroyed) return@launch
+            // Copy protected in every quality: the player can't open that by any way.
+            if (next.whole && finding.answer == LiveCheck.Answer.Locked) {
+                fileStarted = false
+                mpv.command("stop")
+                return@launch fail(finding.text.orEmpty())
+            }
+            follow(next)
+            reopen(next)
+        }
+        return true
+    }
+
+    /** Nothing opened after a while: look what the channel sends in the meantime. What can't become a picture isn't worth the wait. */
+    private fun lookEarly() {
+        val plan = livePlan?.takeIf { it.channel != null } ?: return
+        if (!isLive || started || fileLoaded || liveWay != null || liveWhy != null || recoveryJob != null || resolving || error != null || inBackground) return
+        val waited = SystemClock.elapsedRealtime() - openedAt
+        if (!plan.ownList) {
+            if (waited > 30_000 && liveFinding?.isFinal == true) {
+                fileStarted = false
+                mpv.command("stop")
+                fail(liveFinding?.text ?: "The channel isn't responding.")
+            }
+            return
+        }
+        if (waited <= 10_000) return
+        val generation = loadGeneration
+        val since = openedAt
+        liveWhy = scope.launch {
+            val finding = LiveTuner.why(plan)
+            if (generation != loadGeneration) return@launch
+            liveWhy = null
+            if (openedAt != since) return@launch
+            // Enough video comes: the player just needs its time.
+            if (finding.isFine) { openedAt = SystemClock.elapsedRealtime() + 10_000; return@launch }
+            if (started || fileLoaded || recoveryJob != null || error != null) return@launch
+            if (liveFinding == null) liveFinding = finding
+            openAnotherWay()
         }
     }
 
@@ -586,7 +670,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         if (!canPlayWithoutControlD || url == null) return
         val generation = loadGeneration
         scope.launch {
-            val found = withContext(Dispatchers.IO) { runCatching { ControlD.diagnose(url) }.getOrNull() }
+            // Each quality can have a host of its own, and Control D goes by host.
+            val quality = livePlan?.let { it.master?.variants?.getOrNull(it.index)?.url }
+            val found = withContext(Dispatchers.IO) { runCatching { ControlD.diagnose(url)?.let { if (it.isClean && quality != null) ControlD.diagnose(quality) ?: it else it } }.getOrNull() }
             if (generation == loadGeneration && error != null) controlDFinding = found?.text
         }
     }
@@ -754,6 +840,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
      */
     private fun scheduleRecovery(reason: String, delayMs: Long? = null) {
         if (recoveryJob != null || findingAlternative || homeLost || mpv.destroyed) return
+        liveWay?.cancel(); liveWay = null; liveWhy?.cancel(); liveWhy = null
         recoveryAttempts++
         if (recoveryAttempts > MAX_RECOVERY_ATTEMPTS) {
             fail(lastFailure ?: if (isLive) "The channel isn't responding." else "Playback stopped: $reason")
@@ -806,7 +893,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 mpv.setFlag("pause", stayPaused)
                 playingUrl = url; playingHeaders = headers
                 follow(plan)
-                mpv.load(plan?.url ?: url, resumeAt, headers + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true)
+                mpv.load(plan?.url ?: url, resumeAt, headers + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -834,27 +921,34 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     private fun follow(plan: LivePlan?) {
         livePlan = plan
-        liveJudge = plan?.master?.takeIf { LiveTuner.adapts }?.let { LiveJudge(it, plan.index) }
+        liveJudge = plan?.master?.takeIf { LiveTuner.adapts && plan.ownList }?.let { LiveJudge(it, plan.index) }
         liveStalls = 0
         playedFile = false
+        liveTries++
+        openedAt = SystemClock.elapsedRealtime()
     }
 
     /** Once a second: another quality when this one doesn't fit the connection. */
     private fun checkQuality() {
         val judge = liveJudge ?: return
-        if (!fileLoaded || recoveryJob != null || resolving || userPaused || pausedForBackground || inBackground || error != null) return
+        if (!fileLoaded || recoveryJob != null || liveWay != null || resolving || userPaused || pausedForBackground || inBackground || error != null) return
         val next = judge.tick((mpv.double("cache-speed") ?: 0.0) * 8, waiting = !started || buffering, started = started)
         judge.learned?.let { if (it != liveSpeed) { liveSpeed = it; LiveTuner.learned(it, judge.isLimit) } }
         if (next == null) return
         val plan = livePlan?.let { LiveTuner.open(it, next) } ?: return
         judge.opened(next)
         livePlan = plan
+        reopen(plan)
+    }
+
+    /** The same channel from another list or address, without the start of a new one. */
+    private fun reopen(plan: LivePlan) {
         playedFile = false
         // Events of the file being replaced must not count for the new one.
         fileStarted = false; fileLoaded = false
         lastProgressAt = SystemClock.elapsedRealtime(); lastProgressPos = -1; healthyTicks = 0
         buffering = true
-        mpv.load(plan.url, null, playingHeaders + plan.headers, live = true, title = request.item.title, ownList = true)
+        mpv.load(plan.url, null, playingHeaders + plan.headers, live = true, title = request.item.title, ownList = plan.ownList, limit = plan.limit)
     }
 
     /** A live channel ran dry: each time, gather a little more before going on, so it stops less often. */
@@ -970,24 +1064,30 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     override fun onEvent(id: Int) {
         when (id) {
-            Mpv.EVENT_START_FILE -> fileStarted = true
+            Mpv.EVENT_START_FILE -> { fileStarted = true; files++ }
             Mpv.EVENT_FILE_LOADED -> {
                 fileLoaded = true; status = null; error = null; refreshTracks(); chapters = mpv.chapters()
                 // A recovery reload that stays paused never reports "playing": drop the spinner here.
                 if (started && (userPaused || pausedForBackground)) buffering = false
             }
             // END_FILE of the file being replaced (channel zap, next episode) arrives before START_FILE of the new one: ignore it.
-            Mpv.EVENT_END_FILE -> if (fileStarted && recoveryJob == null && !findingAlternative && error == null) {
-                if (started || unhealthySinceBackground) {
+            Mpv.EVENT_END_FILE -> if (fileStarted && recoveryJob == null && liveWay == null && !findingAlternative && error == null) {
+                // The next try leaves out a quality that never showed a picture.
+                if (started && isLive && !playedFile) livePlan?.let { LiveTuner.failed(it) }
+                if (!started && openAnotherWay()) {
+                    // Looking for it.
+                } else if (started || unhealthySinceBackground) {
                     // Failed mid-playback or right after a background trip (dead connection): retry with
                     // backoff before showing anything. keep-open means a normal end never sends END_FILE.
                     lastFailure = if (isLive) "The channel isn't responding." else "Playback failed."
                     scheduleRecovery("playback failed")
                 } else {
                     val failed = request
+                    val file = files
                     scope.launch {
                         delay(1500)
-                        if (!started && request === failed && recoveryJob == null) {
+                        // A plain playlist ends too, and what it names starts after it.
+                        if (!started && request === failed && file == files && recoveryJob == null && liveWay == null) {
                             fail(if (isLive) "The channel isn't responding." else "Playback failed.")
                         }
                     }
@@ -998,6 +1098,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     private fun onStarted() {
         started = true
+        livePlan?.let { LiveTuner.worked(it) }
         buffering = false
         status = null
         scrobble("start")
@@ -1039,7 +1140,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         trackHealth()
         sleepAt?.let { if (System.currentTimeMillis() >= it) fallAsleep() }
         if (isLive && ++ticks % 10 == 0) mpv.enforceDiskBudget()
-        if (isLive) checkQuality()
+        if (isLive) { checkQuality(); lookEarly() }
         WatchParty.tick(this)
         limit = WatchTime.tick(watching(), running = partyReady && !paused)
         if (limit != null && !paused) applyPause(true)

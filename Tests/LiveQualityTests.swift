@@ -60,7 +60,9 @@ final class LiveQualityTests: XCTestCase {
     func testLeavesTheRestToThePlayer() {
         guard case .single? = HLSMaster.parse("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n", base: base) else { return XCTFail("one stream") }
         XCTAssertNil(HLSMaster.parse("<html>", base: base))
-        XCTAssertNil(HLSMaster.parse("#EXTM3U\n#EXT-X-DEFINE:NAME=\"q\",VALUE=\"1\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\n{$q}.m3u8\n", base: base))
+        // A plain playlist, and a variable nobody knows.
+        XCTAssertNil(HLSMaster.parse("#EXTM3U\n#EXTINF:-1,Radio\nhttp://a.example/radio\n", base: base))
+        XCTAssertNil(HLSMaster.parse("#EXTM3U\n#EXT-X-DEFINE:IMPORT=\"q\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\n{$q}.m3u8\n", base: base))
         XCTAssertNil(HLSMaster.parse("#EXTM3U\n", base: base))
         for yes in ["https://a.example/live/x.m3u8?t=1", "http://a.example/play?id=4&type=m3u8", "https://a.example/stvp-USBD1", "https://a.example/hls/channel"] {
             XCTAssertTrue(HLSMaster.mayBeList(yes), yes)
@@ -70,6 +72,26 @@ final class LiveQualityTests: XCTestCase {
                    "https://a.example/", "https://a.example"] {
             XCTAssertFalse(HLSMaster.mayBeList(no), no)
         }
+    }
+
+    func testFillsInTheListsOwnVariables() {
+        let text = "#EXTM3U\n#EXT-X-DEFINE:NAME=\"q\",VALUE=\"hd/1\"\n#EXT-X-DEFINE:QUERYPARAM=\"k\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\n{$q}.m3u8?k={$k}\n"
+        guard case .master(let m)? = HLSMaster.parse(text, base: base) else { return XCTFail("not read") }
+        XCTAssertEqual(m.variants.first?.url, "https://cdn.example/live/hd/1.m3u8?k=1")
+        XCTAssertFalse(m.only(0, language: "en", slow: false).contains("DEFINE"))
+    }
+
+    func testLeavesOutWhatDidNotOpen() throws {
+        var m = try master()
+        // 720p: the next one down, then up. Never the one without a picture.
+        XCTAssertEqual(m.instead(of: 2), [0, 1])
+        m.broken = [2]
+        XCTAssertEqual(m.variants[m.choose(4_000_000)].height, 480)
+        XCTAssertEqual(m.below(1), 0)
+        XCTAssertEqual(m.instead(of: 1), [0])
+        // Something is better than nothing.
+        m.broken = [0, 1, 2]
+        XCTAssertEqual(m.variants[m.choose(4_000_000)].height, 720)
     }
 
     func testMovesDownWhenItRunsDry() throws {
