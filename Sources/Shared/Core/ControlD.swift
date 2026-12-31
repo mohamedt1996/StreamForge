@@ -159,7 +159,8 @@ enum ControlD {
         async let v4 = ask(host, 1, resolver)
         async let v6 = ask(host, 28, resolver)
         let (a, b) = await (v4, v6)
-        return a == nil && b == nil ? nil : (a ?? []) + (b ?? [])
+        let found = (a ?? []) + (b ?? [])
+        return found.isEmpty && (a == nil || b == nil) ? nil : found
     }
 
     private static func ask(_ host: String, _ type: UInt8, _ resolver: ControlDResolver) async -> [String]? {

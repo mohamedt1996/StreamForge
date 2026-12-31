@@ -2,70 +2,13 @@ name: DNS bench
 # On a side branch, never to merge: do only channels use Control D, with the real players and torrent engine of both apps?
 on:
   push:
-    branches: ["claude/controld-live-tv-bench"]
+    branches: ["claude/controld-live-tv-bench3"]
 permissions:
   contents: read
 concurrency:
-  group: dnsbench
+  group: dnsbench3
   cancel-in-progress: true
 jobs:
-  iphone:
-    runs-on: macos-15-intel
-    timeout-minutes: 90
-    env:
-      TORRSERVER_COMMIT: 98cdbacaddfac278a21a4a4d6424bd3a9dcd407f
-    steps:
-      - uses: actions/checkout@v4
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
-      - uses: actions/cache@v4
-        id: cache
-        with:
-          path: Frameworks/TorrServerKit.xcframework
-          key: torrserverkit-${{ env.TORRSERVER_COMMIT }}-ios17-v1
-      - uses: actions/setup-go@v5
-        if: steps.cache.outputs.cache-hit != 'true'
-        with:
-          go-version: "1.25.x"
-          cache: false
-      - uses: actions/setup-node@v4
-        if: steps.cache.outputs.cache-hit != 'true'
-        with:
-          node-version: "20"
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          corepack enable || true
-          bash scripts/build-torrserverkit.sh
-      - name: Build the probe
-        run: |
-          ls Frameworks/TorrServerKit.xcframework
-          SLICE=$(ls -d Frameworks/TorrServerKit.xcframework/*simulator* | head -1)
-          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
-          S=Sources/Shared/Core
-          swiftc -sdk "$SDK" -target $(uname -m)-apple-ios17.0-simulator -F "$SLICE" -framework TorrServerKit -framework UIKit -framework Security -framework SystemConfiguration -lresolv \
-            scripts/dnsbench/apple/main.swift scripts/dnsbench/apple/stubs.swift $S/ControlD.swift $S/ControlDCheck.swift $S/LiveProxy.swift -o probe
-      - name: Run
-        run: |
-          tar xzf scripts/formats/media.tgz -C scripts/formats
-          nohup python3 scripts/formats/site.py 8099 > /tmp/site.out 2>&1 &
-          UP=$(scutil --dns | awk '/nameserver/{print $3; exit}'); echo "was $UP"
-          sudo nohup python3 scripts/dnsbench/net.py 127.0.0.1 "$UP" > /tmp/net.out 2>&1 &
-          sleep 2; cat /tmp/net.out
-          networksetup -listallnetworkservices | tail -n +2 | while read -r s; do sudo networksetup -setdnsservers "$s" 127.0.0.1 || true; done
-          sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true; sleep 2
-          scutil --dns | head -12
-          ID=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" >/dev/null
-          chmod 777 /tmp; xcrun simctl spawn "$ID" "$PWD/probe" > raw.txt 2>&1 || { echo "exit $?"; tail -20 raw.txt; }
-          cp /tmp/probe.txt out.txt
-          { echo "== normal DNS was asked for:"; grep -oE "dns (doubleclick.net|film.*|tracker.*|test-streams.*|example.net|example.org|.*controld.com|.*torrent.*|.*tracker.*) [0-9]+" /tmp/net.log | sort | uniq -c; echo "== trackers reached:"; grep " tracker " /tmp/net.log | cut -d' ' -f3- | sort | uniq -c; } >> out.txt
-          for ip in 76.76.2.11 76.76.10.11; do sudo route -n add -host $ip 127.0.0.1 -blackhole || true; done
-          xcrun simctl spawn "$ID" "$PWD/probe" dead > raw2.txt 2>&1 || tail -20 raw2.txt
-          { echo "== with Control D blocked on this Mac:"; cat /tmp/probe.txt; } >> out.txt
-          cat out.txt
-          echo "::notice title=iphone::$(python3 -c 'print(open("out.txt").read()[:3900].replace("%","%25").replace("\n","%0A"))')"
-          echo "::notice title=iphone2::$(python3 -c 'print(open("out.txt").read()[3900:7800].replace("%","%25").replace("\n","%0A"))')"
   appletv:
     runs-on: macos-15-intel
     timeout-minutes: 90
@@ -100,61 +43,5 @@ jobs:
           cat live.txt
           echo "::notice title=appletv::$(python3 -c 'print(open("live.txt").read()[:3900].replace("%","%25").replace("\n","%0A"))')"
           echo "::notice title=appletv2::$(python3 -c 'print(open("live.txt").read()[3900:7800].replace("%","%25").replace("\n","%0A"))')"
+          sudo pkill -f net.py || true; pkill -f site.py || true
           exit $S
-  android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 80
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.25.x"
-          cache: false
-      - uses: actions/cache@v4
-        id: engine
-        with:
-          path: android/app/libs/torrserverkit.aar
-          key: torrserver-android-bench-amd64
-      - name: Torrent engine for the emulator
-        if: steps.engine.outputs.cache-hit != 'true'
-        run: |
-          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
-          bash scripts/build-torrserver-android.sh
-      - name: Build
-        run: bash scripts/gradle-annotate.sh :app:testMobileDebugUnitTest :app:assembleTvDebug :app:assembleTvDebugAndroidTest
-      - name: Test site, DNS and an emulator
-        run: |
-          tar xzf scripts/formats/media.tgz -C scripts/formats
-          nohup python3 scripts/formats/site.py 8099 > /tmp/site.out 2>&1 &
-          UP=$(resolvectl dns | grep -oE '([0-9]+\.){3}[0-9]+' | head -1); echo "was $UP"
-          sudo systemctl stop systemd-resolved; echo "nameserver $UP" | sudo tee /etc/resolv.conf
-          sudo nohup python3 scripts/dnsbench/net.py 10.0.2.2 "$UP" > /tmp/net.out 2>&1 &
-          sleep 2; cat /tmp/net.out
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
-          IMAGE="system-images;android-34;google_apis;x86_64"
-          (yes || true) | sdkmanager --install emulator platform-tools "$IMAGE" >/dev/null
-          echo no | avdmanager create avd -n screens -k "$IMAGE" -d pixel_6
-          nohup emulator -avd screens -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -dns-server 127.0.0.1 > /tmp/emulator.log 2>&1 &
-          timeout 120 adb wait-for-device || { cat /tmp/emulator.log; emulator -list-avds; exit 1; }
-          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' || { tail -30 /tmp/emulator.log; exit 1; }
-      - name: Play
-        run: |
-          PATH="$ANDROID_HOME/platform-tools:$PATH"
-          adb install -r -t "$(find android/app/build/outputs/apk/tv/debug -name '*x86_64*.apk' | head -1)"
-          adb install -r -t "$(find android/app/build/outputs/apk/androidTest -name '*.apk' | head -1)"
-          adb logcat -c
-          timeout 1800 adb shell am instrument -w com.mohamedt.streamforge.debug.test/androidx.test.runner.AndroidJUnitRunner | tee run.txt || true
-          adb logcat -d -s LIVE:I | sed 's/.*LIVE *: //' | grep -v "^---" > live.txt
-          { echo "== normal DNS was asked for:"; grep -oE "dns (doubleclick.net|film.*|tracker.*|test-streams.*|example.com|.*controld.com|.*torrent.*|.*tracker.*) [0-9]+" /tmp/net.log | sort | uniq -c; echo "== trackers reached:"; grep " tracker " /tmp/net.log | cut -d' ' -f3- | sort | uniq -c; } >> live.txt
-          cat live.txt; adb logcat -d | grep -E "FATAL|AndroidRuntime" | head -20
-          echo "::notice title=android::$(python3 -c 'print(open("live.txt").read()[:3900].replace("%","%25").replace("\n","%0A"))')"
-          echo "::notice title=android2::$(python3 -c 'print(open("live.txt").read()[3900:7800].replace("%","%25").replace("\n","%0A"))')"
-          grep -q "^OK" run.txt
