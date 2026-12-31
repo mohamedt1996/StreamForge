@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: dnsbench3
+  group: dnsbench3b
   cancel-in-progress: true
 jobs:
   appletv:
@@ -43,5 +43,5 @@ jobs:
           cat live.txt
           echo "::notice title=appletv::$(python3 -c 'print(open("live.txt").read()[:3900].replace("%","%25").replace("\n","%0A"))')"
           echo "::notice title=appletv2::$(python3 -c 'print(open("live.txt").read()[3900:7800].replace("%","%25").replace("\n","%0A"))')"
-          sudo pkill -f net.py || true; pkill -f site.py || true
+          networksetup -listallnetworkservices | tail -n +2 | while read -r s; do sudo networksetup -setdnsservers "$s" Empty || true; done; sudo pkill -f net.py || true; pkill -f site.py || true
           exit $S
