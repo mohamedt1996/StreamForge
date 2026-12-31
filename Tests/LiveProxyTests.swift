@@ -51,11 +51,23 @@ final class LiveProxyTests: XCTestCase {
         XCTAssertEqual(nothing, "")
     }
 
-    func testStaysOnItsPort() {
+    /// The app comes back while a channel plays on: the player's connection stays, and it finds the proxy where it was.
+    func testComingBackKeepsTheChannel() async throws {
+        let server = try await Site()
         let before = LiveProxy.shared.url
-        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
-        XCTAssertEqual(LiveProxy.shared.url, before)
         XCTAssertTrue(before.hasPrefix("http://sf:") && !before.hasSuffix(":9"), before)
+        let proxy = try XCTUnwrap(URL(string: before))
+        let pass = "Proxy-Authorization: Basic " + Data("\(proxy.user!):\(proxy.password!)".utf8).base64EncodedString()
+        let playing = try Line(UInt16(XCTUnwrap(proxy.port)))
+        _ = try await playing.ask("CONNECT 127.0.0.1:\(server.port) HTTP/1.1\r\n\(pass)\r\n\r\n")
+        for round in 1...3 {
+            NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+            XCTAssertEqual(LiveProxy.shared.url, before)
+            let old = try await playing.ask("GET /\(round) HTTP/1.1\r\n\r\n")
+            XCTAssertTrue(old.hasSuffix("seen /\(round)"), old)
+            let new = try await Line(UInt16(XCTUnwrap(proxy.port))).ask("GET http://127.0.0.1:\(server.port)/new HTTP/1.1\r\n\(pass)\r\n\r\n")
+            XCTAssertTrue(new.hasSuffix("seen /new"), new)
+        }
     }
 
     /// Without Control D, or for anything that isn't a channel, nothing goes this way.

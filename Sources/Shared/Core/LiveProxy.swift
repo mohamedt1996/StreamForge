@@ -13,6 +13,8 @@ final class LiveProxy: @unchecked Sendable {
     private let queue = DispatchQueue(label: "streamforge.live-proxy", qos: .userInitiated)
     private let state = NSCondition()
     private var listener: NWListener?
+    /// The one before it, until its port is free again.
+    private var closing: NWListener?
     /// Where it answers now.
     private var ready: NWEndpoint.Port?
     /// Kept when it has to open again: a player that is running knows this one.
@@ -40,9 +42,9 @@ final class LiveProxy: @unchecked Sendable {
         state.lock()
         defer { state.unlock() }
         for _ in 0..<2 {
-            if listener == nil { listen() }
+            if listener == nil, closing == nil { listen() }
             let limit = Date().addingTimeInterval(2)
-            while ready == nil, listener != nil, state.wait(until: limit) {}
+            while ready == nil, listener != nil || closing != nil, state.wait(until: limit) {}
             if let ready { return ready }
         }
         return 9
@@ -53,7 +55,7 @@ final class LiveProxy: @unchecked Sendable {
         tcp.noDelay = true
         let parameters = NWParameters(tls: nil, tcp: tcp)
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: usual ?? .any)
-        // Opening again on the same port, right after closing it.
+        // Connections that came in on this port before may still be open.
         parameters.allowLocalEndpointReuse = true
         guard let next = try? NWListener(using: parameters) else { return usual = nil }
         next.stateUpdateHandler = { [weak self, weak next] in
@@ -68,6 +70,12 @@ final class LiveProxy: @unchecked Sendable {
     private func changed(_ which: NWListener, _ new: NWListener.State) {
         state.lock()
         defer { state.unlock() }
+        if which === closing {
+            guard case .cancelled = new else { return }
+            closing = nil
+            listen()
+            return state.broadcast()
+        }
         guard which === listener else { return }
         switch new {
         case .ready:
@@ -85,15 +93,15 @@ final class LiveProxy: @unchecked Sendable {
     }
 
     /// iOS takes the listening socket away from an app that sleeps, and doesn't always say so. Connections that
-    /// are open stay.
+    /// are open stay, and so does the port: a channel that plays on in the background asks for it again.
     private func reopen() {
         state.lock()
         defer { state.unlock() }
-        guard let old = listener else { return }
+        guard let old = listener, closing == nil else { return }
+        closing = old
         listener = nil
         ready = nil
         old.cancel()
-        listen()
     }
 }
 
