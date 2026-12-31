@@ -32,6 +32,8 @@ class LiveCheckTests {
         val plain = LiveCheck.Media("#EXTM3U\r\n#EXTINF:4,\r\na.ts\r\n#EXTINF:4,\r\nb.ts\r\n#EXTINF:4,\r\nc.ts\r\n#EXTINF:4,\r\nd.ts\r\n")
         assertEquals("b.ts", plain.entry); assertNull(plain.key); assertFalse(plain.isLocked)
         assertNull(LiveCheck.Media("#EXTM3U\n#EXT-X-TARGETDURATION:6\n").entry)
+        assertTrue(LiveCheck.opens("#EXTM3U \r\n#EXTINF:4,\r\n"))
+        for (odd in listOf("\n#EXTM3U\n", "\uFEFF#EXTM3U\n", " #EXTM3U\n")) { assertTrue(LiveCheck.isList(odd)); assertFalse(LiveCheck.opens(odd)) }
         val parts = LiveCheck.Media("#EXTM3U\n#EXT-X-MAP:URI=\"i.mp4\",BYTERANGE=\"700@0\"\n#EXTINF:4,\n#EXT-X-BYTERANGE:100@700\nv.mp4\n#EXTINF:4,\n#EXT-X-BYTERANGE:50\nv.mp4\n")
         assertEquals("i.mp4", parts.map); assertEquals(0L, parts.mapFrom); assertEquals(700L, parts.entryFrom)
     }

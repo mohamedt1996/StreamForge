@@ -82,6 +82,7 @@ object LiveCheck {
             }
             val media = Media(text)
             if (media.isLocked) return finding(Answer.Locked)
+            if (!opens(text)) return finding(Answer.Unknown)
             val at = media.entry?.let { piece.url.resolve(it) } ?: return finding(Answer.Nothing)
             media.key?.let { piece.url.resolve(it) }?.let { key ->
                 val k = get(key, plan.headers, agent, 64) ?: return Finding(Step.KEY, Answer.Silent, key.host)
@@ -155,6 +156,9 @@ object LiveCheck {
     }
 
     internal fun isList(text: String) = text.trimStart { it.isWhitespace() || it == '\uFEFF' }.startsWith("#EXTM3U")
+
+    /** The player is strict about the first line of a quality's list. */
+    internal fun opens(text: String) = text.lineSequence().first().trimEnd() == "#EXTM3U"
 
     /** What the first bytes are. */
     internal fun sniff(b: ByteArray): Answer {

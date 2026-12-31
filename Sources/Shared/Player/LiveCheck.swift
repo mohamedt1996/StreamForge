@@ -94,6 +94,7 @@ enum LiveCheck {
             }
             let media = Media(text)
             if media.isLocked { return finding(step, .locked, piece.url) }
+            if !opens(text) { return finding(step, .unknown, piece.url) }
             guard let entry = media.entry, let at = URL(string: entry, relativeTo: piece.url)?.absoluteURL else { return finding(step, .nothing, piece.url) }
             if let key = media.key.flatMap({ URL(string: $0, relativeTo: piece.url)?.absoluteURL }), key.scheme?.hasPrefix("http") == true {
                 guard let k = await get(key, plan.headers, agent, limit: 64) else { return finding(.key, .silent, key) }
@@ -185,6 +186,11 @@ enum LiveCheck {
 
     static func isList(_ text: String) -> Bool {
         text.drop(while: { $0.isWhitespace || $0 == "\u{FEFF}" }).hasPrefix("#EXTM3U")
+    }
+
+    /// The player is strict about the first line of a quality's list.
+    static func opens(_ text: String) -> Bool {
+        text.prefix(while: { !$0.isNewline }).trimmingCharacters(in: .whitespaces) == "#EXTM3U" && text.hasPrefix("#")
     }
 
     /// What the first bytes are.

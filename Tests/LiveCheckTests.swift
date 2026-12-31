@@ -28,6 +28,11 @@ final class LiveCheckTests: XCTestCase {
         XCTAssertNil(plain.key)
         XCTAssertFalse(plain.isLocked)
         XCTAssertNil(LiveCheck.Media("#EXTM3U\n#EXT-X-TARGETDURATION:6\n").entry)
+        XCTAssertTrue(LiveCheck.opens("#EXTM3U \r\n#EXTINF:4,\r\n"))
+        for odd in ["\n#EXTM3U\n", "\u{FEFF}#EXTM3U\n", " #EXTM3U\n"] {
+            XCTAssertTrue(LiveCheck.isList(odd))
+            XCTAssertFalse(LiveCheck.opens(odd))
+        }
         let parts = LiveCheck.Media("#EXTM3U\n#EXT-X-MAP:URI=\"i.mp4\",BYTERANGE=\"700@0\"\n#EXTINF:4,\n#EXT-X-BYTERANGE:100@700\nv.mp4\n#EXTINF:4,\n#EXT-X-BYTERANGE:50\nv.mp4\n")
         XCTAssertEqual(parts.map, "i.mp4")
         XCTAssertEqual(parts.mapFrom, 0)
