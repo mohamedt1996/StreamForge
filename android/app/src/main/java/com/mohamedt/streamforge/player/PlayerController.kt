@@ -193,6 +193,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** Ways tried since the channel was chosen. */
     private var liveTries = 0
     private var openedAt = 0L
+    private var waitedMore = false
     /** Files the player began with. */
     private var files = 0
     private var foregroundJob: Job? = null
@@ -621,10 +622,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             if (generation != loadGeneration) return@launch
             liveWhy = null
             if (openedAt != since) return@launch
-            // Enough video comes: the player just needs its time.
-            if (finding.isFine) { openedAt = SystemClock.elapsedRealtime() + 10_000; return@launch }
+            // Enough video comes: the player just needs its time, once.
+            if (finding.isFine && !waitedMore) { waitedMore = true; openedAt = SystemClock.elapsedRealtime() + 10_000; return@launch }
             if (started || fileLoaded || recoveryJob != null || error != null) return@launch
-            if (liveFinding == null) liveFinding = finding
+            if (liveFinding == null && !finding.isFine) liveFinding = finding
             openAnotherWay()
         }
     }
@@ -925,6 +926,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         liveStalls = 0
         playedFile = false
         liveTries++
+        waitedMore = false
         openedAt = SystemClock.elapsedRealtime()
     }
 
