@@ -21,6 +21,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = buildNumber
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionName = "1.0.$buildNumber"
 
         // Built-in TMDB / OMDb keys, injected by CI from repository secrets (TMDB_API_KEY /
@@ -80,7 +81,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include("armeabi-v7a", "arm64-v8a")
+            include("arm64-v8a", "x86_64")
             isUniversalApk = true
         }
     }
@@ -93,7 +94,6 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            excludes += setOf("lib/x86/**", "lib/x86_64/**")
         }
     }
 
@@ -128,6 +128,8 @@ dependencies {
     // The Cast SDK asks for an old one that breaks permission requests.
     "mobileImplementation"(libs.androidx.fragment)
     testImplementation(libs.junit)
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 
     // TorrServer engine (gomobile AAR built in CI). Loaded by reflection, so the app also
     // builds without it (remote TorrServer only).

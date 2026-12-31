@@ -26,7 +26,7 @@ gomobile init
 cd "${WORK}/server/mobile/torrserverkit"
 go mod tidy
 gomobile bind \
-  -target=android/arm64,android/arm \
+  -target=android/amd64 \
   -androidapi 26 \
   -tags=nosqlite,nomsgpack \
   -ldflags="-s -w -checklinkname=0" \
