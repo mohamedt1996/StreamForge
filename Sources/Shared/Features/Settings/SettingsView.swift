@@ -1015,7 +1015,7 @@ struct ControlDSettingsView: View {
                     Text(note).font(.footnote).foregroundStyle(Theme.secondaryText)
                 }
             } footer: {
-                Text("For live TV only, on this device: channels, catch-up and recording a channel. Torrents, films, series and downloads keep the device's own DNS. A DNS profile or VPN for the whole device takes precedence. If a channel plays only without Control D, your profile blocks or redirects its address: the player names it, and a Bypass rule in the Control D dashboard fixes it.")
+                Text("For live TV only, on this device: channels, catch-up and recording a channel. Torrents, films, series and downloads keep the device's own DNS. If Control D can't be reached, channels don't fall back to another DNS. If a channel plays only without Control D, your profile blocks or redirects its address: the player names it, and a Bypass rule in the Control D dashboard fixes it.")
             }
         }
         .hiddenListBackground()
