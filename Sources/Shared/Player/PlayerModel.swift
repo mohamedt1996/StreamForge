@@ -1280,7 +1280,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     /// Gets the next episode ready while this one finishes, if it's going to follow.
     private func getNextReady() {
-        player.settleAhead(headers: resolvedHeaders)
+        if let url = resolvedURL { player.settleAhead(url, headers: resolvedHeaders) }
         guard AppSettings.shared.values.autoplayNext, let next = nextEpisode, nextEpisodeTask == nil, hasStarted, !isLive, !isPaused, !stopsBeforeNext,
               limitText == nil, errorText == nil, recoveryTask == nil, !isFindingAlternative, !handoffActive else { return }
         ahead.tick(.init(item: request.item, next: next, source: request.source, position: position, duration: duration, creditsStart: creditsStart), player)
