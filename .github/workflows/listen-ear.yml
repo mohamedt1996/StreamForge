@@ -1,0 +1,47 @@
+name: Listen by ear
+# Side branch only, never merged: the real iPhone app and a made-up TV with an exact clock, recorded.
+on:
+  push:
+    branches: ["claude/own-language-sound-ear"]
+permissions:
+  contents: read
+concurrency:
+  group: listen-ear
+  cancel-in-progress: true
+jobs:
+  films:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null)
+          mkdir -p /tmp/films; bash scripts/listen/film.sh /tmp/films; tar cf films.tar -C /tmp/films --exclude=n3.wav .
+      - uses: actions/upload-artifact@v4
+        with: { name: films, path: films.tar, compression-level: 1 }
+  ear:
+    needs: films
+    runs-on: macos-15-intel
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - uses: actions/cache@v4
+        with: { path: .build/spm, key: "spm-listen-${{ hashFiles('project.yml') }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: films, path: films }
+      - name: Tools
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen >/dev/null
+          python3 -m venv /tmp/py; /tmp/py/bin/pip install -q numpy cryptography sounddevice; echo "/tmp/py/bin" >> $GITHUB_PATH
+          mkdir -p /tmp/films; tar xf films/films.tar -C /tmp/films
+          # A sound card that only exists in software: without one nothing could be heard here.
+          brew install --cask blackhole-2ch && sudo killall coreaudiod && sleep 3 && brew install switchaudio-osx >/dev/null && SwitchAudioSource -s "BlackHole 2ch" && echo "ROOM=BlackHole 2ch" >> $GITHUB_ENV || true
+          system_profiler SPAudioDataType | head -30
+      - name: Listen
+        run: bash scripts/listen/iphone.sh
+      - name: Pictures
+        if: always()
+        run: |
+          for p in /tmp/listen/*.png; do [ -e "$p" ] || continue; n=$(basename $p .png); sips -s format jpeg -s formatOptions 70 -Z 1400 "$p" --out /tmp/$n.jpg >/dev/null && base64 -i /tmp/$n.jpg | tr -d '\n' | fold -w 3000 | sed "s/^/@@$n /"; echo; done
