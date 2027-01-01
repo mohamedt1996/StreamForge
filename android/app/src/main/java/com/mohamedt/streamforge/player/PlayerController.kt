@@ -120,7 +120,10 @@ internal sealed interface Shared {
 class PlayerController(private val context: Context, initial: PlaybackRequest) : MpvListener, PartyPlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val mpv = Mpv(context, this)
-    private val beats = FilmPulse()
+    private var pulse = FilmPulse()
+    private var pulseFilm = 0
+    /** The player has begun to play the file. */
+    private var soundRuns = false
 
     var request by mutableStateOf(initial); private set
     var positionMs by mutableStateOf(0L); private set
@@ -462,7 +465,6 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 lastProgressAt = SystemClock.elapsedRealtime()
                 playingUrl = url; playingHeaders = headers
                 follow(plan)
-                measureIfWanted()
                 val (address, sent) = opening(r, url, headers)
                 beganAt = start
                 mpv.load(plan?.url ?: address, start, sent + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
@@ -1172,8 +1174,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     /** Listens for the big moments while a phone wants to shake with them; films and episodes only. */
     fun measureIfWanted() {
-        // Stays until the next film once it is there: taking it out is a tiny skip in the sound.
-        if (RemoteTv.wantsShakes && !request.isTv) mpv.measure(::heard) else if (request.isTv || !started) mpv.measure(null)
+        if (!soundRuns) return
+        if (RemoteTv.wantsShakes && !request.isTv) mpv.measure(::heard)
+        // Otherwise it stays until the next film: taking it out is a tiny skip in the sound.
+        else if (request.isTv) mpv.measure(null)
     }
 
     /** On the thread that reads the measurements. */
@@ -1181,7 +1185,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         val film = loadGeneration
         // What is left of another film, or of before a jump.
         if (!fileLoaded || frame.time < positionMs / 1000.0 - 1 || frame.time > positionMs / 1000.0 + 10) return
-        beats.feed(frame).forEach { RemoteTv.shake(it.copy(film = film)) }
+        if (film != pulseFilm) { pulseFilm = film; pulse = FilmPulse() }
+        pulse.feed(frame).forEach { RemoteTv.shake(it.copy(film = film)) }
     }
 
     override fun onProperty(name: String, value: Any?) {
@@ -1223,8 +1228,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     override fun onEvent(id: Int) {
         when (id) {
             // After a jump, among others.
-            Mpv.EVENT_PLAYBACK_RESTART -> RemoteTv.filmTurned()
-            Mpv.EVENT_START_FILE -> { fileStarted = true; files++ }
+            Mpv.EVENT_PLAYBACK_RESTART -> { soundRuns = true; RemoteTv.filmTurned(); measureIfWanted() }
+            Mpv.EVENT_START_FILE -> { fileStarted = true; files++; soundRuns = false }
             Mpv.EVENT_FILE_LOADED -> {
                 fileLoaded = true; status = null; error = null; refreshTracks(); chapters = mpv.chapters()
                 format = mpv.string("file-format")

@@ -138,6 +138,7 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
             pendingLoad = { load(url, start, headers, live, title, ownList, limit, tv) }
             return
         }
+        pulse?.let { pulse = null; applySoundFilters(); it.close() }
         val s = Settings.values
         // libmpv only knows the system DNS: with Control D on, it connects through the app instead. Channels only.
         lib.setPropertyString("http-proxy", if (tv) ControlD.playerProxy else "")
@@ -324,13 +325,16 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
     private var night = ""
     private var pulse: PulseTap? = null
 
-    /** Measures the sound a good second before it is heard, see [PulseTap]; null stops that. */
+    /**
+     * Measures the sound a good second before it is heard, see [PulseTap]; null stops that. Only while sound plays: then
+     * mpv goes on without a filter that it can't use, but a film that begins with one stays silent. [load] ends it too.
+     */
     fun measure(onFrame: ((PulseFrame) -> Unit)?) {
-        if (destroyed || (onFrame == null) == (pulse == null)) return
+        if (destroyed) return
+        set("audio-buffer", if (onFrame != null) "1.2" else "0.2")
+        if ((onFrame == null) == (pulse == null)) return
         val old = pulse
         pulse = onFrame?.let { PulseTap(it) }
-        // Counts for the sound output that opens next: with the filters, or with the next film.
-        set("audio-buffer", if (onFrame != null) "1.2" else "0.2")
         applySoundFilters()
         old?.close()
     }
