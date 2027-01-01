@@ -1,9 +1,11 @@
 # Teaches a very small network to hear voices through music, from the reference detector's opinion on these films.
-import glob,json,sys,numpy as np,torch,torch.nn as nn,torch.nn.functional as F,base64,time,os
+import glob,json,re,sys,numpy as np,torch,torch.nn as nn,torch.nn.functional as F,base64,time,os
 torch.manual_seed(1); g=np.random.default_rng(1); torch.set_num_threads(4)
 D={os.path.basename(p)[:-4]:np.load(p) for p in sorted(glob.glob(sys.argv[1]+'/*.npz'))}
 data={k:(d['lm'].astype(np.float32),d['sv'].astype(np.float32)) for k,d in D.items()}
-names=sorted(data); held=['sintel','tears','cosmos']+[n for i,n in enumerate([n for n in names if n not in('sintel','tears','cosmos')]) if i%4==0]
+# Films it never hears while it learns; copies of one film stay together.
+title=lambda n:re.sub(r'\W|_','',re.sub(r'_(\d|ipod)$','',n)).lower()
+names=sorted(data); own=('sintel','tears','cosmos'); titles=sorted({title(n) for n in names}-set(own)); held=[n for n in names if title(n) in own or titles.index(title(n))%3==int(os.environ.get('FOLD',1))]
 trainn=[n for n in names if n not in held]; print('train',len(trainn),'held out',held)
 quiet=[]
 for n in trainn:
@@ -48,5 +50,5 @@ for n in names:
             s=lm[a:a+1500]; s=s if len(s)>=200 else lm[-1500:]; r=q(torch.tensor(norm(s.T[None]),dtype=torch.float32))[0].numpy(); o.append(r[-(len(lm)-a):] if len(lm)-a<200 else r)
     v=np.concatenate(o)[:len(lm)]; out[n]=v.astype(np.float16)
     if n in held: e=lm[:,4:14].mean(1); print(f'{n:42s} agrees with the reference: {auc(v,sv):.3f}, loudness alone {auc(e,sv):.3f}')
-np.savez_compressed('voice.npz',**out); json.dump(dict(ch=CH,dil=DIL,scales=scales,blob=base64.b64encode(blob).decode()),open('net.json','w'))
+np.savez_compressed('voice.npz',**out); json.dump(dict(ch=CH,dil=DIL,scales=scales,blob=base64.b64encode(blob).decode(),held=held),open('net.json','w'))
 print('weights',len(blob),'bytes'); print('NET '+open('net.json').read())

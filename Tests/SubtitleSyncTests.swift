@@ -193,8 +193,9 @@ final class SubtitleSyncTests: XCTestCase {
             }
         }
         // Elsewhere in the film it starts anew, and never holds more than half a minute.
-        XCTAssertEqual(hearing.hear(at: 500, sound).start, 500, accuracy: 1e-6)
-        _ = hearing.hear(at: 512, sound); XCTAssertEqual(hearing.hear(at: 524, sound).start, 506, accuracy: 1e-3)
+        hearing.join(at: 500, sound); XCTAssertEqual(hearing.start, 500, accuracy: 1e-6); XCTAssertEqual(hearing.sound, sound)
+        hearing.join(at: 512, sound); XCTAssertEqual(hearing.start, 500, accuracy: 1e-3)
+        hearing.join(at: 524, sound); XCTAssertEqual(hearing.start, 506, accuracy: 1e-3); XCTAssertEqual(hearing.sound.count, 30 * 8000)
     }
 
     func testTakesTheMiddleChannelOfSurroundSound() throws {

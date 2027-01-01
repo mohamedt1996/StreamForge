@@ -106,11 +106,16 @@ enum VoiceDetector {
 /// Puts pieces that follow each other together: the detector needs to hear about half a minute to know what is usual.
 struct Hearing {
     private static let longest = 30
-    private var start = 0.0
-    private var sound: [Float] = []
+    private(set) var start = 0.0
+    private(set) var sound: [Float] = []
 
     /// `piece` starts at `at` seconds. Returns how likely somebody speaks, and the second from which.
     mutating func hear(at: Double, _ piece: [Float]) -> (start: Double, voice: [Float]) {
+        join(at: at, piece)
+        return (start, VoiceDetector.listen(sound))
+    }
+
+    mutating func join(at: Double, _ piece: [Float]) {
         let rate = VoiceDetector.rate
         var before = sound.isEmpty ? 0 : Int(((at - start) * Double(rate)).rounded())
         if before < 0 || before > sound.count + rate { before = 0 }
@@ -119,7 +124,6 @@ struct Hearing {
         let from = min(before, max(0, before + piece.count - Self.longest * rate))
         sound = Array(sound[from..<before]) + piece
         start = at - Double(before - from) / Double(rate)
-        return (start, VoiceDetector.listen(sound))
     }
 }
 

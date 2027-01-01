@@ -13,9 +13,23 @@ Running it again (Linux, Python with numpy, onnxruntime and torch, and ffmpeg):
 python3 films.py films.json                                       # open and public domain films with subtitles
 python3 prep.py silero_vad_16k_sequence.onnx films.json 0 1 data  # bands and the teacher's opinion for each film
 python3 train.py data                                             # voice.npz, net.json
-python3 eval.py data voice.npz                                    # shifted and wrong subtitles; truth.json
-python3 steps.py data voice.npz truth.json                        # the same, piece by piece as in the apps
+python3 truth.py data                                             # which of the subtitles are right: truth.json
+python3 steps.py data voice.npz truth.json net.json               # shifted and wrong subtitles, piece by piece as in the apps
 python3 export.py net.json ../..                                  # VoiceWeights.kt and .swift, and the tests' numbers
 ```
 
-The teacher is [Silero VAD](https://github.com/snakers4/silero-vad) (MIT); nothing of it is in the apps. `align.py` and `core.py` are what the Kotlin and Swift code do, and the unit tests hold them against each other.
+`FOLD=0`, `1` or `2` before `train.py` holds back a third of the films, which `steps.py` then measures with; `FOLD=9` learns from all of them, for the apps.
+
+Measured in January 2027 with the apps' own code, 9,000 simulated viewings of 15 films the detector had not learned from, up to ten minutes of sound each:
+
+| | |
+|---|---|
+| Early, late (up to 30 s) or other speed, lined up | 90 % |
+| of those within 0.2 s / 0.3 s | 84 % / 91 % |
+| put 0.6 to 0.75 s off | 0.2 % |
+| Subtitles of another film moved | 2 of 4,056 |
+| Sound needed | half within 2 minutes, 9 in 10 within 5 |
+
+The rest is left as it is: films where hardly anybody speaks or nearly everything is sung, and subtitles that were cut or retold.
+
+The teacher is [Silero VAD](https://github.com/snakers4/silero-vad) (MIT); nothing of it is in the apps. `core.py` and `align.py` are the same steps in Python; the unit tests hold the apps' detector against `core.py`.
