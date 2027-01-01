@@ -843,6 +843,27 @@ private fun TextChip(text: String, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = if (tv) 10.dp else 11.dp))
 }
 
+/** What lining up with the voices did to this subtitle, and the way back. */
+@Composable
+private fun SubtitleSyncRow(sync: SubtitleSync) {
+    val tv = isTv()
+    val text = when (sync.state) {
+        SubtitleSync.State.LISTENING -> tr("Listening to line it up with the voices…")
+        SubtitleSync.State.MOVED -> tr("Lined up with the voices: %s s", "%+.1f".format(sync.shift))
+        SubtitleSync.State.IN_TIME -> tr("In time with the voices")
+        SubtitleSync.State.UNSURE -> tr("The voices don't show where it belongs")
+        SubtitleSync.State.UNDONE, SubtitleSync.State.OFF -> tr("Not lined up with the voices")
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        Text(text, Modifier.weight(1f), fontSize = if (tv) 16.sp else 12.sp, color = Palette.secondary)
+        when (sync.state) {
+            SubtitleSync.State.MOVED -> TextChip(tr("Undo")) { sync.undo() }
+            SubtitleSync.State.UNSURE, SubtitleSync.State.UNDONE -> TextChip(tr("Line up")) { sync.again() }
+            else -> {}
+        }
+    }
+}
+
 @Composable
 private fun TextChipIcon(icon: ImageVector, text: String, onClick: () -> Unit) {
     Row(Modifier.heightIn(min = 48.dp).card(onClick, shape = RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -913,6 +934,7 @@ private fun SidePanel(c: PlayerController, panel: Panel, active: Boolean, onClos
                                 TextChip("+0.25") { c.changeSubtitleDelay(0.25) }
                             }
                         }
+                        if (c.subtitleSync.state != SubtitleSync.State.OFF) item { SubtitleSyncRow(c.subtitleSync) }
                     }
                     Panel.CHANNELS -> items(channels.distinctBy { it.id }, key = { it.id }) { ch ->
                         val now = GuideRepo.now(ch)

@@ -197,7 +197,13 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     private(set) var chapters: [MPVPlayer.Chapter] = []
     private(set) var addonSubtitles: [StremioSubtitle] = []
     private(set) var loadedAddonSubtitleIDs: Set<String> = []
-    var subtitleDelay: Double = 0 { didSet { player.setDouble("sub-delay", subtitleDelay) } }
+    /// Puts addon subtitles on the voices by itself.
+    let subtitleSync: SubtitleSync
+    /// What the viewer set by hand and what was found, together.
+    var subtitleDelay: Double {
+        get { subtitleSync.own + subtitleSync.shift }
+        set { subtitleSync.own = newValue - subtitleSync.shift; subtitleSync.leave() }
+    }
     var audioDelay: Double = 0 { didSet { player.setDouble("audio-delay", audioDelay) } }
     var subtitleScale: Double = AppSettings.shared.values.subtitleScale { didSet { player.setDouble("sub-scale", subtitleScale) } }
     private(set) var fit: VideoFit = .fit
@@ -370,7 +376,11 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             hwdec: s.hwdec.rawValue, hdr: s.hdrPassthrough, cacheMB: s.demuxerCacheMB, userAgent: s.customUserAgent,
             audioLanguage: s.preferredAudioLanguage, subtitleLanguage: s.preferredSubtitleLanguage,
             autoSubtitles: s.autoSubtitles, subtitleScale: s.subtitleScale))
+        subtitleSync = SubtitleSync(player: player)
         player.delegate = self
+        subtitleSync.onMoved = { [weak self] by in
+            self?.showToast(String(format: "Subtitles lined up with the voices: %@ s".localizedUI, String(format: "%+.1f", by)))
+        }
         let prefs = PlayerPreferences.shared.values
         volume = prefs.volume
         nightMode = prefs.nightMode
@@ -437,6 +447,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         digitTask?.cancel()
         aniSkipTask?.cancel()
         introDBTask?.cancel()
+        subtitleSync.clear()
         toastTask?.cancel()
         recoveryTask?.cancel()
         recoveryTask = nil
@@ -561,7 +572,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         liveFinding = nil; liveTries = []; playerError = nil
         controlDTask?.cancel(); controlDFinding = nil
         homeTask?.cancel(); homeTask = nil
-        skipSegments = []; aniSkipSegments = []; autoSkipped = []; seekChainOrigin = nil
+        skipSegments = []; aniSkipSegments = []; autoSkipped = []; seekChainOrigin = nil; subtitleSync.clear()
         aniSkipTask?.cancel()
         introDBSegments = []; introDBTask?.cancel(); pendingIntroStart = nil
         timeshiftActive = false; liveRangeStart = 0; liveRangeEnd = 0
@@ -955,7 +966,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         volume = max(0, min(200, volume + delta))
     }
 
-    func selectAudio(_ track: MPVTrack) { player.set("aid", String(track.id)); refreshTracks() }
+    func selectAudio(_ track: MPVTrack) { player.set("aid", String(track.id)); refreshTracks(); subtitleSync.newSound() }
     func selectVideo(_ track: MPVTrack) { player.set("vid", String(track.id)); refreshTracks() }
     func selectSubtitle(_ track: MPVTrack?) {
         // mpv refuses a track that is already the second subtitle.
@@ -1674,6 +1685,9 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         }
         if case .at(let date) = sleepTimer, Date() >= date { fallAsleep() }
         commitSeekChain()
+        if !isLive, !handoffActive {
+            subtitleSync.tick(position: position, duration: duration, calm: hasStarted && !isBuffering && !isInBackground && errorText == nil)
+        }
         WatchParty.shared.tick(self)
         // Playing on through AirPlay counts too.
         let limit = WatchTime.shared.tick(watching, running: handoffActive || (partyReady && !isPaused))

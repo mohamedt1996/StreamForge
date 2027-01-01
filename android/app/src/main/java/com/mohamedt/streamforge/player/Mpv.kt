@@ -259,6 +259,24 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
         }.getOrDefault(emptyList())
     }
 
+    /**
+     * Writes what is loaded between two moments to a Matroska file, and returns where that starts: at the keyframe
+     * before [from]. mpv does nothing else meanwhile, a few hundredths of a second. Not for the main thread.
+     */
+    fun writeLoaded(from: Double, to: Double, path: String): Double? = synchronized(lib) {
+        if (destroyed) return null
+        // mpv only tells where it would cut through its A-B loop, which stays off.
+        lib.setPropertyString("ab-loop-count", "0")
+        lib.setPropertyString("ab-loop-a", "%.3f".format(java.util.Locale.US, from))
+        lib.setPropertyString("ab-loop-b", "%.3f".format(java.util.Locale.US, to))
+        lib.command(arrayOf("ab-loop-align-cache"))
+        val start = lib.getPropertyDouble("ab-loop-a")
+        lib.setPropertyString("ab-loop-a", "no")
+        lib.setPropertyString("ab-loop-b", "no")
+        if (start != null) lib.command(arrayOf("dump-cache", "%.3f".format(java.util.Locale.US, from), "%.3f".format(java.util.Locale.US, to), path))
+        start
+    }
+
     fun applySubtitleStyle() {
         val s = Settings.values
         set("sub-scale", "%.2f".format(java.util.Locale.US, s.subtitleScale))
@@ -281,11 +299,14 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
     }
 
     fun destroy() {
-        if (destroyed) return
-        destroyed = true
-        pendingLoad = null
-        lib.removeObserver(this)
-        lib.destroy()
+        // Never in the middle of [writeLoaded].
+        synchronized(lib) {
+            if (destroyed) return
+            destroyed = true
+            pendingLoad = null
+            lib.removeObserver(this)
+            lib.destroy()
+        }
     }
 
     // MPVLib.EventObserver — called on mpv's thread; forward to main.

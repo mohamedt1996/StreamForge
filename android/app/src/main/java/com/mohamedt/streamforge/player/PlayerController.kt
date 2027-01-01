@@ -131,7 +131,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     var segments by mutableStateOf<List<SkipSegment>>(emptyList()); private set
     var nowProgramme by mutableStateOf<Programme?>(null); private set
     var nextProgramme by mutableStateOf<Programme?>(null); private set
-    var subtitleDelay by mutableStateOf(0.0); private set
+    /** Puts addon subtitles on the voices by itself. */
+    val subtitleSync = SubtitleSync(context, scope, mpv).also { it.onMoved = { by -> showToast(tr("Subtitles lined up with the voices: %s s", "%+.1f".format(by))) } }
+    /** What the viewer set by hand and what was found, together. */
+    val subtitleDelay: Double get() = subtitleSync.own + subtitleSync.shift
     var volume by mutableStateOf(100); private set
     var nightMode by mutableStateOf(Settings.values.nightMode); private set
     var toast by mutableStateOf<String?>(null); private set
@@ -313,7 +316,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         controlDFound = null
         homeJob?.cancel(); homeJob = null
         fileStarted = false; fileLoaded = false
-        segments = emptyList(); addonSubtitles = emptyList(); autoSkipped.clear()
+        segments = emptyList(); addonSubtitles = emptyList(); autoSkipped.clear(); subtitleSync.clear()
         loadGeneration++
         val generation = loadGeneration
         recoveryJob?.cancel(); recoveryJob = null
@@ -501,7 +504,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         scope.launch { loadSegments() }
     }
 
-    fun selectAudio(t: Track) { mpv.set("aid", t.id.toString()); refreshTracks() }
+    fun selectAudio(t: Track) { mpv.set("aid", t.id.toString()); refreshTracks(); subtitleSync.newSound() }
     fun selectSubtitle(t: Track?) {
         // mpv refuses a track that is already the second subtitle.
         if (t != null && t.id == secondSubtitleId) mpv.set("secondary-sid", "no")
@@ -511,7 +514,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** Null turns the second subtitle off. */
     fun selectSecondSubtitle(t: Track?) { mpv.set("secondary-sid", t?.id?.toString() ?: "no"); refreshTracks() }
     fun loadAddonSubtitle(s: Subtitle) { mpv.command("sub-add", s.url, "select", s.lang, s.lang); scope.launch { delay(800); refreshTracks() } }
-    fun changeSubtitleDelay(delta: Double) { subtitleDelay += delta; mpv.setDouble("sub-delay", subtitleDelay) }
+    fun changeSubtitleDelay(delta: Double) { subtitleSync.own += delta; subtitleSync.leave() }
     fun changeVolume(delta: Int) { volume = (volume + delta).coerceIn(0, 200); mpv.set("volume", volume.toString()); showToast("Volume $volume%") }
     fun toggleNightMode() {
         nightMode = !nightMode
@@ -1146,6 +1149,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         sleepAt?.let { if (System.currentTimeMillis() >= it) fallAsleep() }
         if (isLive && ++ticks % 10 == 0) mpv.enforceDiskBudget()
         if (isLive) { checkQuality(); lookEarly() }
+        if (!isLive && !casting) subtitleSync.tick(positionMs / 1000.0, durationMs / 1000.0, started && !buffering && !inBackground && error == null)
         WatchParty.tick(this)
         limit = WatchTime.tick(watching(), running = partyReady && !paused)
         if (limit != null && !paused) applyPause(true)

@@ -1,0 +1,93 @@
+package com.mohamedt.streamforge.player
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/** What the player holds: stretches of the film in seconds, and their size together. */
+class Loaded(val ranges: List<ClosedFloatingPointRange<Double>>, val bytes: Long, val toTheEnd: Boolean)
+
+/** For [SubtitleSync]: which piece of the film to listen to next, and when there is enough to go by. */
+class SyncPlan {
+    class Piece(val from: Double, val to: Double)
+    private class Heard(val start: Double, val end: Double, val voice: FloatArray)
+
+    private val heard = ArrayList<Heard>()
+    /** Pieces before this one were heard for an earlier decision. */
+    private var fresh = 0
+    /** Where the last decision was made, or the last attempt given up. */
+    private var decidedAt: Double? = null
+    private var listened = 0.0
+
+    /** Seconds of film heard since the last decision. */
+    val progress get() = listened
+
+    fun clear() { heard.clear(); again() }
+
+    /** Another subtitle, or another try: what was heard so far counts for it too. */
+    fun again() { fresh = 0; decidedAt = null; listened = 0.0 }
+
+    /** Decided here: look again further on, for a subtitle that drifts or was made for another cut. */
+    fun settled(position: Double) { decidedAt = position; fresh = heard.size; listened = 0.0 }
+
+    fun wants(position: Double): Boolean {
+        decidedAt?.let { if (abs(position - it) < AGAIN) return false else if (listened >= ENOUGH) { settled(position); return false } }
+        return listened < GIVE_UP || heard.none { abs(it.start - position) < AGAIN }
+    }
+
+    /** Null: wait until more is loaded. */
+    fun next(position: Double, duration: Double, loaded: Loaded?): Piece? {
+        val range = loaded?.ranges?.firstOrNull { position in it.start - 1..it.endInclusive + 1 } ?: return null
+        val atEnd = loaded.toTheEnd || duration > 0 && range.endInclusive > duration - 2
+        // The film itself needs what the connection brings.
+        if (range.endInclusive - position < 10 && !atEnd) return null
+        // Nothing is gained by what comes much later.
+        val end = min(range.endInclusive, position + 600)
+        var from = max(range.start, position - 60)
+        // A piece starts at the keyframe before: half a second more, or the one just heard would come again.
+        for (h in heard.sortedBy { it.start }) if (h.start <= from + 1 && h.end + 0.5 > from) from = h.end + 0.5
+        val length = min(PIECE, max(4.0, MOST_BYTES / max(1.0, loaded.bytes / max(1.0, loaded.ranges.sumOf { it.endInclusive - it.start }))))
+        val left = end - from
+        return if (left >= length + 1) Piece(from, from + length) else if (atEnd && left > 5) Piece(from, end) else null
+    }
+
+    /** [voice] from [start] on, heard for a piece up to [end]. */
+    fun add(start: Double, voice: FloatArray, end: Double) {
+        val to = max(end, start + voice.size.toDouble() / HeardVoices.PER_SECOND)
+        heard += Heard(start, to, voice)
+        listened += to - start
+        // Far more than one decision needs.
+        while (heard.size > 60) { heard.removeAt(0); fresh = max(0, fresh - 1) }
+    }
+
+    /** What the sound says about this subtitle, when it is clear enough. */
+    fun fit(times: SubtitleTimes): SubtitleFit? {
+        val last = heard.lastOrNull() ?: return null
+        val near = heard.drop(fresh).filter { abs(it.start - last.start) < WINDOW }
+        val start = near.minOfOrNull { it.start } ?: return null
+        val voice = FloatArray(((near.maxOf { it.end } - start) * HeardVoices.PER_SECOND).toInt() + 1) { Float.NaN }
+        for (h in near) {
+            val at = ((h.start - start) * HeardVoices.PER_SECOND).toInt()
+            for (i in h.voice.indices) if (at + i < voice.size) voice[at + i] = h.voice[i]
+        }
+        val seconds = voice.count { !it.isNaN() } / HeardVoices.PER_SECOND
+        return HeardVoices(start, voice).match(times)?.takeIf { sure(it, seconds) }
+    }
+
+    companion object {
+        /** Seconds of film listened to at a time, and the most such a piece may weigh. */
+        private const val PIECE = 20.0
+        private const val MOST_BYTES = 12e6
+        private const val WINDOW = 300.0
+        /** Seconds of film after which a subtitle that is set is checked again. */
+        private const val AGAIN = 480.0
+        private const val ENOUGH = 240.0
+        private const val GIVE_UP = 600.0
+        /** Closer than this nobody sees a difference. */
+        const val SAME = 0.2
+        const val WORTH_SAYING = 0.4
+
+        /** Measured with real films and their subtitles, see scripts/subsync. */
+        fun sure(fit: SubtitleFit, seconds: Int): Boolean = seconds >= 60 && fit.score >= 0.2 && fit.lead >= 0.08
+    }
+}

@@ -19,3 +19,4 @@ android/app/libs/*.aar
 android/local.properties
 .kotlin/
 android/.kotlin/
+android/app/src/main/jniLibs/

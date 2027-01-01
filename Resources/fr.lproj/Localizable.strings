@@ -399,6 +399,7 @@
 "In the TV Guide" = "Dans le guide TV";
 "In the TV guide" = "Dans le guide TV";
 "In the tv guide" = "Dans le guide TV";
+"In time with the voices" = "Synchronisés avec les voix";
 "Install" = "Installer";
 "Install Addon" = "Installer une extension";
 "Install addon" = "Installer une extension";
@@ -446,6 +447,11 @@
 "Letterboxd: Settings > Data > Export your data, then choose the ZIP here. IMDb: open your watchlist or ratings on the website, press Export, then choose the CSV." = "Letterboxd : Settings > Data > Export your data, puis choisissez le ZIP ici. IMDb : ouvrez votre liste ou vos notes sur le site, appuyez sur Export, puis choisissez le CSV.";
 "Letterboxd: settings > data > export your data, then choose the zip here. imdb: open your watchlist or ratings on the website, press export, then choose the csv." = "Letterboxd : Settings > Data > Export your data, puis choisissez le ZIP ici. IMDb : ouvrez votre liste ou vos notes sur le site, appuyez sur Export, puis choisissez le CSV.";
 "Library" = "Bibliothèque";
+"Line up" = "Synchroniser";
+"Line up addon subtitles with the voices" = "Synchroniser les sous-titres des extensions avec les voix";
+"Lined up with the voices: %@ s" = "Synchronisés avec les voix : %@ s";
+"Lined up with the voices: %lld s" = "Synchronisés avec les voix : %lld s";
+"Listening to line it up with the voices…" = "Écoute en cours pour les synchroniser avec les voix…";
 "Lists" = "Listes";
 "Live" = "Direct";
 "Live Sports Now" = "Sport en direct";
@@ -477,6 +483,8 @@
 "More like this" = "Titres similaires";
 "More sources" = "Autres sources";
 "Move closer to the router, use a cable, or choose 720p sources." = "Rapprochez-vous de la box, utilisez un câble ou choisissez des sources 720p.";
+"Moves a subtitle that comes early or late to where people speak. It listens to what is already loaded, so it uses no extra data. Undo is in the player, under Subtitles." = "Déplace un sous-titre en avance ou en retard là où l'on parle. L'app écoute ce qui est déjà chargé, sans données supplémentaires. Pour annuler : dans le lecteur, sous Sous-titres.";
+"Moves a subtitle that comes early or late to where people speak. it listens to what is already loaded, so it uses no extra data. undo is in the player, under subtitles." = "Déplace un sous-titre en avance ou en retard là où l'on parle. L'app écoute ce qui est déjà chargé, sans données supplémentaires. Pour annuler : dans le lecteur, sous Sous-titres.";
 "Movie" = "Film";
 "Movies" = "Films";
 "Movies, series, channels" = "Films, séries, chaînes";
@@ -556,6 +564,7 @@
 "Not available in the kids profile on the TV" = "Indisponible dans le profil enfant de la TV";
 "Not available in the kids profile on the tv" = "Indisponible dans le profil enfant de la TV";
 "Not enough free storage" = "Espace de stockage insuffisant";
+"Not lined up with the voices" = "Non synchronisés avec les voix";
 "Not now" = "Pas maintenant";
 "Not set up" = "Non configuré";
 "Not tested on mobile data. The test downloads about 27 MB." = "Non testée en données mobiles. Le test télécharge environ 27 Mo.";
@@ -839,6 +848,8 @@
 "Subtitle size" = "Taille des sous-titres";
 "Subtitle style" = "Style des sous-titres";
 "Subtitles" = "Sous-titres";
+"Subtitles lined up with the voices: %@ s" = "Sous-titres synchronisés avec les voix : %@ s";
+"Subtitles lined up with the voices: %lld s" = "Sous-titres synchronisés avec les voix : %lld s";
 "Switch Profile…" = "Changer de profil…";
 "Switch profile" = "Changer de profil";
 "Switch profile…" = "Changer de profil…";
@@ -898,6 +909,7 @@
 "The tv doesn't have %lld" = "La TV n'a pas %lld";
 "The tv found no source" = "La TV n'a trouvé aucune source";
 "The tv shows the page i open here" = "La TV affiche la page que j'ouvre ici";
+"The voices don't show where it belongs" = "Les voix ne permettent pas de trouver le bon moment";
 "There is no account called %@ yet" = "Il n'y a pas encore de compte nommé %@";
 "There is no account called %@ yet. Check the spelling, or create it." = "Il n'y a pas encore de compte nommé %@. Vérifiez l'orthographe ou créez-le.";
 "There is no account called %@ yet. check the spelling, or create it." = "Il n'y a pas encore de compte nommé %@. Vérifiez l'orthographe ou créez-le.";
