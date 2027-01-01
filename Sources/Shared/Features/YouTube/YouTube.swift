@@ -20,14 +20,14 @@ struct YouTubeFollow: Codable, Hashable, Identifiable {
     /// The list that the player opens: a channel's uploads are a playlist of their own.
     var list: String? {
         switch kind {
-        case .channel: return "UU" + id.dropFirst(2)
+        case .channel: return "UU\(id.dropFirst(2))"
         case .playlist: return id
         case .video: return nil
         }
     }
 
     /// A channel's live streams, the newest first.
-    var liveList: String? { kind == .channel ? "UULV" + id.dropFirst(2) : nil }
+    var liveList: String? { kind == .channel ? "UULV\(id.dropFirst(2))" : nil }
 
     /// Its page on YouTube.
     var page: URL? {
@@ -83,7 +83,7 @@ enum YouTubeLink: Equatable {
 
     /// A channel's own list of uploads is the channel. Mixes and private lists (RD…, WL, LL) belong to one person.
     private static func list(_ id: String) -> YouTubeLink? {
-        let channel = "UC" + id.dropFirst(2)
+        let channel = "UC\(id.dropFirst(2))"
         if id.hasPrefix("UU"), isChannel(channel) { return .direct(channel) }
         return isPlaylist(id) ? .direct(id) : nil
     }
