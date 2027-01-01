@@ -12,6 +12,7 @@ import com.mohamedt.streamforge.core.int
 import com.mohamedt.streamforge.core.long
 import com.mohamedt.streamforge.core.normalizedBase
 import com.mohamedt.streamforge.core.str
+import com.mohamedt.streamforge.core.strings
 import com.mohamedt.streamforge.dispatcharr.AuthMode
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.LiveMix
@@ -21,10 +22,12 @@ import com.mohamedt.streamforge.library.Profiles
 import com.mohamedt.streamforge.library.Progress
 import com.mohamedt.streamforge.library.UserProfile
 import com.mohamedt.streamforge.metadata.Trakt
+import com.mohamedt.streamforge.radio.RadioStation
 import com.mohamedt.streamforge.stremio.Addon
 import com.mohamedt.streamforge.stremio.Addons
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -75,6 +78,8 @@ internal data class SyncState(
     var managedTracked: Boolean = false,
     /** False for state saved before Android had profiles: their records were skipped, so pull everything again once. */
     var profilesTracked: Boolean = false,
+    /** False for state saved before radio stations were synced: their records were skipped, so pull everything again once. */
+    var stationsTracked: Boolean = false,
     /** Pulled addons that couldn't be installed yet (their server was away): url → record data. */
     val pendingAddons: MutableMap<String, JsonObject> = mutableMapOf(),
 )
@@ -322,6 +327,25 @@ internal object SyncMapping {
         }
     }
 
+    /** A radio station, also as the phone hands it to the TV. */
+    fun stationJson(s: RadioStation, profile: String? = null): JsonObject = buildJsonObject {
+        profile?.let { put("profile", it) }
+        put("name", s.name)
+        put("url", s.address)
+        s.picture?.let { put("picture", it) }
+        s.country?.let { put("country", it) }
+        if (s.tags.isNotEmpty()) put("tags", JsonArray(s.tags.map { JsonPrimitive(it) }))
+        s.codec?.let { put("codec", it) }
+        s.bitrate?.let { put("bitrate", it) }
+        s.addedAt?.let { put("addedAt", it) }
+    }
+
+    /** Null when it lacks what it takes to play it. */
+    fun station(id: String, o: JsonObject): RadioStation? {
+        val address = o.str("url")?.takeIf(RadioStation::playable) ?: return null
+        return RadioStation(id, o.str("name") ?: return null, address, o.str("picture"), o.str("country"), o.strings("tags"), o.str("codec"), o.int("bitrate"), o.long("addedAt"))
+    }
+
     fun episodeJson(e: Episode): JsonObject = buildJsonObject {
         put("season", e.season)
         put("episode", e.episode)
@@ -472,6 +496,8 @@ internal object SyncMapping {
             }))
         }
 
+        for (s in Library.syncFavoriteStations(profile)) add(LocalRecord("stations", "$profile|${s.id}", stationJson(s, profile)))
+
         // Channel favourites, per server.
         if (active != null) {
             fun slot(server: String) = stateKey(profile, server.lowercase())
@@ -580,6 +606,7 @@ internal object SyncMapping {
             "watched" -> applyWatched(id, deleted, updatedAt, ctx, st)
             "favorites" -> applyFavorite(id, deleted, data, updatedAt, ctx, st)
             "channels" -> applyChannel(id, deleted, data, st)
+            "stations" -> applyStation(id, deleted, data)
             "addons" -> { ctx.addonOps.add(Triple(id, deleted, data)); true }
             "servers" -> applyServer(id, deleted, data, st)
             "secrets" -> applySecret(id, deleted, data, ctx)
@@ -686,6 +713,13 @@ internal object SyncMapping {
         st.channelFavs[stateKey(profile, sid)] = if (on) (current - ch) + ch else current - ch
         if (DispatcharrRepo.active?.id?.lowercase() == sid) Library.syncFavoriteChannel(profile, ch, on)
         else if (st.mixed) localServerId(sid)?.let { Library.syncFavoriteChannel(profile, LiveMix.id(it, ch), on) }
+        return true
+    }
+
+    private fun applyStation(id: String, deleted: Boolean, data: JsonObject?): Boolean {
+        val (profile, station) = profileAndKey(id)
+        if (!known(profile) || station.isEmpty()) return false
+        Library.syncStation(profile, station, if (deleted || data == null) null else station(station, data) ?: return false)
         return true
     }
 

@@ -332,6 +332,7 @@ private fun PhoneRoot(nav: Navigator, tab: Tab, rail: Boolean, select: (Tab) -> 
             ) {
                 Column {
                     Box(Modifier.weight(1f)) { TouchFrame(nav) { ScreenContent(nav, tab, select) } }
+                    com.mohamedt.streamforge.ui.screens.RadioBar()
                     com.mohamedt.streamforge.ui.RemoteBar()
                     com.mohamedt.streamforge.ui.CastBar()
                 }
@@ -343,6 +344,7 @@ private fun PhoneRoot(nav: Navigator, tab: Tab, rail: Boolean, select: (Tab) -> 
             containerColor = Palette.background,
             bottomBar = {
                 Column {
+                com.mohamedt.streamforge.ui.screens.RadioBar()
                 com.mohamedt.streamforge.ui.RemoteBar()
                     com.mohamedt.streamforge.ui.CastBar()
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
@@ -448,6 +450,7 @@ private fun ScreenContent(nav: Navigator, tab: Tab, select: (Tab) -> Unit) {
                         is Screen.Category -> CategoryScreen(top.kind, top.categoryId, top.title)
                         Screen.Guide -> com.mohamedt.streamforge.ui.LeftToRight { GuideScreen() }
                         Screen.Recordings -> RecordingsScreen()
+                        Screen.Radio -> com.mohamedt.streamforge.ui.screens.RadioScreen()
                         Screen.Calendar -> com.mohamedt.streamforge.ui.screens.CalendarScreen()
                         Screen.Dashboard -> com.mohamedt.streamforge.ui.screens.DashboardScreen()
                         Screen.Pick -> com.mohamedt.streamforge.ui.screens.PickScreen()

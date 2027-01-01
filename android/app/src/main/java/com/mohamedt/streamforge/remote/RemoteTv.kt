@@ -16,11 +16,13 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.mohamedt.streamforge.MainActivity
+import com.mohamedt.streamforge.MultiviewActivity
 import com.mohamedt.streamforge.PlayerActivity
 import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.core.bool
+import com.mohamedt.streamforge.core.child
 import com.mohamedt.streamforge.core.dbl
 import com.mohamedt.streamforge.core.long
 import com.mohamedt.streamforge.core.str
@@ -33,6 +35,8 @@ import com.mohamedt.streamforge.player.PlaybackRequest
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.player.PlayerController
 import com.mohamedt.streamforge.player.SourcesModel
+import com.mohamedt.streamforge.radio.RadioPlayer
+import com.mohamedt.streamforge.sync.SyncMapping
 import com.mohamedt.streamforge.ui.DeviceInput
 import com.mohamedt.streamforge.ui.Screen
 import com.mohamedt.streamforge.ui.Tab
@@ -274,7 +278,7 @@ object RemoteTv {
 
     private fun note(phone: Phone, text: String) = phone.link.send(buildJsonObject { put("t", "note"); put("text", text) })
 
-    internal fun state(): RemoteState = RemoteState(tab, title, arrows = true, kids = Profiles.kidsMode, player = player?.let { c ->
+    internal fun state(): RemoteState = RemoteState(tab, title, arrows = true, kids = Profiles.kidsMode, radio = true, player = player?.let { c ->
         RemotePlaying(
             title = c.title, subtitle = c.subtitle, poster = c.request.item.poster ?: c.request.item.backdrop,
             item = c.request.item.takeIf { it.type == MediaType.MOVIE || it.type == MediaType.SERIES },
@@ -285,6 +289,9 @@ object RemoteTv {
             audio = c.audioTracks.map { RemoteTrack(it.id, it.label, it.selected) },
             subtitles = c.subtitleTracks.map { RemoteTrack(it.id, it.label, it.selected) },
         )
+    } ?: RadioPlayer.station?.let { s ->
+        RemotePlaying(title = s.name, subtitle = RadioPlayer.line, poster = s.picture, live = true, paused = !RadioPlayer.playing,
+            buffering = RadioPlayer.waiting, next = RadioPlayer.hasNext)
     })
 
     // MARK: Doing what the phone says
@@ -312,6 +319,14 @@ object RemoteTv {
                 val ch = DispatcharrRepo.channel(id) ?: return note(phone, tr("The TV doesn't have %s", m.str("name") ?: ""))
                 starting?.cancel()
                 Player.playCatchup(front(), ch, Programme(m.long("start") ?: return, m.long("end") ?: return, m.str("title") ?: ch.name))
+            }
+            "radio" -> {
+                if (Profiles.kidsMode) return note(phone, tr("Not available in the kids profile on the TV"))
+                val station = SyncMapping.station(m.str("id") ?: return, m.child("station") ?: return) ?: return
+                starting?.cancel()
+                closePlayer()
+                place = RemotePlace(Tab.LIVE, Screen.Radio)
+                RadioPlayer.play(app, station)
             }
             "do" -> act(m.str("what") ?: return, m.dbl("value"))
         }
@@ -349,6 +364,14 @@ object RemoteTv {
 
     private fun act(what: String, value: Double?) {
         val c = player
+        if (c == null && RadioPlayer.station != null && activity !is MultiviewActivity) when (what) {
+            "toggle" -> return RadioPlayer.toggle()
+            "play" -> return RadioPlayer.resume()
+            "pause" -> return RadioPlayer.pause()
+            "next" -> return RadioPlayer.next()
+            "previous" -> return RadioPlayer.previous()
+            "stop" -> return RadioPlayer.stop()
+        }
         when (what) {
             "toggle" -> c?.togglePause()
             "play" -> c?.setPausedByUser(false)

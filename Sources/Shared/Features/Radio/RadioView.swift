@@ -318,7 +318,7 @@ struct RadioRow: View {
 
     private func star(_ on: Bool) -> some View {
         Button { library.toggleFavorite(station) } label: {
-            Label((on ? "Remove from Favorites" : "Add to Favorites").localizedUI, systemImage: on ? "star.fill" : "star")
+            Label((on ? "Remove from favorites" : "Add to favorites").localizedUI, systemImage: on ? "star.fill" : "star")
         }
     }
 
@@ -482,7 +482,7 @@ private struct RadioSheet: View {
                     Button { library.toggleFavorite(station) } label: {
                         Image(systemName: on ? "star.fill" : "star").font(.system(size: 22)).foregroundStyle(on ? Theme.gold : .white).frame(width: 44, height: 44)
                     }
-                    .accessibilityLabel((on ? "Remove from Favorites" : "Add to Favorites").localizedUI)
+                    .accessibilityLabel((on ? "Remove from favorites" : "Add to favorites").localizedUI)
                     RoutePickerButton().frame(width: 44, height: 44).accessibilityLabel("AirPlay")
                 }
                 .buttonStyle(.plain)

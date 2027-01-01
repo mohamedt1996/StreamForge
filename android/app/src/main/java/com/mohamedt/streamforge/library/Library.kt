@@ -6,7 +6,9 @@ import androidx.compose.runtime.setValue
 import com.mohamedt.streamforge.core.Episode
 import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.Store
+import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.LiveMix
+import com.mohamedt.streamforge.radio.RadioStation
 import com.mohamedt.streamforge.sync.RemoteSync
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +46,9 @@ private data class LibrarySnapshot(
     val introMarkers: Map<String, List<Long>> = emptyMap(),
     /** Item + time for each watched key, so watched marks can sync (position = duration). */
     val watchedInfo: Map<String, Progress> = emptyMap(),
+    /** Radio, newest first. */
+    val favoriteStations: List<RadioStation> = emptyList(),
+    val recentStations: List<RadioStation> = emptyList(),
 )
 
 /** Favorites, positions, watched marks and channel history. */
@@ -158,6 +163,26 @@ object Library {
 
     fun recordChannel(id: Long) = update { s -> s.copy(recentChannels = (listOf(id) + s.recentChannels.filter { it != id }).take(20)) }
 
+    // MARK: Radio
+
+    val recentStations: List<RadioStation> get() = snap.recentStations
+    /** The favorite stations, those of playlists among them. */
+    val favoriteRadio: List<RadioStation>
+        get() = snap.favoriteStations + favoriteChannels.mapNotNull { DispatcharrRepo.channel(it) }.filter { it.isRadio }.map { RadioStation.of(it) }
+
+    /** A playlist's station is a channel, and its star is the channel's. */
+    fun isFavorite(station: RadioStation): Boolean = station.channelId?.let { isFavoriteChannel(it) } ?: snap.favoriteStations.any { it.id == station.id }
+
+    fun toggleFavorite(station: RadioStation) {
+        station.channelId?.let { return toggleFavoriteChannel(it) }
+        update { s ->
+            s.copy(favoriteStations = if (isFavorite(station)) s.favoriteStations.filter { it.id != station.id }
+                else listOf(station.copy(addedAt = System.currentTimeMillis())) + s.favoriteStations)
+        }
+    }
+
+    fun recordStation(station: RadioStation) = update { s -> s.copy(recentStations = (listOf(station) + s.recentStations.filter { it.id != station.id }).take(30)) }
+
     fun isHidden(category: String) = category in snap.hiddenCategories
     fun toggleHidden(category: String) = update { s ->
         s.copy(hiddenCategories = if (category in s.hiddenCategories) s.hiddenCategories - category else s.hiddenCategories + category)
@@ -244,6 +269,13 @@ object Library {
     internal fun syncFavoriteChannel(p: String, id: Long, on: Boolean) = updateIn(p) { s ->
         val without = s.favoriteChannels - id
         s.copy(favoriteChannels = if (on) without + id else without)
+    }
+
+    internal fun syncFavoriteStations(p: String): List<RadioStation> = of(p).favoriteStations
+
+    /** A favorite station that came from the sync server; null: no longer one. */
+    internal fun syncStation(p: String, id: String, station: RadioStation?) = updateIn(p) { s ->
+        s.copy(favoriteStations = (s.favoriteStations.filter { it.id != id } + listOfNotNull(station)).sortedByDescending { it.addedAt ?: 0 })
     }
 
     /** Sets a pulled position without touching the watched mark (collections sync independently). */

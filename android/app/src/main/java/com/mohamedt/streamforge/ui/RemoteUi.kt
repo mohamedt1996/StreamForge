@@ -115,6 +115,7 @@ private val Screen.pageTitle: String
         is Screen.Category -> title
         Screen.Guide -> tr("TV Guide")
         Screen.Recordings -> tr("Recordings")
+        Screen.Radio -> tr("Radio")
         Screen.Calendar -> tr("Release calendar")
         Screen.Dashboard -> tr("Dashboard")
         Screen.Pick -> tr("Pick something for me")

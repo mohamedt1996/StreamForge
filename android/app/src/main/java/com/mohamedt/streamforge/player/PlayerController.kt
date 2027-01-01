@@ -24,6 +24,8 @@ import com.mohamedt.streamforge.dispatcharr.toItem
 import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.LiveRecorder
 import com.mohamedt.streamforge.metadata.IntroDb
+import com.mohamedt.streamforge.radio.RadioPlayer
+import com.mohamedt.streamforge.radio.RadioStation
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.stremio.Subtitle
 import com.mohamedt.streamforge.sync.PartyPlayer
@@ -75,6 +77,8 @@ object Player {
     }
 
     fun playChannel(context: Context, channel: Channel, list: List<Channel>) {
+        // A playlist's radio plays like the directory's: with the screen off, without the video player.
+        if (channel.isRadio) return RadioPlayer.play(context, RadioStation.of(channel), list.filter { it.isRadio }.map { RadioStation.of(it) })
         if (com.mohamedt.streamforge.remote.RemotePhone.takes(channel)) return
         val from = DispatcharrRepo.liveSource(channel.id) ?: return
         val url = from.client.playUrl(from.id) ?: return
@@ -255,6 +259,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     var choosingCast by mutableStateOf(false)
 
     init {
+        RadioPlayer.makeWay()
         load(initial)
         scope.launch {
             while (isActive) {

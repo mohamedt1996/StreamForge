@@ -16,6 +16,8 @@ import com.mohamedt.streamforge.core.tr
 import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.Programme
 import com.mohamedt.streamforge.player.PlaybackRequest
+import com.mohamedt.streamforge.radio.RadioStation
+import com.mohamedt.streamforge.sync.SyncMapping
 import com.mohamedt.streamforge.ui.DeviceInput
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -350,6 +352,26 @@ object RemotePhone {
     fun takes(r: PlaybackRequest): Boolean {
         if (!active) return false
         link?.send(RemoteWire.play(r))
+        note = tr("Playing on %s", connected ?: "")
+        return true
+    }
+
+    /** A radio station: one of a playlist is a channel there too. */
+    fun takes(station: RadioStation): Boolean {
+        if (!active) return false
+        val channel = station.channelId
+        if (channel == null && !state.radio) return false
+        link?.send(buildJsonObject {
+            if (channel != null) {
+                put("t", "channel")
+                put("id", channel)
+                put("name", station.name)
+            } else {
+                put("t", "radio")
+                put("id", station.id)
+                put("station", SyncMapping.stationJson(station))
+            }
+        })
         note = tr("Playing on %s", connected ?: "")
         return true
     }

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.StarBorder
@@ -158,7 +159,13 @@ fun LiveScreen() {
     }
 
     when {
-        !DispatcharrRepo.isConfigured -> { EmptyState("No channels yet", "Sign in to your Dispatcharr server in Settings, or add a playlist on your StreamForge Sync server, to watch live channels with the full TV guide.", icon = Icons.Filled.LiveTv); return }
+        // Radio needs neither.
+        !DispatcharrRepo.isConfigured -> { Column(Modifier.fillMaxSize()) {
+            if (!Profiles.kidsMode) Row(Modifier.fillMaxWidth().padding(horizontal = Dims.gutter(), vertical = if (tv) Dims.overscanY else 12.dp), horizontalArrangement = Arrangement.End) {
+                SfButton("Radio", { nav.push(Screen.Radio) }, icon = Icons.Filled.Radio)
+            }
+            EmptyState("No channels yet", "Sign in to your Dispatcharr server in Settings, or add a playlist on your StreamForge Sync server, to watch live channels with the full TV guide.", icon = Icons.Filled.LiveTv)
+        }; return }
         DispatcharrRepo.liveState is LoadState.Failed && DispatcharrRepo.channels.isEmpty() -> {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.padding(horizontal = if (tv) Dims.gutter() else 12.dp, vertical = 8.dp)) { SourceButton() }
@@ -253,6 +260,7 @@ fun LiveScreen() {
                 HeaderAction(Icons.Filled.CalendarMonth, "Guide", showLabel = true) { nav.push(Screen.Guide) }
                 Spacer(Modifier.width(8.dp))
                 HeaderAction(Icons.Filled.GridView, "Multiview", showLabel = wide) { MultiviewActivity.open(context) }
+                if (!Profiles.kidsMode) { Spacer(Modifier.width(8.dp)); HeaderAction(Icons.Filled.Radio, "Radio", showLabel = wide) { nav.push(Screen.Radio) } }
                 if (DispatcharrRepo.servers.size > 1 && wide) { Spacer(Modifier.width(8.dp)); SourceButton() }
                 if (canRecordOnServer() || LiveRecorder.recordings.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
@@ -384,6 +392,7 @@ private fun LiveTv(
                     contentPadding = PaddingValues(start = Dims.gutter() - 12.dp, end = 8.dp, bottom = Dims.overscanY),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    if (!Profiles.kidsMode) item(key = "radio") { SfListRow(tr("Radio"), { nav.push(Screen.Radio) }, trailing = "›") }
                     item(key = "narrow") { SfListRow(tr("Filter"), onNarrowing, detail = narrow.summary ?: tr("Country, quality…"), selected = narrow.summary != null) }
                     items(entries, key = { it.second + it.first.toString() }) { (f, name, count) ->
                         SfListRow(name, { onFilter(f) }, selected = filter == f, trailing = if (count > 0) "$count" else null)

@@ -106,6 +106,7 @@ import com.mohamedt.streamforge.player.PlaybackRequest
 import com.mohamedt.streamforge.player.PlaybackSource
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.player.SourceKind
+import com.mohamedt.streamforge.radio.RadioStation
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.ui.Ambient
 import com.mohamedt.streamforge.sync.ServerExtras
@@ -351,6 +352,7 @@ private fun HomePhone(onSearch: () -> Unit, onSettings: () -> Unit) {
                 ChannelTile(ch, GuideRepo.now(ch)) { Player.playChannel(context, ch, channels) }
             }
         }
+        item(key = "radio") { RadioShelf(homeRadio()) { nav.push(Screen.Radio) } }
         item {
             Shelf("Recently Added Movies", recentMovies(), subtitle = DispatcharrRepo.active?.name, key = { it.id }) {
                 PosterCard(it, { openDetails(it) }, { save(it) })
@@ -405,6 +407,14 @@ private fun HomeDoor(icon: ImageVector, title: String, modifier: Modifier, onCli
 
 private const val WELCOME = "Sign in to your Dispatcharr server in Settings for live TV, the guide and your movie and series library. " +
     "Add Stremio addons for more catalogs and streams, and a TMDB key for artwork."
+
+/** The favorite stations, or the last ones. */
+private fun homeRadio(): List<RadioStation> = if (Profiles.kidsMode) emptyList() else Library.favoriteRadio.ifEmpty { Library.recentStations.take(12) }
+
+@Composable
+private fun RadioShelf(stations: List<RadioStation>, seeAll: (() -> Unit)? = null) {
+    Shelf("Radio", stations, seeAll = seeAll, key = { it.id }, rowKey = "radio") { RadioTile(it, stations) }
+}
 
 /** The server didn't answer, so channels and films are the ones saved at the last visit. */
 @Composable
@@ -629,6 +639,7 @@ private fun HomeTv(onSettings: () -> Unit) {
     val upNext = Library.upNext
     val sports = GuideRepo.liveSports()
     val channels = homeChannels()
+    val radio = homeRadio()
     val movies = recentMovies()
     val series = recentSeries()
     val open: (MediaItem) -> Unit = { nav.push(Screen.Detail(it)) }
@@ -677,6 +688,7 @@ private fun HomeTv(onSettings: () -> Unit) {
                 ChannelTile(ch, GuideRepo.now(ch), onFocused = { focus(heroOf(ch, GuideRepo.now(ch))) }) { Player.playChannel(context, ch, channels) }
             }
         })
+        if (radio.isNotEmpty()) add(HomeRow("radio") { RadioShelf(radio) })
         if (Library.favorites.isNotEmpty()) add(HomeRow("mylist") {
             Shelf("My List", Library.favorites, key = { it.id }, rowKey = "mylist") { WatchlistCard(it, { open(it) }) }
         })

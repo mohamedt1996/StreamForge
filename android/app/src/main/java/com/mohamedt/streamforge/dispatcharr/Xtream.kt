@@ -88,6 +88,7 @@ data class Channel(
     val country: String? = null,
     val languages: List<String> = emptyList(),
     val quality: String? = null,
+    val isRadio: Boolean = false,
 )
 
 @Serializable
@@ -237,6 +238,7 @@ class XtreamClient(val server: Server, private val rest: DispatcharrRest? = null
                 country = o.str("sf_country"),
                 languages = o.strings("sf_languages"),
                 quality = o.str("sf_quality") ?: ChannelQuality.of(name),
+                isRadio = o.str("stream_type") == "radio_streams",
             )
         }
     }

@@ -27,6 +27,8 @@ class Multiview(private val context: Context, private val limit: Int) {
     private var silenced = false
     private var nextId = 0
 
+    init { com.mohamedt.streamforge.radio.RadioPlayer.makeWay() }
+
     val canAdd: Boolean get() = tiles.size < limit
 
     fun add(channel: Channel) {

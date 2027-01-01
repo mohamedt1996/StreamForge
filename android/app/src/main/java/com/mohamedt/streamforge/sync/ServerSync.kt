@@ -200,6 +200,12 @@ object ServerSync {
                 k !in state.known && (c == "profiles" || (c == "secrets" && !id.startsWith("server:")) || (c in perProfile && !id.startsWith("default|")))
             }
         }
+        if (!state.stationsTracked) {
+            // The same for radio stations that other devices saved before this version.
+            state.stationsTracked = true
+            state.lastRev = 0
+            state.stamps.keys.removeAll { it.startsWith("stations/") && it !in state.known }
+        }
         outbox.clear()
         outbox.addAll(Store.load(ListSerializer(OutboxEntry.serializer()), OUTBOX_FILE) ?: emptyList())
         pending = outbox.size
