@@ -1,0 +1,15 @@
+name: Where to watch survey
+on:
+  push:
+    branches: ["claude/where-to-watch-survey"]
+permissions:
+  contents: read
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          KEY: ${{ secrets.TMDB_API_KEY }}
+        run: python3 scripts/whereto/survey.py
