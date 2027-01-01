@@ -1,12 +1,14 @@
 # Lists films on Wikimedia Commons that have subtitles in several languages (for tests only).
-import json,urllib.request,urllib.parse,collections,time
+import json,urllib.error,urllib.request,urllib.parse,collections,time
 API='https://commons.wikimedia.org/w/api.php'
 def api(**p):
     p.update(format='json',formatversion=2,maxlag=5)
     r=urllib.request.Request(API+'?'+urllib.parse.urlencode(p),headers={'User-Agent':'subtitle-timing-test/1.0 (automated test)'})
-    for i in range(5):
+    for i in range(6):
         try: return json.load(urllib.request.urlopen(r,timeout=60))
-        except Exception as e: err=e; time.sleep(3)
+        except urllib.error.HTTPError as e:
+            err=e; w=e.headers.get('Retry-After'); print(e.code,'retry after',w,e.read(200),flush=True); time.sleep(min(240,int(w) if (w or '').isdigit() else 30))
+        except Exception as e: err=e; time.sleep(5)
     raise err
 subs=collections.defaultdict(set); c={}
 while True:

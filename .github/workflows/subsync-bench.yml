@@ -3,9 +3,15 @@ on:
   push:
     branches: ["claude/subtitle-sync-bench"]
 jobs:
-  find:
+  commons:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/subsync/find.py
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/subsync/find_ia.py
