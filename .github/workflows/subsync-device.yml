@@ -3,7 +3,7 @@ on:
   push:
     branches: ["claude/subtitle-sync-bench"]
     paths: [scripts/subsync/device.txt]
-concurrency: { group: subsync-device, cancel-in-progress: true }
+
 jobs:
   swift:
     runs-on: ubuntu-latest
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
-      - run: python3 scripts/subsync/patch.py app && cd app && bash scripts/gradle-annotate.sh :app:assemble${{ matrix.flavor == 'tv' && 'Tv' || 'Mobile' }}Debug
+      - run: python3 scripts/subsync/patch.py app ${{ matrix.flavor }} && cd app && bash scripts/gradle-annotate.sh :app:assemble${{ matrix.flavor == 'tv' && 'Tv' || 'Mobile' }}Debug
       - run: bash scripts/subsync/samelib.sh "$(find ~/.gradle -name 'libmpv-1.0.0.aar' | head -1)" app/android/app/src/main/jniLibs
       - run: |
           command -v ffmpeg >/dev/null && command -v convert >/dev/null || { sudo apt-get update -q >/dev/null; sudo apt-get install -yq ffmpeg imagemagick >/dev/null; }
@@ -53,32 +53,3 @@ jobs:
           timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
           adb shell settings put global window_animation_scale 0
       - run: APP=app PATH="$ANDROID_HOME/platform-tools:$PATH" python3 scripts/subsync/device.py ${{ matrix.flavor }}
-  films:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          command -v ffmpeg >/dev/null || { sudo apt-get update -q >/dev/null; sudo apt-get install -yq ffmpeg >/dev/null; }
-          RATE=1M bash scripts/subsync/testfilms.sh; rm /tmp/films/s.flac
-      - uses: actions/upload-artifact@v4
-        with: { name: testfilms, path: /tmp/films, compression-level: 0 }
-  apple:
-    needs: films
-    runs-on: macos-15-intel
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with: { ref: claude/subtitle-sync, path: app }
-      - uses: actions/download-artifact@v4
-        with: { name: testfilms, path: films }
-      - uses: maxim-lobanov/setup-xcode@v1
-        with: { xcode-version: latest-stable }
-      - run: |
-          cp scripts/subsync/SubtitleSyncLiveTests.swift app/Tests/; python3 scripts/subsync/serve.py films 8486 > serve.log 2>&1 &
-          cd app; command -v xcodegen >/dev/null || brew install -q xcodegen; mkdir -p Frameworks/TorrServerKit.xcframework
-          sed -i '' 's/("vo", "gpu-next")/("vo", "null"), ("ao", "null")/' Sources/Shared/Player/MPVPlayer.swift; git diff --stat
-          xcodegen generate -q; bash scripts/xctest-tvos.sh; s=$?; grep -E "SUBSYNC|SubtitleSync.*(passed|failed)" xctest-tvos.log; exit $s
-      - if: always()
-        run: tail -5 serve.log

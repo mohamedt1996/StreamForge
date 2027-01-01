@@ -26,14 +26,15 @@ sub(K/'player/SubtitleSync.kt',
             val t1 = System.nanoTime(); '''+LOG+'''"piece %.1f-%.1f starts %s, written in %.0f ms, %.1f MB".format(piece.from, piece.to, start, (t1 - t0) / 1e6, film.length() / 1e6))
             if (start == null) return null
 '''),
- ('''            return samples?.let { VoiceDetector.listen(it) }''','''            val t2 = System.nanoTime(); '''+LOG+'''"  sound in %.0f ms, %.1f s".format((t2 - t1) / 1e6, (samples?.size ?: 0) / 8000.0))
-            val heard = samples?.let { VoiceDetector.listen(it) }
-            '''+LOG+'''"  voices in %.0f ms, %.0f%% of it".format((System.nanoTime() - t2) / 1e6, (heard?.average() ?: 0.0) * 100))
+ ('''            return samples?.let { hearing.hear(start, it) }''','''            val t2 = System.nanoTime(); '''+LOG+'''"  sound in %.0f ms, %.1f s".format((t2 - t1) / 1e6, (samples?.size ?: 0) / 8000.0))
+            val heard = samples?.let { hearing.hear(start, it) }
+            '''+LOG+'''"  voices in %.0f ms, %.0f%% of it".format((System.nanoTime() - t2) / 1e6, (heard?.second?.average() ?: 0.0) * 100))
             return heard'''),
  ('''    private fun found(a: String, fit: SubtitleFit, position: Double) {
 ''','''    private fun found(a: String, fit: SubtitleFit, position: Double) {
         '''+LOG+'''"FOUND at %.1f: $fit delay here %+.2f".format(position, fit.delayAt(position)))
 '''))
 sub(K/'player/SyncPlan.kt',('''HeardVoices(start, voice).match(times)?.takeIf { sure(it, seconds) }''','''HeardVoices(start, voice).match(times)?.also { '''+LOG+'''"  best after $seconds s: shift %+.2f rate %.4f score %.2f lead %.2f".format(it.shift, it.rate, it.score, it.lead)) }?.takeIf { sure(it, seconds) }'''))
+if len(sys.argv)>2 and sys.argv[2]=='tv': sub(K/'player/SubtitleSync.kt',('if (Perf.lowEnd(context)) SyncPlan(3e6) else SyncPlan()','SyncPlan(3e6)'),('if (Perf.lowEnd(context)) delay(1000)','delay(1000)'))
 # The emulator's own processor type
 sub(app/'android/app/build.gradle.kts',('include("armeabi-v7a", "arm64-v8a")','include("arm64-v8a", "x86_64")'),('excludes += setOf("lib/x86/**", "lib/x86_64/**")',''))
