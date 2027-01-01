@@ -396,9 +396,11 @@ final class FilmListener {
             files = []
             return
         }
-        let id = p.episode.map { e in e.stremioVideoID ?? item.imdbID.map { "\($0):\(e.season):\(e.episode)" } } ?? item.stremioID
-        guard filesFor != id ?? item.id else { return }
-        filesFor = id ?? item.id
+        let id: String?
+        if let e = p.episode { id = e.stremioVideoID ?? item.imdbID.map { "\($0):\(e.season):\(e.episode)" } } else { id = item.type == .movie ? item.stremioID : nil }
+        let about = id ?? item.id + (p.episode?.id ?? "")
+        guard filesFor != about else { return }
+        filesFor = about
         files = []
         fetching?.cancel()
         isLooking = false
