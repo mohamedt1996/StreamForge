@@ -23,6 +23,7 @@ import com.mohamedt.streamforge.core.MediaType
 import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.core.bool
 import com.mohamedt.streamforge.core.dbl
+import com.mohamedt.streamforge.core.int
 import com.mohamedt.streamforge.core.long
 import com.mohamedt.streamforge.core.str
 import com.mohamedt.streamforge.core.tr
@@ -33,7 +34,9 @@ import com.mohamedt.streamforge.library.Profiles
 import com.mohamedt.streamforge.player.PlaybackRequest
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.player.PlayerController
+import com.mohamedt.streamforge.player.Shared
 import com.mohamedt.streamforge.player.SourcesModel
+import com.mohamedt.streamforge.sound.SoundFile
 import com.mohamedt.streamforge.ui.DeviceInput
 import com.mohamedt.streamforge.ui.Screen
 import com.mohamedt.streamforge.ui.Tab
@@ -50,6 +53,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -138,7 +142,8 @@ object RemoteTv {
             ?: runCatching { ServerSocket(0) }.getOrNull() ?: return
         server = socket
         thread(name = "remote-listen", isDaemon = true) {
-            val busy = java.util.concurrent.Semaphore(8)
+            // Every phone that listens takes two.
+            val busy = java.util.concurrent.Semaphore(16)
             while (!socket.isClosed) {
                 val s = runCatching { socket.accept() }.getOrNull() ?: break
                 if (!busy.tryAcquire()) { runCatching { s.close() }; continue }
@@ -216,6 +221,7 @@ object RemoteTv {
                     val known = pairs.find(first.str("id"))
                     if (known == null) { link.finish(buildJsonObject { put("t", "unknown") }); return }
                     link.tvHello(me(), first, known.key)
+                    if (first.str("for") == "sound") return listen(link, known.name)
                     val phone = Phone(known.id, known.name, link)
                     // The same phone again: its old connection died without a goodbye.
                     phones.filter { it.id == phone.id }.forEach { it.link.close() }
@@ -244,6 +250,72 @@ object RemoteTv {
         } catch (_: Exception) {
         } finally {
             if (link.isClosed.not() && phones.none { it.link === link }) link.finish(buildJsonObject { put("t", "bye") })
+        }
+    }
+
+    // MARK: Phones that listen
+
+    private val listening = CopyOnWriteArrayList<RemoteLink>()
+    /** How many phones get their sound from here (docs/REMOTE.md, "Hearing the film"). */
+    val listeners: Int get() = listening.size
+
+    /** A connection of its own, so the sound never keeps the remote waiting. */
+    private fun listen(link: RemoteLink, name: String) {
+        var running: Thread? = null
+        fun hush() { running?.interrupt(); running?.join(2000); running = null }
+        listening.add(link)
+        try {
+            while (true) {
+                val m = link.read()
+                when (m.str("t")) {
+                    "ping" -> link.send(buildJsonObject { put("t", "pong") })
+                    "hear", "read" -> {
+                        hush()
+                        running = thread(name = "remote-sound", isDaemon = true) { try { feed(link, name, m, m.str("t") == "read") } catch (_: InterruptedException) { } }
+                    }
+                    "hush" -> hush()
+                }
+            }
+        } finally {
+            listening.remove(link)
+            link.close()
+            hush()
+        }
+    }
+
+    /** One track from one moment on, until the phone asks for something else. */
+    private fun feed(link: RemoteLink, name: String, m: JsonObject, text: Boolean) {
+        val film = m.int("film") ?: return
+        val track = m.int("track") ?: return
+        val from = m.dbl("at") ?: return
+        // Sent back, so the phone can tell the answer from what it asked for before.
+        val question = m.int("n") ?: 0
+        val shared = runBlocking(Dispatchers.Main) { player?.share(film, track, text, from, name) } ?: Shared.No
+        fun answer(more: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) = link.send(buildJsonObject { put("t", "sound"); put("n", question); put("film", film); put("track", track); more() })
+        when (shared) {
+            Shared.No -> answer { put("none", true) }
+            is Shared.There -> answer {
+                put("zero", shared.zero)
+                put("url", shared.url)
+                put("index", shared.index)
+                if (shared.headers.isNotEmpty()) put("headers", JsonObject(shared.headers.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }))
+            }
+            is Shared.Here -> {
+                answer { put("zero", shared.zero) }
+                val reader = shared.store.Reader(shared.track.number, from.coerceAtLeast(0.0) + shared.zero)
+                if (text) while (true) {
+                    val lines = reader.lines(10_000) ?: break
+                    for (l in lines) link.send(buildJsonObject { put("t", "line"); put("n", question); put("start", l.time - shared.zero); l.end?.let { put("end", it - shared.zero) }; put("text", l.text) })
+                } else {
+                    if (!link.sendData(shared.store.start(shared.track))) return
+                    while (true) {
+                        val blocks = reader.next(10_000) ?: break
+                        if (blocks.isNotEmpty() && !link.sendData(SoundFile.more(blocks))) return
+                    }
+                }
+                // The TV opened something else, or the same film anew.
+                answer { put("over", true) }
+            }
         }
     }
 
@@ -299,8 +371,9 @@ object RemoteTv {
             // Whole seconds: the phone counts on by itself between them.
             position = (c.positionMs / 1000).toDouble(), duration = (c.durationMs / 1000).toDouble(),
             next = c.isLive || c.nextEpisode != null, skip = c.activeSegment?.label,
-            audio = c.audioTracks.map { RemoteTrack(it.id, it.label, it.selected) },
-            subtitles = c.subtitleTracks.map { RemoteTrack(it.id, it.label, it.selected) },
+            audio = c.audioTracks.map { RemoteTrack(it.id, it.label, it.selected, it.lang) },
+            subtitles = c.subtitleTracks.map { RemoteTrack(it.id, it.label, it.selected, it.lang, it.isText) },
+            episode = c.request.episode, file = c.request.source.filename, size = c.request.source.size, shares = c.sharesSound,
         )
     })
 
