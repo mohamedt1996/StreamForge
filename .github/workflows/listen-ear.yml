@@ -1,12 +1,12 @@
-name: Listen by ear
+name: Listen by ear (Arm)
 # Side branch only, never merged: the real iPhone app and a made-up TV with an exact clock, recorded.
 on:
   push:
-    branches: ["claude/own-language-sound-ear"]
+    branches: ["claude/own-language-sound-ear-arm"]
 permissions:
   contents: read
 concurrency:
-  group: listen-ear
+  group: listen-ear-arm
   cancel-in-progress: true
 jobs:
   films:
@@ -21,7 +21,7 @@ jobs:
         with: { name: films, path: films.tar, compression-level: 1 }
   ear:
     needs: films
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
