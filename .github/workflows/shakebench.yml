@@ -13,26 +13,19 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 3
       matrix:
         include:
-          - { n: tos, s: "https://media.xiph.org/tearsofsteel/tearsofsteel-surround.flac", a: "0", l: "900", c: "51" }
-          - { n: sintel, s: "https://media.xiph.org/sintel/sintel-master-51.flac", a: "0", l: "900", c: "51" }
-          - { n: bbb, s: "https://media.xiph.org/BBB/BigBuckBunny-surround.flac", a: "0", l: "700", c: "51" }
-          - { n: ed, s: "https://media.xiph.org/ED/ED-CM-5.1-DVD.flac", a: "0", l: "700", c: "51" }
-          - { n: cosmos, s: "CosmosLaundromatFirstCycle", a: "0", l: "800", c: "51" }
-          - { n: wreck, s: "StarWreckInThePirkining", a: "0", l: "6300", c: "1" }
+          - { n: charge, s: "charge_202601", a: "0", l: "400", c: "1" }
           - { n: valkaama, s: "valkaama", a: "0", l: "5400", c: "1" }
           - { n: sita, s: "Sita_Sings_the_Blues", a: "0", l: "5000", c: "1" }
-          - { n: pioneer, s: "pioneer-one-ep.-1-earthfall-pilot", a: "0", l: "2400", c: "1" }
-          - { n: agent327, s: "agent327operationbarbershop", a: "0", l: "400", c: "1" }
-          - { n: charge, s: "charge_202601", a: "0", l: "400", c: "1" }
           - { n: sprite, s: "sprite-fright", a: "0", l: "700", c: "1" }
           - { n: memphis, s: "TheMemphisBelleAStoryofaFlyingFortress", a: "0", l: "2600", c: "1" }
           - { n: notld, s: "night_of_the_living_dead_dvd", a: "0", l: "5900", c: "1" }
+          - { n: pietro, s: "battle_of_san_pietro", a: "0", l: "2000", c: "1" }
           - { n: wedding, s: "royal_wedding", a: "0", l: "5600", c: "1" }
           - { n: friday, s: "his_girl_friday", a: "0", l: "3600", c: "1" }
-          - { n: pietro, s: "battle_of_san_pietro", a: "0", l: "2000", c: "1" }
+          - { n: sintel, s: "Sintel", a: "0", l: "900", c: "1" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,7 +33,8 @@ jobs:
       - uses: actions/cache@v4
         with: { path: ~/panns_data, key: panns-v2 }
       - run: |
-          command -v ffmpeg || { sudo apt-get update -q >/dev/null; sudo apt-get install -yq ffmpeg >/dev/null; }
+          sudo apt-get update -q >/dev/null; sudo apt-get install -yq ffmpeg aria2 fonts-dejavu-core >/dev/null
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q numpy librosa matplotlib panns-inference
-      - run: python scripts/shakebench/corpus.py ${{ matrix.n }} "${{ matrix.s }}" ${{ matrix.a }} ${{ matrix.l }} ${{ matrix.c }}
+      - env: { PICTURES: 1 }
+        run: python scripts/shakebench/corpus.py ${{ matrix.n }} "${{ matrix.s }}" ${{ matrix.a }} ${{ matrix.l }} ${{ matrix.c }}

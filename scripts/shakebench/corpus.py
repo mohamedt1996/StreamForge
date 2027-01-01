@@ -7,10 +7,11 @@ if not src.startswith("http"):
     files=json.loads(get("https://archive.org/metadata/"+src))["files"]
     ok=[(int(f.get("size",0)),f["name"]) for f in files if f["name"].lower().rsplit(".",1)[-1] in("mp4","m4v","mkv","avi","ogv","mpg","mpeg","mov","webm","mp3","flac")]
     for s,n in sorted(ok): print("file",s,n)
-    fit=[x for x in ok if x[0]<1_600_000_000] or ok
+    vid=[x for x in ok if not x[1].lower().endswith(('mp3','flac'))] or ok
+    fit=[x for x in vid if x[0]<500_000_000] or [min(vid)]
     src="https://archive.org/download/%s/%s"%(src,urllib.parse.quote(max(fit)[1]))
 print("using",src)
-subprocess.run(["curl","-sSLf","--retry","3","-o","film",src],check=True)
+subprocess.run(["aria2c","-q","-x","8","-s","8","-k","4M","--max-tries=5","-o","film",src],check=True)
 subprocess.run("ffprobe -v error -show_entries stream=codec_type,codec_name,channels,channel_layout,sample_rate:format=duration -of compact film",shell=True)
 cut=["-ss",start,"-t",length]
 if layout=="51": enc=["-af","aformat=channel_layouts=5.1","-c:a","libopus","-mapping_family","1","-b:a","112k"]
@@ -34,3 +35,23 @@ for i in range(0,len(a),step):
     k=y.shape[0]//10; rows.append(y[:k*10].reshape(k,10,-1).max(1)[:max(1,n//3200)])
 y=(np.concatenate(rows)*255).astype(np.uint8)
 put("labels",json.dumps(kept).encode()); put("panns",gzip.compress(y.tobytes(),9)); print("shape",y.shape)
+
+# Pictures of every moment that might be one, and of those that only the recogniser heard: 4 in a row, half a second apart.
+if os.environ.get("PICTURES"):
+    sys.path.insert(0,"scripts/shakebench")
+    from feat import feats
+    from pulse import Pulse
+    import math
+    f=np.maximum(feats("out.opus"),-120); low=10*np.log10(10**(f[:,0]/10)+10**(f[:,3]/10)+1e-12); p=Pulse(bias=-9.5,minloud=0.0)
+    for i in range(len(f)): p.feed(i*.02,float(low[i]),float(f[i,1]),float(f[i,2]))
+    ev=[]
+    for a,b,m,e in p.events:
+        if ev and a-ev[-1][1]<2: ev[-1][1]=b; ev[-1][2]=max(ev[-1][2],p.score(m)); continue
+        ev.append([a,b,p.score(m)])
+    ev=sorted(sorted(ev,key=lambda x:-x[2])[:72]); loud=[kept.index(w) for w in["Explosion","Boom","Gunshot, gunfire","Fusillade","Artillery fire","Eruption","Thunder","Smash, crash","Burst, pop","Bang","Machine gun","Jet engine","Heavy engine (low frequency)","Truck"]]
+    h=y[:,loud].astype(float).sum(1)/255; only=[]
+    for t in np.flatnonzero(h>.4)/10:
+        if all(not(a-2<t<b+2) for a,b,_ in ev) and (not only or t-only[-1]>4): only.append(float(t))
+    only=sorted(sorted(only,key=lambda t:-h[int(t*10)])[:24])
+    at=sorted([e[0] for e in ev]+only); print("@@at %d"%len(at)); print("@"+base64.b64encode(json.dumps(dict(at=at,only=only)).encode()).decode()); print("@@end")
+    spec=dict(at=[float(start)+t for t in at]); body=open("scripts/shakebench/sheets.py").read(); exec("tiles=[]"+body.split("tiles=[]",1)[1])
