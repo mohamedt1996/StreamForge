@@ -26,6 +26,23 @@
     <!-- To open Tailscale when the home server can't be reached. -->
     <queries>
         <package android:name="com.tailscale.ipn" />
+        <!-- "Where to watch" opens these (metadata/WhereToWatch.kt) and the TV's own search. -->
+        <package android:name="com.netflix.mediaclient" />
+        <package android:name="com.netflix.ninja" />
+        <package android:name="com.amazon.avod.thirdpartyclient" />
+        <package android:name="com.amazon.amazonvideo.livingroom" />
+        <package android:name="com.apple.atve.androidtv.appletv" />
+        <package android:name="com.disney.disneyplus" />
+        <package android:name="com.osn.go" />
+        <package android:name="net.mbc.shahid" />
+        <package android:name="net.mbc.shahidTV" />
+        <package android:name="com.parsifal.starz" />
+        <package android:name="com.todtv.tod" />
+        <package android:name="com.crunchyroll.crunchyroid" />
+        <package android:name="com.mubi" />
+        <intent>
+            <action android:name="android.search.action.GLOBAL_SEARCH" />
+        </intent>
     </queries>
 
     <application

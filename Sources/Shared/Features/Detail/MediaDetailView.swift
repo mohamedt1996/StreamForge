@@ -9,6 +9,8 @@ final class DetailModel {
     var episodes: [EpisodeRef] = []
     var loadingEpisodes = false
     var sources: SourcesModel?
+    /// The streaming services that have it, in every country.
+    var watchProviders: WatchProviders?
 
     init(item: MediaItem) { details = MediaDetails(item: item) }
 
@@ -19,6 +21,7 @@ final class DetailModel {
         loading = false
         // Faces for cast lists that came as plain names; runs alongside sources/episodes.
         Task { await resolveCastPhotos() }
+        Task { await findWatchProviders() }
         if d.item.type == .series {
             let lib = LibraryStore.shared
             let resumeSeason = lib.latestEpisodeProgress(for: d.item)?.episode?.season
@@ -36,6 +39,14 @@ final class DetailModel {
         let resolved = await MetadataService.shared.castWithPhotos(for: snapshot)
         guard resolved != details.cast, details.item.id == snapshot.item.id else { return }
         details.cast = resolved
+    }
+
+    private func findWatchProviders() async {
+        let item = details.item
+        let tmdb = MetadataService.shared.tmdb
+        // Other apps don't know this app's kids mode.
+        guard tmdb.isConfigured, let id = item.tmdbID, item.type == .movie || item.type == .series, !ProfileStore.shared.isKidsMode else { return }
+        watchProviders = try? await tmdb.watchProviders(id: id, type: item.type)
     }
 
     func selectSeason(_ number: Int) async {
@@ -100,8 +111,15 @@ struct MediaDetailView: View {
                     header(layout)
                     actions
                     if let overview = item.overview, !overview.isEmpty { overviewView(overview) }
+                    #if os(iOS)
+                    whereToWatch
+                    #endif
                     if item.type == .series { seasonsAndEpisodes(layout) }
                     if item.type == .movie, let sources = model.sources { inlineSources(sources) }
+                    #if os(tvOS)
+                    // Below the episodes: with a remote, every row in front of them is one more press.
+                    whereToWatch
+                    #endif
                     if item.type == .movie, let collection = model.details.collection {
                         CollectionRow(collection: collection, currentItem: item)
                     }
@@ -582,6 +600,10 @@ struct MediaDetailView: View {
             }
             .padding(.horizontal, Theme.gutter)
         }
+    }
+
+    @ViewBuilder private var whereToWatch: some View {
+        if let found = model.watchProviders { WhereToWatchView(item: item, providers: found) }
     }
 
     // MARK: Cast / similar / info

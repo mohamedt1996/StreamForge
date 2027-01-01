@@ -16,6 +16,8 @@ data class SettingsValues(
     // Metadata
     val metadataLanguage: String = java.util.Locale.getDefault().language.ifEmpty { "en" },
     val hideAdult: Boolean = true,
+    /** Country for "Where to watch" ("EG"); empty is the device's own. Not synced. */
+    val streamingCountry: String = "",
     // Player
     val hwdec: String = "mediacodec",
     val audioLanguage: String = java.util.Locale.getDefault().language.ifEmpty { "en" },

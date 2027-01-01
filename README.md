@@ -7,6 +7,7 @@ A media hub for **iPhone, iPad, Apple TV, Android phones/tablets and Android TV*
 - **Torrent streaming**: TorrServer's engine runs *inside the app* on iPhone/iPad, or use a remote TorrServer (required on Apple TV).
 - **Metadata from several sources**: your IPTV provider, TMDB, Cinemeta, OMDb (IMDb/RT/Metacritic scores), Fanart.tv logos, with a user-defined priority order.
 - **mpv player** (libmpv via MPVKit): Metal/MoltenVK rendering, VideoToolbox hardware decoding, HDR10/HLG/Dolby Vision, ASS subtitles, chapters, audio/subtitle delay, stats overlay.
+- **Where to watch**: each film and series shows which streaming services have it in your country, and opens their app (data from JustWatch, through TMDB). The country follows the device and can be changed in Settings.
 - **Trakt**: device sign-in, scrobbling, watchlist.
 - **Jellyfin and Plex**: sign in to your own servers in Settings; their titles show on Home and their files are offered as sources on every details page.
 - **Your own playlists**: add an M3U link or file with a label on your sync server; its channels and guide appear in Live TV on every device. *All sources together* shows every server and playlist in one Live TV and guide. *Filter* in Live TV narrows a long list by country, language, quality and whether the last check could play a channel.

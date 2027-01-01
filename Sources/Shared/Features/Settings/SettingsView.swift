@@ -31,6 +31,9 @@ struct SettingsView: View {
                     row("Metadata Sources", icon: "photo.on.rectangle.angled", tint: Color(red: 0.12, green: 0.62, blue: 0.45),
                         value: settings.values.metadataPriority.map(\.label).joined(separator: " → "))
                 }
+                NavigationLink { StreamingCountrySettingsView() } label: {
+                    row("Where to watch", icon: "play.tv", tint: Color(red: 0.18, green: 0.49, blue: 0.96), value: WatchCountry.name(settings.values.streamingCountry))
+                }
                 NavigationLink { TraktSettingsView() } label: {
                     row("Trakt", icon: "checkmark.seal", tint: Color(red: 0.80, green: 0.22, blue: 0.26), value: trakt.username ?? (trakt.isSignedIn ? "Signed in" : "Off"))
                 }
@@ -743,6 +746,11 @@ struct MetadataSettingsView: View {
         case .cinemeta: return "puzzlepiece.extension"
         }
     }
+}
+
+private struct StreamingCountrySettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View { StreamingCountryList { dismiss() } }
 }
 
 // MARK: - Trakt

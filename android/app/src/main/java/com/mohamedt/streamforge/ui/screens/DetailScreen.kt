@@ -142,6 +142,7 @@ import com.mohamedt.streamforge.ui.TrailerController
 import com.mohamedt.streamforge.ui.TrailerDialog
 import com.mohamedt.streamforge.ui.TrailerPolicy
 import com.mohamedt.streamforge.ui.TrailerSurface
+import com.mohamedt.streamforge.ui.WhereToWatchRow
 import com.mohamedt.streamforge.ui.rememberTrailerController
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isTv
@@ -556,6 +557,7 @@ private fun LazyListScope.phoneBody(
     onPlaySource: (PlaybackSource) -> Unit,
 ) {
     val item = d.item
+    item(key = "where-to-watch") { WhereToWatchRow(item) }
     if (item.type == MediaType.SERIES) {
         item(key = "seasons") {
             LazyRow(contentPadding = PaddingValues(horizontal = Dims.gutter(), vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -796,6 +798,7 @@ private fun DetailTv(
                     }
                 }
             }
+            item(key = "where-to-watch") { WhereToWatchRow(item) }
             if (d.cast.isNotEmpty()) item(key = "cast") {
                 Shelf("Cast", d.cast, key = { it.id }, rowKey = "cast") { person -> CastCard(person) }
             }

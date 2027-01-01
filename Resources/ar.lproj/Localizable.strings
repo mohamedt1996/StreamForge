@@ -8,10 +8,12 @@
 "%@ channels, %lld movies, %lld series" = "%@ قناة، %lld فيلم، %lld مسلسل";
 "%@ couldn't be read." = "تعذّرت قراءة %@.";
 "%@ devices in the last 15 minutes" = "%@ أجهزة في آخر 15 دقيقة";
+"%@ didn't open" = "لم يُفتح %@";
 "%@ episodes" = "%@ حلقة";
 "%@ found" = "تم العثور على %@";
 "%@ free" = "%@ متاحة";
 "%@ isn't answering." = "%@ لا يستجيب.";
+"%@ isn't installed" = "%@ غير مثبّت";
 "%@ min left" = "بقي %@ د";
 "%@ minutes" = "%@ دقيقة";
 "%@ movies" = "%@ فيلم";
@@ -31,6 +33,8 @@
 "%@ titles" = "%@ عنوان";
 "%@ titles added" = "أُضيف %@ عنوانًا";
 "%@ were already there" = "%@ كانت موجودة بالفعل";
+"%@ · data from JustWatch" = "%@ · البيانات من JustWatch";
+"%@ · data from justwatch" = "%@ · البيانات من JustWatch";
 "%@'s PIN" = "رمز %@";
 "%@'s pin" = "رمز %@";
 "%lld active" = "%lld نشط";
@@ -42,10 +46,12 @@
 "%lld channels, %lld movies, %lld series" = "%lld قناة، %lld فيلم، %lld مسلسل";
 "%lld couldn't be read." = "تعذّرت قراءة %lld.";
 "%lld devices in the last 15 minutes" = "%lld أجهزة في آخر 15 دقيقة";
+"%lld didn't open" = "لم يُفتح %lld";
 "%lld episodes" = "%lld حلقة";
 "%lld found" = "تم العثور على %lld";
 "%lld free" = "%lld متاحة";
 "%lld isn't answering." = "%lld لا يستجيب.";
+"%lld isn't installed" = "%lld غير مثبّت";
 "%lld min left" = "بقي %lld د";
 "%lld minutes" = "%lld دقيقة";
 "%lld movies" = "%lld فيلم";
@@ -65,6 +71,8 @@
 "%lld titles" = "%lld عنوان";
 "%lld titles added" = "أُضيف %lld عنوانًا";
 "%lld were already there" = "%lld كانت موجودة بالفعل";
+"%lld · data from JustWatch" = "%lld · البيانات من JustWatch";
+"%lld · data from justwatch" = "%lld · البيانات من JustWatch";
 "%lld's PIN" = "رمز %lld";
 "%lld's pin" = "رمز %lld";
 "1 channel" = "قناة واحدة";
@@ -182,6 +190,7 @@
 "Browse by genre" = "تصفح حسب النوع";
 "Buffering %@%%" = "جارٍ التحميل %@%%";
 "Buffering %lld%%" = "جارٍ التحميل %lld%%";
+"Buy" = "شراء";
 "Cache" = "الذاكرة المؤقتة";
 "Can't open the dashboard" = "تعذّر فتح لوحة التحكم";
 "Can't play this" = "تعذّر التشغيل";
@@ -192,6 +201,7 @@
 "Cast" = "طاقم العمل";
 "Catch-up" = "المشاهدة اللاحقة";
 "Change channel" = "تغيير القناة";
+"Change country" = "تغيير البلد";
 "Change password" = "تغيير كلمة المرور";
 "Change source" = "تغيير المصدر";
 "Channels" = "القنوات";
@@ -265,6 +275,8 @@
 "Couldn't look for TVs on this network" = "تعذّر البحث عن أجهزة التلفزيون على هذه الشبكة";
 "Couldn't look for tvs on this network" = "تعذّر البحث عن أجهزة التلفزيون على هذه الشبكة";
 "Country" = "البلد";
+"Country for \"Where to watch\"" = "البلد في «أين تشاهده»";
+"Country for \"where to watch\"" = "البلد في «أين تشاهده»";
 "Country, quality…" = "البلد، الجودة…";
 "Create Account" = "إنشاء الحساب";
 "Create Backup" = "إنشاء نسخة احتياطية";
@@ -351,7 +363,9 @@
 "Forward %@ seconds" = "تقديم %@ ثانية";
 "Forward %lld seconds" = "تقديم %lld ثانية";
 "Forward 30 seconds" = "تقديم 30 ثانية";
+"Free" = "مجاني";
 "Free space" = "المساحة الفارغة";
+"Free with ads" = "مجاني مع إعلانات";
 "From Letterboxd, IMDb and Trakt" = "من Letterboxd وIMDb وTrakt";
 "From Trakt" = "من Trakt";
 "From a file" = "من ملف";
@@ -423,6 +437,10 @@
 "Jellyfin and plex" = "Jellyfin و Plex";
 "Join" = "انضمام";
 "Jump to live" = "الانتقال إلى المباشر";
+"JustWatch lists no service in %@" = "لا يذكر JustWatch أي خدمة في %@";
+"JustWatch lists no service in %lld" = "لا يذكر JustWatch أي خدمة في %lld";
+"Justwatch lists no service in %@" = "لا يذكر JustWatch أي خدمة في %@";
+"Justwatch lists no service in %lld" = "لا يذكر JustWatch أي خدمة في %lld";
 "KIDS" = "أطفال";
 "Kids" = "أطفال";
 "Kids mode" = "وضع الأطفال";
@@ -446,6 +464,7 @@
 "Letterboxd: Settings > Data > Export your data, then choose the ZIP here. IMDb: open your watchlist or ratings on the website, press Export, then choose the CSV." = "‏Letterboxd: الإعدادات > البيانات > تصدير بياناتك، ثم اختر ملف ZIP هنا. IMDb: افتح قائمة المشاهدة أو تقييماتك على الموقع، واضغط تصدير، ثم اختر ملف CSV.";
 "Letterboxd: settings > data > export your data, then choose the zip here. imdb: open your watchlist or ratings on the website, press export, then choose the csv." = "‏Letterboxd: الإعدادات > البيانات > تصدير بياناتك، ثم اختر ملف ZIP هنا. IMDb: افتح قائمة المشاهدة أو تقييماتك على الموقع، واضغط تصدير، ثم اختر ملف CSV.";
 "Library" = "المكتبة";
+"Links to the title" = "روابط مباشرة للعنوان";
 "Lists" = "القوائم";
 "Live" = "مباشر";
 "Live Sports Now" = "رياضة مباشرة الآن";
@@ -596,6 +615,8 @@
 "On your sync server" = "على خادم المزامنة";
 "Only for admins" = "للمشرفين فقط";
 "Open" = "فتح";
+"Open %@ yourself and search for the title" = "افتح %@ بنفسك وابحث عن العنوان";
+"Open %lld yourself and search for the title" = "افتح %lld بنفسك وابحث عن العنوان";
 "Open Settings" = "فتح الإعدادات";
 "Open StreamForge on the TV, then connect. What you pick on this phone plays there." = "افتح StreamForge على التلفزيون ثم اتصل. ما تختاره على هذا الهاتف يعمل هناك.";
 "Open StreamForge on the TV. Both need to be on the same Wi-Fi." = "افتح StreamForge على التلفزيون. يجب أن يكونا على شبكة Wi-Fi نفسها.";
@@ -715,6 +736,7 @@
 "Remove from continue watching" = "إزالة من متابعة المشاهدة";
 "Remove from my list" = "إزالة من قائمتي";
 "Rename" = "إعادة تسمية";
+"Rent" = "إيجار";
 "Repeat the password" = "أعد كتابة كلمة المرور";
 "Replay" = "إعادة التشغيل";
 "Replay trailer" = "إعادة الإعلان";
@@ -750,6 +772,8 @@
 "Search movies, series, channels" = "ابحث عن أفلام ومسلسلات وقنوات";
 "Search movies, series, channels, programmes" = "ابحث عن أفلام ومسلسلات وقنوات وبرامج";
 "Search series" = "البحث في المسلسلات";
+"Search this TV" = "ابحث على هذا التلفاز";
+"Search this tv" = "ابحث على هذا التلفاز";
 "Season %@" = "الموسم %@";
 "Season %lld" = "الموسم %lld";
 "Second subtitle (top of the screen)" = "الترجمة الثانية (أعلى الشاشة)";
@@ -836,6 +860,7 @@
 "Stremio addons" = "إضافات Stremio";
 "Stremio catalogs and streams" = "كتالوجات وبث Stremio";
 "Style" = "النمط";
+"Subscription" = "باشتراك";
 "Subtitle size" = "حجم الترجمة";
 "Subtitle style" = "نمط الترجمة";
 "Subtitles" = "الترجمة";
@@ -864,6 +889,8 @@
 "The TV doesn't have %lld" = "لا يتوفر %lld على التلفزيون";
 "The TV found no source" = "لم يجد التلفزيون أي مصدر";
 "The TV shows the page I open here" = "يعرض التلفزيون الصفحة التي أفتحها هنا";
+"The app may not be installed here. Open it yourself and search for the title." = "ربما التطبيق غير مثبّت هنا. افتحه بنفسك وابحث عن العنوان.";
+"The app may not be installed here. open it yourself and search for the title." = "ربما التطبيق غير مثبّت هنا. افتحه بنفسك وابحث عن العنوان.";
 "The best match follows these." = "يعتمد الاختيار الأنسب على هذه.";
 "The channel answered, but sent no video. It may be off air, or not available in your region." = "أجابت القناة لكنها لم ترسل أي فيديو. قد تكون متوقفة عن البث أو غير متاحة في منطقتك.";
 "The channel answered, but sent no video. it may be off air, or not available in your region." = "أجابت القناة لكنها لم ترسل أي فيديو. قد تكون متوقفة عن البث أو غير متاحة في منطقتك.";
@@ -1031,6 +1058,7 @@
 "What's wrong?" = "ما المشكلة؟";
 "When StreamForge is left open" = "عند ترك StreamForge مفتوحًا";
 "When streamforge is left open" = "عند ترك StreamForge مفتوحًا";
+"Where to watch" = "أين تشاهده";
 "Who can create an account" = "من يمكنه إنشاء حساب";
 "Who can create an account in the app by themselves. They always become members, never admins." = "من يمكنه إنشاء حساب بنفسه في التطبيق. يصبحون أعضاء دائماً وليسوا مشرفين.";
 "Who can create an account in the app by themselves. they always become members, never admins." = "من يمكنه إنشاء حساب بنفسه في التطبيق. يصبحون أعضاء دائماً وليسوا مشرفين.";

@@ -443,6 +443,10 @@ struct TMDBClient {
                                  ["append_to_response": append, "include_image_language": langs, "include_video_language": langs])
     }
 
+    func watchProviders(id: Int, type: MediaType) async throws -> WatchProviders {
+        try await request(WatchProviders.self, (type == .series ? "tv/" : "movie/") + "\(id)/watch/providers")
+    }
+
     func collection(id: Int) async throws -> CollectionDetails {
         try await request(CollectionDetails.self, "collection/\(id)")
     }

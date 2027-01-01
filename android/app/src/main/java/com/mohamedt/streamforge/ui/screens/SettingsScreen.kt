@@ -123,6 +123,7 @@ import com.mohamedt.streamforge.ui.LocalNav
 import com.mohamedt.streamforge.ui.Palette
 import com.mohamedt.streamforge.ui.PinPad
 import com.mohamedt.streamforge.ui.Screen
+import com.mohamedt.streamforge.ui.StreamingCountrySetting
 import com.mohamedt.streamforge.ui.card
 import com.mohamedt.streamforge.ui.isTv
 import com.mohamedt.streamforge.ui.updateStatus
@@ -407,6 +408,7 @@ private fun MetadataSection(s: SettingsValues) {
         var omdbKey by remember { mutableStateOf(Settings.omdbKey) }
         Field("OMDb API key", omdbKey, secret = true) { omdbKey = it; Settings.omdbKey = it }
         Field("Language (ISO code)", s.metadataLanguage) { v -> upd { it.copy(metadataLanguage = v) } }
+        StreamingCountrySetting()
         Toggle("Hide adult content", s.hideAdult) { v -> upd { it.copy(hideAdult = v) }; DispatcharrRepo.reapplyFilters() }
     }
 }

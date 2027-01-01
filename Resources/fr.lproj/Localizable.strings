@@ -8,10 +8,12 @@
 "%@ channels, %lld movies, %lld series" = "%@ chaînes, %lld films, %lld séries";
 "%@ couldn't be read." = "Impossible de lire %@.";
 "%@ devices in the last 15 minutes" = "%@ appareils ces 15 dernières minutes";
+"%@ didn't open" = "%@ ne s'est pas ouvert";
 "%@ episodes" = "%@ épisodes";
 "%@ found" = "%@ trouvées";
 "%@ free" = "%@ libres";
 "%@ isn't answering." = "%@ ne répond pas.";
+"%@ isn't installed" = "%@ n'est pas installé";
 "%@ min left" = "%@ min restantes";
 "%@ minutes" = "%@ minutes";
 "%@ movies" = "%@ films";
@@ -31,6 +33,8 @@
 "%@ titles" = "%@ titres";
 "%@ titles added" = "%@ titres ajoutés";
 "%@ were already there" = "%@ y étaient déjà";
+"%@ · data from JustWatch" = "%@ · données de JustWatch";
+"%@ · data from justwatch" = "%@ · données de JustWatch";
 "%@'s PIN" = "Code PIN de %@";
 "%@'s pin" = "Code PIN de %@";
 "%lld active" = "%lld actifs";
@@ -42,10 +46,12 @@
 "%lld channels, %lld movies, %lld series" = "%lld chaînes, %lld films, %lld séries";
 "%lld couldn't be read." = "Impossible de lire %lld.";
 "%lld devices in the last 15 minutes" = "%lld appareils ces 15 dernières minutes";
+"%lld didn't open" = "%lld ne s'est pas ouvert";
 "%lld episodes" = "%lld épisodes";
 "%lld found" = "%lld trouvées";
 "%lld free" = "%lld libres";
 "%lld isn't answering." = "%lld ne répond pas.";
+"%lld isn't installed" = "%lld n'est pas installé";
 "%lld min left" = "%lld min restantes";
 "%lld minutes" = "%lld minutes";
 "%lld movies" = "%lld films";
@@ -65,6 +71,8 @@
 "%lld titles" = "%lld titres";
 "%lld titles added" = "%lld titres ajoutés";
 "%lld were already there" = "%lld y étaient déjà";
+"%lld · data from JustWatch" = "%lld · données de JustWatch";
+"%lld · data from justwatch" = "%lld · données de JustWatch";
 "%lld's PIN" = "Code PIN de %lld";
 "%lld's pin" = "Code PIN de %lld";
 "1 channel" = "1 chaîne";
@@ -182,6 +190,7 @@
 "Browse by genre" = "Parcourir par genre";
 "Buffering %@%%" = "Mise en mémoire tampon %@%%";
 "Buffering %lld%%" = "Mise en mémoire tampon %lld%%";
+"Buy" = "Achat";
 "Cache" = "Cache";
 "Can't open the dashboard" = "Impossible d'ouvrir le tableau de bord";
 "Can't play this" = "Lecture impossible";
@@ -192,6 +201,7 @@
 "Cast" = "Distribution";
 "Catch-up" = "Rattrapage";
 "Change channel" = "Changer de chaîne";
+"Change country" = "Changer de pays";
 "Change password" = "Changer le mot de passe";
 "Change source" = "Changer de source";
 "Channels" = "Chaînes";
@@ -265,6 +275,8 @@
 "Couldn't look for TVs on this network" = "Impossible de chercher des TV sur ce réseau";
 "Couldn't look for tvs on this network" = "Impossible de chercher des TV sur ce réseau";
 "Country" = "Pays";
+"Country for \"Where to watch\"" = "Pays pour « Où regarder »";
+"Country for \"where to watch\"" = "Pays pour « Où regarder »";
 "Country, quality…" = "Pays, qualité…";
 "Create Account" = "Créer le compte";
 "Create Backup" = "Créer une sauvegarde";
@@ -351,7 +363,9 @@
 "Forward %@ seconds" = "Avancer de %@ secondes";
 "Forward %lld seconds" = "Avancer de %lld secondes";
 "Forward 30 seconds" = "Avancer de 30 secondes";
+"Free" = "Gratuit";
 "Free space" = "Espace libre";
+"Free with ads" = "Gratuit avec pub";
 "From Letterboxd, IMDb and Trakt" = "Depuis Letterboxd, IMDb et Trakt";
 "From Trakt" = "Depuis Trakt";
 "From a file" = "Depuis un fichier";
@@ -423,6 +437,10 @@
 "Jellyfin and plex" = "Jellyfin et Plex";
 "Join" = "Rejoindre";
 "Jump to live" = "Revenir au direct";
+"JustWatch lists no service in %@" = "JustWatch n'indique aucun service : %@";
+"JustWatch lists no service in %lld" = "JustWatch n'indique aucun service : %lld";
+"Justwatch lists no service in %@" = "JustWatch n'indique aucun service : %@";
+"Justwatch lists no service in %lld" = "JustWatch n'indique aucun service : %lld";
 "KIDS" = "ENFANTS";
 "Kids" = "ENFANTS";
 "Kids mode" = "Mode enfants";
@@ -446,6 +464,7 @@
 "Letterboxd: Settings > Data > Export your data, then choose the ZIP here. IMDb: open your watchlist or ratings on the website, press Export, then choose the CSV." = "Letterboxd : Settings > Data > Export your data, puis choisissez le ZIP ici. IMDb : ouvrez votre liste ou vos notes sur le site, appuyez sur Export, puis choisissez le CSV.";
 "Letterboxd: settings > data > export your data, then choose the zip here. imdb: open your watchlist or ratings on the website, press export, then choose the csv." = "Letterboxd : Settings > Data > Export your data, puis choisissez le ZIP ici. IMDb : ouvrez votre liste ou vos notes sur le site, appuyez sur Export, puis choisissez le CSV.";
 "Library" = "Bibliothèque";
+"Links to the title" = "Liens vers le titre";
 "Lists" = "Listes";
 "Live" = "Direct";
 "Live Sports Now" = "Sport en direct";
@@ -596,6 +615,8 @@
 "On your sync server" = "Sur votre serveur de synchronisation";
 "Only for admins" = "Réservé aux administrateurs";
 "Open" = "Ouvrir";
+"Open %@ yourself and search for the title" = "Ouvrez %@ vous-même et cherchez le titre";
+"Open %lld yourself and search for the title" = "Ouvrez %lld vous-même et cherchez le titre";
 "Open Settings" = "Ouvrir les réglages";
 "Open StreamForge on the TV, then connect. What you pick on this phone plays there." = "Ouvrez StreamForge sur la TV, puis connectez-vous. Ce que vous choisissez sur ce téléphone y est lu.";
 "Open StreamForge on the TV. Both need to be on the same Wi-Fi." = "Ouvrez StreamForge sur la TV. Les deux doivent être sur le même Wi-Fi.";
@@ -715,6 +736,7 @@
 "Remove from continue watching" = "Retirer de Reprendre la lecture";
 "Remove from my list" = "Retirer de ma liste";
 "Rename" = "Renommer";
+"Rent" = "Location";
 "Repeat the password" = "Répétez le mot de passe";
 "Replay" = "Relire";
 "Replay trailer" = "Relire la bande-annonce";
@@ -750,6 +772,8 @@
 "Search movies, series, channels" = "Rechercher films, séries, chaînes";
 "Search movies, series, channels, programmes" = "Rechercher films, séries, chaînes, programmes";
 "Search series" = "Rechercher des séries";
+"Search this TV" = "Rechercher sur cette TV";
+"Search this tv" = "Rechercher sur cette TV";
 "Season %@" = "Saison %@";
 "Season %lld" = "Saison %lld";
 "Second subtitle (top of the screen)" = "Deuxième sous-titre (en haut de l'écran)";
@@ -836,6 +860,7 @@
 "Stremio addons" = "Extensions Stremio";
 "Stremio catalogs and streams" = "Catalogues et flux Stremio";
 "Style" = "Style";
+"Subscription" = "Abonnement";
 "Subtitle size" = "Taille des sous-titres";
 "Subtitle style" = "Style des sous-titres";
 "Subtitles" = "Sous-titres";
@@ -864,6 +889,8 @@
 "The TV doesn't have %lld" = "La TV n'a pas %lld";
 "The TV found no source" = "La TV n'a trouvé aucune source";
 "The TV shows the page I open here" = "La TV affiche la page que j'ouvre ici";
+"The app may not be installed here. Open it yourself and search for the title." = "L'application n'est peut-être pas installée ici. Ouvrez-la vous-même et cherchez le titre.";
+"The app may not be installed here. open it yourself and search for the title." = "L'application n'est peut-être pas installée ici. Ouvrez-la vous-même et cherchez le titre.";
 "The best match follows these." = "Le meilleur choix en tient compte.";
 "The channel answered, but sent no video. It may be off air, or not available in your region." = "La chaîne a répondu, mais n'a envoyé aucune vidéo. Elle est peut-être hors antenne ou indisponible dans votre région.";
 "The channel answered, but sent no video. it may be off air, or not available in your region." = "La chaîne a répondu, mais n'a envoyé aucune vidéo. Elle est peut-être hors antenne ou indisponible dans votre région.";
@@ -1031,6 +1058,7 @@
 "What's wrong?" = "Quel est le problème ?";
 "When StreamForge is left open" = "Quand StreamForge reste ouvert";
 "When streamforge is left open" = "Quand StreamForge reste ouvert";
+"Where to watch" = "Où regarder";
 "Who can create an account" = "Qui peut créer un compte";
 "Who can create an account in the app by themselves. They always become members, never admins." = "Qui peut créer un compte dans l'application. Ce sont toujours des membres, jamais des administrateurs.";
 "Who can create an account in the app by themselves. they always become members, never admins." = "Qui peut créer un compte dans l'application. Ce sont toujours des membres, jamais des administrateurs.";

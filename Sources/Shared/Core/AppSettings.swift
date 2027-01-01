@@ -96,6 +96,7 @@ final class AppSettings {
         var invidiousInstanceStored: String?
         var autoSwitchSourceStored: Bool?
         var bestLiveQualityStored: Bool?
+        var streamingCountryStored: String?
 
         /// Days of programme guide to download from Dispatcharr's XMLTV (1–14).
         var guideDays: Int {
@@ -122,6 +123,8 @@ final class AppSettings {
             get { bestLiveQualityStored ?? false }
             set { bestLiveQualityStored = newValue }
         }
+        /// Country for "Where to watch" ("EG"): the one picked, else the device's region.
+        var streamingCountry: String { streamingCountryStored ?? WatchCountry.automatic }
         /// Re-download the bulk guide every 6 hours.
         var refreshGuideAutomatically: Bool {
             get { refreshGuideAutomaticallyStored ?? true }
