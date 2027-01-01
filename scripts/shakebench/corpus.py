@@ -42,12 +42,12 @@ if os.environ.get("PICTURES"):
     from feat import feats
     from pulse import Pulse
     import math
-    f=np.maximum(feats("out.opus"),-120); low=10*np.log10(10**(f[:,0]/10)+10**(f[:,3]/10)+1e-12); p=Pulse(bias=-9.5,minloud=0.0)
+    f=np.maximum(feats("out.opus"),-120); low=10*np.log10(10**(f[:,0]/10)+10**(f[:,3]/10)+1e-12); p=Pulse(bias=4.3,beat=3.0)
     for i in range(len(f)): p.feed(i*.02,float(low[i]),float(f[i,1]),float(f[i,2]))
     ev=[]
-    for a,b,m,e in p.events:
-        if ev and a-ev[-1][1]<2: ev[-1][1]=b; ev[-1][2]=max(ev[-1][2],p.score(m)); continue
-        ev.append([a,b,p.score(m)])
+    for a,b,m,e,c in p.events:
+        if ev and a-ev[-1][1]<2: ev[-1][1]=b; ev[-1][2]=max(ev[-1][2],c); continue
+        ev.append([a,b,c])
     ev=sorted(sorted(ev,key=lambda x:-x[2])[:72]); loud=[kept.index(w) for w in["Explosion","Boom","Gunshot, gunfire","Fusillade","Artillery fire","Eruption","Thunder","Smash, crash","Burst, pop","Bang","Machine gun","Jet engine","Heavy engine (low frequency)","Truck"]]
     h=y[:,loud].astype(float).sum(1)/255; only=[]
     for t in np.flatnonzero(h>.4)/10:

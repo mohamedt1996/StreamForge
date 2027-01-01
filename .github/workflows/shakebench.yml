@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 4
       matrix:
         include:
           - { n: charge, s: "charge_202601", a: "0", l: "400", c: "1" }
@@ -25,7 +25,10 @@ jobs:
           - { n: pietro, s: "battle_of_san_pietro", a: "0", l: "2000", c: "1" }
           - { n: wedding, s: "royal_wedding", a: "0", l: "5600", c: "1" }
           - { n: friday, s: "his_girl_friday", a: "0", l: "3600", c: "1" }
-          - { n: sintel, s: "Sintel", a: "0", l: "900", c: "1" }
+          - { n: sintel2, s: "https://download.blender.org/durian/movies/Sintel.2010.720p.mkv", a: "0", l: "900", c: "1" }
+          - { n: sinteldoc, s: "Sintel", a: "0", l: "3000", c: "1" }
+          - { n: wreck, s: "StarWreckInThePirkining", a: "0", l: "6300", c: "1" }
+          - { n: pioneer, s: "pioneer-one-ep.-1-earthfall-pilot", a: "0", l: "2400", c: "1" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
