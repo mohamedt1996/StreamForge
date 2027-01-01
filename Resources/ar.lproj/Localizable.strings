@@ -11,6 +11,7 @@
 "%@ episodes" = "%@ حلقة";
 "%@ found" = "تم العثور على %@";
 "%@ free" = "%@ متاحة";
+"%@ is joining with its own sound" = "%@ ينضم بصوته الخاص";
 "%@ isn't answering." = "%@ لا يستجيب.";
 "%@ min left" = "بقي %@ د";
 "%@ minutes" = "%@ دقيقة";
@@ -45,6 +46,7 @@
 "%lld episodes" = "%lld حلقة";
 "%lld found" = "تم العثور على %lld";
 "%lld free" = "%lld متاحة";
+"%lld is joining with its own sound" = "%lld ينضم بصوته الخاص";
 "%lld isn't answering." = "%lld لا يستجيب.";
 "%lld min left" = "بقي %lld د";
 "%lld minutes" = "%lld دقيقة";
@@ -245,6 +247,7 @@
 "Connect" = "اتصال";
 "Connect to a TV" = "الاتصال بتلفزيون";
 "Connect to a tv" = "الاتصال بتلفزيون";
+"Connect your earphones first, or everyone hears it." = "وصّل سماعاتك أولًا، وإلا سيسمعه الجميع.";
 "Connected" = "متصل";
 "Connecting…" = "جارٍ الاتصال…";
 "Connection speed" = "سرعة الاتصال";
@@ -365,12 +368,15 @@
 "Funny" = "مضحك";
 "GO LIVE" = "إلى المباشر";
 "Get started" = "ابدأ";
+"Getting in step with the TV…" = "جارٍ التزامن مع التلفاز…";
+"Getting in step with the tv…" = "جارٍ التزامن مع التلفاز…";
 "Give your user a channel profile in Dispatcharr, or refresh the playlist there." = "أعطِ المستخدم ملف قنوات في Dispatcharr أو حدّث قائمة التشغيل هناك.";
 "Give your user a channel profile in dispatcharr, or refresh the playlist there." = "أعطِ المستخدم ملف قنوات في Dispatcharr أو حدّث قائمة التشغيل هناك.";
 "Go live" = "إلى المباشر";
 "Grid" = "شبكة";
 "Guide" = "الدليل";
 "Half an hour" = "نصف ساعة";
+"Hear it in your language" = "اسمعه بلغتك";
 "Help" = "المساعدة";
 "Hide Category" = "إخفاء الفئة";
 "Hide adult content" = "إخفاء محتوى البالغين";
@@ -396,6 +402,8 @@
 "In cinemas" = "في دور السينما";
 "In dispatcharr" = "في Dispatcharr";
 "In my list" = "في قائمتي";
+"In step with the TV" = "متزامن مع التلفاز";
+"In step with the tv" = "متزامن مع التلفاز";
 "In the TV Guide" = "في دليل القنوات";
 "In the TV guide" = "في دليل القنوات";
 "In the tv guide" = "في دليل القنوات";
@@ -463,6 +471,9 @@
 "Looking for TVs…" = "جارٍ البحث عن أجهزة التلفزيون…";
 "Looking for chromecasts on your wi-fi…" = "جارٍ البحث عن أجهزة Chromecast على شبكتك…";
 "Looking for something good…" = "جارٍ البحث عن شيء جيد…";
+"Looking for subtitles…" = "جارٍ البحث عن ترجمة…";
+"Looking for the TV…" = "جارٍ البحث عن التلفاز…";
+"Looking for the tv…" = "جارٍ البحث عن التلفاز…";
 "Looking for tvs…" = "جارٍ البحث عن أجهزة التلفزيون…";
 "Mark unwatched" = "إزالة علامة المشاهدة";
 "Mark watched" = "وضع علامة تمت المشاهدة";
@@ -592,6 +603,8 @@
 "On the phone, open streamforge and tap the remote on home. both need to be on the same wi-fi." = "على الهاتف، افتح StreamForge وانقر على جهاز التحكم في الرئيسية. يجب أن يكونا على شبكة Wi-Fi نفسها.";
 "On the tv, settings > phone as tv remote shows it." = "يظهر على التلفزيون في الإعدادات > الهاتف كجهاز تحكم للتلفزيون.";
 "On this device" = "على هذا الجهاز";
+"On your earphones, while the TV keeps its own sound" = "في سماعاتك، بينما يحتفظ التلفاز بصوته";
+"On your earphones, while the tv keeps its own sound" = "في سماعاتك، بينما يحتفظ التلفاز بصوته";
 "On your server" = "على خادمك";
 "On your sync server" = "على خادم المزامنة";
 "Only for admins" = "للمشرفين فقط";
@@ -639,6 +652,8 @@
 "Pin (4 digits, optional)" = "رمز (4 أرقام، اختياري)";
 "Play" = "تشغيل";
 "Play Now" = "تشغيل الآن";
+"Play a film or an episode on the TV first." = "شغّل فيلمًا أو حلقة على التلفاز أولًا.";
+"Play a film or an episode on the tv first." = "شغّل فيلمًا أو حلقة على التلفاز أولًا.";
 "Play from the start" = "التشغيل من البداية";
 "Play now" = "تشغيل الآن";
 "Play on" = "التشغيل على";
@@ -808,6 +823,8 @@
 "Something went wrong." = "حدث خطأ ما.";
 "Sort" = "ترتيب";
 "Sound" = "الصوت";
+"Sound earlier" = "الصوت أبكر";
+"Sound later" = "الصوت لاحقًا";
 "Source: %@" = "المصدر: %@";
 "Source: %lld" = "المصدر: %lld";
 "Sources" = "المصادر";
@@ -827,6 +844,7 @@
 "Still searching…" = "ما زال البحث جاريًا…";
 "Stop" = "إيقاف";
 "Stop casting" = "إيقاف الإرسال";
+"Stop listening" = "إيقاف الاستماع";
 "Stop recording" = "إيقاف التسجيل";
 "Storage" = "التخزين";
 "StreamForge can't look for devices on your network. Turn on Local Network for it in the iPhone's Settings." = "لا يستطيع StreamForge البحث عن الأجهزة على شبكتك. فعّل \"الشبكة المحلية\" له في إعدادات iPhone.";
@@ -839,6 +857,7 @@
 "Subtitle size" = "حجم الترجمة";
 "Subtitle style" = "نمط الترجمة";
 "Subtitles" = "الترجمة";
+"Subtitles read aloud" = "قراءة الترجمة بصوت";
 "Switch Profile…" = "تبديل الملف الشخصي…";
 "Switch profile" = "تبديل الملف الشخصي";
 "Switch profile…" = "تبديل الملف الشخصي…";
@@ -852,6 +871,10 @@
 "TMDB, ratings, Trakt account" = "TMDB والتقييمات وحساب Trakt";
 "TV guide" = "دليل التلفاز";
 "TV remote" = "جهاز تحكم التلفزيون";
+"Tap Sound later when the voice speaks before the actors do." = "اضغط «الصوت لاحقًا» إذا تكلّم الصوت قبل الممثلين.";
+"Tap Sound later when you hear the words before the lips move. It is kept for these earphones." = "اضغط «الصوت لاحقًا» إذا سمعت الكلام قبل حركة الشفاه. يُحفظ ذلك لهذه السماعات.";
+"Tap sound later when the voice speaks before the actors do." = "اضغط «الصوت لاحقًا» إذا تكلّم الصوت قبل الممثلين.";
+"Tap sound later when you hear the words before the lips move. it is kept for these earphones." = "اضغط «الصوت لاحقًا» إذا سمعت الكلام قبل حركة الشفاه. يُحفظ ذلك لهذه السماعات.";
 "Tap the clock next to a channel, then Add to favorites." = "اضغط على الساعة بجانب القناة، ثم إضافة إلى المفضلة.";
 "Tap the clock next to a channel, then add to favorites." = "اضغط على الساعة بجانب القناة، ثم إضافة إلى المفضلة.";
 "Tap to pair" = "انقر للاقتران";
@@ -880,6 +903,11 @@
 "The dashboard on a phone or tablet has everything the server's web page has, such as playlists, Dispatcharr servers and default settings." = "تحتوي لوحة التحكم على الهاتف أو الجهاز اللوحي على كل ما في صفحة الخادم، مثل قوائم التشغيل وخوادم Dispatcharr والإعدادات الافتراضية.";
 "The dashboard on a phone or tablet has everything the server's web page has, such as playlists, dispatcharr servers and default settings." = "تحتوي لوحة التحكم على الهاتف أو الجهاز اللوحي على كل ما في صفحة الخادم، مثل قوائم التشغيل وخوادم Dispatcharr والإعدادات الافتراضية.";
 "The download failed" = "فشل التنزيل";
+"The film's own soundtracks" = "أصوات الفيلم نفسه";
+"The first listener makes the TV pause for a moment." = "يتوقف التلفاز لحظة عند انضمام أول مستمع.";
+"The first listener makes the tv pause for a moment." = "يتوقف التلفاز لحظة عند انضمام أول مستمع.";
+"The iPhone couldn't play this soundtrack." = "تعذّر على iPhone تشغيل هذا الصوت.";
+"The iphone couldn't play this soundtrack." = "تعذّر على iPhone تشغيل هذا الصوت.";
 "The microphone is off" = "الميكروفون متوقف";
 "The next %@ episodes are kept on this device" = "ستُحفظ الحلقات الـ%@ التالية على هذا الجهاز";
 "The next %lld episodes are kept on this device" = "ستُحفظ الحلقات الـ%lld التالية على هذا الجهاز";
@@ -891,6 +919,7 @@
 "The same library on every device" = "المكتبة نفسها على كل جهاز";
 "The server is on but has a problem. Restart Dispatcharr, or ask whoever runs it." = "الخادم يعمل لكن لديه مشكلة. أعد تشغيل Dispatcharr أو اسأل من يديره.";
 "The server is on but has a problem. restart dispatcharr, or ask whoever runs it." = "الخادم يعمل لكن لديه مشكلة. أعد تشغيل Dispatcharr أو اسأل من يديره.";
+"The soundtracks of this film can't be played here, but its subtitles can be read aloud." = "لا يمكن تشغيل أصوات هذا الفيلم هنا، لكن يمكن قراءة ترجمته بصوت.";
 "The test didn't finish" = "لم يكتمل الاختبار";
 "The torrent engine isn't running, so nothing can be downloaded." = "محرك التورنت لا يعمل، لذا لا يمكن تنزيل أي شيء.";
 "The tv can't pair right now. close what it plays, or open streamforge on it again." = "لا يمكن للتلفزيون الاقتران الآن. أغلق ما يعمل عليه أو أعد فتح StreamForge.";
@@ -898,6 +927,10 @@
 "The tv doesn't have %lld" = "لا يتوفر %lld على التلفزيون";
 "The tv found no source" = "لم يجد التلفزيون أي مصدر";
 "The tv shows the page i open here" = "يعرض التلفزيون الصفحة التي أفتحها هنا";
+"The voices are the iPhone's own. Better ones can be downloaded in the iPhone's Settings, under Accessibility." = "الأصوات هي أصوات iPhone نفسه. يمكن تنزيل أصوات أفضل من إعدادات iPhone ضمن «تسهيلات الاستخدام».";
+"The voices are the iphone's own. better ones can be downloaded in the iphone's settings, under accessibility." = "الأصوات هي أصوات iPhone نفسه. يمكن تنزيل أصوات أفضل من إعدادات iPhone ضمن «تسهيلات الاستخدام».";
+"There are no subtitles to read aloud for this film. Add a subtitles add-on to StreamForge to get more." = "لا توجد ترجمة لقراءتها لهذا الفيلم. أضف إضافة ترجمة إلى StreamForge للحصول على المزيد.";
+"There are no subtitles to read aloud for this film. add a subtitles add-on to streamforge to get more." = "لا توجد ترجمة لقراءتها لهذا الفيلم. أضف إضافة ترجمة إلى StreamForge للحصول على المزيد.";
 "There is no account called %@ yet" = "لا يوجد حساب باسم %@ بعد";
 "There is no account called %@ yet. Check the spelling, or create it." = "لا يوجد حساب باسم %@ بعد. تحقق من الكتابة أو أنشئه.";
 "There is no account called %@ yet. check the spelling, or create it." = "لا يوجد حساب باسم %@ بعد. تحقق من الكتابة أو أنشئه.";
@@ -918,6 +951,9 @@
 "This channel isn't available in your region." = "هذه القناة غير متاحة في منطقتك.";
 "This channel isn't responding" = "هذه القناة لا تستجيب";
 "This device" = "هذا الجهاز";
+"This film has neither a soundtrack nor subtitles in this language." = "لا يوجد لهذا الفيلم صوت ولا ترجمة بهذه اللغة.";
+"This film has no soundtrack in this language, and the iPhone has no voice for it." = "لا يوجد لهذا الفيلم صوت بهذه اللغة، ولا يملك iPhone صوتًا لها.";
+"This film has no soundtrack in this language, and the iphone has no voice for it." = "لا يوجد لهذا الفيلم صوت بهذه اللغة، ولا يملك iPhone صوتًا لها.";
 "This list is empty." = "هذه القائمة فارغة.";
 "This server doesn't take new accounts from here. Its admin can allow them in the dashboard, under Users, or add you there." = "لا يقبل هذا الخادم حسابات جديدة من هنا. يمكن للمشرف السماح بها في لوحة التحكم ضمن المستخدمين أو إضافتك هناك.";
 "This server doesn't take new accounts from here. its admin can allow them in the dashboard, under users, or add you there." = "لا يقبل هذا الخادم حسابات جديدة من هنا. يمكن للمشرف السماح بها في لوحة التحكم ضمن المستخدمين أو إضافتك هناك.";
@@ -932,6 +968,7 @@
 "This week on tmdb" = "هذا الأسبوع على TMDB";
 "Thriller" = "إثارة";
 "Time for a break" = "حان وقت الاستراحة";
+"Timing" = "التوقيت";
 "Tmdb answers" = "TMDB يستجيب";
 "Tmdb has a problem right now" = "يواجه TMDB مشكلة الآن";
 "Tmdb refused the key" = "رفض TMDB المفتاح";
@@ -960,6 +997,7 @@
 "Try again in a minute." = "أعد المحاولة بعد دقيقة.";
 "Try another mood or length." = "جرّب مزاجًا أو مدة أخرى.";
 "Try another title or fewer filters." = "جرّب عنوانًا آخر أو عوامل تصفية أقل.";
+"Try other subtitles" = "جرّب ترجمة أخرى";
 "Trying another way…" = "جارٍ تجربة طريقة أخرى…";
 "Turn Back On" = "إعادة التشغيل";
 "Turn Off" = "إيقاف";
@@ -983,8 +1021,10 @@
 "Up next in %@s" = "التالي خلال %@ ث";
 "Up next in %llds" = "التالي خلال %lld ث";
 "Update" = "تحديث";
+"Update StreamForge on the TV to hear its films here." = "حدّث StreamForge على التلفاز لتسمع أفلامه هنا.";
 "Update available" = "يتوفر تحديث";
 "Update now" = "التحديث الآن";
+"Update streamforge on the tv to hear its films here." = "حدّث StreamForge على التلفاز لتسمع أفلامه هنا.";
 "Update your sync server, then open StreamForge once at home or with Tailscale connected. Channels with an address on your home network always need the server." = "حدّث خادم المزامنة، ثم افتح StreamForge مرة واحدة في المنزل أو مع اتصال Tailscale. القنوات التي عنوانها على شبكتك المنزلية تحتاج دائمًا إلى الخادم.";
 "Update your sync server, then open streamforge once at home or with tailscale connected. channels with an address on your home network always need the server." = "حدّث خادم المزامنة، ثم افتح StreamForge مرة واحدة في المنزل أو مع اتصال Tailscale. القنوات التي عنوانها على شبكتك المنزلية تحتاج دائمًا إلى الخادم.";
 "Use it as the TV's screensaver" = "استخدامها كشاشة توقف للتلفاز";
@@ -1007,6 +1047,7 @@
 "Volume up" = "رفع الصوت";
 "Volume −25%" = "خفض الصوت 25%";
 "Waiting for the code…" = "في انتظار الرمز…";
+"Waiting for the film" = "في انتظار الفيلم";
 "Watch" = "مشاهدة";
 "Watch Full Screen" = "المشاهدة بملء الشاشة";
 "Watch Together" = "المشاهدة معًا";

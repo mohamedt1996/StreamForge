@@ -775,3 +775,30 @@ The channel sent a message instead of video. It may be off air, or not available
 This channel is copy protected (DRM), so it can't play here.	هذه القناة محمية ضد النسخ (DRM)، لذا لا يمكن تشغيلها هنا.	Cette chaîne est protégée contre la copie (DRM) et ne peut pas être lue ici.	Este canal está protegido contra copia (DRM), así que no se puede reproducir aquí.
 The player doesn't know this channel's video format.	لا يتعرّف المشغّل على تنسيق فيديو هذه القناة.	Le lecteur ne connaît pas le format vidéo de cette chaîne.	El reproductor no reconoce el formato de video de este canal.
 The player can't open this channel (%s).	لا يستطيع المشغّل فتح هذه القناة (%s).	Le lecteur ne peut pas ouvrir cette chaîne (%s).	El reproductor no puede abrir este canal (%s).
+Hear it in your language	اسمعه بلغتك	Écoutez dans votre langue	Escúchalo en tu idioma
+On your earphones, while the TV keeps its own sound	في سماعاتك، بينما يحتفظ التلفاز بصوته	Dans vos écouteurs, la TV garde son propre son	En tus auriculares, mientras la TV mantiene su propio sonido
+Getting in step with the TV…	جارٍ التزامن مع التلفاز…	Synchronisation avec la TV…	Sincronizando con la TV…
+Waiting for the film	في انتظار الفيلم	En attente du film	Esperando la película
+In step with the TV	متزامن مع التلفاز	Synchronisé avec la TV	Sincronizado con la TV
+Looking for the TV…	جارٍ البحث عن التلفاز…	Recherche de la TV…	Buscando la TV…
+This film has no soundtrack in this language, and the iPhone has no voice for it.	لا يوجد لهذا الفيلم صوت بهذه اللغة، ولا يملك iPhone صوتًا لها.	Ce film n'a pas de piste audio dans cette langue, et l'iPhone n'a pas de voix pour elle.	Esta película no tiene audio en este idioma y el iPhone no tiene una voz para él.
+This film has neither a soundtrack nor subtitles in this language.	لا يوجد لهذا الفيلم صوت ولا ترجمة بهذه اللغة.	Ce film n'a ni piste audio ni sous-titres dans cette langue.	Esta película no tiene audio ni subtítulos en este idioma.
+The iPhone couldn't play this soundtrack.	تعذّر على iPhone تشغيل هذا الصوت.	L'iPhone n'a pas pu lire cette piste audio.	El iPhone no pudo reproducir este audio.
+Update StreamForge on the TV to hear its films here.	حدّث StreamForge على التلفاز لتسمع أفلامه هنا.	Mettez à jour StreamForge sur la TV pour entendre ses films ici.	Actualiza StreamForge en la TV para oír sus películas aquí.
+Connect your earphones first, or everyone hears it.	وصّل سماعاتك أولًا، وإلا سيسمعه الجميع.	Connectez d'abord vos écouteurs, sinon tout le monde l'entendra.	Conecta primero tus auriculares o lo oirán todos.
+Play a film or an episode on the TV first.	شغّل فيلمًا أو حلقة على التلفاز أولًا.	Lancez d'abord un film ou un épisode sur la TV.	Reproduce primero una película o un episodio en la TV.
+Subtitles read aloud	قراءة الترجمة بصوت	Sous-titres lus à voix haute	Subtítulos leídos en voz alta
+Sound earlier	الصوت أبكر	Son plus tôt	Sonido antes
+Sound later	الصوت لاحقًا	Son plus tard	Sonido después
+Timing	التوقيت	Décalage	Sincronía
+Tap Sound later when the voice speaks before the actors do.	اضغط «الصوت لاحقًا» إذا تكلّم الصوت قبل الممثلين.	Touchez Son plus tard si la voix parle avant les acteurs.	Toca Sonido después si la voz habla antes que los actores.
+Tap Sound later when you hear the words before the lips move. It is kept for these earphones.	اضغط «الصوت لاحقًا» إذا سمعت الكلام قبل حركة الشفاه. يُحفظ ذلك لهذه السماعات.	Touchez Son plus tard si vous entendez les mots avant que les lèvres bougent. C'est gardé pour ces écouteurs.	Toca Sonido después si oyes las palabras antes de que se muevan los labios. Se guarda para estos auriculares.
+Try other subtitles	جرّب ترجمة أخرى	Essayer d'autres sous-titres	Probar otros subtítulos
+Stop listening	إيقاف الاستماع	Arrêter l'écoute	Dejar de escuchar
+The film's own soundtracks	أصوات الفيلم نفسه	Les pistes audio du film	Las pistas de audio de la película
+The first listener makes the TV pause for a moment.	يتوقف التلفاز لحظة عند انضمام أول مستمع.	La TV s'arrête un instant quand la première personne écoute.	La TV se detiene un momento cuando se une el primer oyente.
+The soundtracks of this film can't be played here, but its subtitles can be read aloud.	لا يمكن تشغيل أصوات هذا الفيلم هنا، لكن يمكن قراءة ترجمته بصوت.	Les pistes audio de ce film ne peuvent pas être lues ici, mais ses sous-titres peuvent être lus à voix haute.	El audio de esta película no se puede reproducir aquí, pero sus subtítulos se pueden leer en voz alta.
+The voices are the iPhone's own. Better ones can be downloaded in the iPhone's Settings, under Accessibility.	الأصوات هي أصوات iPhone نفسه. يمكن تنزيل أصوات أفضل من إعدادات iPhone ضمن «تسهيلات الاستخدام».	Les voix sont celles de l'iPhone. De meilleures se téléchargent dans Réglages > Accessibilité.	Las voces son las del iPhone. Puedes descargar otras mejores en Ajustes > Accesibilidad.
+Looking for subtitles…	جارٍ البحث عن ترجمة…	Recherche de sous-titres…	Buscando subtítulos…
+There are no subtitles to read aloud for this film. Add a subtitles add-on to StreamForge to get more.	لا توجد ترجمة لقراءتها لهذا الفيلم. أضف إضافة ترجمة إلى StreamForge للحصول على المزيد.	Aucun sous-titre à lire à voix haute pour ce film. Ajoutez une extension de sous-titres à StreamForge pour en avoir plus.	No hay subtítulos que leer en voz alta para esta película. Añade un complemento de subtítulos a StreamForge para tener más.
+%s is joining with its own sound	%s ينضم بصوته الخاص	%s se joint avec son propre son	%s se une con su propio sonido

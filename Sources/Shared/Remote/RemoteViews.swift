@@ -116,7 +116,7 @@ struct RemoteBar: View {
             HStack(spacing: 12) {
                 Button { remote.isOpen = true } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "tv").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.accent)
+                        Image(systemName: FilmListener.shared.isOn ? "headphones" : "tv").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.accent)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(remote.state.player?.title ?? tv).font(.subheadline.weight(.semibold)).lineLimit(1)
                             Text(remote.state.player == nil ? "What you pick here plays on the TV".localizedUI : String(format: "Playing on %@".localizedUI, tv))
@@ -430,6 +430,7 @@ private struct NowOnTV: View {
                 Button { remote.act("stop") } label: { ActionLabel(title: "Stop", icon: "stop.fill") }
             }
             .buttonStyle(.plain)
+            if !p.live { ListenButton(p: p) }
         }
         .padding(16)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
