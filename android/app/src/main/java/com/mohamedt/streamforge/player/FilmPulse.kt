@@ -26,6 +26,9 @@ class FilmPulse {
     private var on = false
     private var length = 0
     private val beat = Beat()
+    /** What a steady beat takes off the score, decided before a moment begins. */
+    private var song = 0.0
+    private var hold = -120.0
     private var tired = false
 
     private val piece = ArrayList<Double>()
@@ -83,7 +86,10 @@ class FilmPulse {
 
     /** 0 to 1: how strongly to shake in frame [i]. */
     private fun judge(i: Int): Double {
-        val score = score(i)
+        val raw = score(i)
+        // Songs are as loud every time; a blast in the middle of one is much louder than what it has had so far.
+        if (!on) song = 10 * max(0.0, beat.regular - 0.3) * ((beat.usual + 9 - hold) / 9).coerceIn(0.0, 1.0)
+        val score = raw - song
         if (!on) {
             if (tired) { if (score < STAY) tired = false; return 0.0 }
             if (score <= 0) return 0.0
@@ -103,11 +109,11 @@ class FilmPulse {
     private fun score(i: Int): Double {
         val next = DoubleArray(AHEAD) { frames[i + it].even }.apply { sort() }
         // Nearly all of the next 0.4 s is at least this loud: a beat of a drum is over by then.
-        val hold = next[AHEAD * 3 / 10]
+        hold = next[AHEAD * 3 / 10]
         val top = min(20.0, next.last() - normal)
         var flicker = 0.0
         for (j in i until i + AHEAD) flicker += min(10.0, abs(frames[j].low - (frames[j - 1].low + frames[j + 1].low) / 2))
-        return 0.29 * hold + 0.54 * min(3.5, flicker / AHEAD) + 0.148 * top + 3.34 - 8 * max(0.0, beat.regular - 0.33)
+        return 0.29 * hold + 0.54 * min(3.5, flicker / AHEAD) + 0.148 * top + 3.34
     }
 
     companion object {
@@ -123,9 +129,12 @@ class FilmPulse {
     }
 }
 
-/** How regular the beats of the last 10 s are: around 0.2 for a battle, 0.5 and more for a song with drums. */
+/** The last 10 s. */
 internal class Beat {
+    /** How regular the beats are: around 0.2 for a battle, 0.5 and more for a song with drums. */
     var regular = 0.0; private set
+    /** The deep bass is louder than this only a tenth of the time. */
+    var usual = -60.0; private set
 
     private val last = Array(3) { DoubleArray(SIZE) }
     private var fed = 0
@@ -137,6 +146,7 @@ internal class Beat {
         last[2][at] = max(-60.0, f.mid)
         // Twice a second is enough.
         if (fed % 25 == 0 && fed >= SIZE / 2) {
+            usual = last[0].copyOf(min(fed, SIZE)).apply { sort() }.let { it[it.size * 9 / 10] }
             val (low, bass, mid) = last.map(::beats)
             regular = max(repeats(bass), repeats(DoubleArray(bass.size) { low[it] + bass[it] + mid[it] }))
         }

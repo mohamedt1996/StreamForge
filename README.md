@@ -14,6 +14,7 @@ A media hub for **iPhone, iPad, Apple TV, Android phones/tablets and Android TV*
 - **Watch together**: share play, pause and seeking with others on your sync server; join with a code, everyone plays their own source.
 - **Record live TV to the device** (iPhone, iPad, Android) while the app is open, **two subtitles at once**, and **automatic switching** to another source when one fails.
 - **Everyone hears the film in their own language**: the TV keeps its own sound while each iPhone plays another of the film's soundtracks on earphones in step with the picture, or reads its subtitles aloud (Android TV and iPhone/iPad; how it works: [docs/REMOTE.md](docs/REMOTE.md)).
+- **Feel the film**: the phone in your hand shakes with the explosions and engines of the film on the TV, light to strong or off (films on Android TV, felt on iPhone and Android phones; how it works: [docs/REMOTE.md](docs/REMOTE.md)).
 - **Control D DNS** (optional): enter your resolver ID in Settings and live TV (channels, catch-up, recording a channel) uses it on any network. Torrents, films, series and downloads keep the device's own DNS, also while a channel plays. Channels that aren't web addresses (rtmp, rtsp, udp) keep it too.
 
 ### Also on Apple platforms
