@@ -75,8 +75,8 @@
 "4-digit pin (empty for none)" = "PIN de 4 dígitos (vacío para ninguno)";
 "5 min" = "5 min";
 "A DNS of your own, for live TV only" = "Tu propio DNS, solo para la TV en directo";
-"A channel's ID: open the channel on YouTube's website, choose more, Share channel, Copy channel ID. Links to playlists, videos and live streams work as they are." = "ID de un canal: abre el canal en la web de YouTube, elige más, Compartir canal, Copiar ID del canal. Los enlaces a listas, vídeos y directos funcionan tal cual.";
-"A channel's id: open the channel on youtube's website, choose more, share channel, copy channel id. links to playlists, videos and live streams work as they are." = "ID de un canal: abre el canal en la web de YouTube, elige más, Compartir canal, Copiar ID del canal. Los enlaces a listas, vídeos y directos funcionan tal cual.";
+"A channel's ID: open the channel on YouTube's website on a computer, press its description, then Share channel and Copy channel ID. Links to playlists, videos and live streams work as they are." = "ID de un canal: abre el canal en la web de YouTube desde un ordenador, pulsa su descripción y luego Compartir canal y Copiar ID del canal. Los enlaces a listas, vídeos y directos funcionan tal cual.";
+"A channel's id: open the channel on youtube's website on a computer, press its description, then share channel and copy channel id. links to playlists, videos and live streams work as they are." = "ID de un canal: abre el canal en la web de YouTube desde un ordenador, pulsa su descripción y luego Compartir canal y Copiar ID del canal. Los enlaces a listas, vídeos y directos funcionan tal cual.";
 "A dns of your own, for live tv only" = "Tu propio DNS, solo para la TV en directo";
 "A title or a channel" = "Un título o un canal";
 "API key" = "Clave API";
