@@ -527,6 +527,22 @@ Your Dispatcharr server	خادم Dispatcharr	Votre serveur Dispatcharr	Tu servid
 Torrent engine	محرك التورنت	Moteur de torrents	Motor de torrents
 Artwork and details	الصور والتفاصيل	Images et détails	Imágenes y detalles
 Free space	المساحة الفارغة	Espace libre	Espacio libre
+Where to watch	أين تشاهده	Où regarder	Dónde ver
+%s · data from JustWatch	%s · البيانات من JustWatch	%s · données de JustWatch	%s · datos de JustWatch
+JustWatch lists no service in %s	لا يذكر JustWatch أي خدمة في %s	JustWatch n'indique aucun service : %s	JustWatch no indica ningún servicio en %s
+Country for "Where to watch"	البلد في «أين تشاهده»	Pays pour « Où regarder »	País para «Dónde ver»
+Change country	تغيير البلد	Changer de pays	Cambiar de país
+Links to the title	روابط مباشرة للعنوان	Liens vers le titre	Enlaces al título
+Search this TV	ابحث على هذا التلفاز	Rechercher sur cette TV	Buscar en este televisor
+Subscription	باشتراك	Abonnement	Suscripción
+Free	مجاني	Gratuit	Gratis
+Free with ads	مجاني مع إعلانات	Gratuit avec pub	Gratis con anuncios
+Rent	إيجار	Location	Alquiler
+Buy	شراء	Achat	Compra
+%s isn't installed	%s غير مثبّت	%s n'est pas installé	%s no está instalado
+%s didn't open	لم يُفتح %s	%s ne s'est pas ouvert	%s no se abrió
+The app may not be installed here. Open it yourself and search for the title.	ربما التطبيق غير مثبّت هنا. افتحه بنفسك وابحث عن العنوان.	L'application n'est peut-être pas installée ici. Ouvrez-la vous-même et cherchez le titre.	Puede que la aplicación no esté instalada aquí. Ábrela y busca el título.
+Open %s yourself and search for the title	افتح %s بنفسك وابحث عن العنوان	Ouvrez %s vous-même et cherchez le titre	Abre %s y busca el título
 Not tested, because the internet didn't answer.	لم يُختبر لأن الإنترنت لم يستجب.	Non testée, car Internet n'a pas répondu.	Sin probar, porque internet no respondió.
 Not tested on mobile data. The test downloads about 27 MB.	لم يُختبر على بيانات الهاتف. ينزّل الاختبار نحو 27 ميغابايت.	Non testée en données mobiles. Le test télécharge environ 27 Mo.	Sin probar con datos móviles. La prueba descarga unos 27 MB.
 Answers in %s ms	يستجيب خلال %s مللي ثانية	Répond en %s ms	Responde en %s ms
@@ -775,19 +791,3 @@ The channel sent a message instead of video. It may be off air, or not available
 This channel is copy protected (DRM), so it can't play here.	هذه القناة محمية ضد النسخ (DRM)، لذا لا يمكن تشغيلها هنا.	Cette chaîne est protégée contre la copie (DRM) et ne peut pas être lue ici.	Este canal está protegido contra copia (DRM), así que no se puede reproducir aquí.
 The player doesn't know this channel's video format.	لا يتعرّف المشغّل على تنسيق فيديو هذه القناة.	Le lecteur ne connaît pas le format vidéo de cette chaîne.	El reproductor no reconoce el formato de video de este canal.
 The player can't open this channel (%s).	لا يستطيع المشغّل فتح هذه القناة (%s).	Le lecteur ne peut pas ouvrir cette chaîne (%s).	El reproductor no puede abrir este canal (%s).
-Where to watch	أين تشاهده	Où regarder	Dónde ver
-%s · data from JustWatch	%s · البيانات من JustWatch	%s · données de JustWatch	%s · datos de JustWatch
-JustWatch lists no service in %s	لا يذكر JustWatch أي خدمة في %s	JustWatch n'indique aucun service : %s	JustWatch no indica ningún servicio en %s
-Country for "Where to watch"	البلد في «أين تشاهده»	Pays pour « Où regarder »	País para «Dónde ver»
-Change country	تغيير البلد	Changer de pays	Cambiar de país
-Links to the title	روابط مباشرة للعنوان	Liens vers le titre	Enlaces al título
-Search this TV	ابحث على هذا التلفاز	Rechercher sur cette TV	Buscar en este televisor
-Subscription	باشتراك	Abonnement	Suscripción
-Free	مجاني	Gratuit	Gratis
-Free with ads	مجاني مع إعلانات	Gratuit avec pub	Gratis con anuncios
-Rent	إيجار	Location	Alquiler
-Buy	شراء	Achat	Compra
-%s isn't installed	%s غير مثبّت	%s n'est pas installé	%s no está instalado
-%s didn't open	لم يُفتح %s	%s ne s'est pas ouvert	%s no se abrió
-The app may not be installed here. Open it yourself and search for the title.	ربما التطبيق غير مثبّت هنا. افتحه بنفسك وابحث عن العنوان.	L'application n'est peut-être pas installée ici. Ouvrez-la vous-même et cherchez le titre.	Puede que la aplicación no esté instalada aquí. Ábrela y busca el título.
-Open %s yourself and search for the title	افتح %s بنفسك وابحث عن العنوان	Ouvrez %s vous-même et cherchez le titre	Abre %s y busca el título
