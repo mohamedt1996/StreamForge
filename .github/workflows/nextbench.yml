@@ -2,11 +2,11 @@ name: Next episode bench
 # On a side branch: two episodes in a row through the real players of both apps, with this change and without it.
 on:
   push:
-    branches: ["claude/next-episode-ready-bench"]
+    branches: ["claude/next-episode-ready-bench-android"]
 permissions:
   contents: read
 concurrency:
-  group: nextbench
+  group: nextbench-android
   cancel-in-progress: true
 env:
   BEFORE: f6ec9f057bdef50d2daa84f54239c1263bd5b523
@@ -38,50 +38,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: kit, path: kit, retention-days: 2 }
 
-  apple:
-    needs: kit
-    strategy:
-      fail-fast: false
-      matrix: { leg: [with, without] }
-    name: Apple TV (${{ matrix.leg }})
-    runs-on: macos-15-intel
-    timeout-minutes: 70
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: actions/download-artifact@v4
-        with: { name: kit, path: kit }
-      - uses: maxim-lobanov/setup-xcode@v1
-        with: { xcode-version: latest-stable }
-      - name: Cache SwiftPM
-        uses: actions/cache@v4
-        with:
-          path: .build/spm
-          key: spm-tv-formats-${{ hashFiles('project.yml') }}
-      - name: Without the change
-        if: matrix.leg == 'without'
-        run: git checkout -q $BEFORE -- Sources && rm Sources/Shared/Player/NextAhead.swift Tests/NextAheadTests.swift
-      - name: Play
-        run: |
-          # The simulator's graphics driver can't draw the player, and the runner has no sound.
-          sed -i '' 's/("vo", "gpu-next"),/("vo", "null"), ("ao", "null"),/' Sources/Shared/Player/MPVPlayer.swift
-          bash scripts/nextbench/start.sh "$PWD/kit" 127.0.0.1
-          command -v xcodegen >/dev/null || brew install xcodegen
-          mkdir -p Frameworks/TorrServerKit.xcframework
-          xcodegen generate
-          sed -i '' 's/^xcodebuild test /xcodebuild test -only-testing:StreamForgeTVTests\/NextEpisodeBenchTests -only-testing:StreamForgeTVTests\/NextAheadTests /' scripts/xctest-tvos.sh
-          [ "${{ matrix.leg }}" = with ] || sed -i '' 's/ -only-testing:StreamForgeTVTests\/NextAheadTests//' scripts/xctest-tvos.sh
-          S=0; bash scripts/xctest-tvos.sh || S=$?
-          grep -h "NEXT " xctest-tvos.log | sed 's/.*NEXT //' | tee next.txt || true
-          echo "::notice title=apple ${{ matrix.leg }}::$(python3 -c 'print(open("next.txt").read()[:3900].replace("%","%25").replace("\n","%0A"))')"
-          tail -5 kit/site.log kit/seed.log
-          exit $S
-
   android:
     needs: kit
     strategy:
       fail-fast: false
-      matrix: { leg: [with, without] }
+      matrix: { leg: [with] }
     name: Android (${{ matrix.leg }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -122,7 +83,9 @@ jobs:
           adb shell svc wifi disable; sleep 8
           timeout 400 $T#mobileData $R | tee -a run.txt || true
           adb logcat -d -s NEXT:I | sed 's/.*NEXT *: //' | grep -v "^---" | tee next.txt
+          for f in $(adb shell run-as com.mohamedt.streamforge.debug ls files | tr -d '\r' | grep ^mpvlog); do adb shell run-as com.mohamedt.streamforge.debug cat files/$f > /tmp/$f; grep -q "Using prefetched" /tmp/$f && { echo "=== $f"; grep -n -A400 "Using prefetched" /tmp/$f | grep -vE "swscale|\]\[d\]" | head -150; }; done > timeline.txt || true
+          head -c 60000 timeline.txt
           adb logcat -d | grep -E "FATAL|AndroidRuntime" | head -30
           echo "::notice title=android ${{ matrix.leg }}::$(python3 -c 'print(open("next.txt").read()[:3900].replace("%","%25").replace("\n","%0A"))')"
-          tail -5 kit/site.log kit/seed.log
+          for f in kit/site.log kit/seed.log; do tail -n 5 $f; done
           [ "$(grep -c '^OK' run.txt)" = 2 ]

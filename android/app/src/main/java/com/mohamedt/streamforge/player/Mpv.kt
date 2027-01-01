@@ -66,6 +66,7 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
             "sub-scale-with-window" to "yes", "sub-use-margins" to "no",
         )
         for ((k, v) in opts) lib.setOptionString(k, v)
+        if (!preview && !tile) lib.setOptionString("log-file", File(context.filesDir, "mpvlog${System.currentTimeMillis()}").path)
         // Several software decoders at once would overwhelm any device.
         if (tile && s.hwdec == "no") lib.setOptionString("hwdec", "mediacodec")
         // Software decoding: one picture is quick, and the film keeps the hardware decoder to itself.
