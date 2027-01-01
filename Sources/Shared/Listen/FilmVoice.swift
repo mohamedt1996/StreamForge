@@ -105,13 +105,13 @@ final class FilmVoice {
         while let i = lines.firstIndex(where: { $0.start > past }), lines[i].start <= want + 0.05 * clock.rate, free <= want + 0.05 * clock.rate {
             let line = lines[i]
             // Not turned into sound yet: wait for it, until it is too late.
-            guard let sound = sounds[line.start] else {
+            guard let made = sounds[line.start] else {
                 if want - line.start < SpokenTurn.latest { return }
                 past = line.start
                 continue
             }
             past = line.start
-            guard let sound else { continue }
+            guard let sound = made else { continue }
             // While the film runs faster there is as much less time.
             let length = Double(sound.frameLength) / sound.format.sampleRate * clock.rate
             guard let plan = SpokenTurn.plan(line, length: length, free: want, next: i + 1 < lines.count ? lines[i + 1].start : nil) else { continue }
@@ -179,15 +179,18 @@ final class FilmVoice {
         let words = AVSpeechUtterance(string: line.text)
         words.voice = voice
         let pieces = Pieces()
-        synthesizer.write(words) { [weak self] buffer in
-            if let piece = buffer as? AVAudioPCMBuffer, piece.frameLength > 0 { return pieces.add(piece) }
-            // An empty one says that it was the last.
-            Task { @MainActor in self?.made(line, pieces) }
-        }
+        Self.write(words, with: synthesizer, to: pieces) { Task { @MainActor [weak self] in self?.made(line, pieces) } }
         // Some voices never say that they are done.
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 5_000_000_000)
             self?.made(line, pieces)
+        }
+    }
+
+    private nonisolated static func write(_ words: AVSpeechUtterance, with synthesizer: AVSpeechSynthesizer, to pieces: Pieces, done: @escaping @Sendable () -> Void) {
+        synthesizer.write(words) { buffer in
+            // An empty one says that it was the last.
+            if let piece = buffer as? AVAudioPCMBuffer, piece.frameLength > 0 { pieces.add(piece) } else { done() }
         }
     }
 
