@@ -20,7 +20,7 @@ python3 export.py net.json ../..                                  # VoiceWeights
 
 `FOLD=0`, `1` or `2` before `train.py` holds back a third of the films, which `steps.py` then measures with; `FOLD=9` learns from all of them, for the apps.
 
-Measured in January 2027 with the apps' own code, 9,000 simulated viewings of 15 films the detector had not learned from, up to ten minutes of sound each:
+Measured in January 2027 with the apps' own code, 9,000 simulated viewings of 12 films (15 versions) the detector had not learned from, up to ten minutes of sound each. The limits were chosen with the same films:
 
 | | |
 |---|---|
