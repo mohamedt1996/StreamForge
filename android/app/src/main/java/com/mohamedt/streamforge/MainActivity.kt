@@ -183,6 +183,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { com.mohamedt.streamforge.dispatcharr.GuideRepo.keepTime() }
         }
+        // Bench only.
+        intent.getStringExtra("tv")?.let { com.mohamedt.streamforge.remote.RemotePhone.connect(it); com.mohamedt.streamforge.remote.RemotePhone.open = true }
+        if (intent.hasExtra("night")) com.mohamedt.streamforge.core.Settings.update { it.copy(nightMode = intent.getBooleanExtra("night", false)) }
         setContent {
             StreamForgeTheme {
                 if (Profiles.choosing) com.mohamedt.streamforge.ui.ProfilePicker() else Root()

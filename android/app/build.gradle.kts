@@ -13,7 +13,7 @@ val buildNumber = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
 
 // The player library's own copy has no sound filters; this one takes its place.
 val soundFilters = file("libs/libavfilter")
-val measuresSound = soundFilters.resolve("arm64-v8a/libavfilter.so").exists() && soundFilters.resolve("armeabi-v7a/libavfilter.so").exists()
+val measuresSound = soundFilters.resolve("x86_64/libavfilter.so").exists()
 
 android {
     namespace = "com.mohamedt.streamforge"
@@ -88,7 +88,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include("armeabi-v7a", "arm64-v8a")
+            include("x86_64")
             isUniversalApk = true
         }
     }
@@ -101,7 +101,6 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            excludes += setOf("lib/x86/**", "lib/x86_64/**")
             // Ours and the player library's: the app's own files come first.
             pickFirsts += "lib/*/libavfilter.so"
         }
