@@ -134,10 +134,7 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
         val s = Settings.values
         // libmpv only knows the system DNS: with Control D on, it connects through the app instead. Channels only.
         lib.setPropertyString("http-proxy", if (tv) ControlD.playerProxy else "")
-        // The fields are told apart by commas, which values may hold too.
-        // Set to nothing, mpv sends an empty line in their place: the request ends there, before the proxy's password.
-        if (headers.isEmpty()) lib.command(arrayOf("change-list", "http-header-fields", "clr", ""))
-        else lib.setPropertyString("http-header-fields", headers.entries.joinToString(",") { "${it.key}: ${it.value.replace(",", "\\,")}" })
+        setHeaders(headers)
         lib.setPropertyString("demuxer-lavf-o", if (ownList) LiveTuner.LIST_OPTIONS else "")
         // When ffmpeg can't open that list, mpv would take it for a plain playlist and play what it finds there one by one.
         lib.setPropertyString("demuxer", if (ownList) "lavf" else "")
@@ -176,6 +173,53 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
             lib.setPropertyString("demuxer-readahead-secs", "30")
         }
         command("loadfile", url, "replace")
+        if (ahead == Ahead.ASKED) stopAsking()
+        ahead = null
+    }
+
+    // MARK: The next file
+
+    private enum class Ahead { ASKED, READING }
+    private var ahead: Ahead? = null
+
+    /** Everything up to the end is in memory: the connection is free. */
+    val hasReadAll: Boolean
+        get() = string("demuxer-cache-state")?.let { runCatching { JSONObject(it).optBoolean("eof") }.getOrNull() } == true
+
+    /** Opens another file and reads its start while this one plays to its end. A [load] of the same address goes on with it. */
+    fun loadAhead(url: String, headers: Map<String, String>, megabytes: Int) {
+        if (destroyed || ahead != null || !surfaceAttached && !videoDropped) return
+        ahead = Ahead.ASKED
+        // Applies to both files. The one playing needs no more.
+        lib.setPropertyString("demuxer-max-bytes", "${megabytes}MiB")
+        lib.setPropertyString("keep-open", "always")
+        lib.setPropertyString("prefetch-playlist", "yes")
+        setHeaders(headers)
+        command("loadfile", url, "append")
+    }
+
+    /**
+     * A moment later: mpv is reading, and no longer needs the entry. It would play it by itself if this file failed.
+     * [headers]: those of the file that plays.
+     */
+    fun settleAhead(headers: Map<String, String>) {
+        if (destroyed || ahead != Ahead.ASKED) return
+        ahead = Ahead.READING
+        command("playlist-clear")
+        stopAsking()
+        setHeaders(headers)
+    }
+
+    private fun stopAsking() {
+        set("prefetch-playlist", "no")
+        set("keep-open", "yes")
+    }
+
+    private fun setHeaders(headers: Map<String, String>) {
+        // The fields are told apart by commas, which values may hold too.
+        // Set to nothing, mpv sends an empty line in their place: the request ends there, before the proxy's password.
+        if (headers.isEmpty()) lib.command(arrayOf("change-list", "http-header-fields", "clr", ""))
+        else lib.setPropertyString("http-header-fields", headers.entries.joinToString(",") { "${it.key}: ${it.value.replace(",", "\\,")}" })
     }
 
     // MARK: Live rewind buffer

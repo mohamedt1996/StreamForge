@@ -303,6 +303,9 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     /// What the user asked for (mpv's own `pause` also flips at keep-open EOF and during hand-offs).
     @ObservationIgnored private var userPaused = false
     @ObservationIgnored private var nextEpisodeTask: Task<Void, Never>?
+    @ObservationIgnored private let ahead = NextAhead()
+    /// This episode's source was found while the one before was playing.
+    @ObservationIgnored private var foundAhead = false
     /// AirPlay / PiP own playback: the main mpv is paused on purpose and must not be "recovered".
     @ObservationIgnored private var handoffActive = false
     @ObservationIgnored private var trailerHandoffActive = false
@@ -431,6 +434,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         #endif
         saveProgress(force: true)
         if hasStarted { scrobble(.stop) }
+        ahead.clear(keeping: request.source)
         flushThroughput()
         resolveTask?.cancel()
         tickTask?.cancel()
@@ -464,7 +468,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         if req.item.id != request.item.id || req.episode != request.episode { attemptedSources = []; autoSwitches = 0 }
         attemptedSources.insert(req.source.id)
         let newTitle = req.item.id != request.item.id || req.episode != request.episode
-        if newTitle { WatchParty.shared.moving(self) }
+        if newTitle { WatchParty.shared.moving(self); ahead.clear(keeping: req.source) }
+        foundAhead = false
         request = req
         resetState()
         if newTitle { WatchParty.shared.changed(self) }
@@ -1049,6 +1054,11 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     /// The current source is given up on: move to the next one when that's allowed, otherwise show the error.
     private func fail(_ message: String) {
         guard !isFindingAlternative, !homeLost else { return }
+        if foundAhead, !hasStarted, !request.source.isTorrent, let episode = request.episode {
+            // The link may have expired since it was found: look again.
+            foundAhead = false
+            return startNext(episode, remaining: request.upcoming)
+        }
         if recoveryAttempts == 0, usesSavedAddress, !ServerSync.shared.homeUnreachable {
             // The saved address may be out of date: straight to the try that asks the server.
             recoveryAttempts = 1
@@ -1258,24 +1268,40 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         guard nextEpisodeTask == nil, let next = request.upcoming.first else { return }
         saveProgress(force: true)
         scrobble(.stop)
+        startNext(next, remaining: Array(request.upcoming.dropFirst()))
+    }
+
+    private func startNext(_ episode: EpisodeRef, remaining: [EpisodeRef]) {
         nextEpisodeTask = Task {
-            await startEpisode(next, remaining: Array(request.upcoming.dropFirst()))
+            await startEpisode(episode, remaining: remaining)
             nextEpisodeTask = nil
+        }
+    }
+
+    /// Gets the next episode ready while this one finishes, if it's going to follow.
+    private func getNextReady() {
+        player.settleAhead(headers: resolvedHeaders)
+        guard AppSettings.shared.values.autoplayNext, let next = nextEpisode, nextEpisodeTask == nil, hasStarted, !isLive, !isPaused, !stopsBeforeNext,
+              limitText == nil, errorText == nil, recoveryTask == nil, !isFindingAlternative, !handoffActive else { return }
+        ahead.tick(.init(item: request.item, next: next, source: request.source, position: position, duration: duration, creditsStart: creditsStart), player)
+    }
+
+    private var stopsBeforeNext: Bool {
+        switch sleepTimer {
+        case .off: return false
+        case .atEnd: return true
+        case .at(let date): return date < Date().addingTimeInterval(remaining)
         }
     }
 
     private func startEpisode(_ episode: EpisodeRef, remaining: [EpisodeRef]) async {
         statusText = "Finding \(episode.code)…"
         isBuffering = true
-        let sources = SourcesModel(item: request.item, episode: episode)
         let offline = DownloadManager.shared.offlineSource(request.item, episode: episode)
-        if offline == nil { await sources.load() }
-        // Prefer the same addon/quality group as the current stream (Stremio "bingeGroup").
-        let previous = request.source
-        let pick = offline ?? sources.sorted.first { $0.bingeGroup != nil && $0.bingeGroup == previous.bingeGroup }
-            ?? sources.sorted.first { $0.provider == previous.provider && $0.resolution == previous.resolution }
-            ?? sources.bestSource
-        guard let pick else {
+        let found = offline == nil ? await ahead.sources(request.item, episode) : nil
+        let sources = found ?? SourcesModel(item: request.item, episode: episode)
+        if offline == nil, found == nil { await sources.load() }
+        guard let pick = offline ?? AheadRules.pick(sources.sorted, after: request.source) else {
             errorText = "No source found for \(episode.code)."
             isBuffering = false
             return
@@ -1286,6 +1312,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         next.startPosition = nil
         next.upcoming = remaining
         load(next)
+        foundAhead = found != nil
     }
 
     var channelIndex: Int? {
@@ -1505,13 +1532,14 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     func mpvPropertyChanged(_ name: String, value: Any?) {
         switch name {
         case "time-pos":
-            if let v = value as? Double {
+            // Until the new file is open, this is still about the one before.
+            if let v = value as? Double, isFileLoaded || isLive {
                 position = v
                 if abs(v - lastProgressPosition) > 0.05 {
                     lastProgressPosition = v
                     lastProgressAt = Date()
                 }
-                if v > 0.3 && !hasStarted && (isFileLoaded || !isLive) { didStart() }
+                if v > 0.3 && !hasStarted && isFileLoaded { didStart() }
                 if !skipSegments.isEmpty { autoSkipIfNeeded(at: v) }
             }
         case "duration":
@@ -1541,7 +1569,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         case "demuxer-cache-time":
             cachedUntil = (value as? Double) ?? 0
         case "eof-reached":
-            if (value as? Bool) == true { handleEndOfStream() }
+            if (value as? Bool) == true, isFileLoaded || isLive { handleEndOfStream() }
         case "video-params/sig-peak":
             isHDR = ((value as? Double) ?? 1) > 1
         case "speed":
@@ -1558,6 +1586,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         isFileLoaded = true
         statusText = nil
         errorText = nil
+        // Asked to play on at the end of a file, mpv pauses again at once, and the next file would start that way.
+        if !userPaused, !pausedByInterruption, !handoffActive { player.setFlag("pause", false) }
         // A recovery reload that keeps the user's pause never reports "playing": drop the spinner here.
         if hasStarted && (userPaused || pausedByInterruption) { isBuffering = false }
         duration = player.double("duration") ?? 0
@@ -1679,6 +1709,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         let limit = WatchTime.shared.tick(watching, running: handoffActive || (partyReady && !isPaused))
         if limit != limitText { limitText = limit }
         if limit != nil, !isPaused { applyPause(true) }
+        getNextReady()
         if timeshiftActive { refreshLiveWindow() }
         if showStats { refreshStats() }
         if let hash = resolvedTorrentHash {

@@ -159,6 +159,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private var numberJob: Job? = null
     private var resolveJob: Job? = null
     private var nextJob: Job? = null
+    private val ahead = NextAhead(context, scope)
+    /** This episode's source was found while the one before was playing. */
+    private var foundAhead = false
     /** Set when mpv reports START_FILE / FILE_LOADED for the current load; events from the replaced file are ignored. */
     private var fileStarted = false
     private var fileLoaded = false
@@ -303,7 +306,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         if (r.item.id != request.item.id || r.episode != request.episode) { attemptedSources.clear(); autoSwitches = 0 }
         attemptedSources += r.source.id
         val newTitle = r.item.id != request.item.id || r.episode != request.episode
-        if (newTitle) WatchParty.moving(this)
+        if (newTitle) { WatchParty.moving(this); ahead.clear(r.source) }
+        foundAhead = false
         request = r
         playingUrl = null
         livePlan = null; liveJudge = null
@@ -539,6 +543,12 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** The current source is given up on: move to the next one when that's allowed, otherwise show the error. */
     private fun fail(message: String) {
         if (findingAlternative || homeLost) return
+        val episode = request.episode
+        if (foundAhead && !started && !request.source.isTorrent && episode != null) {
+            // The link may have expired since it was found: look again.
+            foundAhead = false
+            return startEpisode(episode, request.upcoming)
+        }
         if (recoveryAttempts == 0 && usesSavedAddress && !ServerSync.homeUnreachable) {
             // The saved address may be out of date: straight to the try that asks the server.
             recoveryAttempts = 1
@@ -1018,18 +1028,31 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             load(request.copy(episode = next, source = it, startMs = null, upcoming = request.upcoming.drop(1)))
             return
         }
+        startEpisode(next, request.upcoming.drop(1))
+    }
+
+    private fun startEpisode(episode: Episode, upcoming: List<Episode>) {
         nextJob = scope.launch {
-            status = "Finding ${next.code}…"
+            status = "Finding ${episode.code}…"
             buffering = true
-            val sources = SourcesModel(request.item, next)
-            sources.load()
-            val prev = request.source
-            val pick = sources.sorted.firstOrNull { it.bingeGroup != null && it.bingeGroup == prev.bingeGroup }
-                ?: sources.sorted.firstOrNull { it.provider == prev.provider && it.resolution == prev.resolution }
-                ?: sources.sorted.firstOrNull()
-            if (pick == null) { error = "No source found for ${next.code}"; buffering = false; return@launch }
-            load(request.copy(episode = next, source = pick, startMs = null, upcoming = request.upcoming.drop(1)))
+            val found = ahead.sources(request.item, episode)
+            val sources = found ?: SourcesModel(request.item, episode).also { it.load() }
+            val pick = AheadRules.pick(sources.sorted, request.source)
+            if (pick == null) { error = "No source found for ${episode.code}"; buffering = false; return@launch }
+            load(request.copy(episode = episode, source = pick, startMs = null, upcoming = upcoming))
+            foundAhead = found != null
         }
+    }
+
+    /** Gets the next episode ready while this one finishes, if it's going to follow. */
+    private fun getNextReady() {
+        mpv.settleAhead(playingHeaders)
+        val next = nextEpisode ?: return
+        val stopsFirst = sleepAtEnd || sleepAt?.let { it < System.currentTimeMillis() + durationMs - positionMs } == true
+        if (!Settings.values.autoplayNext || stopsFirst || nextJob?.isActive == true || !started || isLive || paused || casting ||
+            limit != null || error != null || recoveryJob != null || findingAlternative) return
+        val credits = segments.filter { it.kind == "credits" && it.start > durationMs / 2 }.minOfOrNull { it.start }
+        ahead.tick(request.item, next, request.source, positionMs, durationMs, credits, mpv)
     }
 
     // MARK: mpv events
@@ -1072,6 +1095,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             Mpv.EVENT_START_FILE -> { fileStarted = true; files++ }
             Mpv.EVENT_FILE_LOADED -> {
                 fileLoaded = true; status = null; error = null; refreshTracks(); chapters = mpv.chapters()
+                // Asked to play on at the end of a file, mpv pauses again at once, and the next file would start that way.
+                if (!userPaused && !pausedForBackground) mpv.setFlag("pause", false)
                 // A recovery reload that stays paused never reports "playing": drop the spinner here.
                 if (started && (userPaused || pausedForBackground)) buffering = false
             }
@@ -1149,6 +1174,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         WatchParty.tick(this)
         limit = WatchTime.tick(watching(), running = partyReady && !paused)
         if (limit != null && !paused) applyPause(true)
+        getNextReady()
         activeSegment?.let { s ->
             if (Settings.values.autoSkip && s.kind != "credits" && autoSkipped.add("${s.kind}${s.start}")) {
                 seekTo(s.end, exact = true)
@@ -1219,6 +1245,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         WatchParty.detach(this)
         WatchTime.close()
         saveProgress(force = true)
+        ahead.clear(request.source)
         flushThroughput()
         // The Chromecast goes on reading a torrent from the same server.
         if (!casting) torrentHash?.let { h -> CoroutineScope(Dispatchers.IO).launch { TorrServer.drop(h) } }
