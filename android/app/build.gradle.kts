@@ -69,6 +69,7 @@ android {
         }
         named("debug") {
             applicationIdSuffix = ".debug"
+            isDebuggable = false
         }
     }
 
