@@ -1,0 +1,54 @@
+name: Subtitle timing in the real app
+on:
+  push:
+    branches: ["claude/subtitle-sync-bench"]
+    paths: [scripts/subsync/device.txt]
+concurrency: { group: subsync-device, cancel-in-progress: true }
+jobs:
+  swift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/subtitle-sync }
+      - run: |
+          swift --version; mkdir -p p/Sources/StreamForge p/Tests/StreamForgeTests
+          cp Sources/Shared/Player/{SubtitleMatch,SyncPlan,VoiceDetector,VoiceWeights}.swift p/Sources/StreamForge; cp Tests/SubtitleSyncTests.swift p/Tests/StreamForgeTests
+          printf '// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: "StreamForge", targets: [.target(name: "StreamForge"), .testTarget(name: "StreamForgeTests", dependencies: ["StreamForge"])])\n' > p/Package.swift
+          cd p && swift test 2>&1 | tail -60; exit ${PIPESTATUS[0]}
+  android-device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { flavor: [mobile, tv] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: claude/subtitle-sync, path: app }
+      - uses: actions/cache@v4
+        id: lib
+        with: { path: app/android/app/src/main/jniLibs, key: "libavformat-bench-${{ hashFiles('app/scripts/build-libavformat-android.sh') }}" }
+      - if: steps.lib.outputs.cache-hit != 'true'
+        run: |
+          command -v meson && command -v ninja || { sudo apt-get update -q >/dev/null; sudo apt-get install -yq meson ninja-build >/dev/null; }
+          ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" bash app/scripts/build-libavformat-android.sh | grep -v '^  '
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: python3 scripts/subsync/patch.py app && cd app && bash scripts/gradle-annotate.sh :app:assemble${{ matrix.flavor == 'tv' && 'Tv' || 'Mobile' }}Debug
+      - run: |
+          command -v ffmpeg >/dev/null && command -v convert >/dev/null || { sudo apt-get update -q >/dev/null; sudo apt-get install -yq ffmpeg imagemagick >/dev/null; }
+          bash scripts/subsync/testfilms.sh
+      - name: Start an emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          IMAGE="system-images;android-34;google_apis;x86_64"
+          (yes || true) | sdkmanager --install emulator platform-tools "$IMAGE" >/dev/null
+          echo no | avdmanager create avd -n screens -k "$IMAGE" -d pixel_6
+          nohup emulator -avd screens -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > /tmp/emulator.log 2>&1 &
+          timeout 120 adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
+          adb shell settings put global window_animation_scale 0
+      - run: APP=app PATH="$ANDROID_HOME/platform-tools:$PATH" python3 scripts/subsync/device.py ${{ matrix.flavor }}
