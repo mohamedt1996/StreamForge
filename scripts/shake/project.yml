@@ -1,0 +1,19 @@
+# The iPhone app for a simulator, without the torrent engine, and the listening test with the unit tests of its parts.
+include:
+  - project.yml
+targets:
+  StreamForge:
+    dependencies:REPLACE:
+      - package: MPVKit
+        product: MPVKit
+      - package: Nuke
+        product: Nuke
+      - package: Nuke
+        product: NukeUI
+      - target: StreamForgeWidgets
+  StreamForgeTests:
+    sources:REPLACE:
+      - path: scripts/listen/ListenBench.swift
+      - path: Tests/ListenTests.swift
+      - path: Tests/FilmClockTests.swift
+      - path: Tests/RemoteTests.swift

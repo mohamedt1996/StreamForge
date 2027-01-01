@@ -3,11 +3,12 @@ name: Shake in the real apps
 on:
   push:
     branches: ["claude/film-shake-tv-bench"]
+    paths: ["android/**", "scripts/shake/app.py", "scripts/shake/film.sh", "scripts/shake/phone.py", "scripts/shake/pulse.py", ".github/workflows/shake-app.yml"]
 permissions:
   contents: read
 concurrency:
   group: shake-app
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest

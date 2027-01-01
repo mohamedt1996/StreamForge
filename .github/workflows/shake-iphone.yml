@@ -1,0 +1,23 @@
+name: Shake on the iPhone
+# Side branch only, never merged.
+on:
+  push:
+    branches: ["claude/film-shake-tv-bench"]
+    paths: ["Sources/**", "Tests/FilmShakeTests.swift", "scripts/shake/ShakeBench.swift", "scripts/shake/iphone.sh", "scripts/shake/project.yml", ".github/workflows/shake-iphone.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: shake-iphone
+  cancel-in-progress: true
+jobs:
+  iphone:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - uses: actions/cache@v4
+        with: { path: .build/spm, key: "spm-listen-${{ hashFiles('project.yml') }}" }
+      - run: command -v xcodegen >/dev/null || brew install xcodegen >/dev/null
+      - run: bash scripts/shake/iphone.sh

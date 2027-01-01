@@ -11,6 +11,9 @@ def regular(S):
         x=np.maximum(x,x.max()-25); return np.minimum(np.maximum(np.r_[0,x[2:]-x[:-2],0],0),12)
     q=[strength(x) for x in X]; out=0.0
     for s in (q[1],q[0]+q[1]+q[2]):
+        # A song goes on all the time; a lone blast repeats nothing.
+        k=s[:len(s)//50*50].reshape(-1,50).sum(1)
+        if (k>=0.3*k.mean()).mean()<0.75: continue
         s=np.convolve(s,np.ones(3)/3,"same"); s=s-s.mean(); e=(s*s).sum()
         if e>=1:
             n=len(s); ac=np.correlate(s,s,"full")[n-1:]; out=max(out,(ac[15:130]/e*n/(n-np.arange(15,130))).max())
