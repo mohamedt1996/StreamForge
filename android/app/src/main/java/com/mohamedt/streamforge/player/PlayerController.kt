@@ -383,8 +383,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         val generation = loadGeneration
         // What isn't inside the film has to be added again.
         val added = subtitleTracks.filter { it.external }.mapNotNull { t -> mpv.externalFile(t)?.let { Triple(it, t, t.id == mainSubtitleId) } }
-        // positionMs is up to a second old: that part would be shown twice.
-        val at = mpv.double("time-pos") ?: (positionMs / 1000.0)
+        val at = positionMs / 1000.0
         val (address, headers) = opening(request, url, playingHeaders)
         if (tap == null) return false
         showToast(tr("%s is joining with its own sound", phone))
