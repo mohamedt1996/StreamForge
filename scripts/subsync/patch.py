@@ -35,3 +35,5 @@ sub(K/'player/SubtitleSync.kt',
         '''+LOG+'''"FOUND at %.1f: $fit delay here %+.2f".format(position, fit.delayAt(position)))
 '''))
 sub(K/'player/SyncPlan.kt',('''HeardVoices(start, voice).match(times)?.takeIf { sure(it, seconds) }''','''HeardVoices(start, voice).match(times)?.also { '''+LOG+'''"  best after $seconds s: shift %+.2f rate %.4f score %.2f lead %.2f".format(it.shift, it.rate, it.score, it.lead)) }?.takeIf { sure(it, seconds) }'''))
+# The emulator's own processor type
+sub(app/'android/app/build.gradle.kts',('include("armeabi-v7a", "arm64-v8a")','include("arm64-v8a", "x86_64")'),('excludes += setOf("lib/x86/**", "lib/x86_64/**")',''))
