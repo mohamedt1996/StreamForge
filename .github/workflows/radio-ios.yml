@@ -1,0 +1,40 @@
+name: Radio in the iPhone and Apple TV apps
+
+# Pictures of the iPhone and Apple TV apps' pages, taken in simulators. Runs when the tour changes, or by hand.
+on:
+  push:
+    branches: [claude/world-radio-bench-ios]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: radio-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    name: iPhone screens
+    runs-on: macos-15-intel # the Arm ones are taken for hours
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Take the pictures
+        env:
+          SF_TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
+          SF_OMDB_KEY: ${{ secrets.OMDB_API_KEY }}
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          bash scripts/radio-check/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-radio
+          path: |
+            /tmp/sf-shots/done/*.png
+            *screens.log
+          if-no-files-found: ignore

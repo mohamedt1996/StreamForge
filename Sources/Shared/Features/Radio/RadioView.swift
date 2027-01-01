@@ -458,7 +458,7 @@ struct RadioBar: View {
     }
 }
 
-private struct RadioSheet: View {
+struct RadioSheet: View {
     private var radio: RadioPlayer { .shared }
     private var library: LibraryStore { .shared }
     @Environment(\.dismiss) private var dismiss

@@ -29,6 +29,7 @@ final class RadioEngine {
             // Two seconds in hand before it starts and after a gap, so a weak signal doesn't stutter.
             ("cache-pause-initial", "yes"), ("cache-pause-wait", "2"), ("network-timeout", "20"),
             ("stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=6"),
+            ("audio-fallback-to-null", "yes"),
             ("user-agent", userAgent?.nilIfEmpty ?? "StreamForge/1.0 (mpv)"),
         ]
         for (name, value) in options { mpv_set_option_string(mpv, name, value) }
@@ -45,6 +46,8 @@ final class RadioEngine {
             Unmanaged<RadioEngine>.fromOpaque(context).takeUnretainedValue().readEvents()
         }, Unmanaged.passUnretained(self).toOpaque())
     }
+
+    fileprivate var benchHandle: OpaquePointer? { handle }
 
     deinit { shutdown() }
 
@@ -90,7 +93,8 @@ final class RadioEngine {
         case MPV_EVENT_PROPERTY_CHANGE:
             guard let property = event.data?.assumingMemoryBound(to: mpv_event_property.self).pointee, let data = property.data else { return nil }
             switch property.format {
-            case MPV_FORMAT_DOUBLE: return .position(data.assumingMemoryBound(to: Double.self).pointee)
+            case MPV_FORMAT_DOUBLE:
+                return .position(data.assumingMemoryBound(to: Double.self).pointee)
             case MPV_FORMAT_FLAG: return .waiting(data.assumingMemoryBound(to: Int32.self).pointee != 0)
             case MPV_FORMAT_STRING:
                 guard let text = data.assumingMemoryBound(to: UnsafePointer<CChar>?.self).pointee else { return nil }
@@ -103,5 +107,14 @@ final class RadioEngine {
             return end.reason == MPV_END_FILE_REASON_EOF ? .ended(nil) : nil
         default: return nil
         }
+    }
+}
+
+extension RadioEngine {
+    /// Bench only.
+    func bench(_ name: String) -> String? {
+        guard let text = benchHandle.flatMap({ mpv_get_property_string($0, name) }) else { return nil }
+        defer { mpv_free(text) }
+        return String(cString: text)
     }
 }

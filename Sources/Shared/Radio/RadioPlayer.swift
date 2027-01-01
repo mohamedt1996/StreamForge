@@ -25,7 +25,7 @@ final class RadioPlayer {
     var isPlaying: Bool { station != nil && !isPaused && errorText == nil }
     var hasNext: Bool { list.count > 1 }
 
-    @ObservationIgnored private var engine: RadioEngine?
+    @ObservationIgnored var engine: RadioEngine?
     /// Each opening has a number: news from an older one is not about this one.
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var opening: Task<Void, Never>?
