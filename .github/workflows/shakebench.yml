@@ -3,6 +3,7 @@ name: Shake bench
 on:
   push:
     branches: ["claude/film-shake-bench"]
+    paths: ["scripts/shakebench/corpus.py"]
 permissions:
   contents: read
 jobs:
