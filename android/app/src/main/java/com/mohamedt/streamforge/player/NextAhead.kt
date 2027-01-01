@@ -54,10 +54,10 @@ class NextAhead(private val context: Context, private val scope: CoroutineScope)
     private var foundAt = 0L
     private var looks = 0
     private var search: Job? = null
-    /** The torrent the engine was given, and the source it is for. */
-    private var torrent: Pair<String, String>? = null
+    /** The torrent the engine was given. */
+    private var torrent: String? = null
     private var torrentJob: Job? = null
-    private val refused = HashSet<String>()
+    private var torrentFailed = false
     private var ticks = 0
 
     private fun isFor(item: MediaItem, episode: Episode) = found?.let { it.item.id == item.id && it.episode == episode } == true
@@ -66,7 +66,7 @@ class NextAhead(private val context: Context, private val scope: CoroutineScope)
     fun tick(item: MediaItem, next: Episode, source: PlaybackSource, positionMs: Long, durationMs: Long, creditsMs: Long?, mpv: Mpv) {
         ticks++
         keepTorrent()
-        if (!AheadRules.isDue(positionMs, durationMs, creditsMs)) return
+        if (!AheadRules.isDue(positionMs, durationMs, creditsMs) || Downloads.source(item, next) != null) return
         val age = SystemClock.elapsedRealtime() - foundAt
         if (!isFor(item, next) || (search == null && age > AheadRules.KEEPS_MS)) {
             clear(source)
@@ -74,11 +74,13 @@ class NextAhead(private val context: Context, private val scope: CoroutineScope)
         }
         val model = found
         if (search != null || model == null) return
-        val sorted = model.sorted
-        // An addon may not have answered the first time.
-        if (looks == 1 && age > 20_000 && AheadRules.alike(sorted, source) == null) return look(SourcesModel(item, next))
-        if (!mpv.hasReadAll || Downloads.source(item, next) != null) return
-        val pick = AheadRules.pick(sorted, source)?.takeIf { AheadRules.mayLoad(it, source) } ?: return
+        if (looks == 1 && age > 20_000) {
+            looks = 2
+            // An addon may not have answered the first time.
+            if (AheadRules.alike(model.sorted, source) == null) return look(SourcesModel(item, next))
+        }
+        if (!mpv.canLoadAhead || torrent != null || torrentFailed) return
+        val pick = AheadRules.pick(model.sorted, source)?.takeIf { AheadRules.mayLoad(it, source) } ?: return
         load(pick, mpv)
     }
 
@@ -109,8 +111,8 @@ class NextAhead(private val context: Context, private val scope: CoroutineScope)
                 if (limit > 0) mpv.loadAhead(HomeServer.live(k.url) ?: k.url, k.headers, limit)
             }
             is SourceKind.Torrent -> {
-                if (torrentJob != null || torrent?.second == pick.id || pick.id in refused) return
-                torrent = k.source.infoHash to pick.id
+                if (torrentJob != null) return
+                torrent = k.source.infoHash
                 // The engine loads tens of megabytes at once: on mobile data it only finds the peers ahead of time.
                 val loads = !TorrServer.embedded || !costly
                 torrentJob = scope.launch {
@@ -119,8 +121,8 @@ class NextAhead(private val context: Context, private val scope: CoroutineScope)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
-                        refused += pick.id
                         torrent = null
+                        torrentFailed = true
                     }
                     torrentJob = null
                 }
@@ -131,7 +133,7 @@ class NextAhead(private val context: Context, private val scope: CoroutineScope)
 
     /** The engine forgets a torrent that nothing reads after half a minute, unless it is asked about. */
     private fun keepTorrent() {
-        val hash = torrent?.first ?: return
+        val hash = torrent ?: return
         if (ticks % 10 != 0 || torrentJob != null) return
         torrentJob = scope.launch {
             try {
@@ -159,8 +161,8 @@ class NextAhead(private val context: Context, private val scope: CoroutineScope)
         found = null
         foundAt = 0
         looks = 0
-        refused.clear()
-        torrent?.first?.let { hash ->
+        torrentFailed = false
+        torrent?.let { hash ->
             val used = (source.kind as? SourceKind.Torrent)?.source?.infoHash
             if (!hash.equals(used, ignoreCase = true)) CoroutineScope(Dispatchers.IO).launch { TorrServer.drop(hash) }
         }

@@ -54,10 +54,10 @@ final class NextAhead {
     private var foundAt = Date.distantPast
     private var looks = 0
     private var search: Task<Void, Never>?
-    /// The torrent the engine was given, and the source it is for.
-    private var torrent: (hash: String, source: String)?
+    /// The torrent the engine was given.
+    private var torrent: String?
     private var torrentTask: Task<Void, Never>?
-    private var refused: Set<String> = []
+    private var torrentFailed = false
     private var ticks = 0
 
     private func isFor(_ item: MediaItem, _ episode: EpisodeRef) -> Bool { found?.item.id == item.id && found?.episode == episode }
@@ -66,20 +66,21 @@ final class NextAhead {
     func tick(_ now: Moment, _ player: MPVPlayer) {
         ticks += 1
         keepTorrent()
-        guard AheadRules.isDue(position: now.position, duration: now.duration, creditsStart: now.creditsStart) else { return }
+        guard AheadRules.isDue(position: now.position, duration: now.duration, creditsStart: now.creditsStart),
+              DownloadManager.shared.offlineSource(now.item, episode: now.next) == nil else { return }
         let age = Date().timeIntervalSince(foundAt)
         if !isFor(now.item, now.next) || (search == nil && age > AheadRules.keepsFor) {
             clear(keeping: now.source)
             look(SourcesModel(item: now.item, episode: now.next))
         }
         guard search == nil, let found else { return }
-        let sorted = found.sorted
-        if looks == 1, age > 20, AheadRules.alike(sorted, now.source) == nil {
+        if looks == 1, age > 20 {
+            looks = 2
             // An addon may not have answered the first time.
-            return look(SourcesModel(item: now.item, episode: now.next))
+            if AheadRules.alike(found.sorted, now.source) == nil { return look(SourcesModel(item: now.item, episode: now.next)) }
         }
-        guard player.hasReadAll, DownloadManager.shared.offlineSource(now.item, episode: now.next) == nil,
-              let pick = AheadRules.pick(sorted, after: now.source), AheadRules.mayLoad(pick, after: now.source) else { return }
+        guard player.canLoadAhead, torrent == nil, !torrentFailed,
+              let pick = AheadRules.pick(found.sorted, after: now.source), AheadRules.mayLoad(pick, after: now.source) else { return }
         load(pick, player)
     }
 
@@ -102,14 +103,14 @@ final class NextAhead {
             let limit = AheadRules.megabytes(cache: player.options.cacheMB, costly: network.isExpensive, saving: network.isConstrained)
             if limit > 0 { player.loadAhead(HomeServer.live(url) ?? url, headers: headers, megabytes: limit) }
         case .torrent(let source):
-            guard torrentTask == nil, torrent?.source != pick.id, !refused.contains(pick.id) else { return }
-            torrent = (source.infoHash, pick.id)
+            guard torrentTask == nil else { return }
+            torrent = source.infoHash
             // The engine loads tens of megabytes at once: on mobile data it only finds the peers ahead of time.
             let loads = TorrentEngine.shared.mode == .remote || !(network.isExpensive || network.isConstrained)
             torrentTask = Task { [weak self] in
                 let ready: Void? = try? await TorrentEngine.shared.prepare(source, loads: loads)
                 guard let self, !Task.isCancelled else { return }
-                if ready == nil { self.refused.insert(pick.id); self.torrent = nil }
+                if ready == nil { self.torrent = nil; self.torrentFailed = true }
                 self.torrentTask = nil
             }
         default: break
@@ -118,7 +119,7 @@ final class NextAhead {
 
     /// The engine forgets a torrent that nothing reads after half a minute, unless it is asked about.
     private func keepTorrent() {
-        guard ticks % 10 == 0, torrentTask == nil, let hash = torrent?.hash else { return }
+        guard ticks % 10 == 0, torrentTask == nil, let hash = torrent else { return }
         torrentTask = Task { [weak self] in
             let status = try? await TorrentEngine.shared.status(hash)
             guard let self, !Task.isCancelled else { return }
@@ -142,8 +143,8 @@ final class NextAhead {
         found = nil
         foundAt = .distantPast
         looks = 0
-        refused = []
-        if let hash = torrent?.hash {
+        torrentFailed = false
+        if let hash = torrent {
             var used: String?
             if case .torrent(let t) = source.kind { used = t.infoHash }
             if used?.lowercased() != hash.lowercased() { Task { await TorrentEngine.shared.drop(hash) } }
