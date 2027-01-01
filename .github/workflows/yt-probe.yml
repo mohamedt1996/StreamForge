@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [phone, tv]
+        kind: [tv]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
