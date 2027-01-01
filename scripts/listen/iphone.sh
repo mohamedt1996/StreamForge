@@ -1,6 +1,8 @@
 #!/bin/bash
 # The iPhone app in a simulator and the TV app (given APK) in an emulator, both on this Mac.
 set -uo pipefail
+# macOS has none.
+timeout() { perl -e 'alarm shift; exec @ARGV or die "$ARGV[0]: $!"' "$@"; }
 APK=${1:-}; D=/tmp/sf-listen; mkdir -p $D /tmp/listen; export PATH="$ANDROID_HOME/platform-tools:$PATH"; PKG=com.mohamedt.streamforge.debug
 # An unsigned app has no keychain.
 sed -i '' 's/^enum Keychain {/enum SignedKeychain {/' Sources/Shared/Core/Storage.swift
@@ -34,6 +36,7 @@ HELP=$!
 listen() {
   timeout 900 xcodebuild test-without-building "${ARGS[@]}" -only-testing:StreamForgeTests/ListenBench > $1.log 2>&1; local S=$?
   echo "== $1"; grep -E "LISTEN |error:|Executed|crash" $1.log | sed 's/.*LISTEN /  /' | awk '!x[$0]++' | cut -c1-600 | head -90
+  grep -q "LISTEN " $1.log || tail -25 $1.log | cut -c1-400
   [ ! -s /tmp/listen/room.wav ] || { python3 scripts/listen/room.py /tmp/listen/room.wav /tmp/films/n1.wav /tmp/films/n2.wav; mv /tmp/listen/room.wav /tmp/listen/$1.wav; }
   for f in /tmp/listen/shot-*.png; do [ ! -e "$f" ] || mv "$f" "${f/shot-/$1-}"; done
   return $S
