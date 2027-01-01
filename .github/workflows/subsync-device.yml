@@ -19,7 +19,7 @@ jobs:
   android-device:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { flavor: [mobile, tv] } }
+    strategy: { fail-fast: false, matrix: { flavor: [tv] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

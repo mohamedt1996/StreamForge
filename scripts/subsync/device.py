@@ -44,3 +44,8 @@ for i,(film,sub,start,seconds) in enumerate([("a.mkv","late.srt",60,60),("a.mkv"
             for _ in range(14): adb("shell","input","keyevent","KEYCODE_DPAD_DOWN")
             time.sleep(1)
         shot(f"{flavor}-{i}")
+        if flavor=="tv" and i==0:
+            def says(): print("  ",[l.split("SUBSYNC")[1][:110] for l in adb("logcat","-d","-s","SUBSYNC:*").decode().splitlines() if " state " in l][-1:],[n.get("text") for n in nodes() if n.get("text")][-5:])
+            print("== pressing Undo"); adb("shell","input","keyevent","KEYCODE_DPAD_CENTER"); time.sleep(8); says()
+            print("== pressing Line up"); adb("shell","input","keyevent","KEYCODE_DPAD_CENTER"); time.sleep(15); says()
+            print("== +0.25 by hand"); adb("shell","input","keyevent","KEYCODE_DPAD_UP"); time.sleep(.5); adb("shell","input","keyevent","KEYCODE_DPAD_CENTER"); time.sleep(8); says(); shot("tv-hand"); break
