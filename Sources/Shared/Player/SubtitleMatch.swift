@@ -63,11 +63,15 @@ struct SubtitleTimes {
 }
 
 /// A subtitle's time t belongs at `rate` * t + `shift` in the film.
+/// `score`: how well that goes with the voices. `lead`: how much better than anywhere else; `margin`: than at any other speed.
+/// `lines`: how much talking says so.
 struct SubtitleFit {
     var shift: Double
     var rate: Double
-    var score: Double
-    var lead: Double
+    var score = 1.0
+    var lead = 1.0
+    var margin = 1.0
+    var lines = 0
     /// What to add to the subtitle's times at this moment of the film, in seconds.
     func delay(at film: Double) -> Double { film - (film - shift) / rate }
 }
@@ -78,6 +82,7 @@ struct HeardVoices {
     static let perSecond = 50
     private static let none = -1.0
     private static let step = 0.1
+    private static let reach = 60.0
     /// Made for the same film, or for 24, 23.976 or 25 pictures a second when the film has another number.
     static let rates = [1.0, 25.0 / 24, 25025.0 / 24000, 24.0 / 25, 24000.0 / 25025]
 
@@ -87,6 +92,8 @@ struct HeardVoices {
     private var sums: [Double]
     private var heard: [Double]
     private let spread: Double
+    /// How often somebody starts speaking.
+    private let turns: Int
 
     init(start: Double, voice: [Float]) {
         self.start = start
@@ -97,14 +104,16 @@ struct HeardVoices {
         for v in voice where !v.isNaN { total += Double(v); c += 1 }
         count = c
         let mean = total / Double(max(1, c))
-        var square = 0.0
+        var square = 0.0, starts = 0, speaks = false
         for x in voice {
+            if !x.isNaN { if x > 0.5, !speaks { starts += 1 }; speaks = x > 0.5 }
             let v = x.isNaN ? 0 : Double(x) - mean
             square += v * v
             sums.append(sums[sums.count - 1] + v)
             heard.append(heard[heard.count - 1] + (x.isNaN ? 0 : 1))
         }
         spread = (square / Double(max(1, c))).squareRoot() + 1e-9
+        turns = starts
     }
 
     private func at(_ sum: [Double], _ time: Double) -> Double {
@@ -134,12 +143,22 @@ struct HeardVoices {
         return s < 0.2 ? Self.none : voices / Double(count) / s / spread
     }
 
-    /// The shift, up to `reach` seconds either way, and the speed that go best with what was heard.
-    func match(_ times: SubtitleTimes, reach: Double = 60) -> SubtitleFit? {
+    /// How many subtitles fall into what was heard.
+    private func lines(_ times: SubtitleTimes, rate: Double, shift: Double) -> Int {
+        var n = 0
+        for k in 0..<times.count where at(heard, times.to[k] * rate + shift) > at(heard, times.from[k] * rate + shift) { n += 1 }
+        return n
+    }
+
+    /// The shift, up to a minute either way (half a minute at another speed), and the speed that go best with what was heard.
+    func match(_ times: SubtitleTimes) -> SubtitleFit? {
         guard count > 0 else { return nil }
-        let steps = Int(reach / Self.step)
+        let steps = Int((Self.reach / Self.step).rounded())
         func shift(_ i: Int) -> Double { Double(i - steps) * Self.step }
-        let scores = Self.rates.map { r in (0...2 * steps).map { score(times, rate: r, shift: shift($0)) } }
+        var scores: [[Double]] = []
+        for (r, rate) in Self.rates.enumerated() {
+            scores.append((0...2 * steps).map { i in r > 0 && abs(i - steps) > steps / 2 ? Self.none : score(times, rate: rate, shift: shift(i)) })
+        }
         var best = (rate: 0, at: 0, score: Self.none)
         for (r, row) in scores.enumerated() {
             for (i, s) in row.enumerated() {
@@ -162,6 +181,10 @@ struct HeardVoices {
             let s = score(times, rate: rate, shift: d)
             if s > top { top = s; found = d }
         }
-        return SubtitleFit(shift: found, rate: rate, score: top, lead: top - next)
+        // 24 and 23.976 pictures a second are too close to tell apart: one speed here.
+        var other = Self.none
+        for (r, row) in scores.enumerated() where (r + 1) / 2 != (best.rate + 1) / 2 { other = max(other, row.max() ?? other) }
+        return SubtitleFit(shift: found, rate: rate, score: top, lead: top - next, margin: top - other,
+                           lines: min(turns, lines(times, rate: rate, shift: found)))
     }
 }

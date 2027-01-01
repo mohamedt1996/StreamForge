@@ -83,7 +83,8 @@ class SubtitleSyncTests {
     @Test fun bringsAnotherSpeedBack() {
         for (rate in listOf(25025.0 / 24000, 24000.0 / 25025, 25.0 / 24)) {
             val fit = HeardVoices(3000.0, heard(3000.0, 180.0)).match(off(1.5, rate))!!
-            val right = SubtitleFit(1.5, rate, 1.0, 1.0)
+            assertTrue("$rate: $fit", SyncPlan.sure(fit, 180))
+            val right = SubtitleFit(1.5, rate)
             assertEquals(right.delayAt(3090.0), fit.delayAt(3090.0), 0.35)
             // Ten minutes on it is still close: the speed was found too.
             assertEquals(right.delayAt(3690.0), fit.delayAt(3690.0), 1.0)
@@ -95,6 +96,11 @@ class SubtitleSyncTests {
         val fit = HeardVoices(1200.0, heard(1200.0, 240.0)).match(other)!!
         assertFalse("$fit", SyncPlan.sure(fit, 240))
         assertNull(HeardVoices(0.0, FloatArray(100) { Float.NaN }).match(film))
+    }
+
+    @Test fun waitsWhileHardlyAnybodySpeaks() {
+        val fit = HeardVoices(1200.0, heard(1200.0, 300.0, gap = 1225.0..1500.0)).match(off(2.0))!!
+        assertTrue("$fit", fit.lines < 12); assertFalse(SyncPlan.sure(fit.copy(lead = 1.0, margin = 1.0, score = 1.0), 300))
     }
 
     @Test fun aHoleInWhatWasHeardDoesNoHarm() {

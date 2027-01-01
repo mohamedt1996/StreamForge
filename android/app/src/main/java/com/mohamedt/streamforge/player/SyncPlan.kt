@@ -3,6 +3,7 @@ package com.mohamedt.streamforge.player
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /** What the player holds: stretches of the film in seconds, and their size together. */
 class Loaded(val ranges: List<ClosedFloatingPointRange<Double>>, val bytes: Long, val toTheEnd: Boolean)
@@ -96,7 +97,11 @@ class SyncPlan(private val mostBytes: Double = 6e6) {
         const val SAME = 0.2
         const val WORTH_SAYING = 0.4
 
-        /** Measured with real films and their subtitles, see scripts/subsync. */
-        fun sure(fit: SubtitleFit, seconds: Int): Boolean = seconds >= 60 && fit.score >= 0.2 && fit.lead >= 0.08
+        /**
+         * Is it clear enough, after so many seconds? The longer, the less chance can do. Measured with real films,
+         * their subtitles and those of other films, see scripts/subsync: a wrong guess is worse than none.
+         */
+        fun sure(fit: SubtitleFit, seconds: Int): Boolean =
+            fit.score >= 0.36 && fit.lead * sqrt(seconds.toDouble()) >= 1.5 && fit.margin >= 0.05 && fit.lines >= 12
     }
 }

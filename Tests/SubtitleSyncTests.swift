@@ -88,7 +88,8 @@ final class SubtitleSyncTests: XCTestCase {
     func testBringsAnotherSpeedBack() throws {
         for rate in [25025.0 / 24000, 24000.0 / 25025, 25.0 / 24] {
             let fit = try XCTUnwrap(HeardVoices(start: 3000, voice: heard(from: 3000, seconds: 180)).match(off(1.5, rate)))
-            let right = SubtitleFit(shift: 1.5, rate: rate, score: 1, lead: 1)
+            XCTAssertTrue(SyncPlan.sure(fit, seconds: 180), "\(rate): \(fit)")
+            let right = SubtitleFit(shift: 1.5, rate: rate)
             XCTAssertEqual(fit.delay(at: 3090), right.delay(at: 3090), accuracy: 0.35)
             // Ten minutes on it is still close: the speed was found too.
             XCTAssertEqual(fit.delay(at: 3690), right.delay(at: 3690), accuracy: 1)
@@ -101,6 +102,13 @@ final class SubtitleSyncTests: XCTestCase {
         let fit = try XCTUnwrap(HeardVoices(start: 1200, voice: heard(from: 1200, seconds: 240)).match(other))
         XCTAssertFalse(SyncPlan.sure(fit, seconds: 240), "\(fit)")
         XCTAssertNil(HeardVoices(start: 0, voice: [Float](repeating: .nan, count: 100)).match(film))
+    }
+
+    func testWaitsWhileHardlyAnybodySpeaks() throws {
+        var fit = try XCTUnwrap(HeardVoices(start: 1200, voice: heard(from: 1200, seconds: 300, gap: 1225...1500)).match(off(2)))
+        XCTAssertLessThan(fit.lines, 12)
+        fit.lead = 1; fit.margin = 1; fit.score = 1
+        XCTAssertFalse(SyncPlan.sure(fit, seconds: 300))
     }
 
     func testAHoleInWhatWasHeardDoesNoHarm() throws {

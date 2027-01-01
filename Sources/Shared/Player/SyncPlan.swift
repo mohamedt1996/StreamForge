@@ -92,6 +92,9 @@ struct SyncPlan {
         return HeardVoices(start: start, voice: voice).match(times).flatMap { Self.sure($0, seconds: seconds) ? $0 : nil }
     }
 
-    /// Measured with real films and their subtitles, see scripts/subsync.
-    static func sure(_ fit: SubtitleFit, seconds: Int) -> Bool { seconds >= 60 && fit.score >= 0.2 && fit.lead >= 0.08 }
+    /// Is it clear enough, after so many seconds? The longer, the less chance can do. Measured with real films,
+    /// their subtitles and those of other films, see scripts/subsync: a wrong guess is worse than none.
+    static func sure(_ fit: SubtitleFit, seconds: Int) -> Bool {
+        fit.score >= 0.36 && fit.lead * Double(seconds).squareRoot() >= 1.5 && fit.margin >= 0.05 && fit.lines >= 12
+    }
 }

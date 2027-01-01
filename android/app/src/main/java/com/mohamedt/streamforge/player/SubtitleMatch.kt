@@ -57,8 +57,11 @@ class SubtitleTimes(val from: DoubleArray, val to: DoubleArray) {
     }
 }
 
-/** A subtitle's time t belongs at [rate] * t + [shift] in the film. */
-data class SubtitleFit(val shift: Double, val rate: Double, val score: Double, val lead: Double) {
+/**
+ * A subtitle's time t belongs at [rate] * t + [shift] in the film. [score]: how well that goes with the voices.
+ * [lead]: how much better than anywhere else; [margin]: than at any other speed. [lines]: how much talking says so.
+ */
+data class SubtitleFit(val shift: Double, val rate: Double, val score: Double = 1.0, val lead: Double = 1.0, val margin: Double = 1.0, val lines: Int = 0) {
     /** What to add to the subtitle's times at this moment of the film, in seconds. */
     fun delayAt(film: Double): Double = film - (film - shift) / rate
 }
@@ -73,18 +76,22 @@ class HeardVoices(private val start: Double, voice: FloatArray) {
     private val sums = DoubleArray(n + 1)
     private val heard = DoubleArray(n + 1)
     private val spread: Double
+    /** How often somebody starts speaking. */
+    private val turns: Int
     private val middle = start + n / 2.0 / PER_SECOND
 
     init {
         val mean = voice.sumOf { if (it.isNaN()) 0.0 else it.toDouble() } / max(1, count)
-        var square = 0.0
+        var square = 0.0; var starts = 0; var speaks = false
         for (i in 0 until n) {
+            if (!voice[i].isNaN()) { if (voice[i] > 0.5f && !speaks) starts++; speaks = voice[i] > 0.5f }
             val v = if (voice[i].isNaN()) 0.0 else voice[i] - mean
             square += v * v
             sums[i + 1] = sums[i] + v
             heard[i + 1] = heard[i] + if (voice[i].isNaN()) 0.0 else 1.0
         }
         spread = sqrt(square / max(1, count)) + 1e-9
+        turns = starts
     }
 
     private fun at(sum: DoubleArray, time: Double): Double {
@@ -113,11 +120,18 @@ class HeardVoices(private val start: Double, voice: FloatArray) {
         return if (s < 0.2) NONE else voices / count / s / spread
     }
 
-    /** The shift, up to [reach] seconds either way, and the speed that go best with what was heard. */
-    fun match(times: SubtitleTimes, reach: Double = 60.0): SubtitleFit? {
+    /** How many subtitles fall into what was heard. */
+    private fun lines(times: SubtitleTimes, rate: Double, shift: Double) = (0 until times.size).count {
+        at(heard, times.to[it] * rate + shift) > at(heard, times.from[it] * rate + shift)
+    }
+
+    /** The shift, up to a minute either way (half a minute at another speed), and the speed that go best with what was heard. */
+    fun match(times: SubtitleTimes): SubtitleFit? {
         if (count == 0) return null
-        val steps = (reach / STEP).toInt()
-        val scores = Array(RATES.size) { r -> DoubleArray(2 * steps + 1) { score(times, RATES[r], (it - steps) * STEP) } }
+        val steps = (REACH / STEP).toInt()
+        val scores = Array(RATES.size) { r ->
+            DoubleArray(2 * steps + 1) { if (r > 0 && abs(it - steps) > steps / 2) NONE else score(times, RATES[r], (it - steps) * STEP) }
+        }
         var bestRate = 0; var bestAt = 0; var best = NONE
         for (r in RATES.indices) for (i in scores[r].indices) {
             // Another speed has to be clearly better than none.
@@ -137,13 +151,16 @@ class HeardVoices(private val start: Double, voice: FloatArray) {
             val s = score(times, rate, d)
             if (s > top) { top = s; shift = d }
         }
-        return SubtitleFit(shift, rate, top, top - next)
+        // 24 and 23.976 pictures a second are too close to tell apart: one speed here.
+        val other = RATES.indices.filter { (it + 1) / 2 != (bestRate + 1) / 2 }.maxOf { r -> scores[r].max() }
+        return SubtitleFit(shift, rate, top, top - next, top - other, min(turns, lines(times, rate, shift)))
     }
 
     companion object {
         const val PER_SECOND = 50
         private const val NONE = -1.0
         private const val STEP = 0.1
+        private const val REACH = 60.0
         /** Made for the same film, or for 24, 23.976 or 25 pictures a second when the film has another number. */
         val RATES = doubleArrayOf(1.0, 25.0 / 24, 25025.0 / 24000, 24.0 / 25, 24000.0 / 25025)
     }
