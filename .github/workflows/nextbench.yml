@@ -58,7 +58,7 @@ jobs:
         if: matrix.leg == 'without'
         run: git checkout -q $BEFORE -- android/app/src/main && rm android/app/src/main/java/com/mohamedt/streamforge/player/NextAhead.kt android/app/src/test/java/com/mohamedt/streamforge/NextAheadTests.kt
       - name: Build
-        run: bash scripts/gradle-annotate.sh :app:assembleTvDebug :app:assembleTvDebugAndroidTest
+        run: bash scripts/gradle-annotate.sh :app:assembleTvDebug :app:assembleTvDebugAndroidTest :app:testMobileDebugUnitTest
       - name: Start an emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
