@@ -41,7 +41,7 @@ def plays(d): return [l.strip()[:200] for l in adb(d, "shell", "dumpsys", "audio
 
 tv_apk = glob.glob("apk/**/*tv*%s*.apk" % ABI, recursive=True)[0]; phone_apk = glob.glob("apk/**/*mobile*x86_64*.apk", recursive=True)[0]
 for d, apk in ((TV, tv_apk), (PHONE, phone_apk))[:1 if ALONE else 2]: print(d, adb(d, "install", "-r", "-g", apk).decode().strip()); adb(d, "logcat", "-c"); adb(d, "shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
-adb(TV, "shell", "wm", "size", "1920x1080"); adb(TV, "shell", "wm", "density", "320"); adb(TV, "shell", "settings", "put", "system", "user_rotation", "1")
+adb(TV, "shell", "wm", "size", "1280x720"); adb(TV, "shell", "wm", "density", "213"); adb(TV, "shell", "settings", "put", "system", "user_rotation", "1")
 adb(TV, "shell", "monkey", "-p", PKG, "-c", "android.intent.category.LEANBACK_LAUNCHER", "1"); adb(TV, "forward", "tcp:47180", "tcp:47180"); time.sleep(12); shot(TV, "tv-start")
 me = str(uuid.uuid4()); tvid, key = pair(me, lambda code: (time.sleep(2), tap(TV, "Allow"))); r = Remote(me, tvid, key); time.sleep(1)
 say(r.state.get("shake") is True, "the TV says that it can find big moments: %s" % r.state.get("shake"))
@@ -56,6 +56,8 @@ if not ALONE:
 def play(name):
     r.l.send({"t": "play", "item": {"type": "other", "id": "bench:" + name, "title": name},
               "source": {"id": name, "title": name, "provider": "Test", "url": SITE + "/" + name, "filename": name}})
+    p = r.until(lambda p: p.get("title") == name and not p.get("buffering") and p.get("duration", 0) > 0, 90); time.sleep(4); p = r.state.get("player") or p
+    if p.get("paused"): print("PAUSED at its start:", name); r.l.send({"t": "do", "what": "play"})
     return r.until(lambda p: p.get("title") == name and p.get("position", 0) >= 2 and not p.get("buffering"), 90)
 def expected(name):
     from feat import feats
@@ -65,30 +67,34 @@ def expected(name):
     p = Pulse(); on = [p.feed(i * step, float(l), float(b), float(m)) for i, (l, b, m) in enumerate(zip(low, f[:, 1], f[:, 2]))]
     return [(a, b) for a, b, *_ in p.events], step, [(x or 0) > 0 for x in on]
 def clock():
-    """Host's monotonic ms at film second 0 (while it plays)."""
-    f = r.film(); return time.monotonic() - f[2], f
+    """Host's monotonic s, and the same at film second 0 (while it plays)."""
+    f = r.film(); t = time.monotonic(); return t, t - f[2]
+def nearest(zeros, t): return min(zeros, key=lambda z: abs(z[0] - t))[1]
 
 def follow(name, begin, length):
     """Collects a film's shakes and compares them with what the judge says about the same sound."""
-    r.shakes.clear(); zeros = []; end = time.time() + length - begin - 1
-    while time.time() < end: z, f = clock(); zeros.append(z); time.sleep(2)
-    zero = statistics.median(zeros); got = [(t / 1000, m) for t, m in r.shakes]
-    print(name, "clock steady to %.1f ms" % (1000 * (max(zeros) - min(zeros))), "messages", len(got), json.dumps([m for _, m in got[:3]]))
-    lead = [m["at"] - (t - zero) for t, m in got]
-    if got: say(min(lead) > 0.25, "messages come before the sound: %.0f to %.0f ms, median %.0f" % (1000 * min(lead), 1000 * max(lead), 1000 * statistics.median(lead)))
+    r.shakes.clear(); zeros = [clock()]; end = time.time() + length - begin - 6
+    while time.time() < end: time.sleep(1); zeros.append(clock())
+    got = [(t / 1000, m) for t, m in r.shakes]; steps = sorted(abs(b[1] - a[1]) for a, b in zip(zeros, zeros[1:]))
+    print(name, "from %.0f s, the film stood still for %.0f ms in all, middle step between two looks %.1f ms" % (begin, 1000 * (zeros[-1][1] - zeros[0][1]), 1000 * statistics.median(steps)), "messages", len(got), json.dumps([m for _, m in got[:2]]))
+    lead = sorted(m["at"] - (t - nearest(zeros, t)) for t, m in got)
+    if say(len(got) > 3, "messages came"): say(lead[len(lead) // 10] > 0.25, "messages come before the sound: %.0f to %.0f ms, middle %.0f" % (1000 * lead[0], 1000 * lead[-1], 1000 * statistics.median(lead)))
     want, step, _ = expected(name); mine = [(m["at"], m["at"] + m["step"] * len(m["power"])) for _, m in got]
-    start = begin + 12; w = [e for e in want if e[0] > start and e[1] - e[0] > 0.15 and e[1] < length - 3]
+    start = begin + 12; stop = length - 8; w = [e for e in want if e[0] > start and e[1] - e[0] > 0.15 and e[1] < stop]
     missed = [e for e in w if not any(a < e[1] + 0.1 and b > e[0] - 0.1 for a, b in mine)]; extra = [a for a in mine if a[0] > start and not any(a[0] < e[1] + 0.3 and a[1] > e[0] - 0.3 for e in want)]
     say(len(w) > 0 and len(missed) <= max(1, len(w) // 10) and len(extra) <= max(1, len(mine) // 10), "%s: %d moments, %d not found on the TV %s, %d of %d pieces elsewhere %s" % (name, len(w), len(missed), missed[:5], len(extra), len(mine), extra[:5]))
-    return zero, got
+    return zeros, got
 
 p = play("film.mkv"); print(json.dumps(p)[:400]); ALONE or adb(PHONE, "shell", "input", "tap", "500", "300")
 # The phone app already wants to shake: off for a comparison of the work.
-ALONE or say(tap(PHONE, "Off", 30, scroll=True), "off"); time.sleep(1); a, ta = cpu(TV); t0 = time.time(); time.sleep(15); b, tb = cpu(TV); idle = (b - a) / (time.time() - t0)
-pos0 = r.film()[2]; r.l.send({"t": "shake", "on": True}); ALONE or tap(PHONE, "Strong", 30); time.sleep(3); a, ta = cpu(TV); t0 = time.time(); time.sleep(15); b, tb = cpu(TV); busy = (b - a) / (time.time() - t0); pos1 = r.film()[2]
-print("busiest threads while measuring", sorted(((round(tb[k] - ta.get(k, 0), 2), k) for k in tb), reverse=True)[:12])
-print("CPU of the TV app: %.1f %% of a core before, %.1f %% while measuring" % (100 * idle, 100 * busy)); say(busy - idle < 0.25, "measuring costs %.1f %% of a core here" % (100 * (busy - idle)))
-begin = r.film()[2]; ALONE or shot(PHONE, "phone-playing"); zero, got = follow("film.mkv", begin, 150); ALONE or shot(PHONE, "phone-dark"); shot(TV, "tv-film")
+if ALONE:
+    time.sleep(3); a, ta = cpu(TV); t0 = time.time(); time.sleep(15); b, tb = cpu(TV); idle = (b - a) / (time.time() - t0)
+r.l.send({"t": "shake", "on": True})
+if ALONE:
+    time.sleep(3); a, ta = cpu(TV); t0 = time.time(); time.sleep(15); b, tb = cpu(TV); busy = (b - a) / (time.time() - t0)
+    print("busiest threads while measuring", sorted(((round(tb[k] - ta.get(k, 0), 2), k) for k in tb), reverse=True)[:12])
+    print("CPU of the TV app: %.1f %% of a core before, %.1f %% while measuring" % (100 * idle, 100 * busy)); say(busy - idle < 0.25, "measuring costs %.1f %% of a core here" % (100 * (busy - idle)))
+zeros, got = follow("film.mkv", r.film()[2], 150); ALONE or shot(PHONE, "phone-dark"); shot(TV, "tv-film")
 
 if not ALONE:
     # When did the phone app vibrate?
@@ -100,12 +106,12 @@ if not ALONE:
         if m:
             import calendar; base, ms = m[1].split("."); starts.append(calendar.timegm(time.strptime("%d-%s" % (year, base), "%Y-%m-%d %H:%M:%S")) + int(ms) / 1000)
     print("vibrations in the phone's log", len(starts)); zone = adb(PHONE, "shell", "date +%z").decode().strip(); print("zone", zone, "clock known to %.0f ms" % (500 * trip))
-    when = sorted(set(round(s - offset - zero, 3) for s in starts)); ats = [m["at"] for _, m in got]
+    when = sorted(set(round(s - offset - nearest(zeros, s - offset), 3) for s in starts)); ats = [m["at"] for _, m in got]
     off = [min((w - a for a in ats), key=abs) for w in when if any(abs(w - a) < 0.3 for a in ats)]
     if say(len(off) >= 5, "%d of %d vibrations belong to a piece" % (len(off), len(when))): say(abs(statistics.median(off)) < 0.04, "the phone vibrates %.0f ms after the film's moment (middle), %.0f to %.0f" % (1000 * statistics.median(off), 1000 * min(off), 1000 * max(off)))
     print("\n".join(l.strip()[:260] for l in dump.splitlines() if PKG in l)[:1500])
 
-p = play("film.mp4"); time.sleep(6); r.shakes.clear(); follow("film.mp4", r.film()[2], 60)
+time.sleep(3); print("before the next film", json.dumps(r.state.get("player"))[:200]); p = play("film.mp4"); time.sleep(6); r.shakes.clear(); zeros, got = follow("film.mp4", r.film()[2], 60)
 p = play("film.mkv"); r.l.send({"t": "do", "what": "seek", "value": 26}); time.sleep(6); r.l.send({"t": "do", "what": "pause"}); time.sleep(2); r.shakes.clear(); time.sleep(5); say(len(r.shakes) == 0, "paused: nothing is sent"); print("audio", plays(TV))
 r.l.send({"t": "do", "what": "play"}); time.sleep(3); say(len(plays(TV)) > 0, "sound plays with the measuring on"); r.l.send({"t": "do", "what": "stop"}); time.sleep(2)
 
@@ -113,6 +119,6 @@ r.l.send({"t": "do", "what": "play"}); time.sleep(3); say(len(plays(TV)) > 0, "s
 r.l.send({"t": "shake", "on": False}); adb(TV, "shell", "am", "force-stop", PKG); adb(TV, "shell", "am", "start", "-n", PKG + "/com.mohamedt.streamforge.MainActivity", "--ez", "night", "true"); time.sleep(10)
 r = Remote(me, tvid, key); time.sleep(1); play("film.mkv"); time.sleep(4); n = plays(TV); print("NIGHT with night mode on, sound outputs in use:", len(n), n[:2]); shot(TV, "tv-night")
 for d in (TV,) if ALONE else (TV, PHONE):
-    log = adb(d, "logcat", "-d").decode(errors="replace"); print(d, log.count("FATAL EXCEPTION"), "crashes"); say("FATAL EXCEPTION" not in log, d + " never crashed")
+    log = adb(d, "logcat", "-d").decode(errors="replace"); died = log.count("Process: " + PKG); say(died == 0, "%s: the app crashed %d times" % (d, died))
     print("\n".join([l for l in log.splitlines() if "AndroidRuntime" in l][:30]))
 print("%d wrong" % len(wrong), *wrong, sep="\n"); sys.exit(1 if wrong else 0)

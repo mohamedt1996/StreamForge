@@ -58,7 +58,7 @@ jobs:
           timeout 300 bash -c 'until [ -e /tmp/films/done ]; do sleep 2; done'; cat /tmp/films.log
           (cd /tmp/films; nohup python3 $GITHUB_WORKSPACE/scripts/shake/site.py /tmp/films 8090 > /tmp/site.log 2>&1 &)
           S=0; timeout 1200 python3 scripts/shake/app.py /tmp/films http://10.0.2.2:8090 2>&1 | tee out.txt; S=${PIPESTATUS[0]}
-          [ $S = 0 ] || for d in 5554 5556; do echo "== log $d"; adb -s emulator-$d logcat -b crash -d | cut -c1-220 | tail -60; echo "== mpv"; adb -s emulator-$d logcat -d | grep -E " mpv |libc  |DEBUG" | cut -c1-260 | tail -50; done
+          [ $S = 0 ] || for d in 5554 5556; do echo "== log $d"; adb -s emulator-$d logcat -b crash -d | cut -c1-220 | tail -60; echo "== mpv"; adb -s emulator-$d logcat -d | grep -E " mpv " | grep -iE "pause|property: (af|audio-buffer|start)|lavfi|af:|filter|error|eof|loadfile|playback|ao/|audio" | cut -c1-240 | tail -90; done
           for f in /tmp/shake-*.png; do ffmpeg -v error -y -i $f -vf "scale='if(gt(iw,ih),640,300)':-2" -q:v 6 ${f%.png}.jpg && echo "@@$(basename ${f%.png}) 0" && base64 -w 4000 ${f%.png}.jpg | sed 's/^/@/' && echo "@@end"; done
           exit $S
   arm:
@@ -92,6 +92,6 @@ jobs:
           timeout 300 bash -c 'until [ -e /tmp/films/done ]; do sleep 2; done'; cat /tmp/films.log
           (cd /tmp/films; nohup python3 $GITHUB_WORKSPACE/scripts/shake/site.py /tmp/films 8090 > /tmp/site.log 2>&1 &)
           S=0; adb -s emulator-5554 shell getprop ro.product.cpu.abilist; ALONE=1 ABI=armeabi-v7a timeout 1200 python3 scripts/shake/app.py /tmp/films http://10.0.2.2:8090 2>&1 | tee out.txt; S=${PIPESTATUS[0]}
-          [ $S = 0 ] || for d in 5554; do echo "== log $d"; adb -s emulator-$d logcat -b crash -d | cut -c1-220 | tail -60; echo "== mpv"; adb -s emulator-$d logcat -d | grep -E " mpv |libc  |DEBUG" | cut -c1-260 | tail -50; done
+          [ $S = 0 ] || for d in 5554; do echo "== log $d"; adb -s emulator-$d logcat -b crash -d | cut -c1-220 | tail -60; echo "== mpv"; adb -s emulator-$d logcat -d | grep -E " mpv " | grep -iE "pause|property: (af|audio-buffer|start)|lavfi|af:|filter|error|eof|loadfile|playback|ao/|audio" | cut -c1-240 | tail -90; done
           for f in /tmp/shake-*.png; do ffmpeg -v error -y -i $f -vf "scale='if(gt(iw,ih),640,300)':-2" -q:v 6 ${f%.png}.jpg && echo "@@$(basename ${f%.png}) 0" && base64 -w 4000 ${f%.png}.jpg | sed 's/^/@/' && echo "@@end"; done
           exit $S
