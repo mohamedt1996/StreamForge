@@ -27,7 +27,9 @@ def play(film,sub,start,seconds,name):
     adb("logcat","-c"); fetched[0]=0; adb("shell","am","force-stop",PKG)
     adb("shell","am","start","-n",f"{PKG}/com.mohamedt.streamforge.BenchActivity","--es","film",f"http://127.0.0.1:8486/{film}","--es","sub",f"http://127.0.0.1:8486/{sub}","--el","at",str(start*1000))
     t=time.time(); print("==",name,film,sub,"from",start)
-    while time.time()-t<seconds: time.sleep(5)
+    while time.time()-t<seconds:
+        time.sleep(5); crash=adb("logcat","-d","-s","AndroidRuntime:E").decode(errors="replace")
+        if "FATAL" in crash: print(crash[:6000]); shot(name); sys.exit("the app stopped")
     log=adb("logcat","-d","-s","SUBSYNC:*","AndroidRuntime:E","DEBUG:*").decode(errors="replace")
     for l in log.splitlines():
         if "SUBSYNC" in l or "FATAL" in l or "signal" in l: print("  "+re.sub(r"^\S+ (\S+)\s+\d+\s+\d+ . ",r"\1 ",l)[:260])
