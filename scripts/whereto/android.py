@@ -65,7 +65,8 @@ def open_and_check(press, want, what):
     print("   intent", intent, "\n   front", front); expect(want(intent, front), what)
 def reveal():
     for _ in range(6):
-        if find("Where to watch") is not None: return True
+        head = find("Where to watch")
+        if head is not None and (FLAVOR == "tv" or box(head)[3] < 1700): return True # with its services above the bar below
         if FLAVOR == "mobile": adb("shell", "input", "swipe", "500", "1500", "500", "900", "400"); time.sleep(1.5)
         else: key("DPAD_DOWN", 1.5)
     print("no row", texts()); return False
@@ -110,9 +111,10 @@ try:
     else:
         title(*KIRA)
         def again(first="Netflix"):
-            title(*KIRA); go("DPAD_DOWN", first, 5) or go("DPAD_LEFT", first)
+            # The page comes back with the remote where it was: to the top, one row down, to its start.
+            title(*KIRA); go("DPAD_UP", "Play", 6); key("DPAD_DOWN", 1.5); go("DPAD_LEFT", first)
         again(); shoot("5-focus")
-        open_and_check(lambda: key("DPAD_CENTER", 3), lambda i, f: "details?id=com.netflix.ninja" in i or PKG in f, "Netflix not installed: its store page, or the app stays")
+        open_and_check(lambda: key("DPAD_CENTER", 3), lambda i, f: "market://details" in i, "Netflix not installed: its store page opens")
         shoot("6-not-installed")
         stub("com.netflix.ninja", tv=True); stub("net.mbc.shahidTV", tv=True)
         again(); open_and_check(lambda: key("DPAD_CENTER", 3), lambda i, f: "com.netflix.ninja" in f, "Netflix installed: the TV app opens")
