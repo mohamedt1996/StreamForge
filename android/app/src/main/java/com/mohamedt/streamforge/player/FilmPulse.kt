@@ -10,7 +10,8 @@ import kotlin.math.pow
 /**
  * Finds the big moments of a film in how loud its sound is: explosions, heavy blows, engines, thunder. Films keep the
  * loudest sound below 70 Hz for them, far above what is normal in the same film, longer than the beat of a drum, and as
- * noise rather than a note: its loudness flickers from one 20 ms to the next. Loud music and shouting miss one of these.
+ * noise rather than a note: its loudness flickers from one 20 ms to the next. Loud music misses one of these, or has a
+ * steady beat, and shouting isn't that deep.
  * The weights were fitted to films with known moments. It looks [AHEAD] frames ahead, which is why [PulseTap] measures
  * before the sound is heard. Not thread safe.
  */
@@ -24,6 +25,7 @@ class FilmPulse {
     private var heard = 0
     private var on = false
     private var length = 0
+    private val beat = Beat()
     private var tired = false
 
     private val piece = ArrayList<Double>()
@@ -39,6 +41,7 @@ class FilmPulse {
         // The film jumped.
         frames.lastOrNull()?.let { if (f.time - it.time !in 0.005..0.1) { finish(out); frames.clear(); on = false; tired = false } }
         frames += Frame(f.time, f.low)
+        beat.feed(f)
         if (f.mid > -50) {
             // Near the level that only a tenth of the sound goes beyond.
             val step = if (heard++ < 3000) 0.03 else 0.012
@@ -104,7 +107,7 @@ class FilmPulse {
         val top = min(20.0, next.last() - normal)
         var flicker = 0.0
         for (j in i until i + AHEAD) flicker += min(10.0, abs(frames[j].low - (frames[j - 1].low + frames[j + 1].low) / 2))
-        return 0.29 * hold + 0.54 * min(3.5, flicker / AHEAD) + 0.148 * top + 3.34
+        return 0.29 * hold + 0.54 * min(3.5, flicker / AHEAD) + 0.148 * top + 3.34 - 8 * max(0.0, beat.regular - 0.33)
     }
 
     companion object {
@@ -118,4 +121,50 @@ class FilmPulse {
         private const val APART = 12
         private const val STAY = -1.2
     }
+}
+
+/** How regular the beats of the last 10 s are: around 0.2 for a battle, 0.5 and more for a song with drums. */
+internal class Beat {
+    var regular = 0.0; private set
+
+    private val last = Array(3) { DoubleArray(SIZE) }
+    private var fed = 0
+
+    fun feed(f: PulseFrame) {
+        val at = fed++ % SIZE
+        last[0][at] = max(-60.0, f.low)
+        last[1][at] = max(-60.0, f.bass)
+        last[2][at] = max(-60.0, f.mid)
+        // Twice a second is enough.
+        if (fed % 25 == 0 && fed >= SIZE / 2) {
+            val (low, bass, mid) = last.map(::beats)
+            regular = max(repeats(bass), repeats(DoubleArray(bass.size) { low[it] + bass[it] + mid[it] }))
+        }
+    }
+
+    /** How much louder each frame is than two before. */
+    private fun beats(ring: DoubleArray): DoubleArray {
+        val n = min(fed, SIZE)
+        // Only the louder 25 dB count.
+        val floor = (0 until n).maxOf { ring[it] } - 25
+        val x = DoubleArray(n) { max(floor, ring[(fed - n + it) % SIZE]) }
+        return DoubleArray(n) { if (it == 0 || it == n - 1) 0.0 else (x[it + 1] - x[it - 1]).coerceIn(0.0, 12.0) }
+    }
+
+    /** How well the beats fit onto themselves, moved by 0.3 to 2.6 s. */
+    private fun repeats(beats: DoubleArray): Double {
+        val n = beats.size
+        val s = DoubleArray(n) { i -> ((if (i > 0) beats[i - 1] else 0.0) + beats[i] + (if (i < n - 1) beats[i + 1] else 0.0)) / 3 }
+        val mean = s.average()
+        for (i in s.indices) s[i] -= mean
+        val all = s.sumOf { it * it }
+        if (all < 1) return 0.0
+        return (15 until 130).maxOf { by ->
+            var sum = 0.0
+            for (i in by until n) sum += s[i] * s[i - by]
+            sum / all * n / (n - by)
+        }.coerceAtLeast(0.0)
+    }
+
+    private companion object { const val SIZE = 500 }
 }

@@ -52,6 +52,21 @@ class FilmShakeTests {
         assertEquals(emptyList<FilmShake>(), shakes(60) { _, _ -> null })
     }
 
+    @Test fun leavesSongsAlone() {
+        // The same deep thuds in loud music: twice a second they are a song, now and then they are blows.
+        fun thuds(every: Double): List<FilmShake> {
+            val dice = Random(3)
+            val pulse = FilmPulse()
+            return (0 until 60 * 50).flatMap { i ->
+                val t = i * 0.02
+                val now = t > 20 && t % every < 0.32
+                pulse.feed(PulseFrame(t, (if (now) -13.0 else -40.0) + dice.nextGaussian() * 3, (if (now) -20.0 else -30.0) + dice.nextGaussian() * 3, (if (t > 20) -16.0 else -28.0) + dice.nextGaussian() * 2))
+            }.filter { it.at > 26 }
+        }
+        assertEquals(emptyList<FilmShake>(), thuds(0.5))
+        assertTrue(thuds(7.3).count { it.hit } >= 4)
+    }
+
     @Test fun noMomentLastsForever() {
         val found = shakes(120) { t, dice -> if (t > 20) -10 + dice.nextGaussian() * 3 else null }
         val end = found.last().let { it.at + it.step * it.power.size }
