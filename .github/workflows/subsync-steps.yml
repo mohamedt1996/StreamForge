@@ -16,4 +16,4 @@ jobs:
           teach=$(head -1 scripts/subsync/steps.txt); mkdir data; for run in $(grep -E '^[0-9]+$' scripts/subsync/teach.txt); do gh run download $run -p 'prep-*' -D got || true; done; find got -name '*.npz' -exec mv {} data/ \;
           gh run download $teach -n voice-${{ matrix.fold }} -D voice
           python3 -m venv v; v/bin/pip -q install numpy
-          TRIES=900 v/bin/python scripts/subsync/rows.py data voice/voice.npz voice/truth.json voice/net.json
+          v/bin/python scripts/subsync/tracks.py data voice/voice.npz voice/truth.json voice/net.json
