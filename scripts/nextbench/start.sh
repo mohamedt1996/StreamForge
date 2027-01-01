@@ -15,4 +15,5 @@ s.update(CacheSize=256 << 20, ReaderReadAHead=95, PreloadCache=5, UseDisk=False,
 post({"action": "set", "sets": s})
 P
 nohup python3 "$HERE/site.py" "$KIT/clips" 8098 "http://$HOST:8098" "$KIT/hashes.txt" > "$KIT/site.log" 2>&1 &
-sleep 1; cat "$KIT/hashes.txt"; curl -fs http://127.0.0.1:8098/addon/manifest.json; echo
+for _ in $(seq 30); do curl -fs -m 2 http://127.0.0.1:8098/addon/manifest.json >/dev/null && break; sleep 1; done
+cat "$KIT/hashes.txt"; curl -fs -m 5 http://127.0.0.1:8098/addon/manifest.json; echo

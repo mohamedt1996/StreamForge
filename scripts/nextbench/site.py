@@ -50,5 +50,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 while b := f.read(32768):
                     self.wfile.write(b); e["sent"] += len(b); time.sleep(len(b) * 8 / (KBPS * 1000))
         except OSError: self.close_connection = True
-class S(socketserver.ThreadingMixIn, http.server.HTTPServer): daemon_threads = True
+class S(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    def server_bind(self):  # http.server's own asks for this computer's name, which takes a Mac on GitHub over a minute.
+        socketserver.TCPServer.server_bind(self); self.server_name, self.server_port = "bench", PORT
 S(("0.0.0.0", PORT), H).serve_forever()
