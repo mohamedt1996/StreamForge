@@ -96,6 +96,7 @@ button, input, select { font: inherit; color: inherit; }
   transition: border-color .15s, box-shadow .15s;
 }
 .input::placeholder { color: var(--faint); }
+textarea.input { min-height: 64px; resize: vertical; font-family: inherit; line-height: 1.4; }
 .input:focus { border-color: var(--accent-1); box-shadow: 0 0 0 3px rgba(140, 92, 245, .22); }
 select.input { appearance: none; padding-right: 34px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 .form-error { color: var(--danger); font-size: 13px; min-height: 18px; margin: 4px 0 10px; }

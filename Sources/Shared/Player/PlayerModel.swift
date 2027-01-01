@@ -210,6 +210,8 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
     // Resolved source (for AirPlay / PiP hand-off)
     private(set) var resolvedURL: URL?
     private(set) var resolvedHeaders: [String: String] = [:]
+    /// With those of the channel, for a player that isn't given the plan.
+    var playingHeaders: [String: String] { resolvedHeaders.merging(livePlan?.sent ?? [:]) { $1 } }
 
     // Skip intro / credits
     private(set) var skipSegments: [SkipSegment] = []
@@ -910,7 +912,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             showToast("Saved the recording of \(active.channel)")
         } else if let channel = currentChannel, let live = DispatcharrStore.shared.liveSource(channel.id),
                   let url = live.client.playURL(live.id) {
-            recorder.start(title: currentProgramme?.title ?? channel.name, channel: channel, url: url)
+            recorder.start(title: currentProgramme?.title ?? channel.name, channel: channel, url: url, headers: live.client.liveHeaders(live.id))
             showToast(recorder.active != nil ? "Recording to this device" : recorder.notice ?? "Couldn't start recording")
         }
     }
@@ -1151,9 +1153,10 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         let generation = loadGeneration
         // Each quality can have a host of its own, and Control D goes by host.
         let quality = livePlan.flatMap { plan in plan.master.flatMap { URL(string: $0.variants[plan.index].url) } }
+        let headers = livePlan?.sent ?? [:]
         controlDTask = Task { [weak self] in
-            var finding = await ControlDCheck.diagnose(url, with: resolver)
-            if finding == .clean, let quality, let other = await ControlDCheck.diagnose(quality, with: resolver) { finding = other }
+            var finding = await ControlDCheck.diagnose(url, with: resolver, headers: headers)
+            if finding == .clean, let quality, let other = await ControlDCheck.diagnose(quality, with: resolver, headers: headers) { finding = other }
             guard let self, !Task.isCancelled, generation == self.loadGeneration, self.errorText != nil else { return }
             self.controlDFinding = finding
         }
@@ -1244,6 +1247,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         if let m = plan.master, plan.list != nil {
             lines.append("Quality: \(m.variants[plan.index].height ?? 0)p, \(m.variants[plan.index].bandwidth / 1000) kbps, one of \(m.variants.count)")
         }
+        if !plan.own.isEmpty { lines.append("Connection settings: \(plan.own.keys.sorted().joined(separator: ", "))") }
         lines.append("Speed seen: \(Int(liveSpeed / 1000)) kbps, ran dry: \(liveStalls)")
         if !liveTries.isEmpty { lines.append("Opened: \(liveTries.joined(separator: ", then "))") }
         if let playerError { lines.append("Player said: \(playerError)") }

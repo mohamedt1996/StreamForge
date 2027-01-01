@@ -275,7 +275,7 @@ final class MPVPlayer {
         // Control D is for channels only: they connect through the app, everything else by itself.
         mpv_set_property_string(mpv, "http-proxy", tv ? ControlD.playerProxy : "")
         // The fields are told apart by commas, which values may hold too.
-        let fields = headers.merging(plan?.headers ?? [:]) { $1 }
+        let fields = headers.merging(plan?.sent ?? [:]) { $1 }
             .map { "\($0.key): \($0.value.replacingOccurrences(of: ",", with: "\\,"))" }.joined(separator: ",")
         if fields.isEmpty {
             // Set to nothing, mpv sends an empty line in their place: the request ends there, before the proxy's password.

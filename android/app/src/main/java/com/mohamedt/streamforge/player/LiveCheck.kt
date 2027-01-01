@@ -75,7 +75,7 @@ object LiveCheck {
         // A list can lead to a list.
         repeat(4) {
             val url = next.toHttpUrlOrNull() ?: return Finding(step, Answer.Unknown, "")
-            val piece = get(url, plan.headers, agent) ?: return Finding(step, Answer.Silent, url.host)
+            val piece = get(url, plan.sent, agent) ?: return Finding(step, Answer.Silent, url.host)
             fun finding(answer: Answer) = Finding(step, answer, piece.url.host)
             if (piece.code !in 200..299) return finding(Answer.Refused(piece.code))
             val text = piece.bytes.decodeToString()
@@ -92,18 +92,18 @@ object LiveCheck {
             val entry = media.entry ?: return finding(Answer.Nothing)
             val at = piece.url.resolve(entry.address) ?: return finding(Answer.Nothing)
             entry.key?.let { piece.url.resolve(it) }?.let { key ->
-                val k = get(key, plan.headers, agent, 64) ?: return Finding(Step.KEY, Answer.Silent, key.host)
+                val k = get(key, plan.sent, agent, 64) ?: return Finding(Step.KEY, Answer.Silent, key.host)
                 if (k.code !in 200..299) return Finding(Step.KEY, Answer.Refused(k.code), k.url.host)
                 if (k.bytes.size != 16) return Finding(Step.KEY, if (k.bytes.isEmpty()) Answer.Nothing else Answer.Notice, k.url.host)
             }
             entry.map?.let { piece.url.resolve(it) }?.let { map ->
-                val head = get(map, plan.headers, agent, 16 * 1024, entry.mapFrom) ?: return Finding(Step.VIDEO, Answer.Silent, map.host)
+                val head = get(map, plan.sent, agent, 16 * 1024, entry.mapFrom) ?: return Finding(Step.VIDEO, Answer.Silent, map.host)
                 if (head.code !in 200..299) return Finding(Step.VIDEO, Answer.Refused(head.code), head.url.host)
                 // A list that tells which parts are protected is right about the others: they can share this head.
                 if (entry.key == null && !media.tellsLocks && isLocked(head.bytes))
                     return Finding(Step.VIDEO, if (media.parts.any { it.map != entry.map }) Answer.LockedNow else Answer.Locked, head.url.host)
             }
-            val video = get(at, plan.headers, agent, 4 * 1024, entry.from) ?: return Finding(Step.VIDEO, Answer.Silent, at.host)
+            val video = get(at, plan.sent, agent, 4 * 1024, entry.from) ?: return Finding(Step.VIDEO, Answer.Silent, at.host)
             if (video.code !in 200..299) return Finding(Step.VIDEO, Answer.Refused(video.code), video.url.host)
             // Behind a key it can't be told from noise.
             return Finding(Step.VIDEO, if (entry.key != null && video.bytes.isNotEmpty()) Answer.Fine else sniff(video.bytes), video.url.host)

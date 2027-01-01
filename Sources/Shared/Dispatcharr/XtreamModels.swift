@@ -88,9 +88,11 @@ struct XCChannel: Codable, Hashable, Identifiable {
     var quality: String?
     /// Its own address, only while a list is being loaded: ChannelAddresses keeps it, encrypted.
     var directSource: String?
+    /// What to ask for that address with (request headers). Kept with it.
+    var headers: [String: String] = [:]
 
     enum CodingKeys: String, CodingKey {
-        case direct_source
+        case direct_source, sf_headers
         case num, name, stream_type, stream_id, stream_icon, epg_channel_id, category_id
         case tv_archive, tv_archive_duration, is_adult
         case sf_state, sf_country, sf_languages, sf_quality
@@ -115,6 +117,7 @@ struct XCChannel: Codable, Hashable, Identifiable {
         languages = c.flexStringArray(.sf_languages)
         quality = c.flexString(.sf_quality) ?? ChannelQuality.of(name)
         directSource = c.flexString(.direct_source)
+        headers = ChannelAddresses.usable((try? c.decodeIfPresent([String: String].self, forKey: .sf_headers)) ?? [:])
     }
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)

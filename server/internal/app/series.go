@@ -285,7 +285,7 @@ func (a *App) handleSaveRule(w http.ResponseWriter, r *http.Request, p *principa
 		writeErr(w, http.StatusBadRequest, "invalid_rule", "choose a programme, and how many recordings to keep")
 		return
 	}
-	if _, _, err := a.channelURL(p.user.ID, in.ServerID, in.ChannelID); errors.Is(err, errNotFound) {
+	if _, _, _, err := a.channelURL(p.user.ID, in.ServerID, in.ChannelID); errors.Is(err, errNotFound) {
 		writeErr(w, http.StatusNotFound, "not_found", "that source isn't on your account")
 		return
 	} else if err != nil {

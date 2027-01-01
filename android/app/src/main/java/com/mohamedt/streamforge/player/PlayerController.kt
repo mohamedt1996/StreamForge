@@ -250,6 +250,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** The address being played, for casting. */
     var playingUrl by mutableStateOf<String?>(null); private set
     var playingHeaders: Map<String, String> = emptyMap(); private set
+    /** With those the channel must be asked with. */
+    val sentHeaders: Map<String, String> get() = playingHeaders + livePlan?.own.orEmpty()
     /** This title was sent to a Chromecast. */
     var casting = false
     var choosingCast by mutableStateOf(false)
@@ -341,7 +343,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 lastProgressAt = SystemClock.elapsedRealtime()
                 playingUrl = url; playingHeaders = headers
                 follow(plan)
-                mpv.load(plan?.url ?: url, start, headers + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
+                mpv.load(plan?.url ?: url, start, headers + plan?.sent.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
                 resolving = false
                 if (r.isLive) refreshProgramme()
                 loadSubtitles(r)
@@ -676,7 +678,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         scope.launch {
             // Each quality can have a host of its own, and Control D goes by host.
             val quality = livePlan?.let { it.master?.variants?.getOrNull(it.index)?.url }
-            val found = withContext(Dispatchers.IO) { runCatching { ControlD.diagnose(url)?.let { if (it.isClean && quality != null) ControlD.diagnose(quality) ?: it else it } }.getOrNull() }
+            // What the channel is asked with, or it may refuse for that alone.
+            val headers = livePlan?.sent.orEmpty()
+            val found = withContext(Dispatchers.IO) { runCatching { ControlD.diagnose(url, headers)?.let { if (it.isClean && quality != null) ControlD.diagnose(quality, headers) ?: it else it } }.getOrNull() }
             if (generation == loadGeneration && error != null) controlDFound = found
         }
     }
@@ -897,7 +901,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 mpv.setFlag("pause", stayPaused)
                 playingUrl = url; playingHeaders = headers
                 follow(plan)
-                mpv.load(plan?.url ?: url, resumeAt, headers + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
+                mpv.load(plan?.url ?: url, resumeAt, headers + plan?.sent.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -953,7 +957,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         fileStarted = false; fileLoaded = false
         lastProgressAt = SystemClock.elapsedRealtime(); lastProgressPos = -1; healthyTicks = 0
         buffering = true
-        mpv.load(plan.url, null, playingHeaders + plan.headers, live = true, title = request.item.title, ownList = plan.ownList, limit = plan.limit)
+        mpv.load(plan.url, null, playingHeaders + plan.sent, live = true, title = request.item.title, ownList = plan.ownList, limit = plan.limit)
     }
 
     /** A live channel ran dry: each time, gather a little more before going on, so it stops less often. */
@@ -1204,8 +1208,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             return
         }
         val channel = currentChannel ?: return
-        val url = DispatcharrRepo.liveSource(channel.id)?.let { it.client.playUrl(it.id) } ?: return
-        LiveRecorder.start(nowProgramme?.title?.ifBlank { null } ?: channel.name, channel.name, channel.icon, url)
+        val from = DispatcharrRepo.liveSource(channel.id) ?: return
+        val url = from.client.playUrl(from.id) ?: return
+        LiveRecorder.start(nowProgramme?.title?.ifBlank { null } ?: channel.name, channel.name, channel.icon, url, from.client.liveHeaders(from.id))
         showToast(if (LiveRecorder.active != null) "Recording to this device" else LiveRecorder.notice ?: "Couldn't start recording")
     }
 

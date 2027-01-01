@@ -151,12 +151,17 @@ struct XtreamClient {
         var channels = try await http.get(LossyArray<XCChannel>.self, try api("get_live_streams", ["category_id": categoryID]), timeout: 120).elements
         if categoryID == nil, ChannelAddresses.isPlaylist(server) {
             var addresses: [Int: String] = [:]
+            var headers: [Int: [String: String]] = [:]
             for c in channels {
                 if let a = c.directSource, ChannelAddresses.isUseful(a) { addresses[c.id] = a }
+                if !c.headers.isEmpty { headers[c.id] = c.headers }
             }
-            ChannelAddresses.shared.replace(server.id, addresses)
+            ChannelAddresses.shared.replace(server.id, addresses, headers: headers)
         }
-        for i in channels.indices { channels[i].directSource = nil }
+        for i in channels.indices {
+            channels[i].directSource = nil
+            channels[i].headers = [:]
+        }
         return channels
     }
 
@@ -256,6 +261,11 @@ struct XtreamClient {
 
     func savedURL(_ channelID: Int) -> URL? {
         ChannelAddresses.isPlaylist(server) ? ChannelAddresses.shared.get(server.id, channelID) : nil
+    }
+
+    /// The request headers a channel of a playlist only answers to.
+    func liveHeaders(_ channelID: Int) -> [String: String] {
+        ChannelAddresses.isPlaylist(server) ? ChannelAddresses.shared.headers(server.id, channelID) : [:]
     }
 
     func movieURL(_ streamID: Int, ext: String) -> URL? {
