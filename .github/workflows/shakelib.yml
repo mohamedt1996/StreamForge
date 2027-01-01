@@ -1,0 +1,32 @@
+name: Shake library
+on:
+  push:
+    branches: ["claude/film-shake-bench"]
+    paths: ["scripts/build-libavfilter-android.sh", ".github/workflows/shakelib.yml"]
+permissions:
+  contents: read
+jobs:
+  lib:
+    name: ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix: { abi: [arm64-v8a, armeabi-v7a, x86_64] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"; echo $ANDROID_NDK_HOME
+          time ABIS=${{ matrix.abi }} bash scripts/build-libavfilter-android.sh
+      - run: |
+          export PATH="$(echo ${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/*/bin):$PATH"
+          curl -sSLfo lib.aar https://repo1.maven.org/maven2/dev/jdtech/mpv/libmpv/1.0.0/libmpv-1.0.0.aar; mkdir aar; unzip -qo lib.aar -d aar
+          D=aar/jni/${{ matrix.abi }}; N=android/app/libs/libavfilter/${{ matrix.abi }}/libavfilter.so; ls -l $D/libavfilter.so $N
+          for f in $D/libavfilter.so $N; do llvm-readelf -d $f | grep -E 'NEEDED|SONAME'; done
+          syms() { llvm-nm -D "$@" | grep -oE '[A-Za-z_0-9]+@+[A-Z0-9_]+|[a-z_0-9]+$'; }
+          for l in avformat avcodec avutil swresample swscale; do syms --defined-only $D/lib$l.so; done | sed 's/@@/@/' | sort -u > have
+          syms --undefined-only $N | sed 's/@@/@/' | sort -u > need
+          echo "needed but not in the library:"; comm -23 need have | grep -E '^(av|sw|ff)' || echo none
+          echo "exported before and not now:"; comm -23 <(syms --defined-only $D/libavfilter.so | sort -u) <(syms --defined-only $N | sort -u) || true
+          echo "libmpv asks libavfilter for:"; syms --undefined-only $D/libmpv.so | grep -E 'avfilter|abuffer|avfilter|buffers' | sort -u > mpv; cat mpv | tr '\n' ' '
+          echo; echo "of these missing:"; comm -23 <(sed 's/@@/@/' mpv | sort -u) <(syms --defined-only $N | sed 's/@@/@/' | sort -u) || true
+          for w in asplit astats ametadata pan lowpass asetnsamples; do strings $N | grep -qx $w && echo -n "$w yes "; done; strings $D/libavformat.so | grep -c '^pipe$'
