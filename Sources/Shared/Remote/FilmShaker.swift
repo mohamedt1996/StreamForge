@@ -100,7 +100,7 @@ final class FilmShaker {
 
     func take(_ shake: FilmShake) {
         let clock = RemotePhone.shared.clock
-        guard isOn, shake.film == clock.film, clock.isReady, let moment = clock.moment(of: shake.at) else { return }
+        guard isOn, UIApplication.shared.applicationState == .active, shake.film == clock.film, clock.isReady, let moment = clock.moment(of: shake.at) else { return }
         let wait = moment - FilmClock.now
         // Nothing is planned that far ahead: the clock must be wrong.
         guard wait < 5, let rest = shake.after(-wait * clock.rate), let begin = clock.moment(of: rest.at) else { return }
