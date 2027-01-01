@@ -9,28 +9,36 @@ final class SubtitleSyncTests: XCTestCase {
     // MARK: Reading subtitles
 
     func testReadsTimesAndLeavesOutWhatNobodySays() throws {
-        var lines = (0..<30).map { (10.0 + Double($0) * 5, 12.5 + Double($0) * 5, "مرحبا بك") }
+        var lines: [(Double, Double, String)] = (0..<30).map { i -> (Double, Double, String) in
+            let from = 10 + Double(i) * 5
+            return (from, from + 2.5, "مرحبا بك")
+        }
         lines[3].2 = "[door slams]"
         lines[4].2 = "<i>♪ la la la ♪</i>"
         lines[5].2 = "(SIGHS) <i>Well…</i>"
         lines[6].2 = "Downloaded from www.OpenSubtitles.org"
         lines[7] = (44, 47, "overlaps the one before")
-        let srt = lines.enumerated().map { "\($0 + 1)\r\n\(clock($1.0)) --> \(clock($1.1))\r\n\($1.2)\r\n\r\n" }.joined()
+        var srt = ""
+        for (i, line) in lines.enumerated() { srt += "\(i + 1)\r\n\(clock(line.0)) --> \(clock(line.1))\r\n\(line.2)\r\n\r\n" }
         let times = try XCTUnwrap(SubtitleTimes(file: Data(srt.utf8)))
         XCTAssertEqual(times.count, 27)
         XCTAssertEqual(times.from[0], 10, accuracy: 1e-6); XCTAssertEqual(times.to[0], 12.5, accuracy: 1e-6)
-        XCTAssertFalse(times.from.contains { $0 == 25 || $0 == 30 || $0 == 40 })
+        for gone in [25.0, 30, 40] { XCTAssertFalse(times.from.contains(gone)) }
         XCTAssertTrue(times.from.contains(35))
         for i in 1..<times.count { XCTAssertGreaterThan(times.from[i], times.to[i - 1]) }
-        XCTAssertEqual(SubtitleTimes(file: try XCTUnwrap(srt.data(using: .utf16)))?.count, 27)
+        let wide: Data = try XCTUnwrap(srt.data(using: String.Encoding.utf16))
+        XCTAssertEqual(SubtitleTimes(file: wide)?.count, 27)
     }
 
     func testReadsTheOtherKindsToo() throws {
-        let vtt = "WEBVTT\n\nSTYLE\n::cue { color: red }\n\n" + (0..<25).map {
-            "\(clock(Double($0) * 4, ".").dropFirst(3)) --> \(clock(Double($0) * 4 + 2, ".").dropFirst(3)) line:90%\nHello\n\n" }.joined()
+        var vtt = "WEBVTT\n\nSTYLE\n::cue { color: red }\n\n"
+        for i in 0..<25 {
+            let from = clock(Double(i) * 4, ".").dropFirst(3), to = clock(Double(i) * 4 + 2, ".").dropFirst(3)
+            vtt += "\(from) --> \(to) line:90%\nHello\n\n"
+        }
         XCTAssertEqual(SubtitleTimes(file: Data(vtt.utf8))?.count, 25)
-        let ass = "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" + (0..<25).map {
-            String(format: "Dialogue: 0,0:00:%02d.50,0:00:%02d.25,Default,,0,0,0,,{\\i1}Hello, you\\Nthere\n", $0 * 2, $0 * 2 + 1) }.joined()
+        var ass = "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+        for i in 0..<25 { ass += String(format: "Dialogue: 0,0:00:%02d.50,0:00:%02d.25,Default,,0,0,0,,{\\i1}Hello, you\\Nthere\n", i * 2, i * 2 + 1) }
         let times = try XCTUnwrap(SubtitleTimes(file: Data(ass.utf8)))
         XCTAssertEqual(times.count, 25); XCTAssertEqual(times.from[1], 2.5, accuracy: 1e-6); XCTAssertEqual(times.to[1], 3.25, accuracy: 1e-6)
         XCTAssertNil(SubtitleTimes(file: Data("<html>Not found</html>".utf8)))
@@ -151,7 +159,8 @@ final class SubtitleSyncTests: XCTestCase {
             guard (4...8).contains(t) else { return Float(noise) }
             let pitch = 2 * Double.pi * (130 * t + 4 * sin(2 * Double.pi * 0.7 * t))
             let buzz = (1...20).reduce(0.0) { $0 + sin(pitch * Double($1)) / Double($1) }
-            return Float(noise + buzz * (0.5 - 0.5 * cos(2 * Double.pi * 4 * t)) * 0.15)
+            let swell: Double = 0.5 - 0.5 * cos(2 * Double.pi * 4 * t)
+            return Float(noise + buzz * swell * 0.15)
         }
     }
 
