@@ -406,6 +406,8 @@ private fun MetadataSection(s: SettingsValues) {
         Field("TMDB API key or read token", key, secret = true) { key = it; Settings.tmdbKey = it }
         var omdbKey by remember { mutableStateOf(Settings.omdbKey) }
         Field("OMDb API key", omdbKey, secret = true) { omdbKey = it; Settings.omdbKey = it }
+        var youtubeKey by remember { mutableStateOf(Settings.youtubeKey) }
+        Field("YouTube data key, to follow channels by @name", youtubeKey, secret = true) { youtubeKey = it; Settings.youtubeKey = it }
         Field("Language (ISO code)", s.metadataLanguage) { v -> upd { it.copy(metadataLanguage = v) } }
         Toggle("Hide adult content", s.hideAdult) { v -> upd { it.copy(hideAdult = v) }; DispatcharrRepo.reapplyFilters() }
     }

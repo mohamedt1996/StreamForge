@@ -23,6 +23,8 @@ import com.mohamedt.streamforge.library.UserProfile
 import com.mohamedt.streamforge.metadata.Trakt
 import com.mohamedt.streamforge.stremio.Addon
 import com.mohamedt.streamforge.stremio.Addons
+import com.mohamedt.streamforge.youtube.YouTubeFollow
+import com.mohamedt.streamforge.youtube.YouTubeLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -75,6 +77,8 @@ internal data class SyncState(
     var managedTracked: Boolean = false,
     /** False for state saved before Android had profiles: their records were skipped, so pull everything again once. */
     var profilesTracked: Boolean = false,
+    /** False for state saved before YouTube channels synced: their records were skipped, so pull everything again once. */
+    var youtubeTracked: Boolean = false,
     /** Pulled addons that couldn't be installed yet (their server was away): url → record data. */
     val pendingAddons: MutableMap<String, JsonObject> = mutableMapOf(),
 )
@@ -411,6 +415,9 @@ internal object SyncMapping {
         Settings.omdbKey.takeIf { it.isNotBlank() }?.let { key ->
             add(LocalRecord("secrets", "key:omdb", buildJsonObject { put("value", key) }))
         }
+        Settings.youtubeKey.takeIf { it.isNotBlank() }?.let { key ->
+            add(LocalRecord("secrets", "key:youtube", buildJsonObject { put("value", key) }))
+        }
         Trakt.exportedToken?.let { add(LocalRecord("secrets", "trakt", it)) }
 
         // Settings.
@@ -469,6 +476,15 @@ internal object SyncMapping {
                 put("profile", profile)
                 put("item", itemJson(item, key, st))
                 put("addedAt", added)
+            }))
+        }
+
+        // What is followed on YouTube.
+        for (f in Library.syncYouTube(profile)) {
+            add(LocalRecord("youtube", "$profile|${f.id}", buildJsonObject {
+                put("profile", profile)
+                put("id", f.id)
+                put("name", f.name)
             }))
         }
 
@@ -580,6 +596,7 @@ internal object SyncMapping {
             "watched" -> applyWatched(id, deleted, updatedAt, ctx, st)
             "favorites" -> applyFavorite(id, deleted, data, updatedAt, ctx, st)
             "channels" -> applyChannel(id, deleted, data, st)
+            "youtube" -> applyYouTube(id, deleted, data)
             "addons" -> { ctx.addonOps.add(Triple(id, deleted, data)); true }
             "servers" -> applyServer(id, deleted, data, st)
             "secrets" -> applySecret(id, deleted, data, ctx)
@@ -689,6 +706,13 @@ internal object SyncMapping {
         return true
     }
 
+    private fun applyYouTube(id: String, deleted: Boolean, data: JsonObject?): Boolean {
+        val (profile, key) = profileAndKey(id)
+        if (!known(profile) || !YouTubeLink.isId(key)) return false
+        Library.syncFollowYouTube(profile, YouTubeFollow(key, data?.str("name") ?: ""), !deleted && data != null)
+        return true
+    }
+
     private fun applyServer(id: String, deleted: Boolean, data: JsonObject?, st: SyncState): Boolean {
         val local = DispatcharrRepo.servers.firstOrNull { it.id.equals(id, ignoreCase = true) }
         if (deleted || data == null) {
@@ -736,6 +760,11 @@ internal object SyncMapping {
             id == "key:omdb" -> {
                 val v = if (deleted) "" else rawString(data, "value") ?: ""
                 if (v.trim() != Settings.omdbKey) Settings.omdbKey = v
+                return true
+            }
+            id == "key:youtube" -> {
+                val v = if (deleted) "" else rawString(data, "value") ?: ""
+                if (v.trim() != Settings.youtubeKey) Settings.youtubeKey = v
                 return true
             }
             id == "trakt" -> { Trakt.importToken(if (deleted) null else data); return true }

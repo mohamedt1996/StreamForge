@@ -8,6 +8,7 @@ import com.mohamedt.streamforge.core.MediaItem
 import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.dispatcharr.LiveMix
 import com.mohamedt.streamforge.sync.RemoteSync
+import com.mohamedt.streamforge.youtube.YouTubeFollow
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,7 @@ private data class LibrarySnapshot(
     val introMarkers: Map<String, List<Long>> = emptyMap(),
     /** Item + time for each watched key, so watched marks can sync (position = duration). */
     val watchedInfo: Map<String, Progress> = emptyMap(),
+    val youtube: List<YouTubeFollow> = emptyList(),
 )
 
 /** Favorites, positions, watched marks and channel history. */
@@ -158,6 +160,17 @@ object Library {
 
     fun recordChannel(id: Long) = update { s -> s.copy(recentChannels = (listOf(id) + s.recentChannels.filter { it != id }).take(20)) }
 
+    /** What this profile follows on YouTube, in the order it was added. */
+    val youtube: List<YouTubeFollow> get() = snap.youtube
+    fun followYouTube(follow: YouTubeFollow, on: Boolean) = update { it.copy(youtube = follows(it.youtube, follow, on)) }
+
+    /** What is followed already keeps its place and name. */
+    private fun follows(list: List<YouTubeFollow>, follow: YouTubeFollow, on: Boolean): List<YouTubeFollow> = when {
+        !on -> list.filter { it.id != follow.id }
+        list.any { it.id == follow.id } -> list
+        else -> list + follow
+    }
+
     fun isHidden(category: String) = category in snap.hiddenCategories
     fun toggleHidden(category: String) = update { s ->
         s.copy(hiddenCategories = if (category in s.hiddenCategories) s.hiddenCategories - category else s.hiddenCategories + category)
@@ -245,6 +258,9 @@ object Library {
         val without = s.favoriteChannels - id
         s.copy(favoriteChannels = if (on) without + id else without)
     }
+
+    internal fun syncYouTube(p: String): List<YouTubeFollow> = of(p).youtube
+    internal fun syncFollowYouTube(p: String, follow: YouTubeFollow, on: Boolean) = updateIn(p) { it.copy(youtube = follows(it.youtube, follow, on)) }
 
     /** Sets a pulled position without touching the watched mark (collections sync independently). */
     internal fun syncSetProgress(p: String, k: String, value: Progress) = updateIn(p) { s -> s.copy(progress = s.progress + (k to value)) }

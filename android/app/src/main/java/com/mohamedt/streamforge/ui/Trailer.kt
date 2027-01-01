@@ -381,7 +381,7 @@ class TrailerController(private val context: Context) {
 }
 
 /** The app's identity for YouTube's embedded player (fixed, so debug builds match too). */
-private const val APP_ORIGIN = "https://com.mohamedt.streamforge"
+internal const val APP_ORIGIN = "https://com.mohamedt.streamforge"
 
 private fun embedUrl(key: String) = "https://www.youtube-nocookie.com/embed/$key?autoplay=1&mute=1&controls=0&playsinline=1&rel=0" +
     "&iv_load_policy=3&disablekb=1&fs=0&cc_load_policy=0&modestbranding=1&enablejsapi=1&origin=$APP_ORIGIN&widget_referrer=$APP_ORIGIN"

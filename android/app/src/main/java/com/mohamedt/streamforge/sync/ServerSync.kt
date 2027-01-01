@@ -200,6 +200,12 @@ object ServerSync {
                 k !in state.known && (c == "profiles" || (c == "secrets" && !id.startsWith("server:")) || (c in perProfile && !id.startsWith("default|")))
             }
         }
+        if (!state.youtubeTracked) {
+            // As above, for what older versions didn't know: what is followed on YouTube, and its key.
+            state.youtubeTracked = true
+            state.lastRev = 0
+            state.stamps.keys.removeAll { it !in state.known && (it.startsWith("youtube/") || it == "secrets/key:youtube") }
+        }
         outbox.clear()
         outbox.addAll(Store.load(ListSerializer(OutboxEntry.serializer()), OUTBOX_FILE) ?: emptyList())
         pending = outbox.size
