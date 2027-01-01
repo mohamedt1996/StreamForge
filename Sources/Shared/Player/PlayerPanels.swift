@@ -179,24 +179,22 @@ extension PlayerScreen {
     /// What lining up with the voices did to this subtitle, and the way back.
     @ViewBuilder var subtitleSyncRow: some View {
         let sync = model.subtitleSync
-        switch sync.state {
-        case .off: EmptyView()
-        case .listening: syncNote("Listening to line it up with the voices…".localizedUI)
-        case .moved:
-            syncNote(String(format: "Lined up with the voices: %@ s".localizedUI, String(format: "%+.1f", sync.shift)))
-            optionRow("Undo", selected: false) { sync.undo() }
-        case .inTime: syncNote("In time with the voices".localizedUI)
-        case .unsure:
-            syncNote("The voices don't show where it belongs".localizedUI)
-            optionRow("Line up", selected: false) { sync.again() }
-        case .undone:
-            syncNote("Not lined up with the voices".localizedUI)
-            optionRow("Line up", selected: false) { sync.again() }
+        if sync.state != .off {
+            Text(syncNote(sync)).font(.caption).foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 14)
+            // One button for everything: on Apple TV the focus would jump away if it did.
+            let moves = sync.state == .listening || sync.state == .moved
+            optionRow(sync.state == .listening ? "Stop" : moves ? "Undo" : "Line up", selected: false) { moves ? sync.undo() : sync.again() }
         }
     }
 
-    private func syncNote(_ text: String) -> some View {
-        Text(text).font(.caption).foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 14)
+    private func syncNote(_ sync: SubtitleSync) -> String {
+        switch sync.state {
+        case .off, .undone: "Not lined up with the voices".localizedUI
+        case .listening: "Listening to line it up with the voices…".localizedUI
+        case .moved: String(format: "Lined up with the voices: %@ s".localizedUI, String(format: "%+.1f", sync.shift))
+        case .inTime: "In time with the voices".localizedUI
+        case .unsure: "The voices don't show where it belongs".localizedUI
+        }
     }
 
     @ViewBuilder var subtitleStyleSection: some View {

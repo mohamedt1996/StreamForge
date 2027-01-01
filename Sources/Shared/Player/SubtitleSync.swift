@@ -54,7 +54,7 @@ final class SubtitleSync {
     func leave() {
         guard let address else { return }
         left.insert(address)
-        if state == .listening { state = .off }
+        if state == .listening { state = .undone }
     }
 
     func undo() {
@@ -134,10 +134,12 @@ final class SubtitleSync {
 
     private func found(_ a: String, _ fit: SubtitleFit, _ position: Double) {
         let known = fits[a]
-        let before = known.map { Self.wanted($0, position) } ?? 0, after = Self.wanted(fit, position)
+        let before = own + (known.map { Self.wanted($0, position) } ?? 0), after = Self.wanted(fit, position)
         plan.settled(at: position, asBefore: known != nil && abs(after - before) < SyncPlan.worthSaying)
         fits[a] = fit
         state = after == 0 ? .inTime : .moved
+        // Set by hand for another subtitle, or before the viewer asked to line this one up.
+        if own != 0 { own = 0 }
         move(to: after)
         if abs(after - before) >= SyncPlan.worthSaying { onMoved?(after) }
     }

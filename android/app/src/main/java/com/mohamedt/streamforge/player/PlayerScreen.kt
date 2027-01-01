@@ -856,11 +856,9 @@ private fun SubtitleSyncRow(sync: SubtitleSync) {
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
         Text(text, Modifier.weight(1f), fontSize = if (tv) 16.sp else 12.sp, color = Palette.secondary)
-        when (sync.state) {
-            SubtitleSync.State.MOVED -> TextChip(tr("Undo")) { sync.undo() }
-            SubtitleSync.State.UNSURE, SubtitleSync.State.UNDONE -> TextChip(tr("Line up")) { sync.again() }
-            else -> {}
-        }
+        // One button for everything: on a TV the focus would jump to the top, to "Off", if it went away.
+        val moves = sync.state == SubtitleSync.State.LISTENING || sync.state == SubtitleSync.State.MOVED
+        TextChip(tr(if (sync.state == SubtitleSync.State.LISTENING) "Stop" else if (moves) "Undo" else "Line up")) { if (moves) sync.undo() else sync.again() }
     }
 }
 

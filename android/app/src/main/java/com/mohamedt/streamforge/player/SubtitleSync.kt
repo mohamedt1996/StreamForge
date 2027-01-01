@@ -71,7 +71,7 @@ class SubtitleSync(private val context: Context, private val scope: CoroutineSco
     fun leave() {
         val a = address ?: return
         left += a
-        if (state == State.LISTENING) state = State.OFF
+        if (state == State.LISTENING) state = State.UNDONE
     }
 
     fun undo() {
@@ -152,11 +152,13 @@ class SubtitleSync(private val context: Context, private val scope: CoroutineSco
 
     private fun found(a: String, fit: SubtitleFit, position: Double) {
         val known = fits[a]
-        val before = known?.let { wanted(it, position) } ?: 0.0
+        val before = own + (known?.let { wanted(it, position) } ?: 0.0)
         val after = wanted(fit, position)
         plan.settled(position, known != null && abs(after - before) < SyncPlan.WORTH_SAYING)
         fits[a] = fit
         state = if (after == 0.0) State.IN_TIME else State.MOVED
+        // Set by hand for another subtitle, or before the viewer asked to line this one up.
+        if (own != 0.0) own = 0.0
         move(after)
         if (abs(after - before) >= SyncPlan.WORTH_SAYING) onMoved(after)
     }
