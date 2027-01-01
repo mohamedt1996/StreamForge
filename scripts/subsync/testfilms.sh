@@ -8,6 +8,7 @@ ffprobe -v error -show_entries stream=channels,channel_layout,sample_rate:format
 ffmpeg -v error -y -f lavfi -i "testsrc2=s=1280x720:r=24000/1001" -i s.flac -t 720 -map 0:v -map 1:a -c:v libx264 -preset ultrafast -g 120 -b:v $R -minrate $R -maxrate $R -bufsize $R -x264-params nal-hrd=cbr -pix_fmt yuv420p -c:a ac3 -b:a 448k a.mkv
 ffmpeg -v error -y -i a.mkv -c:v copy -c:a aac -ac 2 -b:a 160k -movflags +faststart b.mp4
 ffmpeg -v error -y -i a.mkv -c copy c.ts
+curl -sSfL --retry 3 -A "$A" -o st.flac https://media.xiph.org/mango/tearsofsteel-stereo.flac; python3 -m venv /tmp/nv; /tmp/nv/bin/pip -q install numpy; /tmp/nv/bin/python "$OLDPWD/scripts/subsync/offset.py" st.flac s.flac || echo "no offset"; rm st.flac
 python3 - <<'P'
 import re
 s=open('right.srt',encoding='utf-8-sig',errors='replace').read()
