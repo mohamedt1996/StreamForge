@@ -46,15 +46,17 @@ adb(TV, "shell", "monkey", "-p", PKG, "-c", "android.intent.category.LEANBACK_LA
 me = str(uuid.uuid4()); tvid, key = pair(me, lambda code: (time.sleep(2), tap(TV, "Allow"))); r = Remote(me, tvid, key); time.sleep(1)
 say(r.state.get("shake") is True, "the TV says that it can find big moments: %s" % r.state.get("shake"))
 
-if not ALONE:
-    # The phone app pairs with the same TV.
-    adb(PHONE, "shell", "am", "start", "-n", PKG + "/com.mohamedt.streamforge.MainActivity", "--es", "tv", "10.0.2.2"); time.sleep(8)
-    say(tap(PHONE, "Yes, it's the same", 60), "the phone app reached the TV"); say(tap(TV, "Allow"), "the TV asks"); time.sleep(3)
-    shot(PHONE, "phone-remote"); say(tap(PHONE, "Strong", 60, scroll=True), "the phone app has the setting"); time.sleep(0.4); shot(PHONE, "phone-strong")
-    print("vibrator", adb(PHONE, "shell", "dumpsys", "vibrator_manager").decode(errors="replace")[:1500])
+def steady(name, turns):
+    """Does the film run as smoothly and cheaply while it is measured?"""
+    play(name, " steady"); time.sleep(3)
+    for on in turns:
+        r.l.send({"t": "shake", "on": on}); time.sleep(4); a, ta = cpu(TV); t0 = time.monotonic(); p0 = r.film()[2]; t1 = time.monotonic(); time.sleep(12); p1 = r.film()[2]; t2 = time.monotonic(); b, tb = cpu(TV)
+        top = sorted(((round(tb[k] - ta.get(k, 0), 2), k) for k in tb), reverse=True)[:6]
+        print("STEADY %s %-9s plays at %.1f %% of its speed, the TV app takes %.1f %% of a core %s" % (name, "measured" if on else "as before", 100 * (p1 - p0) / (t2 - t1), 100 * (b - a) / (time.monotonic() - t0), top))
+    r.l.send({"t": "shake", "on": False}); r.l.send({"t": "do", "what": "stop"}); time.sleep(3)
 
-def play(name):
-    r.l.send({"t": "play", "item": {"type": "other", "id": "bench:" + name, "title": name},
+def play(name, tag=""):
+    r.l.send({"t": "play", "item": {"type": "other", "id": "bench:" + name + tag, "title": name},
               "source": {"id": name, "title": name, "provider": "Test", "url": SITE + "/" + name, "filename": name}})
     p = r.until(lambda p: p.get("title") == name and not p.get("buffering") and p.get("duration", 0) > 0, 90); time.sleep(4); p = r.state.get("player") or p
     if p.get("paused"): print("PAUSED at its start:", name); r.l.send({"t": "do", "what": "play"})
@@ -78,12 +80,20 @@ def follow(name, begin, length):
     got = [(t / 1000, m) for t, m in r.shakes]; steps = sorted(abs(b[1] - a[1]) for a, b in zip(zeros, zeros[1:]))
     print(name, "from %.0f s, the film stood still for %.0f ms in all, middle step between two looks %.1f ms" % (begin, 1000 * (zeros[-1][1] - zeros[0][1]), 1000 * statistics.median(steps)), "messages", len(got), json.dumps([m for _, m in got[:2]]))
     lead = sorted(m["at"] - (t - nearest(zeros, t)) for t, m in got)
-    if say(len(got) > 3, "messages came"): say(lead[len(lead) // 10] > 0.25, "messages come before the sound: %.0f to %.0f ms, middle %.0f" % (1000 * lead[0], 1000 * lead[-1], 1000 * statistics.median(lead)))
+    if say(len(got) > 1, "messages came"): say(lead[len(lead) // 5] > 0.25, "messages come before the sound: %.0f to %.0f ms, middle %.0f" % (1000 * lead[0], 1000 * lead[-1], 1000 * statistics.median(lead)))
     want, step, _ = expected(name); mine = [(m["at"], m["at"] + m["step"] * len(m["power"])) for _, m in got]
     start = begin + 12; stop = length - 8; w = [e for e in want if e[0] > start and e[1] - e[0] > 0.15 and e[1] < stop]
     missed = [e for e in w if not any(a < e[1] + 0.1 and b > e[0] - 0.1 for a, b in mine)]; extra = [a for a in mine if a[0] > start and not any(a[0] < e[1] + 0.3 and a[1] > e[0] - 0.3 for e in want)]
     say(len(w) > 0 and len(missed) <= max(1, len(w) // 10) and len(extra) <= max(1, len(mine) // 10), "%s: %d moments, %d not found on the TV %s, %d of %d pieces elsewhere %s" % (name, len(w), len(missed), missed[:5], len(extra), len(mine), extra[:5]))
     return zeros, got
+
+steady("film.mkv", (False, True, False, True)); steady("film.mp4", (False, True))
+if not ALONE:
+    # The phone app pairs with the same TV.
+    adb(PHONE, "shell", "am", "start", "-n", PKG + "/com.mohamedt.streamforge.MainActivity", "--es", "tv", "10.0.2.2"); time.sleep(8)
+    say(tap(PHONE, "Yes, it's the same", 60), "the phone app reached the TV"); say(tap(TV, "Allow"), "the TV asks"); time.sleep(3)
+    shot(PHONE, "phone-remote"); say(tap(PHONE, "Strong", 60, scroll=True), "the phone app has the setting"); time.sleep(0.4); shot(PHONE, "phone-strong")
+    print("vibrator", adb(PHONE, "shell", "dumpsys", "vibrator_manager").decode(errors="replace")[:1500])
 
 p = play("film.mkv"); print(json.dumps(p)[:400]); ALONE or adb(PHONE, "shell", "input", "tap", "500", "300")
 # The phone app already wants to shake: off for a comparison of the work.

@@ -10,9 +10,11 @@ final class ShakeBench: XCTestCase {
     private let remote = RemotePhone.shared, shaker = FilmShaker.shared
     private func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
     private func say(_ ok: Bool, _ s: String) { print("SHAKE \(ok ? "OK   " : "WRONG") " + s); fflush(stdout); XCTAssertTrue(ok, s) }
+    /// Drawn by the app itself, all its windows over each other.
     private func picture(_ name: String) {
-        let file = URL(fileURLWithPath: "/tmp/sf-shake/\(name).ask"); try? Data().write(to: file)
-        for _ in 0..<100 where FileManager.default.fileExists(atPath: file.path) { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        let all = windows.sorted { $0.windowLevel < $1.windowLevel }; guard let first = all.first else { return }
+        let image = UIGraphicsImageRenderer(bounds: first.bounds).image { _ in for w in all { w.drawHierarchy(in: w.frame, afterScreenUpdates: true) } }
+        try? image.jpegData(compressionQuality: 0.5)?.write(to: URL(fileURLWithPath: "/tmp/shots/\(name).jpg"))
     }
     private var windows: [UIWindow] { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).filter { !$0.isHidden } }
 
