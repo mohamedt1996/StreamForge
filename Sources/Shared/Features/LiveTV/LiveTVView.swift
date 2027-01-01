@@ -1,7 +1,8 @@
 import SwiftUI
 
 private enum LiveFilter: Hashable {
-    case favorites, recents, sports, all, category(String)
+    /// youtube: not channels of a server, but what the profile follows there.
+    case favorites, recents, sports, all, youtube, category(String)
 }
 
 struct LiveTVView: View {
@@ -16,10 +17,15 @@ struct LiveTVView: View {
 
     var body: some View {
         Group {
-            if !store.isConfigured {
+            if !store.isConfigured, showsYouTube, filter == .youtube || !library.youtube.isEmpty {
+                youtubeChannels
+            } else if !store.isConfigured {
                 EmptyStateView(icon: "dot.radiowaves.left.and.right", title: "No channels yet",
                                message: "Add your Dispatcharr server here, or a playlist on your StreamForge Sync server, to watch live channels with the full TV guide.",
                                actionTitle: "Add Server") { router.push(.settings) }
+                    .overlay(alignment: .bottom) {
+                        if showsYouTube { Button("YouTube channels") { filter = .youtube }.font(.headline).padding(.bottom, 32) }
+                    }
             } else if case .failed(let msg) = store.liveState, store.channels.isEmpty {
                 VStack {
                     #if os(tvOS)
@@ -66,6 +72,22 @@ struct LiveTVView: View {
             if !openedBefore, filter == .all, !library.favoriteChannelIDs.isEmpty { filter = .favorites }
             openedBefore = true
         }
+    }
+
+    /// Apple TV has no web view, and so no YouTube player. YouTube leads anywhere: not for kids profiles.
+    private var showsYouTube: Bool {
+        #if os(iOS)
+        return !ProfileStore.shared.isKidsMode
+        #else
+        return false
+        #endif
+    }
+
+    @ViewBuilder
+    private var youtubeChannels: some View {
+        #if os(iOS)
+        YouTubeChannels()
+        #endif
     }
 
     @ViewBuilder
@@ -196,6 +218,9 @@ struct LiveTVView: View {
         filterButton(.recents, title: "Recent", icon: "clock", count: library.recentChannelIDs.count, vertical: vertical)
         filterButton(.sports, title: "Sports", icon: "sportscourt", count: vertical ? sportsChannels.count : 0, vertical: vertical)
         filterButton(.all, title: "All Channels", icon: "square.grid.2x2", count: store.channels.count, vertical: vertical)
+        if showsYouTube {
+            filterButton(.youtube, title: "YouTube", icon: "play.rectangle", count: library.youtube.count, vertical: vertical)
+        }
         ForEach(store.liveCategories.filter { !library.isHidden(category: "live:\($0.id)") }) { cat in
             filterButton(.category(cat.id), title: cat.name, icon: nil, count: store.channelsByCategory[cat.id]?.count ?? 0, vertical: vertical)
         }
@@ -243,6 +268,7 @@ struct LiveTVView: View {
         case .favorites: library.favoriteChannelIDs.compactMap { store.channel($0) }
         case .recents: library.recentChannelIDs.compactMap { store.channel($0) }
         case .sports: sportsChannels
+        case .youtube: []
         case .all: store.channels.filter { !library.isHidden(category: "live:\($0.categoryID)") }
         case .category(let id): store.channelsByCategory[id] ?? []
         }
@@ -269,7 +295,9 @@ struct LiveTVView: View {
     private var channelList: some View {
         let list = filtered
         return Group {
-            if list.isEmpty, narrow.isActive {
+            if filter == .youtube, showsYouTube {
+                youtubeChannels
+            } else if list.isEmpty, narrow.isActive {
                 EmptyStateView(icon: "tv", title: "Nothing here", message: "No channels match.", actionTitle: "Clear filters") { narrow = ChannelFilter() }
             } else if list.isEmpty {
                 EmptyStateView(icon: filter == .favorites ? "star" : (filter == .sports ? "sportscourt" : "tv"),

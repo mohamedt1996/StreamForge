@@ -142,6 +142,12 @@ struct RouteView: View {
         case .upNext: UpNextListView()
         case .pick: PickView()
         case .calendar: CalendarView()
+        case .youtube(let follow):
+            #if os(iOS)
+            YouTubeView(follow: follow)
+            #else
+            EmptyView()
+            #endif
         }
     }
 }
