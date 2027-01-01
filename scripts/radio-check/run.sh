@@ -61,7 +61,7 @@ pages() {
     SF_TMDB_KEY="${SF_TMDB_KEY:-}" SF_OMDB_KEY="${SF_OMDB_KEY:-}" > "$1-$3-$LOG" 2>&1
   STATUS=$?
   kill "$CAMERA"
-  grep -E "error: |Executed [0-9]+ test|^SHOT |^LIVE |^RADIO |^SAMPLE |^SIRI \*\* TEST" "$1-$3-$LOG" | head -140
+  grep -E "error: |Executed [0-9]+ test|^SHOT |^LIVE |^RADIO |^SAMPLE |^SIRI |\*\* TEST" "$1-$3-$LOG" | head -140
   [[ $STATUS -ne 0 ]] && tail -40 "$1-$3-$LOG"
   xcrun simctl shutdown "$ID"
   return $STATUS
