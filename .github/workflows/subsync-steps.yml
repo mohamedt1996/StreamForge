@@ -1,0 +1,20 @@
+name: Subtitle timing, piece by piece
+on:
+  push:
+    branches: ["claude/subtitle-sync-bench"]
+    paths: [scripts/subsync/steps.txt]
+permissions: { actions: read, contents: read }
+jobs:
+  steps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "RUN=$(head -1 scripts/subsync/steps.txt)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with: { pattern: "prep-*", path: data, merge-multiple: true, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: voice, path: voice, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}" }
+      - run: |
+          python3 -m venv v; v/bin/pip -q install numpy
+          v/bin/python scripts/subsync/steps.py data voice/voice.npz voice/truth.json
