@@ -28,7 +28,8 @@ final class WhereToCase: XCTestCase {
         let tmdb = MetadataService.shared.tmdb
         for (id, name, type) in [(632702, "Kira & El Gin", MediaType.movie), (139471, "Family Matter", .series), (84958, "Loki", .series)] {
             let found = try await tmdb.watchProviders(id: id, type: type).listing(in: "EG")
-            print("LIVE \(name): \(found.offers.map { "\($0.name) \($0.kinds)" }) page \(found.page?.absoluteString ?? "-")")
+            let offers: [String] = found.offers.map { offer in offer.name + " " + offer.kinds.map(\.label).joined(separator: "+") }
+            print("LIVE", name, offers, found.page?.absoluteString ?? "-")
             router.push(.detail(MediaItem(id: "bench:\(id)", type: type, title: name, tmdbID: id, origin: .tmdb(id: id))))
             await shoot("\(id)", after: 14)
             #if os(tvOS)
@@ -66,7 +67,12 @@ final class WhereToCase: XCTestCase {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController
     }
     private func scrollView() -> UIScrollView? {
-        func all(_ v: UIView) -> [UIScrollView] { ((v as? UIScrollView).map { [$0] } ?? []) + v.subviews.flatMap(all) }
-        return presenter.flatMap { all($0.view) }.filter { $0.window != nil && $0.contentSize.height > $0.bounds.height + 100 && $0.bounds.width > 600 }.last
+        var found: UIScrollView?
+        func look(_ view: UIView) {
+            if let s = view as? UIScrollView, s.window != nil, s.bounds.width > 600, s.contentSize.height > s.bounds.height + 100 { found = s }
+            for v in view.subviews { look(v) }
+        }
+        if let root = presenter?.view { look(root) }
+        return found
     }
 }
