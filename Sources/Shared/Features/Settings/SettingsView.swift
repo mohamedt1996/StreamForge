@@ -687,6 +687,7 @@ struct MetadataSettingsView: View {
     @State private var tmdb = AppSettings.shared.tmdbKey
     @State private var omdb = AppSettings.shared.omdbKey
     @State private var fanart = AppSettings.shared.fanartKey
+    @State private var youtube = AppSettings.shared.youtubeKey
 
     var body: some View {
         @Bindable var settings = settings
@@ -715,6 +716,9 @@ struct MetadataSettingsView: View {
                 SecureField("TMDB API key or read token", text: $tmdb).onChange(of: tmdb) { settings.tmdbKey = tmdb }
                 SecureField("OMDb API key", text: $omdb).onChange(of: omdb) { settings.omdbKey = omdb }
                 SecureField("Fanart.tv API key", text: $fanart).onChange(of: fanart) { settings.fanartKey = fanart }
+                #if os(iOS)
+                SecureField("YouTube data key, to follow channels by @name", text: $youtube).onChange(of: youtube) { settings.youtubeKey = youtube }
+                #endif
             } header: {
                 Text("API keys")
             } footer: {

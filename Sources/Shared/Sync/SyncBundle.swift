@@ -59,7 +59,7 @@ enum SyncService {
         let settings = AppSettings.shared
         let profiles = ProfileStore.shared
         let keys: [String: String] = [
-            "tmdb": settings.tmdbKey, "omdb": settings.omdbKey, "fanart": settings.fanartKey,
+            "tmdb": settings.tmdbKey, "omdb": settings.omdbKey, "fanart": settings.fanartKey, "youtube": settings.youtubeKey,
             "traktClient": settings.traktClientID, "traktSecret": settings.traktClientSecret,
             "torrServerPassword": settings.torrServerPassword,
         ].filter { !$0.value.isEmpty }
@@ -105,6 +105,7 @@ enum SyncService {
         if let v = b.keys["tmdb"] { settings.tmdbKey = v }
         if let v = b.keys["omdb"] { settings.omdbKey = v }
         if let v = b.keys["fanart"] { settings.fanartKey = v }
+        if let v = b.keys["youtube"] { settings.youtubeKey = v }
         if let v = b.keys["traktClient"] { settings.traktClientID = v }
         if let v = b.keys["traktSecret"] { settings.traktClientSecret = v }
         if let v = b.keys["torrServerPassword"] { settings.torrServerPassword = v }

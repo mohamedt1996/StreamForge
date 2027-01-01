@@ -188,11 +188,12 @@ Unknown fields are ignored; missing optional fields are fine.
 | `watched` | `<profile>\|<itemKey or episodeKey>` | `{"profile", "key"}` — delete = unwatched |
 | `favorites` | `<profile>\|<itemKey>` | `{"profile", "item": Item, "addedAt": ms}` — delete = removed |
 | `channels` | `<profile>\|<serverUUID>\|<channelId>` | `{"profile", "serverId", "channelId", "favorite": true}` — delete = unfavourited |
+| `youtube` | `<profile>\|<id>` | `{"profile", "id", "name"}` — followed on YouTube: a channel (`UC…`), a playlist or a video id; `name` as it was when followed. Delete = unfollowed |
 | `addons` | transport (manifest) URL | `{"transportUrl", "name", "enabled": true, "order": 0}` — clients fetch the manifest themselves |
 | `servers` | Dispatcharr server UUID (lowercase) | `{"name", "url", "username", "authMode": "xc"|"web"|"apiKey", "order": 0}` |
 | `profiles` | profile UUID | `{"name", "avatar", "color", "kids": false}` |
 | `settings` | key below | `{"value": any}` |
-| `secrets` | `server:<uuid>`, `key:tmdb`, `key:omdb`, `key:fanart`, `trakt`, `pin:<profile>`, `parentPin` | `{"xcPassword","webPassword","apiKey"}` / `{"value": "…"}` / Trakt token object |
+| `secrets` | `server:<uuid>`, `key:tmdb`, `key:omdb`, `key:fanart`, `key:youtube`, `trakt`, `pin:<profile>`, `parentPin` | `{"xcPassword","webPassword","apiKey"}` / `{"value": "…"}` / Trakt token object |
 | `dismissed` | `<collection>\|<id>` of a managed item, e.g. `addons\|https://…/manifest.json`, `servers\|<uuid>`, `settings\|seekStep` | `{"collection", "id", "dismissedAt": ms}` — the user removed an admin-managed item from their account (§5 *Dismissals*); delete = restore it |
 
 Synced `settings` keys (each client maps those it has; others are ignored):

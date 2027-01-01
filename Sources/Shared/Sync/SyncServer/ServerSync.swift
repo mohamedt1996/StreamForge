@@ -107,6 +107,8 @@ final class ServerSync {
         /// Older versions: the server the favorite channels were for.
         var channelServer: String?
         var channelsTagged: Bool?
+        /// Nil for state saved before YouTube channels synced.
+        var youtubeTracked: Bool?
         /// Record keys (collection + "\n" + id) the server admin manages for this user.
         var managed: Set<String> = []
         /// Values of managed settings (to put back when the user keeps the managed value).
@@ -125,7 +127,7 @@ final class ServerSync {
         init() {}
 
         enum CodingKeys: String, CodingKey {
-            case initialized, lastRev, known, legacyWatched, pendingAddons, channelServer, channelsTagged
+            case initialized, lastRev, known, legacyWatched, pendingAddons, channelServer, channelsTagged, youtubeTracked
             case managed, managedSettings, dismissed, locallyRemoved, held, managedTracked, managedNames
         }
 
@@ -138,6 +140,7 @@ final class ServerSync {
             pendingAddons = (try? c.decodeIfPresent([String: PendingAddon].self, forKey: .pendingAddons)) ?? [:]
             channelServer = try? c.decodeIfPresent(String.self, forKey: .channelServer)
             channelsTagged = try? c.decodeIfPresent(Bool.self, forKey: .channelsTagged)
+            youtubeTracked = try? c.decodeIfPresent(Bool.self, forKey: .youtubeTracked)
             managed = (try? c.decodeIfPresent(Set<String>.self, forKey: .managed)) ?? []
             managedSettings = (try? c.decodeIfPresent([String: SyncJSON].self, forKey: .managedSettings)) ?? [:]
             dismissed = (try? c.decodeIfPresent([String: Int64].self, forKey: .dismissed)) ?? [:]
@@ -289,6 +292,13 @@ final class ServerSync {
             state.managedTracked = true
             saveNow()
         }
+        if state.initialized, state.youtubeTracked != true {
+            // Older versions skipped what is followed on YouTube (and its key) but noted it as seen: forget
+            // those notes and pull everything once more.
+            state.known = state.known.filter { !$0.key.hasPrefix(Self.recordKey("youtube", "")) && $0.key != Self.recordKey("secrets", "key:youtube") }
+            state.lastRev = 0
+        }
+        state.youtubeTracked = true
         refreshManagedPrompts()
         _ = NetworkStatus.shared // starts watching: it calls networkReturned
         Task { await refreshMe() }
@@ -503,6 +513,7 @@ final class ServerSync {
         state.held = old.held
         state.managedNames = old.managedNames
         state.managedTracked = true
+        state.youtubeTracked = true
         outbox = [:]
         scan(baseline: true, previous: previous)
         state.initialized = true
