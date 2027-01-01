@@ -88,6 +88,20 @@ class FilmShakeTests {
         assertTrue(after.any { it.at in 1009.9..1010.2 })
     }
 
+    @Test fun aLoneBlastIsNoSong() {
+        // Nothing else to hear for a long time: it must not be taken for its own beat.
+        for (seed in 0L until 8L) {
+            val dice = Random(seed)
+            val pulse = FilmPulse()
+            val found = (0 until 45 * 50).flatMap { i ->
+                val t = i * 0.02
+                val b = blast(t, 29.0, 1.5, dice)
+                pulse.feed(PulseFrame(t, b ?: -60.0, b?.let { it - 6 + dice.nextGaussian() * 3 } ?: -60.0, b?.let { it - 12 + dice.nextGaussian() * 3 } ?: -60.0))
+            }
+            assertTrue("$seed: ${found.size}", found.size >= 5)
+        }
+    }
+
     @Test fun readsWhatThePlayerMeasures() {
         val frames = ArrayList<PulseFrame>()
         val reader = PulseReader { frames += it }

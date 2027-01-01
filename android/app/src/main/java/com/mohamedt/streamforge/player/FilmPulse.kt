@@ -38,8 +38,8 @@ class FilmPulse {
     /** Hands out a moment piece by piece. [FilmShake.film] is for the caller to fill in. */
     fun feed(f: PulseFrame): List<FilmShake> {
         val out = ArrayList<FilmShake>(1)
-        // The film jumped.
-        frames.lastOrNull()?.let { if (f.time - it.time !in 0.005..0.1) { finish(out); frames.clear(); on = false; tired = false } }
+        // The film jumped: what came before is over.
+        frames.lastOrNull()?.let { if (f.time - it.time !in 0.005..0.1) { frames.clear(); piece.clear(); hit = false; struck = false; on = false; tired = false } }
         frames += Frame(f.time, f.low)
         beat.feed(f)
         if (f.mid > -50) {
@@ -154,6 +154,9 @@ internal class Beat {
     /** How well the beats fit onto themselves, moved by 0.3 to 2.6 s. */
     private fun repeats(beats: DoubleArray): Double {
         val n = beats.size
+        // A song goes on in nearly every second; a lone blast would only be compared with itself.
+        val seconds = DoubleArray(n / 50) { k -> (0 until 50).sumOf { beats[k * 50 + it] } }
+        if (seconds.count { it >= 0.3 * seconds.average() } < 0.75 * seconds.size) return 0.0
         val s = DoubleArray(n) { i -> ((if (i > 0) beats[i - 1] else 0.0) + beats[i] + (if (i < n - 1) beats[i + 1] else 0.0)) / 3 }
         val mean = s.average()
         for (i in s.indices) s[i] -= mean
