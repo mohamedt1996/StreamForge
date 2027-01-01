@@ -29,3 +29,24 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "prep-${{ matrix.i }}", path: out }
+  train:
+    needs: prep
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "prep-*", path: data, merge-multiple: true }
+      - run: |
+          ls -la data; python3 -m venv v; v/bin/pip -q install numpy; v/bin/pip -q install torch --index-url https://download.pytorch.org/whl/cpu
+          v/bin/python scripts/subsync/train.py data
+          v/bin/python scripts/subsync/eval.py data voice.npz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voice
+          path: |
+            voice.npz
+            net.json
+            truth.json
