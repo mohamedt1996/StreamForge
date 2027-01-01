@@ -1,0 +1,26 @@
+name: Subtitle timing, more films
+on:
+  push:
+    branches: ["claude/subtitle-sync-bench"]
+    paths: [scripts/subsync/more.txt]
+permissions: { actions: read, contents: read }
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix: { film: [Charade_0, Detour_0, The_Last_Man_on_Earth_0, The_Hitch_Hiker_1, A_Star_Is_Born_0, Nothing_Sacred_0, Quicksand_0, TPB_AFK_0, Pioneer_One_0, reefer_madness1938, JungleBook, BloodyPitOfHorror] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "RUN=$(head -1 scripts/subsync/more.txt)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with: { name: films, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}" }
+      - run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q >/dev/null; sudo apt-get install -yq ffmpeg >/dev/null; }
+          python3 -c "import json; json.dump([f for f in json.load(open('films.json')) if f['name']=='${{ matrix.film }}'],open('one.json','w'))"
+          python3 -m venv v; v/bin/pip -q install numpy onnxruntime; mkdir sv; v/bin/pip -q download silero-vad --no-deps -d sv; unzip -qo sv/*.whl -d sv
+          v/bin/python scripts/subsync/prep.py sv/silero_vad/data/silero_vad_16k_sequence.onnx one.json 0 1 out
+      - uses: actions/upload-artifact@v4
+        with: { name: "prep-${{ matrix.film }}", path: out }

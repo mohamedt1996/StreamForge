@@ -2,7 +2,7 @@ name: Subtitle timing bench
 on:
   push:
     branches: ["claude/subtitle-sync-bench"]
-    paths: [scripts/subsync/teach.txt]
+    paths: [scripts/subsync/films.txt]
 jobs:
   films:
     runs-on: ubuntu-latest

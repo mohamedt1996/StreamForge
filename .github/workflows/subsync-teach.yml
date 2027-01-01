@@ -1,0 +1,27 @@
+name: Subtitle timing, teach
+on:
+  push:
+    branches: ["claude/subtitle-sync-bench"]
+    paths: [scripts/subsync/teach.txt]
+permissions: { actions: read, contents: read }
+jobs:
+  teach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir data; for run in $(grep -E '^[0-9]+$' scripts/subsync/teach.txt); do gh run download $run -p 'prep-*' -D got || true; done; find got -name '*.npz' -exec mv {} data/ \;; ls -la data
+          python3 -m venv v; v/bin/pip -q install numpy; v/bin/pip -q install torch --index-url https://download.pytorch.org/whl/cpu
+          v/bin/python scripts/subsync/train.py data
+      - run: TRIES=1200 v/bin/python scripts/subsync/eval.py data voice.npz
+      - run: HELD=1 TRIES=1200 v/bin/python scripts/subsync/steps.py data voice.npz truth.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voice
+          path: |
+            voice.npz
+            net.json
+            truth.json
