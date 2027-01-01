@@ -170,9 +170,31 @@ extension PlayerScreen {
         }
         sectionLabel("Timing")
         stepperRow(value: model.subtitleDelay, unit: "s", step: 0.25) { model.subtitleDelay = $0 }
+        subtitleSyncRow
         sectionLabel("Size")
         stepperRow(value: model.subtitleScale, unit: "×", step: 0.1) { model.subtitleScale = max(0.4, min(3, $0)) }
         subtitleStyleSection
+    }
+
+    /// What lining up with the voices did to this subtitle, and the way back.
+    @ViewBuilder var subtitleSyncRow: some View {
+        let sync = model.subtitleSync
+        if sync.state != .off {
+            Text(syncNote(sync)).font(.caption).foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 14)
+            // One button for everything: on Apple TV the focus would jump away if it did.
+            let moves = sync.state == .listening || sync.state == .moved
+            optionRow(sync.state == .listening ? "Stop" : moves ? "Undo" : "Line up", selected: false) { moves ? sync.undo() : sync.again() }
+        }
+    }
+
+    private func syncNote(_ sync: SubtitleSync) -> String {
+        switch sync.state {
+        case .off, .undone: "Not lined up with the voices".localizedUI
+        case .listening: "Listening to line it up with the voices…".localizedUI
+        case .moved: String(format: "Lined up with the voices: %@ s".localizedUI, String(format: "%+.1f", sync.shift))
+        case .inTime: "In time with the voices".localizedUI
+        case .unsure: "The voices don't show where it belongs".localizedUI
+        }
     }
 
     @ViewBuilder var subtitleStyleSection: some View {

@@ -21,6 +21,8 @@ data class SettingsValues(
     val audioLanguage: String = java.util.Locale.getDefault().language.ifEmpty { "en" },
     val subtitleLanguage: String = java.util.Locale.getDefault().language.ifEmpty { "en" },
     val autoSubtitles: Boolean = false,
+    /** Put subtitles from addons on the voices. */
+    val subtitleSync: Boolean = true,
     val subtitleScale: Float = 1.0f,
     val subtitleColor: String = "#FFFFFFFF",
     val subtitleBackground: Boolean = false,

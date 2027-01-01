@@ -399,6 +399,7 @@
 "In the TV Guide" = "En la guía de TV";
 "In the TV guide" = "En la guía de TV";
 "In the tv guide" = "En la guía de TV";
+"In time with the voices" = "En sincronía con las voces";
 "Install" = "Instalar";
 "Install Addon" = "Instalar complemento";
 "Install addon" = "Instalar complemento";
@@ -446,6 +447,11 @@
 "Letterboxd: Settings > Data > Export your data, then choose the ZIP here. IMDb: open your watchlist or ratings on the website, press Export, then choose the CSV." = "Letterboxd: Settings > Data > Export your data y elige aquí el ZIP. IMDb: abre tu lista o tus puntuaciones en la web, pulsa Export y elige el CSV.";
 "Letterboxd: settings > data > export your data, then choose the zip here. imdb: open your watchlist or ratings on the website, press export, then choose the csv." = "Letterboxd: Settings > Data > Export your data y elige aquí el ZIP. IMDb: abre tu lista o tus puntuaciones en la web, pulsa Export y elige el CSV.";
 "Library" = "Biblioteca";
+"Line up" = "Sincronizar";
+"Line up addon subtitles with the voices" = "Sincronizar los subtítulos de los complementos con las voces";
+"Lined up with the voices: %@ s" = "Sincronizados con las voces: %@ s";
+"Lined up with the voices: %lld s" = "Sincronizados con las voces: %lld s";
+"Listening to line it up with the voices…" = "Escuchando para sincronizarlos con las voces…";
 "Lists" = "Listas";
 "Live" = "En directo";
 "Live Sports Now" = "Deportes en directo";
@@ -477,6 +483,8 @@
 "More like this" = "Más como este";
 "More sources" = "Más fuentes";
 "Move closer to the router, use a cable, or choose 720p sources." = "Acércate al router, usa un cable o elige fuentes de 720p.";
+"Moves a subtitle that comes early or late to where people speak. It listens to what is already loaded, so it uses no extra data. Undo is in the player, under Subtitles." = "Mueve un subtítulo adelantado o atrasado a donde se habla. Escucha lo que ya está cargado, así que no gasta más datos. Para deshacerlo: en el reproductor, en Subtítulos.";
+"Moves a subtitle that comes early or late to where people speak. it listens to what is already loaded, so it uses no extra data. undo is in the player, under subtitles." = "Mueve un subtítulo adelantado o atrasado a donde se habla. Escucha lo que ya está cargado, así que no gasta más datos. Para deshacerlo: en el reproductor, en Subtítulos.";
 "Movie" = "Película";
 "Movies" = "Películas";
 "Movies, series, channels" = "Películas, series, canales";
@@ -556,6 +564,7 @@
 "Not available in the kids profile on the TV" = "No disponible en el perfil infantil de la TV";
 "Not available in the kids profile on the tv" = "No disponible en el perfil infantil de la TV";
 "Not enough free storage" = "No hay espacio suficiente";
+"Not lined up with the voices" = "Sin sincronizar con las voces";
 "Not now" = "Ahora no";
 "Not set up" = "Sin configurar";
 "Not tested on mobile data. The test downloads about 27 MB." = "Sin probar con datos móviles. La prueba descarga unos 27 MB.";
@@ -839,6 +848,8 @@
 "Subtitle size" = "Tamaño de los subtítulos";
 "Subtitle style" = "Estilo de los subtítulos";
 "Subtitles" = "Subtítulos";
+"Subtitles lined up with the voices: %@ s" = "Subtítulos sincronizados con las voces: %@ s";
+"Subtitles lined up with the voices: %lld s" = "Subtítulos sincronizados con las voces: %lld s";
 "Switch Profile…" = "Cambiar de perfil…";
 "Switch profile" = "Cambiar de perfil";
 "Switch profile…" = "Cambiar de perfil…";
@@ -898,6 +909,7 @@
 "The tv doesn't have %lld" = "La TV no tiene %lld";
 "The tv found no source" = "La TV no encontró ninguna fuente";
 "The tv shows the page i open here" = "La TV muestra la página que abro aquí";
+"The voices don't show where it belongs" = "Las voces no dejan claro dónde va";
 "There is no account called %@ yet" = "Todavía no hay ninguna cuenta llamada %@";
 "There is no account called %@ yet. Check the spelling, or create it." = "Todavía no hay ninguna cuenta llamada %@. Revisa cómo está escrito o créala.";
 "There is no account called %@ yet. check the spelling, or create it." = "Todavía no hay ninguna cuenta llamada %@. Revisa cómo está escrito o créala.";

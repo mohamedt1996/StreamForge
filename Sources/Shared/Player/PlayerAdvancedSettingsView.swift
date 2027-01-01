@@ -20,6 +20,11 @@ struct PlayerAdvancedSettingsView: View {
             }
             #endif
             Section {
+                Toggle("Line up addon subtitles with the voices", isOn: $prefs.values.subtitleSync)
+            } footer: {
+                Text("Moves a subtitle that comes early or late to where people speak. It listens to what is already loaded, so it uses no extra data. Undo is in the player, under Subtitles.")
+            }
+            Section {
                 SubtitlePreview(values: prefs.values)
                     .listRowInsets(EdgeInsets())
                 Picker("Font", selection: $prefs.values.subFont) {

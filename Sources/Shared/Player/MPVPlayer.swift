@@ -455,6 +455,36 @@ final class MPVPlayer {
         }
     }
 
+    // MARK: Listening ahead (SubtitleSync)
+
+    /// Writes what is loaded between two moments to a Matroska file, and returns where that starts: at the keyframe
+    /// before `from`. mpv does nothing else meanwhile, a few hundredths of a second. Not for the main thread.
+    func writeLoaded(from: Double, to: Double, path: String) -> Double? {
+        // Like `copyVideoFrame`, so it can't race `mpv_terminate_destroy`.
+        queue.sync { () -> Double? in
+            guard let mpv = self.handle else { return nil }
+            func run(_ args: [String]) {
+                var words: [UnsafePointer<CChar>?] = args.map { UnsafePointer(strdup($0)) }
+                words.append(nil)
+                mpv_command(mpv, &words)
+                for word in words where word != nil { free(UnsafeMutablePointer(mutating: word)) }
+            }
+            let a = String(format: "%.3f", from), b = String(format: "%.3f", to)
+            // mpv only tells where it would cut through its A-B loop, which stays off.
+            mpv_set_property_string(mpv, "ab-loop-count", "0")
+            mpv_set_property_string(mpv, "ab-loop-a", a)
+            mpv_set_property_string(mpv, "ab-loop-b", b)
+            run(["ab-loop-align-cache"])
+            var start = Double()
+            let known = mpv_get_property(mpv, "ab-loop-a", MPV_FORMAT_DOUBLE, &start) >= 0
+            mpv_set_property_string(mpv, "ab-loop-a", "no")
+            mpv_set_property_string(mpv, "ab-loop-b", "no")
+            guard known else { return nil }
+            run(["dump-cache", a, b, path])
+            return start
+        }
+    }
+
     // MARK: Frame capture (Picture in Picture fallback)
 
     /// Grabs the current decoded video frame (no subtitles/OSD) as a 32BGRA pixel buffer.
