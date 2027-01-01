@@ -51,7 +51,8 @@ class SyncPlan(private val mostBytes: Double = 6e6) {
         if (range.endInclusive - position < 10 && !atEnd) return null
         // Nothing is gained by what comes much later.
         val end = min(range.endInclusive, position + 600)
-        var from = max(range.start, position - 60)
+        // In some files the first picture shows a little after where the range says it starts.
+        var from = max(range.start + 0.5, position - 60)
         // A piece starts at the keyframe before: half a second more, or the one just heard would come again.
         for (h in heard.sortedBy { it.start }) if (h.start <= from + 1 && h.end + 0.5 > from) from = h.end + 0.5
         val length = min(PIECE, max(4.0, mostBytes / max(1.0, loaded.bytes / max(1.0, loaded.ranges.sumOf { it.endInclusive - it.start }))))

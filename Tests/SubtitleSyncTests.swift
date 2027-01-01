@@ -108,14 +108,14 @@ final class SubtitleSyncTests: XCTestCase {
         // Nothing while the film itself waits for data.
         XCTAssertNil(plan.next(position: 1000, duration: 6000, loaded: loaded(990, 1005)))
         XCTAssertNil(plan.next(position: 1000, duration: 6000, loaded: nil))
-        XCTAssertEqual(plan.next(position: 1000, duration: 6000, loaded: loaded(980, 1100)), .init(from: 980, to: 1000))
-        plan.add(start: 979, voice: [Float](repeating: 0, count: 21 * 50), end: 1000)
+        XCTAssertEqual(plan.next(position: 1000, duration: 6000, loaded: loaded(980, 1100)), .init(from: 980.5, to: 1000.5))
+        plan.add(start: 979, voice: [Float](repeating: 0, count: 21 * 50), end: 1000.5)
         // On from there, without hearing the last seconds again.
-        XCTAssertEqual(plan.next(position: 1001, duration: 6000, loaded: loaded(980, 1100)), .init(from: 1000.5, to: 1020.5))
+        XCTAssertEqual(plan.next(position: 1001, duration: 6000, loaded: loaded(980, 1100)), .init(from: 1001, to: 1021))
         // A film of 70 Mbit/s comes in smaller pieces.
-        XCTAssertEqual(SyncPlan().next(position: 1000, duration: 6000, loaded: loaded(980, 1020, rate: 9e6)), .init(from: 980, to: 984))
+        XCTAssertEqual(SyncPlan().next(position: 1000, duration: 6000, loaded: loaded(980, 1020, rate: 9e6)), .init(from: 980.5, to: 984.5))
         // The rest of a film, however short.
-        XCTAssertEqual(SyncPlan().next(position: 5980, duration: 5991, loaded: loaded(5970, 5990)), .init(from: 5970, to: 5990))
+        XCTAssertEqual(SyncPlan().next(position: 5980, duration: 5991, loaded: loaded(5970, 5990)), .init(from: 5970.5, to: 5990))
     }
 
     func testLooksAgainLaterAndGivesUpInTime() {

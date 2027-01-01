@@ -57,7 +57,8 @@ struct SyncPlan {
         if range.upperBound - position < 10, !atEnd { return nil }
         // Nothing is gained by what comes much later.
         let end = min(range.upperBound, position + 600)
-        var from = max(range.lowerBound, position - 60)
+        // In some files the first picture shows a little after where the range says it starts.
+        var from = max(range.lowerBound + 0.5, position - 60)
         // A piece starts at the keyframe before: half a second more, or the one just heard would come again.
         for h in heard.sorted(by: { $0.start < $1.start }) where h.start <= from + 1 && h.end + 0.5 > from { from = h.end + 0.5 }
         let seconds = loaded.ranges.reduce(0) { $0 + $1.upperBound - $1.lowerBound }

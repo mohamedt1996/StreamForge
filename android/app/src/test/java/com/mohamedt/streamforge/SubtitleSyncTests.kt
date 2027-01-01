@@ -111,11 +111,11 @@ class SubtitleSyncTests {
         assertNull(plan.next(1000.0, 6000.0, loaded(990.0, 1005.0)))
         assertNull(plan.next(1000.0, 6000.0, null))
         var piece = plan.next(1000.0, 6000.0, loaded(980.0, 1100.0))!!
-        assertEquals(980.0, piece.from, 1e-6); assertEquals(1000.0, piece.to, 1e-6)
+        assertEquals(980.5, piece.from, 1e-6); assertEquals(1000.5, piece.to, 1e-6)
         plan.add(979.0, FloatArray(21 * 50), piece.to)
         piece = plan.next(1001.0, 6000.0, loaded(980.0, 1100.0))!!
         // On from there, without hearing the last seconds again.
-        assertEquals(1000.5, piece.from, 1e-6)
+        assertEquals(1001.0, piece.from, 1e-6)
         // A film of 70 Mbit/s comes in smaller pieces.
         assertEquals(4.0, SyncPlan().next(1000.0, 6000.0, loaded(980.0, 1020.0, 9e6))!!.let { it.to - it.from }, 1e-6)
         // A weak TV writes less at a time.
