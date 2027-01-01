@@ -188,6 +188,7 @@ Unknown fields are ignored; missing optional fields are fine.
 | `watched` | `<profile>\|<itemKey or episodeKey>` | `{"profile", "key"}` — delete = unwatched |
 | `favorites` | `<profile>\|<itemKey>` | `{"profile", "item": Item, "addedAt": ms}` — delete = removed |
 | `channels` | `<profile>\|<serverUUID>\|<channelId>` | `{"profile", "serverId", "channelId", "favorite": true}` — delete = unfavourited |
+| `stations` | `<profile>\|<station id>` | `{"profile", "name", "url", "picture"?, "country"?, "tags"?, "codec"?, "bitrate"?, "addedAt"}` — favourite radio stations; the id is radio-browser.info's `stationuuid`. Stations of a playlist are `channels`. Delete = unfavourited |
 | `addons` | transport (manifest) URL | `{"transportUrl", "name", "enabled": true, "order": 0}` — clients fetch the manifest themselves |
 | `servers` | Dispatcharr server UUID (lowercase) | `{"name", "url", "username", "authMode": "xc"|"web"|"apiKey", "order": 0}` |
 | `profiles` | profile UUID | `{"name", "avatar", "color", "kids": false}` |

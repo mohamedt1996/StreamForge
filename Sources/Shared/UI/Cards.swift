@@ -155,12 +155,13 @@ struct ChannelLogo: View {
     var url: URL?
     var name: String
     var size: CGFloat = 44
+    var symbol = "tv"
 
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.22, style: .continuous).fill(Theme.surfaceHigh)
             if url != nil {
-                RemoteImage(url: url, size: CGSize(width: size, height: size), contentMode: .fit, placeholderSymbol: "tv")
+                RemoteImage(url: url, size: CGSize(width: size, height: size), contentMode: .fit, placeholderSymbol: symbol)
                     .padding(size * 0.12)
             } else {
                 Text(initials).font(.app(size * 0.32, .bold)).foregroundStyle(.white.opacity(0.8))

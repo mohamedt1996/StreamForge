@@ -153,6 +153,7 @@ final class MultiviewModel {
     var channelIDs: Set<Int> { Set(tiles.map(\.channel.id)) }
 
     init(channels: [XCChannel]) {
+        RadioPlayer.shared.makeWay()
         for ch in channels { add(ch) }
     }
 

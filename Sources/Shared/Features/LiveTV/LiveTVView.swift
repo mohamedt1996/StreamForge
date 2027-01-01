@@ -17,9 +17,13 @@ struct LiveTVView: View {
     var body: some View {
         Group {
             if !store.isConfigured {
+                VStack(spacing: 0) {
                 EmptyStateView(icon: "dot.radiowaves.left.and.right", title: "No channels yet",
                                message: "Add your Dispatcharr server here, or a playlist on your StreamForge Sync server, to watch live channels with the full TV guide.",
                                actionTitle: "Add Server") { router.push(.settings) }
+                // Radio needs no server.
+                radioButton.buttonStyle(.bordered).padding(.bottom, 40)
+                }
             } else if case .failed(let msg) = store.liveState, store.channels.isEmpty {
                 VStack {
                     #if os(tvOS)
@@ -44,6 +48,7 @@ struct LiveTVView: View {
         #if os(iOS)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { sourceMenu }
+            ToolbarItem(placement: .primaryAction) { radioButton }
             ToolbarItem(placement: .primaryAction) {
                 Button { router.push(.guide) } label: { Label("Guide", systemImage: "calendar.day.timeline.left") }
             }
@@ -81,6 +86,7 @@ struct LiveTVView: View {
                     }
                     .font(.callout.weight(.semibold))
                     .padding(.bottom, 10)
+                    radioButton.font(.callout.weight(.semibold)).padding(.bottom, 10)
                     sourceMenu
                     narrowRow
                     filterButtons(vertical: true)
@@ -147,6 +153,14 @@ struct LiveTVView: View {
             .searchable(text: $narrow.query, prompt: "Filter channels")
         }
         #endif
+    }
+
+    /// Not in a kids profile: nobody vouches for what the stations of a public directory say.
+    @ViewBuilder
+    private var radioButton: some View {
+        if !ProfileStore.shared.isKidsMode {
+            Button { router.push(.radio) } label: { Label("Radio", systemImage: "radio") }
+        }
     }
 
     /// Opens the filter, and says what is chosen (TV and iPad).

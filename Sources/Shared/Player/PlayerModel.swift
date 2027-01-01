@@ -56,6 +56,10 @@ final class PlayerCoordinator {
         #if os(iOS)
         if RemotePhone.shared.takes(channel) { return }
         #endif
+        if channel.isRadio {
+            LibraryStore.shared.recordChannel(channel.id)
+            return RadioPlayer.shared.play(RadioStation(channel), in: list.filter(\.isRadio).map(RadioStation.init))
+        }
         let store = DispatcharrStore.shared
         guard let live = store.liveSource(channel.id), let url = live.client.playURL(live.id) else { return }
         let server = live.server
@@ -365,6 +369,7 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     init(request: PlaybackRequest) {
         self.request = request
+        RadioPlayer.shared.makeWay()
         let s = AppSettings.shared.values
         player = MPVPlayer(options: .init(
             hwdec: s.hwdec.rawValue, hdr: s.hdrPassthrough, cacheMB: s.demuxerCacheMB, userAgent: s.customUserAgent,

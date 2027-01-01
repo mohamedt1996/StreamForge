@@ -107,6 +107,8 @@ final class ServerSync {
         /// Older versions: the server the favorite channels were for.
         var channelServer: String?
         var channelsTagged: Bool?
+        /// Nil for state from before radio stations were synced: their records were skipped.
+        var stationsTracked: Bool?
         /// Record keys (collection + "\n" + id) the server admin manages for this user.
         var managed: Set<String> = []
         /// Values of managed settings (to put back when the user keeps the managed value).
@@ -125,7 +127,7 @@ final class ServerSync {
         init() {}
 
         enum CodingKeys: String, CodingKey {
-            case initialized, lastRev, known, legacyWatched, pendingAddons, channelServer, channelsTagged
+            case initialized, lastRev, known, legacyWatched, pendingAddons, channelServer, channelsTagged, stationsTracked
             case managed, managedSettings, dismissed, locallyRemoved, held, managedTracked, managedNames
         }
 
@@ -138,6 +140,7 @@ final class ServerSync {
             pendingAddons = (try? c.decodeIfPresent([String: PendingAddon].self, forKey: .pendingAddons)) ?? [:]
             channelServer = try? c.decodeIfPresent(String.self, forKey: .channelServer)
             channelsTagged = try? c.decodeIfPresent(Bool.self, forKey: .channelsTagged)
+            stationsTracked = try? c.decodeIfPresent(Bool.self, forKey: .stationsTracked)
             managed = (try? c.decodeIfPresent(Set<String>.self, forKey: .managed)) ?? []
             managedSettings = (try? c.decodeIfPresent([String: SyncJSON].self, forKey: .managedSettings)) ?? [:]
             dismissed = (try? c.decodeIfPresent([String: Int64].self, forKey: .dismissed)) ?? [:]
@@ -287,6 +290,13 @@ final class ServerSync {
             // which records are managed (records already applied are skipped by their updatedAt).
             state.lastRev = 0
             state.managedTracked = true
+            saveNow()
+        }
+        if state.stationsTracked != true {
+            // Radio stations other devices saved before this version: pull once more to learn them.
+            state.stationsTracked = true
+            state.known = state.known.filter { Self.splitKey($0.key).collection != "stations" }
+            state.lastRev = 0
             saveNow()
         }
         refreshManagedPrompts()

@@ -408,6 +408,19 @@ final class RemotePhone {
         return true
     }
 
+    /// A radio station: one of a playlist is a channel there too.
+    func takes(_ station: RadioStation) -> Bool {
+        guard isActive else { return false }
+        if let id = station.channelID {
+            link?.send(["t": .string("channel"), "id": .integer(id), "name": .string(station.name)])
+        } else {
+            guard state.radio else { return false }
+            link?.send(["t": .string("radio"), "id": .string(station.id), "station": ServerSync.stationJSON(station)])
+        }
+        said()
+        return true
+    }
+
     private func said() { note = String(format: "Playing on %@".localizedUI, connected ?? "") }
 }
 #endif

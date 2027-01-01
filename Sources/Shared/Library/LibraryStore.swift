@@ -41,6 +41,9 @@ final class LibraryStore {
         var favoriteDates: [String: Double]?
         /// Watched local key → canonical sync key (see SyncKeys).
         var watchedCanonical: [String: String]?
+        /// Radio, newest first.
+        var favoriteStations: [RadioStation]?
+        var recentStations: [RadioStation]?
     }
 
     private(set) var favorites: [MediaItem] = []
@@ -55,6 +58,8 @@ final class LibraryStore {
     private(set) var watched: Set<String> = []
     private(set) var lastChannelID: Int?
     private(set) var hiddenCategoryIDs: Set<String> = []
+    private(set) var favoriteStations: [RadioStation] = []
+    private(set) var recentStations: [RadioStation] = []
     @ObservationIgnored private var favoriteDates: [String: Double] = [:]
     @ObservationIgnored private var watchedCanonical: [String: String] = [:]
 
@@ -86,12 +91,15 @@ final class LibraryStore {
         hiddenCategoryIDs = s.hiddenCategoryIDs
         favoriteDates = s.favoriteDates ?? [:]
         watchedCanonical = s.watchedCanonical ?? [:]
+        favoriteStations = s.favoriteStations ?? []
+        recentStations = s.recentStations ?? []
     }
 
     private func currentSnapshot() -> Snapshot {
         Snapshot(favorites: favorites, favoriteChannelIDs: allFavoriteChannelIDs, recentChannelIDs: allRecentChannelIDs,
                  progress: progress, watched: watched, lastChannelID: lastChannelID, hiddenCategoryIDs: hiddenCategoryIDs,
-                 favoriteDates: favoriteDates, watchedCanonical: watchedCanonical)
+                 favoriteDates: favoriteDates, watchedCanonical: watchedCanonical,
+                 favoriteStations: favoriteStations, recentStations: recentStations)
     }
 
     private func apply(_ s: Snapshot) {
@@ -107,6 +115,8 @@ final class LibraryStore {
         // profile's maps into the new one.
         favoriteDates = s.favoriteDates ?? [:]
         watchedCanonical = s.watchedCanonical ?? [:]
+        favoriteStations = s.favoriteStations ?? []
+        recentStations = s.recentStations ?? []
     }
 
     private func scheduleSave() {
@@ -189,6 +199,8 @@ final class LibraryStore {
                 local.favorites = remote.favorites
                 local.favoriteChannelIDs = Self.keepingOthers(remote.favoriteChannelIDs, local.favoriteChannelIDs)
                 local.hiddenCategoryIDs = remote.hiddenCategoryIDs
+                // A copy from a version without radio doesn't know any.
+                if let stations = remote.favoriteStations { local.favoriteStations = stations }
             }
             FileStore.save(local, Self.fileName(id), mirrorToDefaults: true)
         }
@@ -323,6 +335,51 @@ final class LibraryStore {
         if allRecentChannelIDs.count > 20 { allRecentChannelIDs.removeLast(allRecentChannelIDs.count - 20) }
         lastChannelID = id
         scheduleSave()
+    }
+
+    // MARK: Radio
+
+    /// A playlist's station is a channel, and its star is the channel's.
+    func isFavorite(_ station: RadioStation) -> Bool {
+        if let channel = station.channelID { return isFavoriteChannel(channel) }
+        return favoriteStations.contains { $0.id == station.id }
+    }
+
+    /// The favorite stations, those of playlists among them.
+    var favoriteRadio: [RadioStation] { favoriteStations + favoriteChannelIDs.compactMap { DispatcharrStore.shared.channel($0) }.filter(\.isRadio).map(RadioStation.init) }
+
+    func toggleFavorite(_ station: RadioStation) {
+        // Siri knows stations by what it was told last.
+        defer { StreamForgeShortcuts.updateAppShortcutParameters() }
+        if let channel = station.channelID { return toggleFavoriteChannel(channel) }
+        if isFavorite(station) { favoriteStations.removeAll { $0.id == station.id } } else {
+            var new = station
+            new.addedAt = (Date().timeIntervalSince1970 * 1000).rounded()
+            favoriteStations.insert(new, at: 0)
+        }
+        scheduleSave()
+    }
+
+    func recordStation(_ station: RadioStation) {
+        recentStations = Array(([station] + recentStations.filter { $0.id != station.id }).prefix(30))
+        scheduleSave()
+    }
+
+    func syncStations(for id: UUID) -> [RadioStation] {
+        (id == profileID ? favoriteStations : FileStore.load(Snapshot.self, Self.fileName(id))?.favoriteStations) ?? []
+    }
+
+    /// A favorite station that came from the sync server; nil: no longer one.
+    func syncStation(_ stationID: String, _ station: RadioStation?, profile: UUID) {
+        let list = (syncStations(for: profile).filter { $0.id != stationID } + [station].compactMap { $0 }).sorted { ($0.addedAt ?? 0) > ($1.addedAt ?? 0) }
+        if profile == profileID {
+            favoriteStations = list
+            scheduleSave()
+        } else {
+            var snap = FileStore.load(Snapshot.self, Self.fileName(profile)) ?? Snapshot()
+            snap.favoriteStations = list
+            FileStore.save(snap, Self.fileName(profile), mirrorToDefaults: true)
+        }
     }
 
     // MARK: Categories

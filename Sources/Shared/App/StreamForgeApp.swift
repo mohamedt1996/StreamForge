@@ -217,6 +217,7 @@ enum Route: Hashable {
     case pick
     /// New episodes and films by day.
     case calendar
+    case radio
 }
 
 @MainActor

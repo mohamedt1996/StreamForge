@@ -65,13 +65,14 @@ so replayed, reordered or forged frames do nothing. The TV acts on nothing befor
 | `place` | `tab`, `screen`?, `query`?, `front`? | show the same page as the phone. Ignored while the TV plays, unless `front` is true: then the player closes |
 | `play` | `item`, `episode`?, `source`?, `position`? (s), `upcoming`? | play; without `source`, open the title and let the TV choose |
 | `channel` | `id`, `name` | tune a channel of the TV's own list |
+| `radio` | `id`, `station` | play a radio station (the record of the sync protocol's `stations`), only when the TV's state says `radio` |
 | `catchup` | `id`, `name`, `start`, `end` (ms), `title` | play an earlier programme |
 | `do` | `what`, `value`? | see below |
 | `ping` | | every 5 s; the TV answers `pong`. Either side gives up after 15 s of silence |
 
 `tab`: `home live movies series search activity settings`. `screen.kind`: `detail` (`item`),
 `person` (`id`, `name`), `collection` (`id`, `name`), `catalog` (`addonId`, `type`, `id`, `name`),
-`category` (`type`, `id`, `name`), `guide`, `recordings`, `calendar`.
+`category` (`type`, `id`, `name`), `guide`, `recordings`, `calendar`, `radio`.
 
 `do.what`: `toggle`, `play`, `pause`, `seek` (s), `seekBy` (s), `next`, `previous`, `stop`,
 `audio` (track id), `subtitle` (track id, -1 = off), `skip` (intro or credits), `volumeBy` (percent),
@@ -85,7 +86,7 @@ with `genres` added. `source`: `id`, `title`, `provider`, `detail`, `resolution`
 ## TV to phone
 
 `{"t":"state", …}` when something changes, at most twice a second: `tab`, `title` (open page),
-`arrows` (whether the TV can move its selection; Apple TV doesn't let apps do that), `kids`, and while
+`arrows` (whether the TV can move its selection; Apple TV doesn't let apps do that), `kids`, `radio` (whether it can play a station it is given), and while
 something plays `player`: `title`, `subtitle`, `poster`, `item`, `live`, `paused`, `buffering`,
 `position`, `duration`, `next`, `skip`, `audio` and `subtitles` (`id`, `name`, `on`).
 

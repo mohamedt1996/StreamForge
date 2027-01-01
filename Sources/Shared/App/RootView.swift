@@ -21,7 +21,7 @@ struct RootView: View {
                         .navigationDestination(for: Route.self) { RouteView(route: $0).followedByTV(tab, $0) }
                 }
                 #if os(iOS)
-                .safeAreaInset(edge: .bottom, spacing: 0) { RemoteBar() }
+                .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { RadioBar(); RemoteBar() } }
                 #endif
                 .tabItem { Label(tab.title.localizedUI, systemImage: tab.icon) }
                 .tag(tab)
@@ -142,6 +142,7 @@ struct RouteView: View {
         case .upNext: UpNextListView()
         case .pick: PickView()
         case .calendar: CalendarView()
+        case .radio: RadioView()
         }
     }
 }

@@ -775,3 +775,19 @@ The channel sent a message instead of video. It may be off air, or not available
 This channel is copy protected (DRM), so it can't play here.	هذه القناة محمية ضد النسخ (DRM)، لذا لا يمكن تشغيلها هنا.	Cette chaîne est protégée contre la copie (DRM) et ne peut pas être lue ici.	Este canal está protegido contra copia (DRM), así que no se puede reproducir aquí.
 The player doesn't know this channel's video format.	لا يتعرّف المشغّل على تنسيق فيديو هذه القناة.	Le lecteur ne connaît pas le format vidéo de cette chaîne.	El reproductor no reconoce el formato de video de este canal.
 The player can't open this channel (%s).	لا يستطيع المشغّل فتح هذه القناة (%s).	Le lecteur ne peut pas ouvrir cette chaîne (%s).	El reproductor no puede abrir este canal (%s).
+Radio	الراديو	Radio	Radio
+All stations	كل المحطات	Toutes les stations	Todas las emisoras
+My playlists	قوائمي	Mes playlists	Mis listas
+Genre	النوع	Genre	Género
+Search stations	ابحث عن محطة	Rechercher une station	Buscar emisoras
+Couldn't load stations	تعذّر تحميل المحطات	Impossible de charger les stations	No se pudieron cargar las emisoras
+No stations found	لا توجد محطات	Aucune station trouvée	No se encontraron emisoras
+Try another name, or fewer filters.	جرّب اسمًا آخر أو مرشّحات أقل.	Essayez un autre nom ou moins de filtres.	Prueba con otro nombre o menos filtros.
+Stations from radio-browser.info, a free public directory.	المحطات من radio-browser.info، وهو دليل عام مجاني.	Stations de radio-browser.info, un annuaire public gratuit.	Emisoras de radio-browser.info, un directorio público gratuito.
+Tap the star next to a station to keep it here.	اضغط النجمة بجانب المحطة لتبقى هنا.	Touchez l'étoile à côté d'une station pour la garder ici.	Toca la estrella junto a una emisora para guardarla aquí.
+This station isn't answering.	هذه المحطة لا تستجيب.	Cette station ne répond pas.	Esta emisora no responde.
+The radio directory isn't answering.	دليل الراديو لا يستجيب.	L'annuaire des radios ne répond pas.	El directorio de radios no responde.
+Remove from Favorites	إزالة من المفضلة	Retirer des favoris	Quitar de favoritos
+Previous station	المحطة السابقة	Station précédente	Emisora anterior
+Next station	المحطة التالية	Station suivante	Emisora siguiente
+Stop the radio	إيقاف الراديو	Arrêter la radio	Detener la radio

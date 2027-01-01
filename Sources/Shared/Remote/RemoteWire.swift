@@ -29,6 +29,8 @@ struct RemoteState: Equatable {
     /// The TV can move its selection when told to. Apple TV doesn't let apps do that.
     var arrows = false
     var kids = false
+    /// The TV can play a radio station it is given.
+    var radio = false
     var player: RemotePlaying?
 }
 
@@ -196,6 +198,7 @@ enum RemoteWire {
         case .guide: screen("guide", [:])
         case .recordings: screen("recordings", [:])
         case .calendar: screen("calendar", [:])
+        case .radio: screen("radio", [:])
         case .tmdbList, .library, .settings, .torrents, .upNext, .pick, .mediaServer, .watchTogether: return nil
         }
         return o
@@ -224,6 +227,7 @@ enum RemoteWire {
         case "guide": route = .guide
         case "recordings": route = .recordings
         case "calendar": route = .calendar
+        case "radio": route = .radio
         default: break
         }
         guard let route else { return nil }
@@ -233,7 +237,7 @@ enum RemoteWire {
     // MARK: State
 
     static func state(_ s: RemoteState) -> Message {
-        var o: Message = ["t": .string("state"), "arrows": .bool(s.arrows), "kids": .bool(s.kids)]
+        var o: Message = ["t": .string("state"), "arrows": .bool(s.arrows), "kids": .bool(s.kids), "radio": .bool(s.radio)]
         if let v = s.tab { o["tab"] = .string(v.rawValue) }
         if let v = s.title { o["title"] = .string(v) }
         guard let p = s.player else { return o }
@@ -250,7 +254,7 @@ enum RemoteWire {
 
     static func state(_ o: SyncJSON) -> RemoteState {
         var s = RemoteState(tab: o["tab"]?.stringValue.flatMap(AppTab.init(rawValue:)), title: o["title"]?.stringValue,
-                            arrows: o["arrows"]?.boolValue ?? false, kids: o["kids"]?.boolValue ?? false)
+                            arrows: o["arrows"]?.boolValue ?? false, kids: o["kids"]?.boolValue ?? false, radio: o["radio"]?.boolValue ?? false)
         if let p = o["player"] {
             s.player = RemotePlaying(title: p["title"]?.stringValue ?? "", subtitle: p["subtitle"]?.stringValue, poster: url(p["poster"]), item: item(p["item"]),
                                      live: p["live"]?.boolValue ?? false, paused: p["paused"]?.boolValue ?? false, buffering: p["buffering"]?.boolValue ?? false,

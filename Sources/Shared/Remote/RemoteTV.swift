@@ -214,8 +214,15 @@ final class RemoteTV {
     }
 
     private var state: RemoteState {
-        var s = RemoteState(tab: AppRouter.shared.tab, kids: ProfileStore.shared.isKidsMode)
-        guard PlayerCoordinator.shared.current != nil, let m = model else { return s }
+        var s = RemoteState(tab: AppRouter.shared.tab, kids: ProfileStore.shared.isKidsMode, radio: true)
+        guard PlayerCoordinator.shared.current != nil, let m = model else {
+            let radio = RadioPlayer.shared
+            if let station = radio.station {
+                s.player = RemotePlaying(title: station.name, subtitle: radio.errorText ?? radio.song ?? station.detail, poster: station.pictureURL, live: true,
+                                         paused: !radio.isPlaying, buffering: radio.isWaiting, next: radio.hasNext)
+            }
+            return s
+        }
         let item = m.request.item
         s.player = RemotePlaying(title: m.title, subtitle: m.subtitle, poster: item.poster ?? item.backdrop,
                                  item: SyncKeys.itemKey(item) == nil ? nil : item,
@@ -258,6 +265,13 @@ final class RemoteTV {
                                              start: Date(timeIntervalSince1970: start / 1000), end: Date(timeIntervalSince1970: end / 1000), hasArchive: true)
                 present { PlayerCoordinator.shared.playCatchup(channel, programme: programme) }
             }
+        case "radio":
+            guard !ProfileStore.shared.isKidsMode else { return note(phone, "Not available in the kids profile on the TV".localizedUI) }
+            guard let id = m["id"]?.stringValue, let data = m["station"], let station = ServerSync.station(id, data) else { return }
+            starting?.cancel()
+            closePlayer()
+            go(.init(tab: .live, route: .radio))
+            RadioPlayer.shared.play(station)
         case "do":
             if let what = m["what"]?.stringValue { act(what, m["value"]?.doubleValue) }
         default:
@@ -324,6 +338,18 @@ final class RemoteTV {
 
     private func act(_ what: String, _ value: Double?) {
         let m = PlayerCoordinator.shared.current == nil ? nil : model
+        let radio = RadioPlayer.shared
+        if m == nil, PlayerCoordinator.shared.multiview == nil, radio.station != nil {
+            switch what {
+            case "toggle", "ok": return radio.toggle()
+            case "play": return radio.resume()
+            case "pause": return radio.pause()
+            case "next": return radio.next()
+            case "previous": return radio.previous()
+            case "stop": return radio.stop()
+            default: break
+            }
+        }
         let step = Double(AppSettings.shared.values.seekStep)
         switch what {
         case "toggle", "ok": m?.togglePause()

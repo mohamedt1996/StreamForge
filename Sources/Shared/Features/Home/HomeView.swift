@@ -198,6 +198,7 @@ struct HomeView: View {
                 upNext
                 liveSports
                 favoriteChannels
+                radioStations
                 recentlyAdded
                 ForEach(MediaServers.shared.accounts) { server in
                     Shelf(title: server.name, subtitle: "New on your \(server.kind.label)", items: Array(MediaServers.shared.items(server).prefix(24)),
@@ -411,6 +412,16 @@ struct HomeView: View {
                 ChannelTile(channel: channel)
             }
             .cardButtonStyle()
+        }
+    }
+
+    @ViewBuilder
+    private var radioStations: some View {
+        let stations = library.favoriteRadio.isEmpty ? Array(library.recentStations.prefix(12)) : library.favoriteRadio
+        if !ProfileStore.shared.isKidsMode {
+            Shelf(title: "Radio", items: stations, seeAll: { router.push(.radio) }) { station in
+                RadioTile(station: station, list: stations)
+            }
         }
     }
 

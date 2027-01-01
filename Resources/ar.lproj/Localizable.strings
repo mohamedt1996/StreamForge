@@ -116,6 +116,7 @@
 "All channels" = "كل القنوات";
 "All sources" = "كل المصادر";
 "All sources together" = "كل المصادر معًا";
+"All stations" = "كل المحطات";
 "Allow" = "سماح";
 "Allow it only if the phone shows the same number:" = "اسمح فقط إذا كان الهاتف يعرض الرقم نفسه:";
 "Allow the microphone for StreamForge in the TV's settings, under Apps." = "اسمح لـ StreamForge باستخدام الميكروفون من إعدادات التلفاز، ضمن التطبيقات.";
@@ -260,6 +261,7 @@
 "Couldn't connect to %lld" = "تعذّر الاتصال بـ %lld";
 "Couldn't download the file" = "تعذّر تنزيل الملف";
 "Couldn't load channels" = "تعذّر تحميل القنوات";
+"Couldn't load stations" = "تعذّر تحميل المحطات";
 "Couldn't load the library" = "تعذّر تحميل المكتبة";
 "Couldn't load this list" = "تعذر تحميل هذه القائمة";
 "Couldn't look for TVs on this network" = "تعذّر البحث عن أجهزة التلفزيون على هذه الشبكة";
@@ -364,6 +366,7 @@
 "Full screen" = "ملء الشاشة";
 "Funny" = "مضحك";
 "GO LIVE" = "إلى المباشر";
+"Genre" = "النوع";
 "Get started" = "ابدأ";
 "Give your user a channel profile in Dispatcharr, or refresh the playlist there." = "أعطِ المستخدم ملف قنوات في Dispatcharr أو حدّث قائمة التشغيل هناك.";
 "Give your user a channel profile in dispatcharr, or refresh the playlist there." = "أعطِ المستخدم ملف قنوات في Dispatcharr أو حدّث قائمة التشغيل هناك.";
@@ -488,6 +491,7 @@
 "My List" = "قائمتي";
 "My library" = "مكتبتي";
 "My list" = "قائمتي";
+"My playlists" = "قوائمي";
 "Mystery" = "غموض";
 "NEW" = "جديد";
 "NEW SEASON" = "موسم جديد";
@@ -514,6 +518,7 @@
 "Next episode" = "الحلقة التالية";
 "Next on Trakt" = "التالي على Trakt";
 "Next on trakt" = "التالي على Trakt";
+"Next station" = "المحطة التالية";
 "Next · %@ %@" = "التالي · %@ %@";
 "Next · %@ %lld" = "التالي · %@ %lld";
 "Next · %lld %@" = "التالي · %lld %@";
@@ -547,6 +552,7 @@
 "No source to download yet" = "لا يوجد مصدر للتنزيل بعد";
 "No sources found. Add stream addons in Settings." = "لم يتم العثور على مصادر. أضف إضافات البث من الإعدادات.";
 "No sources found. add stream addons in settings." = "لم يتم العثور على مصادر. أضف إضافات البث من الإعدادات.";
+"No stations found" = "لا توجد محطات";
 "No tmdb key" = "لا يوجد مفتاح TMDB";
 "Nobody" = "لا أحد";
 "Nobody is sharing it right now" = "لا أحد يشاركه الآن";
@@ -670,6 +676,7 @@
 "Press back again to exit" = "اضغط رجوع مرة أخرى للخروج";
 "Preview pictures while seeking" = "صور معاينة أثناء التقديم";
 "Previous channel" = "القناة السابقة";
+"Previous station" = "المحطة السابقة";
 "Profile PIN" = "رمز الملف الشخصي";
 "Profile pin" = "رمز الملف الشخصي";
 "Profiles" = "الملفات الشخصية";
@@ -678,6 +685,7 @@
 "Programme guide" = "دليل البرامج";
 "Quality" = "الجودة";
 "Quality, skipping, subtitles" = "الجودة والتخطي والترجمة";
+"Radio" = "الراديو";
 "Rating" = "التقييم";
 "Reading the lists…" = "جارٍ قراءة القوائم…";
 "Ready" = "جاهز";
@@ -711,8 +719,10 @@
 "Remove %lld" = "إزالة %lld";
 "Remove favorite" = "إزالة من المفضلة";
 "Remove from Continue Watching" = "إزالة من متابعة المشاهدة";
+"Remove from Favorites" = "إزالة من المفضلة";
 "Remove from My List" = "إزالة من قائمتي";
 "Remove from continue watching" = "إزالة من متابعة المشاهدة";
+"Remove from favorites" = "إزالة من المفضلة";
 "Remove from my list" = "إزالة من قائمتي";
 "Rename" = "إعادة تسمية";
 "Repeat the password" = "أعد كتابة كلمة المرور";
@@ -750,6 +760,7 @@
 "Search movies, series, channels" = "ابحث عن أفلام ومسلسلات وقنوات";
 "Search movies, series, channels, programmes" = "ابحث عن أفلام ومسلسلات وقنوات وبرامج";
 "Search series" = "البحث في المسلسلات";
+"Search stations" = "ابحث عن محطة";
 "Season %@" = "الموسم %@";
 "Season %lld" = "الموسم %lld";
 "Second subtitle (top of the screen)" = "الترجمة الثانية (أعلى الشاشة)";
@@ -822,12 +833,14 @@
 "Starting…" = "جارٍ البدء…";
 "Starts in %@" = "يبدأ خلال %@";
 "Starts in %lld" = "يبدأ خلال %lld";
+"Stations from radio-browser.info, a free public directory." = "المحطات من radio-browser.info، وهو دليل عام مجاني.";
 "Stats" = "الإحصاءات";
 "Status" = "الحالة";
 "Still searching…" = "ما زال البحث جاريًا…";
 "Stop" = "إيقاف";
 "Stop casting" = "إيقاف الإرسال";
 "Stop recording" = "إيقاف التسجيل";
+"Stop the radio" = "إيقاف الراديو";
 "Storage" = "التخزين";
 "StreamForge can't look for devices on your network. Turn on Local Network for it in the iPhone's Settings." = "لا يستطيع StreamForge البحث عن الأجهزة على شبكتك. فعّل \"الشبكة المحلية\" له في إعدادات iPhone.";
 "StreamForge can't see your server. Open Tailscale and connect to it, then come back here. If you are at home, check that the server is on." = "لا يستطيع StreamForge العثور على خادمك. افتح Tailscale واتصل به، ثم عد إلى هنا. إذا كنت في المنزل، فتأكد من أن الخادم يعمل.";
@@ -854,6 +867,7 @@
 "TV remote" = "جهاز تحكم التلفزيون";
 "Tap the clock next to a channel, then Add to favorites." = "اضغط على الساعة بجانب القناة، ثم إضافة إلى المفضلة.";
 "Tap the clock next to a channel, then add to favorites." = "اضغط على الساعة بجانب القناة، ثم إضافة إلى المفضلة.";
+"Tap the star next to a station to keep it here." = "اضغط النجمة بجانب المحطة لتبقى هنا.";
 "Tap to pair" = "انقر للاقتران";
 "Tell me about new versions" = "أخبرني بالإصدارات الجديدة";
 "Test the speed" = "اختبار السرعة";
@@ -888,6 +902,7 @@
 "The player can't open this channel (%@)." = "لا يستطيع المشغّل فتح هذه القناة (%@).";
 "The player can't open this channel (%lld)." = "لا يستطيع المشغّل فتح هذه القناة (%lld).";
 "The player doesn't know this channel's video format." = "لا يتعرّف المشغّل على تنسيق فيديو هذه القناة.";
+"The radio directory isn't answering." = "دليل الراديو لا يستجيب.";
 "The same library on every device" = "المكتبة نفسها على كل جهاز";
 "The server is on but has a problem. Restart Dispatcharr, or ask whoever runs it." = "الخادم يعمل لكن لديه مشكلة. أعد تشغيل Dispatcharr أو اسأل من يديره.";
 "The server is on but has a problem. restart dispatcharr, or ask whoever runs it." = "الخادم يعمل لكن لديه مشكلة. أعد تشغيل Dispatcharr أو اسأل من يديره.";
@@ -923,6 +938,7 @@
 "This server doesn't take new accounts from here. its admin can allow them in the dashboard, under users, or add you there." = "لا يقبل هذا الخادم حسابات جديدة من هنا. يمكن للمشرف السماح بها في لوحة التحكم ضمن المستخدمين أو إضافتك هناك.";
 "This server has no accounts yet. Yours will be its admin account." = "لا توجد حسابات على هذا الخادم بعد. سيكون حسابك هو حساب المشرف.";
 "This server has no accounts yet. yours will be its admin account." = "لا توجد حسابات على هذا الخادم بعد. سيكون حسابك هو حساب المشرف.";
+"This station isn't answering." = "هذه المحطة لا تستجيب.";
 "This torrent" = "هذا التورنت";
 "This trailer can't play inside StreamForge right now." = "لا يمكن تشغيل هذا الإعلان داخل StreamForge حاليًا.";
 "This trailer can't play inside streamforge right now." = "لا يمكن تشغيل هذا الإعلان داخل StreamForge حاليًا.";
@@ -959,6 +975,7 @@
 "Try again" = "إعادة المحاولة";
 "Try again in a minute." = "أعد المحاولة بعد دقيقة.";
 "Try another mood or length." = "جرّب مزاجًا أو مدة أخرى.";
+"Try another name, or fewer filters." = "جرّب اسمًا آخر أو مرشّحات أقل.";
 "Try another title or fewer filters." = "جرّب عنوانًا آخر أو عوامل تصفية أقل.";
 "Trying another way…" = "جارٍ تجربة طريقة أخرى…";
 "Turn Back On" = "إعادة التشغيل";

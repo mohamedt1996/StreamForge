@@ -143,6 +143,8 @@ extension ServerSync {
                     "favorite": .bool(true),
                 ]))
             }
+
+            for station in library.syncStations(for: profile.id) { add("stations", "\(pk)|\(station.id)", Self.stationJSON(station, pk)) }
         }
         if secrets {
             let parent = profileStore.parentPIN
@@ -237,6 +239,28 @@ extension ServerSync {
         }
         o["origin"] = .object(origin)
         return .object(o)
+    }
+
+    static func stationJSON(_ s: RadioStation, _ profile: String? = nil) -> SyncJSON {
+        var o: [String: SyncJSON] = ["name": .string(s.name), "url": .string(s.address)]
+        if let profile { o["profile"] = .string(profile) }
+        if let v = s.picture { o["picture"] = .string(v) }
+        if let v = s.country { o["country"] = .string(v) }
+        if let v = s.tags, !v.isEmpty { o["tags"] = .array(v.map { .string($0) }) }
+        if let v = s.codec { o["codec"] = .string(v) }
+        if let v = s.bitrate { o["bitrate"] = .integer(v) }
+        if let v = s.addedAt { o["addedAt"] = .number(v) }
+        return .object(o)
+    }
+
+    /// Nil when it lacks what it takes to play it.
+    static func station(_ id: String, _ o: SyncJSON) -> RadioStation? {
+        guard let name = o["name"]?.stringValue, let url = o["url"]?.stringValue, let scheme = URL(string: url)?.scheme?.lowercased(),
+              RadioStation.schemes.contains(scheme) else { return nil }
+        var tags: [String]?
+        if case .array(let list)? = o["tags"] { tags = list.compactMap(\.stringValue) }
+        return RadioStation(id: id, name: name, address: url, picture: o["picture"]?.stringValue, country: o["country"]?.stringValue, tags: tags,
+                            codec: o["codec"]?.stringValue, bitrate: o["bitrate"]?.intValue, addedAt: o["addedAt"]?.doubleValue)
     }
 
     private func progressData(_ pk: String, _ p: WatchProgress, itemKey: String) -> SyncJSON {
@@ -555,6 +579,11 @@ extension ServerSync {
                       let profile = profileID(forKey: parts[0]) else { break }
                 let id = server == DispatcharrStore.shared.activeServer?.id ? channelID : LiveMix.id(server, channelID)
                 LibraryStore.shared.syncFavoriteChannel(id, !r.deleted && (data["favorite"]?.boolValue ?? true), profile: profile)
+
+            case "stations":
+                guard let bar = r.id.firstIndex(of: "|"), let profile = profileID(forKey: String(r.id[..<bar])) else { break }
+                let id = String(r.id[r.id.index(after: bar)...])
+                LibraryStore.shared.syncStation(id, r.deleted ? nil : Self.station(id, data), profile: profile)
 
             case "profiles":
                 applyProfile(r, data)

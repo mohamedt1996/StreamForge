@@ -89,6 +89,111 @@ struct PlayChannelIntent: AppIntent {
     }
 }
 
+/// A radio station ("Play Nogoum FM in StreamForge").
+struct StationEntity: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Radio Station"
+    static var defaultQuery = StationQuery()
+
+    var id: String
+    var name: String
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+
+    init(_ station: RadioStation) {
+        id = station.id
+        name = station.name
+    }
+}
+
+struct StationQuery: EntityStringQuery {
+    /// The person's own stations, favorites first.
+    @MainActor static var own: [RadioStation] {
+        var seen = Set<String>()
+        let library = LibraryStore.shared
+        return (library.favoriteRadio + library.recentStations + DispatcharrStore.shared.channels.filter(\.isRadio).map(RadioStation.init)).filter { seen.insert($0.id).inserted }
+    }
+
+    static func find(_ id: String) async -> RadioStation? {
+        if let known = await MainActor.run(body: { own.first { $0.id == id } }) { return known }
+        return await RadioDirectory.shared.station(id)
+    }
+
+    func entities(for identifiers: [String]) async throws -> [StationEntity] {
+        var found: [StationEntity] = []
+        for id in identifiers { if let station = await Self.find(id) { found.append(StationEntity(station)) } }
+        return found
+    }
+
+    func entities(matching string: String) async throws -> [StationEntity] {
+        let words = string.trimmed
+        guard !words.isEmpty else { return [] }
+        let own = await MainActor.run { Self.own.filter { $0.name.localizedCaseInsensitiveContains(words) } }
+        if own.count >= 5 { return own.prefix(25).map(StationEntity.init) }
+        let more = (try? await RadioDirectory.shared.search(RadioQuery(name: words))) ?? []
+        return (own + more.filter { s in !own.contains { $0.id == s.id } }).prefix(25).map(StationEntity.init)
+    }
+
+    /// Siri knows only these by name. All phrases of an app together have a limit, which the channels share.
+    func suggestedEntities() async throws -> [StationEntity] {
+        await MainActor.run { Self.own.prefix(50).map(StationEntity.init) }
+    }
+}
+
+enum RadioIntentError: Error, CustomLocalizedStringResourceConvertible {
+    case silent, none
+
+    var localizedStringResource: LocalizedStringResource {
+        switch self {
+        case .silent: "This station isn't answering."
+        case .none: "Choose a station in StreamForge first."
+        }
+    }
+}
+
+/// Plays without opening the app, so it also works with the phone locked and in a car, where Siri opens no apps.
+struct PlayStationIntent: AudioPlaybackIntent {
+    static var title: LocalizedStringResource = "Play Radio Station"
+    static var description = IntentDescription("Plays a radio station in StreamForge.")
+    static var openAppWhenRun: Bool = false
+    static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+    @Parameter(title: "Station")
+    var station: StationEntity
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Play \(\.$station)")
+    }
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard let found = await StationQuery.find(station.id) else { throw RadioIntentError.silent }
+        RadioPlayer.shared.play(found, here: true)
+        guard await RadioPlayer.shared.started() else { throw RadioIntentError.silent }
+        return .result()
+    }
+}
+
+/// The station that played last, or the first favorite.
+struct PlayRadioIntent: AudioPlaybackIntent {
+    static var title: LocalizedStringResource = "Play Radio"
+    static var description = IntentDescription("Plays the station you listened to last.")
+    static var openAppWhenRun: Bool = false
+    static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let library = LibraryStore.shared
+        guard let station = library.recentStations.first ?? library.favoriteRadio.first else { throw RadioIntentError.none }
+        RadioPlayer.shared.play(station, here: true)
+        guard await RadioPlayer.shared.started() else { throw RadioIntentError.silent }
+        return .result()
+    }
+}
+
 struct ResumeWatchingIntent: AppIntent {
     static var title: LocalizedStringResource = "Resume Watching"
     static var description = IntentDescription("Opens StreamForge and resumes what you watched last.")
@@ -135,6 +240,24 @@ struct StreamForgeShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Play Channel",
             systemImageName: "dot.radiowaves.left.and.right")
+        AppShortcut(
+            intent: PlayStationIntent(),
+            phrases: [
+                "Play \(\.$station) in \(.applicationName)",
+                "Play \(\.$station) on \(.applicationName)",
+                "Play \(\.$station) radio in \(.applicationName)",
+            ],
+            shortTitle: "Play Radio Station",
+            systemImageName: "radio")
+        AppShortcut(
+            intent: PlayRadioIntent(),
+            phrases: [
+                "Play radio in \(.applicationName)",
+                "Play the radio in \(.applicationName)",
+                "Play \(.applicationName) radio",
+            ],
+            shortTitle: "Play Radio",
+            systemImageName: "radio")
         AppShortcut(
             intent: ResumeWatchingIntent(),
             phrases: [

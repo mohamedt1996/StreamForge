@@ -116,6 +116,7 @@
 "All channels" = "Todos los canales";
 "All sources" = "Todas las fuentes";
 "All sources together" = "Todas las fuentes juntas";
+"All stations" = "Todas las emisoras";
 "Allow" = "Permitir";
 "Allow it only if the phone shows the same number:" = "Permítelo solo si el teléfono muestra el mismo número:";
 "Allow the microphone for StreamForge in the TV's settings, under Apps." = "Permite el micrófono para StreamForge en los ajustes de la TV, en Aplicaciones.";
@@ -260,6 +261,7 @@
 "Couldn't connect to %lld" = "No se pudo conectar a %lld";
 "Couldn't download the file" = "No se pudo descargar el archivo";
 "Couldn't load channels" = "No se pudieron cargar los canales";
+"Couldn't load stations" = "No se pudieron cargar las emisoras";
 "Couldn't load the library" = "No se pudo cargar la biblioteca";
 "Couldn't load this list" = "No se pudo cargar esta lista";
 "Couldn't look for TVs on this network" = "No se pudieron buscar televisores en esta red";
@@ -364,6 +366,7 @@
 "Full screen" = "Pantalla completa";
 "Funny" = "Divertido";
 "GO LIVE" = "IR AL DIRECTO";
+"Genre" = "Género";
 "Get started" = "Empezar";
 "Give your user a channel profile in Dispatcharr, or refresh the playlist there." = "Asigna un perfil de canales a tu usuario en Dispatcharr o actualiza allí la lista.";
 "Give your user a channel profile in dispatcharr, or refresh the playlist there." = "Asigna un perfil de canales a tu usuario en Dispatcharr o actualiza allí la lista.";
@@ -488,6 +491,7 @@
 "My List" = "Mi lista";
 "My library" = "Mi biblioteca";
 "My list" = "Mi lista";
+"My playlists" = "Mis listas";
 "Mystery" = "Misterio";
 "NEW" = "NUEVO";
 "NEW SEASON" = "NUEVA TEMPORADA";
@@ -514,6 +518,7 @@
 "Next episode" = "Siguiente episodio";
 "Next on Trakt" = "Siguiente en Trakt";
 "Next on trakt" = "Siguiente en Trakt";
+"Next station" = "Emisora siguiente";
 "Next · %@ %@" = "Después · %@ %@";
 "Next · %@ %lld" = "Después · %@ %lld";
 "Next · %lld %@" = "Después · %lld %@";
@@ -547,6 +552,7 @@
 "No source to download yet" = "Aún no hay fuente para descargar";
 "No sources found. Add stream addons in Settings." = "No se encontraron fuentes. Añade complementos de streaming en Ajustes.";
 "No sources found. add stream addons in settings." = "No se encontraron fuentes. Añade complementos de streaming en Ajustes.";
+"No stations found" = "No se encontraron emisoras";
 "No tmdb key" = "Sin clave de TMDB";
 "Nobody" = "Nadie";
 "Nobody is sharing it right now" = "Nadie lo comparte ahora mismo";
@@ -670,6 +676,7 @@
 "Press back again to exit" = "Pulsa Atrás otra vez para salir";
 "Preview pictures while seeking" = "Vistas previas al avanzar";
 "Previous channel" = "Canal anterior";
+"Previous station" = "Emisora anterior";
 "Profile PIN" = "PIN del perfil";
 "Profile pin" = "PIN del perfil";
 "Profiles" = "Perfiles";
@@ -678,6 +685,7 @@
 "Programme guide" = "Guía de programación";
 "Quality" = "Calidad";
 "Quality, skipping, subtitles" = "Calidad, saltos, subtítulos";
+"Radio" = "Radio";
 "Rating" = "Valoración";
 "Reading the lists…" = "Leyendo las listas…";
 "Ready" = "Listo";
@@ -711,8 +719,10 @@
 "Remove %lld" = "Quitar %lld";
 "Remove favorite" = "Quitar de favoritos";
 "Remove from Continue Watching" = "Quitar de Seguir viendo";
+"Remove from Favorites" = "Quitar de favoritos";
 "Remove from My List" = "Quitar de mi lista";
 "Remove from continue watching" = "Quitar de Seguir viendo";
+"Remove from favorites" = "Quitar de favoritos";
 "Remove from my list" = "Quitar de mi lista";
 "Rename" = "Cambiar nombre";
 "Repeat the password" = "Repite la contraseña";
@@ -750,6 +760,7 @@
 "Search movies, series, channels" = "Buscar películas, series, canales";
 "Search movies, series, channels, programmes" = "Buscar películas, series, canales, programas";
 "Search series" = "Buscar series";
+"Search stations" = "Buscar emisoras";
 "Season %@" = "Temporada %@";
 "Season %lld" = "Temporada %lld";
 "Second subtitle (top of the screen)" = "Segundo subtítulo (parte superior)";
@@ -822,12 +833,14 @@
 "Starting…" = "Iniciando…";
 "Starts in %@" = "Empieza en %@";
 "Starts in %lld" = "Empieza en %lld";
+"Stations from radio-browser.info, a free public directory." = "Emisoras de radio-browser.info, un directorio público gratuito.";
 "Stats" = "Estadísticas";
 "Status" = "Estado";
 "Still searching…" = "Buscando todavía…";
 "Stop" = "Detener";
 "Stop casting" = "Dejar de enviar";
 "Stop recording" = "Detener la grabación";
+"Stop the radio" = "Detener la radio";
 "Storage" = "Almacenamiento";
 "StreamForge can't look for devices on your network. Turn on Local Network for it in the iPhone's Settings." = "StreamForge no puede buscar dispositivos en tu red. Activa Red local para la app en los Ajustes del iPhone.";
 "StreamForge can't see your server. Open Tailscale and connect to it, then come back here. If you are at home, check that the server is on." = "StreamForge no encuentra tu servidor. Abre Tailscale y conéctate, luego vuelve aquí. Si estás en casa, comprueba que el servidor está encendido.";
@@ -854,6 +867,7 @@
 "TV remote" = "Control de la TV";
 "Tap the clock next to a channel, then Add to favorites." = "Toca el reloj junto a un canal y luego Añadir a favoritos.";
 "Tap the clock next to a channel, then add to favorites." = "Toca el reloj junto a un canal y luego Añadir a favoritos.";
+"Tap the star next to a station to keep it here." = "Toca la estrella junto a una emisora para guardarla aquí.";
 "Tap to pair" = "Toca para vincular";
 "Tell me about new versions" = "Avisarme de nuevas versiones";
 "Test the speed" = "Probar la velocidad";
@@ -888,6 +902,7 @@
 "The player can't open this channel (%@)." = "El reproductor no puede abrir este canal (%@).";
 "The player can't open this channel (%lld)." = "El reproductor no puede abrir este canal (%lld).";
 "The player doesn't know this channel's video format." = "El reproductor no reconoce el formato de video de este canal.";
+"The radio directory isn't answering." = "El directorio de radios no responde.";
 "The same library on every device" = "La misma biblioteca en todos";
 "The server is on but has a problem. Restart Dispatcharr, or ask whoever runs it." = "El servidor está encendido pero tiene un problema. Reinicia Dispatcharr o pregunta a quien lo gestiona.";
 "The server is on but has a problem. restart dispatcharr, or ask whoever runs it." = "El servidor está encendido pero tiene un problema. Reinicia Dispatcharr o pregunta a quien lo gestiona.";
@@ -923,6 +938,7 @@
 "This server doesn't take new accounts from here. its admin can allow them in the dashboard, under users, or add you there." = "Este servidor no acepta cuentas nuevas desde aquí. Su administrador puede permitirlas en el panel, en Usuarios, o añadirte allí.";
 "This server has no accounts yet. Yours will be its admin account." = "Este servidor aún no tiene cuentas. La tuya será la de administrador.";
 "This server has no accounts yet. yours will be its admin account." = "Este servidor aún no tiene cuentas. La tuya será la de administrador.";
+"This station isn't answering." = "Esta emisora no responde.";
 "This torrent" = "Este torrent";
 "This trailer can't play inside StreamForge right now." = "Este tráiler no se puede reproducir en StreamForge ahora mismo.";
 "This trailer can't play inside streamforge right now." = "Este tráiler no se puede reproducir en StreamForge ahora mismo.";
@@ -959,6 +975,7 @@
 "Try again" = "Reintentar";
 "Try again in a minute." = "Inténtalo de nuevo en un minuto.";
 "Try another mood or length." = "Prueba otro ánimo u otra duración.";
+"Try another name, or fewer filters." = "Prueba con otro nombre o menos filtros.";
 "Try another title or fewer filters." = "Prueba con otro título o menos filtros.";
 "Trying another way…" = "Probando otra forma…";
 "Turn Back On" = "Volver a activar";
