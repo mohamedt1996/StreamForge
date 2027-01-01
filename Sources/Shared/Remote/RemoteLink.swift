@@ -24,6 +24,13 @@ final class RemoteLink {
     private(set) var isClosed = false
     private var silence: Task<Void, Never>?
 
+    /// Small messages leave at once instead of waiting for more.
+    static var parameters: NWParameters {
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        return NWParameters(tls: nil, tcp: tcp)
+    }
+
     init(_ connection: NWConnection) { self.connection = connection }
 
     /// Waits until the other side can be reached.
@@ -81,7 +88,20 @@ final class RemoteLink {
         return withUnsafeBytes(of: UInt32(body.count).bigEndian) { Data($0) } + body
     }
 
+    enum Arrived {
+        case message(SyncJSON)
+        /// Bytes that aren't JSON, such as sound.
+        case data(Data)
+    }
+
+    /// The next message; data between them is left out.
     func read() async throws -> SyncJSON {
+        while true {
+            if case .message(let m) = try await readAny() { return m }
+        }
+    }
+
+    func readAny() async throws -> Arrived {
         let head = try await exactly(4)
         let size = head.reduce(0) { $0 << 8 | Int($1) }
         guard size > 0, size <= (proven ? Self.maxFrame : Self.maxHandshake) else { throw Failure.bad }
@@ -90,8 +110,10 @@ final class RemoteLink {
             body = try receiving!.open(body)
             proven = true
             waitAtMost(15)
+            // JSON never begins with this byte.
+            if body.first == 1 { return .data(body.dropFirst()) }
         }
-        return try JSONDecoder().decode(SyncJSON.self, from: body)
+        return .message(try JSONDecoder().decode(SyncJSON.self, from: body))
     }
 
     private func exactly(_ count: Int) async throws -> Data {
@@ -147,10 +169,13 @@ final class RemoteLink {
     }
 
     /// False when the TV no longer knows this phone.
-    func phoneHello(_ me: RemoteSelf, tvID: String, pairKey: Data) async throws -> Bool {
+    /// `purpose`: what the connection is for, when it isn't the remote itself.
+    func phoneHello(_ me: RemoteSelf, tvID: String, pairKey: Data, purpose: String? = nil) async throws -> Bool {
         let keys = P256.KeyAgreement.PrivateKey()
         let nonce = RemoteCrypto.nonce()
-        send(["t": .string("hello"), "v": .integer(1), "id": .string(me.id), "key": Self.text(keys.publicKey.x963Representation), "nonce": Self.text(nonce)])
+        var hello: [String: SyncJSON] = ["t": .string("hello"), "v": .integer(1), "id": .string(me.id), "key": Self.text(keys.publicKey.x963Representation), "nonce": Self.text(nonce)]
+        if let purpose { hello["for"] = .string(purpose) }
+        send(hello)
         let answer = try await read()
         if answer["t"]?.stringValue == "unknown" { return false }
         guard answer["t"]?.stringValue == "hello", answer["id"]?.stringValue == tvID else { throw Failure.bad }

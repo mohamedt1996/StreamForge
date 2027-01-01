@@ -62,8 +62,11 @@ class NextAhead(private val context: Context, private val scope: CoroutineScope)
 
     private fun isFor(item: MediaItem, episode: Episode) = found?.let { it.item.id == item.id && it.episode == episode } == true
 
-    /** Once a second while an episode plays that another one follows. */
-    fun tick(item: MediaItem, next: Episode, source: PlaybackSource, positionMs: Long, durationMs: Long, creditsMs: Long?, mpv: Mpv) {
+    /**
+     * Once a second while an episode plays that another one follows. [direct]: the next one will be opened at its own
+     * address, and not at the one where phones pick up its sound (SoundTap): only then can its start be loaded here.
+     */
+    fun tick(item: MediaItem, next: Episode, source: PlaybackSource, positionMs: Long, durationMs: Long, creditsMs: Long?, direct: Boolean, mpv: Mpv) {
         ticks++
         keepTorrent()
         if (!AheadRules.isDue(positionMs, durationMs, creditsMs) || Downloads.source(item, next) != null) return
@@ -81,6 +84,7 @@ class NextAhead(private val context: Context, private val scope: CoroutineScope)
         }
         if (!mpv.canLoadAhead || torrent != null || torrentFailed) return
         val pick = AheadRules.pick(model.sorted, source)?.takeIf { AheadRules.mayLoad(it, source) } ?: return
+        if (!direct && !pick.isTorrent) return
         load(pick, mpv)
     }
 

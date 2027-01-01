@@ -38,6 +38,10 @@ final class RemotePhone {
     /// When `state` arrived, to count the position on until the next one.
     private(set) var stateAt = Date()
     private(set) var paired: [RemotePairs.Device] = []
+    /// Where the TV's film is, while somebody follows it (`followFilm`).
+    @ObservationIgnored private(set) var clock = FilmClock()
+    @ObservationIgnored private var followers = 0
+    @ObservationIgnored private var asking: Task<Void, Never>?
     var note: String?
     /// The remote's own screen is open.
     var isOpen = false
@@ -62,6 +66,11 @@ final class RemotePhone {
     @ObservationIgnored private var foreground = false
     @ObservationIgnored private var page: RemoteWire.Place?
     @ObservationIgnored private var showing: Task<Void, Never>?
+    /// The TV of this connection, or of the one that was just lost.
+    @ObservationIgnored private var current: TV?
+    @ObservationIgnored private var comingBack: Task<Void, Never>?
+    /// The film's sound plays here: stay connected with the screen off, and come back after a gap in the Wi-Fi.
+    @ObservationIgnored var staysConnected = false
 
     private static let address = "remote.address", last = "remote.last", lastAt = "remote.last.at"
     /// Reconnecting by itself is for a phone that went to sleep during a film, not for the next day.
@@ -76,7 +85,7 @@ final class RemotePhone {
     func setForeground(_ on: Bool) {
         foreground = on
         // iOS suspends the app soon after, which would leave the connection half dead.
-        if !on, isActive || link != nil {
+        if !on, !staysConnected, isActive || link != nil {
             UserDefaults.standard.set(Date(), forKey: Self.lastAt)
             close()
         }
@@ -178,7 +187,7 @@ final class RemotePhone {
 
     /// The same TV with its id and name; nil when StreamForge isn't open there.
     private static func ask(_ tv: TV, within seconds: Double) async -> TV? {
-        let link = RemoteLink(NWConnection(to: tv.endpoint, using: .tcp))
+        let link = RemoteLink(NWConnection(to: tv.endpoint, using: RemoteLink.parameters))
         defer { link.close() }
         do {
             try await link.open(within: seconds)
@@ -227,10 +236,12 @@ final class RemotePhone {
     private var me: RemoteSelf { RemoteSelf(id: RemotePairs.myID, name: SyncService.deviceName) }
 
     func connect(_ tv: TV) {
+        let again = tv == current
         close()
+        if again { current = tv }
         error = nil
         connecting = tv.name
-        let link = RemoteLink(NWConnection(to: tv.endpoint, using: .tcp))
+        let link = RemoteLink(NWConnection(to: tv.endpoint, using: RemoteLink.parameters))
         self.link = link
         session = Task { [weak self] in await self?.run(tv, link) }
     }
@@ -251,8 +262,15 @@ final class RemotePhone {
             }
             while true {
                 let m = try await link.read()
+                let now = FilmClock.now
                 guard self.link === link else { return }
                 switch m["t"]?.stringValue {
+                case "clock":
+                    guard let t = FilmTime(m) else { break }
+                    let turns = clock.turns
+                    clock.feed(t, asked: m["at"]?.doubleValue.map { $0 / 1000 }, got: now)
+                    if clock.turns != turns { FilmShaker.shared.turned() }
+                case "shake": if let shake = FilmShake(m) { FilmShaker.shared.take(shake) }
                 case "state": arrived(tv, link, RemoteWire.state(m))
                 case "note": note = m["text"]?.stringValue
                 case "bye": throw RemoteLink.Failure.closed
@@ -301,9 +319,12 @@ final class RemotePhone {
         state = new
         stateAt = Date()
         if stopped { showPage() }
+        defer { FilmShaker.shared.update() }
         guard connected == nil else { return }
         connected = tv.name
         connecting = nil
+        current = tv
+        comingBack?.cancel()
         UserDefaults.standard.set(tv.id, forKey: Self.last)
         UserDefaults.standard.set(Date(), forKey: Self.lastAt)
         pinger = Task {
@@ -315,17 +336,75 @@ final class RemotePhone {
         }
         discover()
         showPage()
+        askClock()
+    }
+
+    /// A connection of its own to the same TV for the film's sound, so that it never keeps the remote waiting.
+    func openSound() async throws -> RemoteLink {
+        guard connected != nil, let tv = current, let key = pairs.key(tv.id) else { throw RemoteLink.Failure.closed }
+        let link = RemoteLink(NWConnection(to: tv.endpoint, using: RemoteLink.parameters))
+        do {
+            try await link.open()
+            guard try await link.phoneHello(me, tvID: tv.id, pairKey: key, purpose: "sound") else { throw RemoteLink.Failure.closed }
+            return link
+        } catch {
+            link.close()
+            throw error
+        }
+    }
+
+    /// Keeps `clock` right until called with false as often as with true.
+    func followFilm(_ on: Bool) {
+        followers += on ? 1 : -1
+        askClock()
+    }
+
+    private func askClock() {
+        guard followers > 0, connected != nil else {
+            asking?.cancel()
+            asking = nil
+            return
+        }
+        guard asking == nil else { return }
+        clock = FilmClock()
+        asking = Task { [weak self] in
+            var turns = -1, quick = 0
+            while !Task.isCancelled, let self {
+                self.link?.send(["t": .string("clock"), "at": .number(FilmClock.now * 1000)])
+                if self.clock.turns != turns {
+                    turns = self.clock.turns
+                    quick = 8
+                }
+                quick -= 1
+                try? await Task.sleep(nanoseconds: quick >= 0 ? 150_000_000 : 1_000_000_000)
+            }
+        }
     }
 
     private func lost(_ why: String?) {
+        let was = current
         close()
+        if staysConnected, let was {
+            current = was
+            comingBack?.cancel()
+            comingBack = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if !Task.isCancelled, let self, self.staysConnected, self.link == nil { self.connect(was) }
+            }
+            return
+        }
         error = why
         // Found again: connects by itself.
         discover()
     }
 
     private func close() {
+        comingBack?.cancel()
+        current = nil
         pinger?.cancel()
+        asking?.cancel()
+        asking = nil
+        clock = FilmClock()
         showing?.cancel()
         link?.close()
         link = nil
@@ -334,11 +413,13 @@ final class RemotePhone {
         connecting = nil
         pairing = nil
         state = RemoteState()
+        FilmShaker.shared.update()
     }
 
     /// Back to playing on this phone.
     func disconnect() {
         UserDefaults.standard.removeObject(forKey: Self.last)
+        FilmListener.shared.stop()
         close()
         isOpen = false
         discover()
@@ -349,10 +430,13 @@ final class RemotePhone {
     func forget(_ id: String) {
         pairs.remove(id)
         paired = pairs.all
-        if isActive { disconnect() }
+        if isActive || staysConnected { disconnect() }
     }
 
     // MARK: Commands
+
+    /// The TV tells this phone about the film's big moments, or no longer does.
+    func askForShakes(_ on: Bool) { link?.send(["t": .string("shake"), "on": .bool(on)]) }
 
     func act(_ what: String, _ value: Double? = nil) {
         var m: RemoteWire.Message = ["t": .string("do"), "what": .string(what)]
@@ -389,14 +473,20 @@ final class RemotePhone {
 
     /// True when the TV plays it instead of this phone.
     func takes(_ request: PlaybackRequest) -> Bool {
-        guard isActive else { return false }
+        guard isActive else { return here() }
         link?.send(RemoteWire.play(request))
         said()
         return true
     }
 
+    /// It plays on this phone: two sounds at once would be no good.
+    private func here() -> Bool {
+        FilmListener.shared.stop()
+        return false
+    }
+
     func takes(_ channel: XCChannel, programme: XCEPGListing? = nil) -> Bool {
-        guard isActive else { return false }
+        guard isActive else { return here() }
         var m: RemoteWire.Message = ["t": .string(programme == nil ? "channel" : "catchup"), "id": .integer(channel.id), "name": .string(channel.name)]
         if let p = programme {
             m["start"] = .number((p.start.timeIntervalSince1970 * 1000).rounded())

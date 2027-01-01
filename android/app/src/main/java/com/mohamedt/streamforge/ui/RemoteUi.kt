@@ -52,6 +52,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,9 +64,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +81,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.mohamedt.streamforge.core.clockText
 import com.mohamedt.streamforge.core.tr
+import com.mohamedt.streamforge.remote.FilmShaker
 import com.mohamedt.streamforge.remote.RemotePhone
 import com.mohamedt.streamforge.remote.RemotePlace
 import com.mohamedt.streamforge.remote.RemotePlaying
@@ -218,7 +223,9 @@ fun RemoteSheet() {
 
 @Composable
 internal fun RemotePage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(Palette.background).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
+    // A dialog's touches don't reach the activity.
+    val noticed = Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); FilmShaker.touched() } } }
+    Box(noticed.fillMaxSize().background(Palette.background).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton(Icons.Filled.KeyboardArrowDown, "Close", onClose)
@@ -266,6 +273,37 @@ internal fun ColumnScope.PairingSteps(p: RemotePhone.Pairing, onConfirm: () -> U
     else SfButton("Yes, it's the same", onConfirm, kind = ButtonKind.PRIMARY)
 }
 
+private const val FEEL_HELP = "This phone shakes with the explosions and engines of a film on the TV. Keep StreamForge open on it: the screen stays on, but dark. It uses some battery."
+
+/** How much this phone shakes with the film on the TV. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilmShakePicker() {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilmShaker.Strength.entries.forEach { s -> Chip(s.title, FilmShaker.strength == s) { FilmShaker.choose(s) } }
+    }
+}
+
+/** Black over the whole screen while the phone only shakes: on most phones that costs next to no power. Any touch brings the app back. */
+@Composable
+fun FilmCurtain() {
+    val view = LocalView.current
+    DisposableEffect(FilmShaker.awake) {
+        view.keepScreenOn = FilmShaker.awake
+        onDispose { view.keepScreenOn = false }
+    }
+    if (!FilmShaker.dark) return
+    Dialog({ FilmShaker.touched() }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        var minute by remember { mutableIntStateOf(0) }
+        // Moves a little every minute, so it doesn't stay in the same pixels for a whole film.
+        LaunchedEffect(Unit) { while (true) { delay(60_000); minute++ } }
+        Box(Modifier.fillMaxSize().background(Color.Black).card({ FilmShaker.touched() }, shape = RoundedCornerShape(0.dp), border = false), contentAlignment = Alignment.BottomCenter) {
+            Text(tr("Tap to show the remote"), color = Color.White.copy(alpha = 0.28f), fontSize = 13.sp,
+                modifier = Modifier.padding(start = (minute % 7 * 12).dp, bottom = (40 + minute % 5 * 14).dp))
+        }
+    }
+}
+
 /** A key of the remote. */
 @Composable
 private fun RoundKey(icon: ImageVector, label: String, size: Dp, plain: Boolean = false, fill: Color = Palette.surface, tint: Color = Color.White, onClick: () -> Unit) {
@@ -303,6 +341,14 @@ internal fun ColumnScope.RemoteControls(state: RemoteState, position: Double, ac
         Chip("TV Guide", state.title == tr("TV Guide")) { RemotePhone.show(RemotePlace(Tab.LIVE, Screen.Guide), front = true) }
     }
     Spacer(Modifier.height(18.dp))
+    if (state.shake && FilmShaker.possible) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Palette.surface).hairline(RoundedCornerShape(16.dp)).padding(14.dp)) {
+            Text(tr("Feel the film"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp))
+            FilmShakePicker()
+            Text(tr(FEEL_HELP), color = Palette.secondary, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Palette.surface).hairline(RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 4.dp)) {
         Toggle("The TV shows the page I open here", RemotePhone.follow) { RemotePhone.changeFollow(it) }
     }
@@ -405,6 +451,11 @@ fun RemoteSettings() {
         Section("Phone as TV remote", "Open StreamForge on the TV, then connect. What you pick on this phone plays there.") {
             SfButton(if (RemotePhone.active) "Open the remote" else "Connect to a TV", { RemotePhone.open = true }, kind = ButtonKind.PRIMARY)
             Toggle("The TV shows the page I open here", RemotePhone.follow) { RemotePhone.changeFollow(it) }
+            if (FilmShaker.possible) {
+                Text(tr("Feel the film"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+                FilmShakePicker()
+                Text(tr(FEEL_HELP), color = Palette.secondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+            }
             RemotePhone.paired.forEach { (id, name) -> SfListRow(name, { RemotePhone.forget(id) }, detail = tr("Paired"), trailing = tr("Remove")) }
         }
     }

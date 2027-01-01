@@ -53,9 +53,35 @@ internal class RemoteLink(private val socket: Socket) {
         runCatching { writer.execute { runCatching { write(message) }; close() } }
     }
 
+    /** Data after a byte that no message begins with. Waits until it has left; false when the other side is gone. */
+    fun sendData(data: ByteArray): Boolean {
+        if (isClosed) return false
+        return try {
+            writer.submit(java.util.concurrent.Callable {
+                val seal = sending ?: return@Callable false
+                RemoteFrames.write(output, seal.seal(byteArrayOf(DATA) + data))
+                true
+            }).get()
+        } catch (e: InterruptedException) {
+            throw e
+        } catch (_: Exception) {
+            close()
+            false
+        }
+    }
+
     private fun write(message: JsonObject) {
         val body = message.toString().toByteArray()
         RemoteFrames.write(output, sending?.seal(body) ?: body)
+    }
+
+    /** The next message, or data sent with [sendData]. */
+    fun readAny(): Any {
+        val body = RemoteFrames.read(input, RemoteFrames.MAX) ?: throw IOException("Closed")
+        val plain = (receiving ?: throw IOException("Bad message")).open(body)
+        proven = true
+        if (plain.firstOrNull() == DATA) return plain.copyOfRange(1, plain.size)
+        return parseJson(String(plain)).obj() ?: throw IOException("Bad message")
     }
 
     fun read(): JsonObject {
@@ -65,6 +91,8 @@ internal class RemoteLink(private val socket: Socket) {
         proven = true
         return parseJson(String(plain)).obj() ?: throw IOException("Bad message")
     }
+
+    private companion object { const val DATA: Byte = 1 }
 
     /** People take their time to compare the numbers. */
     fun waitLonger(ms: Int) { socket.soTimeout = ms }
@@ -106,10 +134,10 @@ internal class RemoteLink(private val socket: Socket) {
     }
 
     /** False when the TV no longer knows this phone. */
-    fun phoneHello(me: RemoteSelf, tvId: String, pairKey: ByteArray): Boolean {
+    fun phoneHello(me: RemoteSelf, tvId: String, pairKey: ByteArray, purpose: String? = null): Boolean {
         val keys = RemoteCrypto.newKeys()
         val nonce = RemoteCrypto.nonce()
-        write(buildJsonObject { put("t", "hello"); put("v", 1); put("id", me.id); put("key", RemoteCrypto.encode(keys).text()); put("nonce", nonce.text()) })
+        write(buildJsonObject { put("t", "hello"); put("v", 1); put("id", me.id); put("key", RemoteCrypto.encode(keys).text()); put("nonce", nonce.text()); purpose?.let { put("for", it) } })
         val answer = read()
         if (answer.str("t") == "unknown") return false
         if (answer.str("t") != "hello" || answer.str("id") != tvId) throw IOException("Another TV")

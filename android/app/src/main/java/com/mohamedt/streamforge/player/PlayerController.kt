@@ -24,6 +24,12 @@ import com.mohamedt.streamforge.dispatcharr.toItem
 import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.LiveRecorder
 import com.mohamedt.streamforge.metadata.IntroDb
+import com.mohamedt.streamforge.remote.FilmTime
+import com.mohamedt.streamforge.remote.RemoteTv
+import com.mohamedt.streamforge.remote.RemoteWire
+import com.mohamedt.streamforge.sound.FilmTrack
+import com.mohamedt.streamforge.sound.SoundStore
+import com.mohamedt.streamforge.sound.SoundTap
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.stremio.Subtitle
 import com.mohamedt.streamforge.sync.PartyPlayer
@@ -40,7 +46,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class PlaybackRequest(
     val item: MediaItem,
@@ -98,10 +107,23 @@ data class SkipSegment(val kind: String, val start: Long, val end: Long) {
     val label get() = when (kind) { "intro" -> "Skip Intro"; "recap" -> "Skip Recap"; else -> "Skip Credits" }
 }
 
+/** Where a phone gets a track of the film from. */
+internal sealed interface Shared {
+    /** From the TV, which picks it up while it plays. [zero]: what the file calls the film's first moment, in s. */
+    class Here(val store: SoundStore, val track: FilmTrack, val zero: Double) : Shared
+    /** From the film's own address, where sound is apart from the picture already; the [index]th soundtrack there. */
+    class There(val url: String, val headers: Map<String, String>, val index: Int, val zero: Double) : Shared
+    data object No : Shared
+}
+
 /** Playback state + logic; the UI observes the Compose state fields. */
 class PlayerController(private val context: Context, initial: PlaybackRequest) : MpvListener, PartyPlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val mpv = Mpv(context, this)
+    private var pulse = FilmPulse()
+    private var pulseFilm = 0
+    /** The player has begun to play the file. */
+    private var soundRuns = false
 
     var request by mutableStateOf(initial); private set
     var positionMs by mutableStateOf(0L); private set
@@ -167,7 +189,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private var foundAhead = false
     /** Set when mpv reports START_FILE / FILE_LOADED for the current load; events from the replaced file are ignored. */
     private var fileStarted = false
-    private var fileLoaded = false
+    @Volatile private var fileLoaded = false
 
     // Recovery after the app was in the background / the stream dropped. While away, mpv's HTTP
     // connections time out, live streams hit EOF and TorrServer may drop the torrent (or the engine may
@@ -215,7 +237,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** Automatic switches since playback was last healthy. */
     private var autoSwitches = 0
     /** Bumped by every [load], so work started for an older load never touches a newer one. */
-    private var loadGeneration = 0
+    @Volatile private var loadGeneration = 0
     private var resolving = false
     /** What the user asked for (mpv's own pause also flips at keep-open EOF and when leaving the app). */
     private var userPaused = false
@@ -262,6 +284,18 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     var casting = false
     var choosingCast by mutableStateOf(false)
 
+    // Sharing the sound with phones, see below. Before init as well.
+
+    /** What the player reads through while phones listen. */
+    private var tap: SoundTap? = null
+    /** This film didn't play through it. */
+    private var tapRefused = false
+    private var tappedAt = 0L
+    private val sharing = Mutex()
+    private var format by mutableStateOf<String?>(null)
+    /** Where the player was last told to begin. */
+    private var beganAt: Double? = null
+
     init {
         load(initial)
         scope.launch {
@@ -304,6 +338,97 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         }
     }
 
+    // MARK: Sharing the sound with phones (docs/REMOTE.md, "Hearing the film")
+
+    /** Phones can have this film's soundtracks. */
+    val sharesSound: Boolean get() = !request.isTv && !casting && !tapRefused && (format == "hls" || format in TAPPED)
+
+    /** What the player opens: the film's own address, or while phones listen the one where its sound is picked up. */
+    private fun opening(r: PlaybackRequest, url: String, headers: Map<String, String>): Pair<String, Map<String, String>> {
+        tap?.close()
+        tap = null
+        if (RemoteTv.listeners == 0 || tapRefused || r.isTv || casting || !SoundTap.suits(url)) return url to headers
+        // About as much sound as the player reads ahead, but never what a small TV box can't spare.
+        val most = (Runtime.getRuntime().maxMemory() / 8).coerceIn(12L shl 20, 48L shl 20)
+        val through = runCatching { SoundTap(url, headers, most) }.getOrNull() ?: return url to headers
+        tap = through
+        tappedAt = SystemClock.elapsedRealtime()
+        return through.address to emptyMap()
+    }
+
+    /** A track for a phone, from [at] on. The first phone makes the player open the film again, through the tap. */
+    internal suspend fun share(film: Int, id: Int, text: Boolean, at: Double, phone: String): Shared {
+        // The phone may be quicker than the film.
+        withTimeoutOrNull(20_000) { while (film == loadGeneration && !fileLoaded && error == null) delay(100) }
+        if (film != loadGeneration || !fileLoaded || !sharesSound) return Shared.No
+        val list = (if (text) subtitleTracks.filter { it.isText } else audioTracks).filter { !it.external }
+        val wanted = list.firstOrNull { it.id == id } ?: return Shared.No
+        val url = playingUrl ?: return Shared.No
+        val zero = mpv.double("demuxer-start-time") ?: 0.0
+        if (format == "hls") return if (!text && RemoteWire.reachable(url)) Shared.There(url, playingHeaders, list.indexOf(wanted) + 1, zero) else Shared.No
+        return sharing.withLock {
+            if (film != loadGeneration) return Shared.No
+            if (tap == null && !openThroughTap(phone)) return Shared.No
+            val tracks = withContext(Dispatchers.IO) { tap?.store?.tracks(10_000) }
+            // Files hold them in the order that the player counts them in.
+            val track = tracks?.firstOrNull { it.number == wanted.source && it.isText == text } ?: tracks?.filter { it.isText == text }?.takeIf { it.size == list.size }?.getOrNull(list.indexOf(wanted))
+            if (track == null) {
+                // A kind of file or sound that can't be picked up here.
+                if (tracks == null) tapRefused = true
+                return Shared.No
+            }
+            if (!text) {
+                // Just opened, or the TV just jumped.
+                withTimeoutOrNull(5_000) { while (tap?.store?.covers(track.number, at + zero) == false) delay(100) }
+                // The player read this part before the phone came, and it is no longer kept: read it again.
+                if (tap?.store?.covers(track.number, at + zero) == false && kotlin.math.abs(positionMs / 1000.0 - at) < 10 && SystemClock.elapsedRealtime() - tappedAt > 30_000) openThroughTap(phone)
+            }
+            val store = tap?.store ?: return Shared.No
+            if (film == loadGeneration) Shared.Here(store, track, zero) else Shared.No
+        }
+    }
+
+    /** Opens the film again at the same moment, so that its sound passes by. A short wait on the TV. */
+    private suspend fun openThroughTap(phone: String): Boolean {
+        val url = playingUrl ?: return false
+        if (recoveryJob != null || resolving || mpv.destroyed) return false
+        val generation = loadGeneration
+        // What isn't inside the film has to be added again.
+        val added = subtitleTracks.filter { it.external }.mapNotNull { t -> mpv.externalFile(t)?.let { Triple(it, t, t.id == mainSubtitleId) } }
+        val at = positionMs / 1000.0
+        val (address, headers) = opening(request, url, playingHeaders)
+        if (tap == null) return false
+        showToast(tr("%s is joining with its own sound", phone))
+        buffering = true
+        // Events of the file being replaced must not count for the new one.
+        fileStarted = false; fileLoaded = false
+        lastProgressAt = SystemClock.elapsedRealtime(); lastProgressPos = -1; healthyTicks = 0
+        mpv.setStartPrecision(exact = true)
+        open(address, at, headers)
+        withTimeoutOrNull(30_000) { while (generation == loadGeneration && !fileLoaded && tap != null) delay(50) }
+        if (generation != loadGeneration || !fileLoaded || tap == null) return false
+        for ((file, t, shown) in added) mpv.command("sub-add", file, if (shown) "select" else "auto", t.title ?: "", t.lang ?: "")
+        return true
+    }
+
+    private fun open(address: String, at: Double?, headers: Map<String, String>) {
+        beganAt = at
+        mpv.load(address, at, headers, title = request.catchup?.title ?: request.item.title)
+    }
+
+    /** The film didn't open through the tap: then phones go without, and the TV plays it as ever. */
+    private fun openWithoutTap(): Boolean {
+        val url = playingUrl ?: return false
+        if (tap == null) return false
+        tapRefused = true
+        tap?.close()
+        tap = null
+        fileStarted = false; fileLoaded = false
+        lastProgressAt = SystemClock.elapsedRealtime(); lastProgressPos = -1
+        open(url, if (started) positionMs / 1000.0 else beganAt, playingHeaders)
+        return true
+    }
+
     private fun load(r: PlaybackRequest) {
         stopScrobble()
         alternativeJob?.cancel(); alternativeJob = null
@@ -325,6 +450,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         segments = emptyList(); addonSubtitles = emptyList(); autoSkipped.clear(); subtitleSync.clear()
         loadGeneration++
         val generation = loadGeneration
+        tapRefused = false; format = null
         recoveryJob?.cancel(); recoveryJob = null
         recoveryAttempts = 0; failureMs = null; lastFailure = null
         lastProgressAt = SystemClock.elapsedRealtime(); lastProgressPos = -1
@@ -350,7 +476,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 lastProgressAt = SystemClock.elapsedRealtime()
                 playingUrl = url; playingHeaders = headers
                 follow(plan)
-                mpv.load(plan?.url ?: url, start, headers + plan?.sent.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
+                val (address, sent) = opening(r, url, headers)
+                beganAt = start
+                mpv.load(plan?.url ?: address, start, sent + plan?.sent.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
                 resolving = false
                 if (r.isLive) refreshProgramme()
                 loadSubtitles(r)
@@ -914,7 +1042,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 mpv.setFlag("pause", stayPaused)
                 playingUrl = url; playingHeaders = headers
                 follow(plan)
-                mpv.load(plan?.url ?: url, resumeAt, headers + plan?.sent.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
+                val (address, sent) = opening(r, url, headers)
+                beganAt = resumeAt
+                mpv.load(plan?.url ?: address, resumeAt, sent + plan?.sent.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1059,10 +1189,37 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         if (!Settings.values.autoplayNext || stopsFirst || nextJob?.isActive == true || !started || isLive || paused || casting ||
             limit != null || error != null || recoveryJob != null || findingAlternative) return
         val credits = segments.filter { it.kind == "credits" && it.start > durationMs / 2 }.minOfOrNull { it.start }
-        ahead.tick(request.item, next, request.source, positionMs, durationMs, credits, mpv)
+        ahead.tick(request.item, next, request.source, positionMs, durationMs, credits, tap == null && RemoteTv.listeners == 0, mpv)
     }
 
     // MARK: mpv events
+
+    /** Where the film is, for phones that go along with it; null for live TV. Any thread. */
+    fun filmTime(): FilmTime? {
+        if (request.isLive) return null
+        val film = loadGeneration
+        val clock = if (fileLoaded) mpv.clock() else null
+        val now = SystemClock.elapsedRealtimeNanos()
+        if (clock == null) return FilmTime(now / 1e6, positionMs / 1000.0, 0.0, film)
+        return FilmTime(now / 1e6, clock.position + (now - clock.at) / 1e9 * clock.speed, clock.speed, film)
+    }
+
+    /** Listens for the big moments while a phone wants to shake with them; films and episodes only. */
+    fun measureIfWanted() {
+        if (!soundRuns) return
+        if (RemoteTv.wantsShakes && !request.isTv) mpv.measure(::heard)
+        // Otherwise it stays until the next film: taking it out is a tiny skip in the sound.
+        else if (request.isTv) mpv.measure(null)
+    }
+
+    /** On the thread that reads the measurements. */
+    private fun heard(frame: PulseFrame) {
+        val film = loadGeneration
+        // What is left of another film, or of before a jump.
+        if (!fileLoaded || frame.time < positionMs / 1000.0 - 1 || frame.time > positionMs / 1000.0 + 10) return
+        if (film != pulseFilm) { pulseFilm = film; pulse = FilmPulse() }
+        pulse.feed(frame).forEach { RemoteTv.shake(it.copy(film = film)) }
+    }
 
     override fun onProperty(name: String, value: Any?) {
         when (name) {
@@ -1086,9 +1243,12 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 if (now && !buffering && playedFile && isLive) ranDry()
                 buffering = now
             }
-            "core-idle" -> if (value == false) {
-                if (fileLoaded) playedFile = true
-                if (started) buffering = false
+            "core-idle" -> {
+                if (value == false) {
+                    if (fileLoaded) playedFile = true
+                    if (started) buffering = false
+                }
+                RemoteTv.filmTurned()
             }
             "demuxer-cache-time" -> cachedMs = ((value as? Double) ?: 0.0).times(1000).toLong()
             "eof-reached" -> if (value == true) handleEndOfStream()
@@ -1099,9 +1259,12 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     override fun onEvent(id: Int) {
         when (id) {
-            Mpv.EVENT_START_FILE -> { fileStarted = true; files++ }
+            // After a jump, among others.
+            Mpv.EVENT_PLAYBACK_RESTART -> { soundRuns = true; RemoteTv.filmTurned(); measureIfWanted() }
+            Mpv.EVENT_START_FILE -> { fileStarted = true; files++; soundRuns = false }
             Mpv.EVENT_FILE_LOADED -> {
                 fileLoaded = true; status = null; error = null; refreshTracks(); chapters = mpv.chapters()
+                format = mpv.string("file-format")
                 // A recovery reload that stays paused never reports "playing": drop the spinner here.
                 if (started && (userPaused || pausedForBackground)) buffering = false
                 // Asked to play on at the end of a file, mpv pauses again at once, and the next file would start that way.
@@ -1111,7 +1274,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             Mpv.EVENT_END_FILE -> if (fileStarted && recoveryJob == null && liveWay == null && !findingAlternative && error == null) {
                 // The next try leaves out a quality that never showed a picture.
                 if (started && isLive && !playedFile) livePlan?.let { LiveTuner.failed(it) }
-                if (!started && openAnotherWay()) {
+                if (!fileLoaded && openWithoutTap()) {
+                    // Opening it directly.
+                } else if (!started && openAnotherWay()) {
                     // Looking for it.
                 } else if (started || unhealthySinceBackground) {
                     // Failed mid-playback or right after a background trip (dead connection): retry with
@@ -1256,6 +1421,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         saveProgress(force = true)
         ahead.clear(request.source)
         flushThroughput()
+        tap?.close()
         // The Chromecast goes on reading a torrent from the same server.
         if (!casting) torrentHash?.let { h -> CoroutineScope(Dispatchers.IO).launch { TorrServer.drop(h) } }
         scope.cancel()
@@ -1263,6 +1429,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     private companion object {
+        /** Files whose soundtracks can be told apart as they pass. */
+        val TAPPED = setOf("mkv", "webm", "mov,mp4,m4a,3gp,3g2,mj2")
         const val MAX_RECOVERY_ATTEMPTS = 3
         const val MAX_AUTO_SWITCHES = 3
     }

@@ -1544,6 +1544,15 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
 
     // MARK: Delegate
 
+    /// Where the film is, for phones that go along with it; nil for live TV.
+    var filmTime: FilmTime? {
+        guard !isLive else { return nil }
+        let clock = isFileLoaded ? player.clock() : nil
+        let now = FilmClock.now
+        guard let clock else { return FilmTime(now: now * 1000, position: position.isFinite ? position : 0, rate: 0, film: loadGeneration) }
+        return FilmTime(now: now * 1000, position: clock.position + (now - clock.at) * clock.speed, rate: clock.speed, film: loadGeneration)
+    }
+
     func mpvPropertyChanged(_ name: String, value: Any?) {
         switch name {
         case "time-pos":
@@ -1579,6 +1588,9 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         case "core-idle":
             if (value as? Bool) == false, isFileLoaded { hasPlayedFile = true }
             if (value as? Bool) == false, hasStarted { isBuffering = false }
+            #if os(tvOS)
+            RemoteTV.shared.filmTurned()
+            #endif
         case "cache-buffering-state":
             bufferPercent = value as? Int
         case "demuxer-cache-time":
@@ -1589,6 +1601,9 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
             isHDR = ((value as? Double) ?? 1) > 1
         case "speed":
             speed = (value as? Double) ?? 1
+            #if os(tvOS)
+            RemoteTV.shared.filmTurned()
+            #endif
         case "chapter-list/count":
             chapters = player.chapters()
             rebuildSkipSegments()
