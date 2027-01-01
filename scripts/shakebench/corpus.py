@@ -1,6 +1,7 @@
 """One film for the bench: its sound (small, in the job's log) and what a sound recogniser (PANNs) hears in it."""
 import base64,gzip,json,subprocess,sys,urllib.request,urllib.parse,os
 name,src,start,length,layout=sys.argv[1:6]
+def put(tag,b): print("@@%s %d %s"%(tag,len(b),name)); s=base64.b64encode(b).decode(); [print("@"+s[i:i+4000]) for i in range(0,len(s),4000)]; print("@@end",flush=True)
 def get(u): return urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"filmbench"}),timeout=60).read()
 if not src.startswith("http"):
     files=json.loads(get("https://archive.org/metadata/"+src))["files"]
@@ -16,7 +17,10 @@ if layout=="51": enc=["-af","aformat=channel_layouts=5.1","-c:a","libopus","-map
 else: enc=["-ac","1","-c:a","libopus","-b:a","24k","-vbr","on"]
 subprocess.run(["ffmpeg","-v","error","-y",*cut,"-i","film","-map","0:a:0","-ar","48000",*enc,"out.opus"],check=True)
 subprocess.run(["ffmpeg","-v","error","-y",*cut,"-i","film","-map","0:a:0","-ac","1","-ar","32000","-f","f32le","m.raw"],check=True)
-import numpy as np
+put("opus",open("out.opus","rb").read())
+import numpy as np,torch
+# The published weights are an old-style file; this runs on a throwaway machine.
+load=torch.load; torch.load=lambda *a,**k: load(*a,**{**k,"weights_only":False})
 from panns_inference import SoundEventDetection,labels
 a=np.fromfile("m.raw",dtype="<f4"); print("seconds",len(a)/32000,"peak",float(abs(a).max()))
 sed=SoundEventDetection(checkpoint_path=None,device="cpu")
@@ -29,6 +33,4 @@ for i in range(0,len(a),step):
     y=sed.inference(x[None,:])[0][:, idx]            # 100 frames a second
     k=y.shape[0]//10; rows.append(y[:k*10].reshape(k,10,-1).max(1)[:max(1,n//3200)])
 y=(np.concatenate(rows)*255).astype(np.uint8)
-def put(tag,b): print("@@%s %d %s"%(tag,len(b),name)); s=base64.b64encode(b).decode(); [print("@"+s[i:i+4000]) for i in range(0,len(s),4000)]; print("@@end")
 put("labels",json.dumps(kept).encode()); put("panns",gzip.compress(y.tobytes(),9)); print("shape",y.shape)
-put("opus",open("out.opus","rb").read())
