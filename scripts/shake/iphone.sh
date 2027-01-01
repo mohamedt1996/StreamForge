@@ -25,7 +25,7 @@ ARGS=(-project StreamForge.xcodeproj -scheme StreamForge -destination "id=$ID" -
 xcodebuild build-for-testing "${ARGS[@]}" > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -5 build.log; exit 1; }
 echo "== built"; grep -E "(FilmShake|FilmCurtain|RemoteViews|RemotePhone).*warning:" build.log | sort -u | head -20
 ( while true; do for a in $D/*.ask; do [ -e "$a" ] || continue; n=$(basename $a .ask); xcrun simctl io $ID screenshot /tmp/shots/$n.png >/dev/null 2>&1; rm -f $a; done; sleep 0.2; done ) & HELP=$!
-timeout 900 xcodebuild test-without-building "${ARGS[@]}" > run.log 2>&1; S=$?
+perl -e 'alarm shift; exec @ARGV' 900 xcodebuild test-without-building "${ARGS[@]}" > run.log 2>&1; S=$?
 kill $HELP; grep -E "SHAKE |error:|Executed|crash" run.log | awk '!x[$0]++' | head -60
 for f in /tmp/shots/*.png; do sips -Z 900 -s format jpeg -s formatOptions 50 $f --out ${f%.png}.jpg >/dev/null && echo "@@$(basename ${f%.png}) 0" && base64 -b 4000 -i ${f%.png}.jpg | sed 's/^/@/' && echo "@@end"; done
 exit $S
