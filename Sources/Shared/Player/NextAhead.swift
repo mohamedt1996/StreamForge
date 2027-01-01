@@ -13,7 +13,7 @@ enum AheadRules {
 
     /// The most to load of an episode that may not be watched. `costly`: mobile data or a hotspot. `saving`: Low Data Mode.
     static func megabytes(cache: Int, costly: Bool, saving: Bool) -> Int {
-        saving ? 0 : min(cache, costly ? 10 : 64)
+        saving ? 0 : min(cache, costly ? 6 : 64)
     }
 
     /// Like the one playing: the same addon and quality group (Stremio "bingeGroup"), or the same provider and resolution.

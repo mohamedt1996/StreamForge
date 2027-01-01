@@ -20,7 +20,7 @@ final class NextAheadTests: XCTestCase {
     func testLoadsLittleOnMobileDataAndNothingInLowDataMode() {
         XCTAssertEqual(AheadRules.megabytes(cache: 150, costly: false, saving: false), 64)
         XCTAssertEqual(AheadRules.megabytes(cache: 50, costly: false, saving: false), 50)
-        XCTAssertEqual(AheadRules.megabytes(cache: 150, costly: true, saving: false), 10)
+        XCTAssertEqual(AheadRules.megabytes(cache: 150, costly: true, saving: false), 6)
         XCTAssertEqual(AheadRules.megabytes(cache: 150, costly: false, saving: true), 0)
     }
 

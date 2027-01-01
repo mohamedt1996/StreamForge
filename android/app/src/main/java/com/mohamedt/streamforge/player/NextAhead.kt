@@ -27,7 +27,7 @@ object AheadRules {
 
     /** The most to load of an episode that may not be watched. [costly]: mobile data or a hotspot. [saving]: Data Saver. */
     fun megabytes(cache: Int, lowEnd: Boolean, costly: Boolean, saving: Boolean): Int =
-        if (saving) 0 else minOf(cache, if (costly) 10 else if (lowEnd) 24 else 64)
+        if (saving) 0 else minOf(cache, if (costly) 6 else if (lowEnd) 24 else 64)
 
     /** Like the one playing: the same addon and quality group (Stremio "bingeGroup"), or the same provider and resolution. */
     fun alike(sorted: List<PlaybackSource>, current: PlaybackSource): PlaybackSource? =

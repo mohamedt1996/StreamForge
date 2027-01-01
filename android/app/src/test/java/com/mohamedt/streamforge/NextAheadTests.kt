@@ -21,7 +21,7 @@ class NextAheadTests {
     @Test fun loadsLittleOnMobileDataAndNothingWithDataSaver() {
         assertEquals(64, AheadRules.megabytes(150, lowEnd = false, costly = false, saving = false))
         assertEquals(24, AheadRules.megabytes(150, lowEnd = true, costly = false, saving = false))
-        assertEquals(10, AheadRules.megabytes(150, lowEnd = true, costly = true, saving = false))
+        assertEquals(6, AheadRules.megabytes(150, lowEnd = true, costly = true, saving = false))
         assertEquals(0, AheadRules.megabytes(150, lowEnd = false, costly = true, saving = true))
     }
 
