@@ -73,7 +73,7 @@ class NextEpisodeBench {
             val wait = if (on != null && over != null) "%.2f s".format((on - over) / 1e9 - 0.3) else "never (${main { p.error }})"
             val at = main { p.positionMs }
             if (on == null) {
-                say("$name STUCK: ${main { "episode ${p.request.episode?.number} status ${p.status} paused ${p.paused} buffering ${p.buffering} started ${p.started} at ${p.positionMs} of ${p.durationMs} cached ${p.cachedMs}" }}")
+                say("$name STUCK: ${main { "episode ${p.request.episode?.code} status ${p.status} paused ${p.paused} buffering ${p.buffering} started ${p.started} at ${p.positionMs} of ${p.durationMs} cached ${p.cachedMs}" }}")
                 app.filesDir.listFiles { f -> f.name.startsWith("mpvlog") }!!.maxBy { it.name }.readLines().filter { "[d]" !in it && "swscale" !in it }.takeLast(170).forEach { Log.i("NEXT", "  " + it.take(190)) }
             }
             Thread.sleep(3000)
