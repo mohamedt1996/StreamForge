@@ -38,7 +38,8 @@ jobs:
           IMAGE="${{ matrix.image }}"
           (yes || true) | sdkmanager --install emulator platform-tools "$IMAGE" >/dev/null
           echo no | avdmanager create avd -n bench -k "$IMAGE" -d ${{ matrix.device }}
-          nohup emulator -avd bench -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > /tmp/emulator.log 2>&1 &
+          [ -f ~/.android/adbkey.pub ] || { adb kill-server; rm -f ~/.android/adbkey; adb keygen ~/.android/adbkey; } # Google TV images let in only a key they saw at the start
+          nohup emulator -avd bench -timezone Africa/Cairo -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > /tmp/emulator.log 2>&1 &
           timeout 120 adb wait-for-device || { cat /tmp/emulator.log; exit 1; }
           timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' || { tail -30 /tmp/emulator.log; exit 1; }
           adb shell settings put global window_animation_scale 0

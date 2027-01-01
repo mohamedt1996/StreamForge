@@ -59,13 +59,13 @@ def title(kind, id, name, wait=9):
 def started():
     """What was asked of the system last, and what is in front now."""
     log = [l for l in adb("logcat", "-d", "-s", "ActivityTaskManager:I").splitlines() if "START u0" in l]
-    return (log[-1].split("START u0", 1)[1] if log else ""), adb("shell", "dumpsys activity activities | grep -m1 ResumedActivity").strip()
+    return "\n          ".join(l.split("START u0", 1)[1] for l in log), adb("shell", "dumpsys activity activities | grep -m1 ResumedActivity").strip()
 def open_and_check(press, want, what):
     adb("logcat", "-c"); press(); time.sleep(4); intent, front = started()
     print("   intent", intent, "\n   front", front); expect(want(intent, front), what)
 def reveal():
     for _ in range(6):
-        if find("Where to watch"): return True
+        if find("Where to watch") is not None: return True
         if FLAVOR == "mobile": adb("shell", "input", "swipe", "500", "1500", "500", "900", "400"); time.sleep(1.5)
         else: key("DPAD_DOWN", 1.5)
     print("no row", texts()); return False
@@ -78,43 +78,51 @@ adb("shell", "setprop persist.sys.timezone Africa/Cairo; service call alarm 3 s1
 adb("uninstall", PKG); print(adb("install", "-g", apk).strip())
 if FLAVOR == "mobile": adb("shell", "wm size 1080x2280; wm density 420")
 print("GLOBAL SEARCH taken by", adb("shell", "cmd package query-activities --brief -a android.search.action.GLOBAL_SEARCH").split())
-adb("shell", f"am start -W -n {PKG}/com.mohamedt.streamforge.MainActivity"); time.sleep(25)
+for _ in range(3): # a new emulator updates Google's services at first, which ends apps that use them
+    adb("shell", f"am start -W -n {PKG}/com.mohamedt.streamforge.MainActivity"); time.sleep(25)
+    if PKG in adb("shell", "dumpsys activity activities | grep -m1 ResumedActivity"): break
 
-KIRA = ("movie", 632702, "Kira & El Gin")
-for n, t in enumerate([KIRA, ("movie", 693134, "Dune: Part Two"), ("tv", 139471, "Family Matter"), ("tv", 84958, "Loki"), ("tv", 66732, "Stranger Things")]):
-    title(*t, wait=14 if n == 0 else 9); ok = reveal(); shoot(f"{n}-{t[1]}"); found = texts(); print("PAGE", t[2], found)
-    expect(ok, f"{t[2]}: row shown")
-    if t[1] in (632702, 693134, 139471, 66732): expect(any("Egypt · data from JustWatch" in x for x in found), f"{t[2]}: Egypt, with JustWatch named")
-    if t[1] == 84958: expect("JustWatch lists no service in Egypt" in found, "Loki: says that nothing is listed")
-if FLAVOR == "mobile":
-    title(*KIRA); reveal()
-    def again(): title(*KIRA); reveal()
-    open_and_check(lambda: tap("Netflix"), lambda i, f: "netflix.com" in i and PKG not in f, "Netflix not installed: its website opens")
-    stub("com.netflix.mediaclient", ["www.netflix.com"]); stub("net.mbc.shahid"); stub("com.osn.go")
-    again(); open_and_check(lambda: tap("Netflix"), lambda i, f: "com.netflix.mediaclient" in f and "netflix.com" in i, "Netflix installed: the app gets the search for the title")
-    print(adb("shell", "dumpsys activity activities | grep -m3 'Intent {'"))
-    again(); open_and_check(lambda: tap("Shahid VIP"), lambda i, f: "net.mbc.shahid" in f, "Shahid installed, takes no address: the app itself opens")
-    again(); adb("shell", "input", "swipe", "900", str(box(find("Netflix"))[1]), "100", str(box(find("Netflix"))[1]), "300"); time.sleep(1); shoot("6-end")
-    open_and_check(lambda: tap("Links to the title"), lambda i, f: "themoviedb.org/movie/632702" in i, "Links to the title: TMDB's page")
-    again(); adb("shell", "input", "swipe", "900", str(box(find("Netflix"))[1]), "100", str(box(find("Netflix"))[1]), "300"); time.sleep(1)
-    tap("Change country"); shoot("7-country"); tap("Algeria"); time.sleep(1); shoot("8-algeria"); print(texts())
-    expect(any("Algeria" in x for x in texts()), "another country: the row follows at once")
-    adb("shell", f"cmd locale set-app-locales {PKG} --locales ar-EG"); time.sleep(2); title("tv", 139471, "موضوع عائلي", 14); reveal(); shoot("9-arabic"); print(texts())
-    adb("shell", f"cmd locale set-app-locales {PKG} --locales en-US")
-else:
-    title(*KIRA)
-    def again(first="Netflix"):
-        title(*KIRA); go("DPAD_DOWN", first, 5) or go("DPAD_LEFT", first)
-    again(); shoot("5-focus")
-    open_and_check(lambda: key("DPAD_CENTER", 3), lambda i, f: "details?id=com.netflix.ninja" in i or PKG in f, "Netflix not installed: its store page, or the app stays")
-    shoot("6-not-installed")
-    stub("com.netflix.ninja", tv=True); stub("net.mbc.shahidTV", tv=True)
-    again(); open_and_check(lambda: key("DPAD_CENTER", 3), lambda i, f: "com.netflix.ninja" in f, "Netflix installed: the TV app opens")
-    again(); go("DPAD_RIGHT", "Shahid VIP"); open_and_check(lambda: key("DPAD_CENTER", 3), lambda i, f: "net.mbc.shahidTV" in f, "Shahid installed: the TV app opens")
-    again()
-    if go("DPAD_RIGHT", "Search this TV", 8):
-        open_and_check(lambda: key("DPAD_CENTER", 6), lambda i, f: "GLOBAL_SEARCH" in i and PKG not in f, "Search this TV: the TV's own search opens"); shoot("7-search"); print(texts())
-    again(); go("DPAD_RIGHT", "Egypt", 9); key("DPAD_CENTER", 2); shoot("8-country"); print("focus", focused())
+try:
+    KIRA = ("movie", 632702, "Kira & El Gin")
+    for n, t in enumerate([KIRA, ("movie", 693134, "Dune: Part Two"), ("tv", 139471, "Family Matter"), ("tv", 84958, "Loki"), ("tv", 66732, "Stranger Things")]):
+        title(*t, wait=14 if n == 0 else 9); ok = reveal(); shoot(f"{n}-{t[1]}"); found = texts(); print("PAGE", t[2], found)
+        expect(ok, f"{t[2]}: row shown")
+        if t[1] in (632702, 693134, 139471, 66732): expect(any("Egypt · data from JustWatch" in x for x in found), f"{t[2]}: Egypt, with JustWatch named")
+        if t[1] == 84958: expect("JustWatch lists no service in Egypt" in found, "Loki: says that nothing is listed")
+    if FLAVOR == "mobile":
+        title(*KIRA); reveal()
+        def again(): title(*KIRA); reveal()
+        def end():
+            y = str(box(find("Where to watch"))[3] + 160)
+            for _ in range(3): adb("shell", "input", "swipe", "900", y, "150", y, "300"); time.sleep(0.7)
+        open_and_check(lambda: tap("Netflix"), lambda i, f: "netflix.com" in i and PKG not in f, "Netflix not installed: its website opens")
+        stub("com.netflix.mediaclient", ["www.netflix.com"]); stub("net.mbc.shahid"); stub("com.osn.go")
+        again(); open_and_check(lambda: tap("Netflix"), lambda i, f: "com.netflix.mediaclient" in f and "netflix.com" in i, "Netflix installed: the app gets the search for the title")
+        print(adb("shell", "dumpsys activity activities | grep -m3 'Intent {'"))
+        again(); open_and_check(lambda: tap("Shahid VIP"), lambda i, f: "net.mbc.shahid" in f, "Shahid installed, takes no address: the app itself opens")
+        again(); end(); shoot("6-end")
+        open_and_check(lambda: tap("Links to the title"), lambda i, f: "themoviedb.org/movie/632702" in i, "Links to the title: TMDB's page")
+        again(); end()
+        tap("Change country"); shoot("7-country"); tap("Algeria"); time.sleep(1); shoot("8-algeria"); print(texts())
+        expect(any("Algeria" in x for x in texts()), "another country: the row follows at once")
+        adb("shell", f"cmd locale set-app-locales {PKG} --locales ar-EG"); time.sleep(2); title("tv", 139471, "موضوع عائلي", 14); reveal(); shoot("9-arabic"); print(texts())
+        adb("shell", f"cmd locale set-app-locales {PKG} --locales en-US")
+    else:
+        title(*KIRA)
+        def again(first="Netflix"):
+            title(*KIRA); go("DPAD_DOWN", first, 5) or go("DPAD_LEFT", first)
+        again(); shoot("5-focus")
+        open_and_check(lambda: key("DPAD_CENTER", 3), lambda i, f: "details?id=com.netflix.ninja" in i or PKG in f, "Netflix not installed: its store page, or the app stays")
+        shoot("6-not-installed")
+        stub("com.netflix.ninja", tv=True); stub("net.mbc.shahidTV", tv=True)
+        again(); open_and_check(lambda: key("DPAD_CENTER", 3), lambda i, f: "com.netflix.ninja" in f, "Netflix installed: the TV app opens")
+        again(); go("DPAD_RIGHT", "Shahid VIP"); open_and_check(lambda: key("DPAD_CENTER", 3), lambda i, f: "net.mbc.shahidTV" in f, "Shahid installed: the TV app opens")
+        again()
+        if go("DPAD_RIGHT", "Search this TV", 8):
+            open_and_check(lambda: key("DPAD_CENTER", 6), lambda i, f: "GLOBAL_SEARCH" in i and PKG not in f, "Search this TV: the TV's own search opens"); shoot("7-search"); print(texts())
+        again(); go("DPAD_RIGHT", "Egypt", 9); key("DPAD_CENTER", 2); shoot("8-country"); print("focus", focused())
+except Exception:
+    import traceback; traceback.print_exc(file=sys.stdout); shoot("stopped"); bad.append("stopped")
 print("BAD", bad)
 for png in sorted(OUT.glob("*.png")):
     jpg = png.with_suffix(".jpg"); subprocess.run(["convert", str(png), "-resize", "1280x1280>", "-quality", "80", str(jpg)], check=True)
