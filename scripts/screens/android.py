@@ -46,6 +46,8 @@ def playlist():
     env = dict(os.environ, STREAMFORGE_DATA=tempfile.mkdtemp(), STREAMFORGE_NAME="Home", STREAMFORGE_NO_UPDATE_CHECK="1")
     subprocess.Popen(["/tmp/sf-server"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.Popen([sys.executable, str(ROOT / "scripts/screens/sample.py")])
+    # An address of the internet, for documents only, that leads to this machine: from the emulator too.
+    subprocess.run(["sudo", "ip", "addr", "replace", "203.0.113.5/32", "dev", "lo"], check=True)
     for _ in range(40):
         try:
             api("GET", "/api/setup"); break
@@ -53,7 +55,7 @@ def playlist():
             time.sleep(0.5)
     device = {"id": "11111111-2222-4333-8444-555555555555", "name": "Emulator", "platform": "web", "model": "", "appVersion": ""}
     token = api("POST", "/api/setup", {"username": "sample", "password": "sample-password", "device": device})["token"]
-    id = api("POST", "/api/playlists", {"label": "Sample channels", "url": "http://127.0.0.1:8485/sample.m3u", "address": f"http://{HOME}:8484"}, token)["id"]
+    id = api("POST", "/api/playlists", {"label": "Sample channels", "url": "http://127.0.0.1:8485/sample.m3u?at=203.0.113.5:8485", "address": f"http://{HOME}:8484"}, token)["id"]
 
     def settled(key):
         while api("GET", "/api/playlists", None, token)["playlists"][0][key]: time.sleep(0.2)
@@ -91,8 +93,9 @@ def live(name, back, away=False):
         until("NileNews", "180 360", 40); time.sleep(8); picture("")
         return leave()
     until("NileNews", "360", 40); time.sleep(8); picture("-high")
-    key("CHANNEL_UP"); until("NileCinemaHD", "360", 30); time.sleep(4)
-    key("CHANNEL_UP"); until("AlexandriaTV", "360", 30); time.sleep(4)
+    # Either quality: a busy machine makes the phone's line look slow.
+    key("CHANNEL_UP"); until("NileCinemaHD", "180 360", 30); time.sleep(4)
+    key("CHANNEL_UP"); until("AlexandriaTV", "180 360", 30); time.sleep(4)
     sample("speed/700"); until("AlexandriaTV", "180", 90); time.sleep(12); picture("-low")
     begin = len(sample("seen")); time.sleep(8)
     print("LIVE then", sample("seen")[begin:])
@@ -109,7 +112,6 @@ def install(flavor, id):
     home(True)
     adb("uninstall", PKG, check=False)
     print(adb("install", "-g", apk).decode().strip())
-    adb("reverse", "tcp:8485", "tcp:8485") # the channels' addresses say 127.0.0.1
     sample("speed/0")
     device = {"id": str(uuid.uuid4()), "name": "Emulator", "platform": "android" + ("tv" if flavor == "tv" else ""), "model": "", "appVersion": ""}
     token = api("POST", "/api/auth/login", {"username": "sample", "password": "sample-password", "device": device})["token"]

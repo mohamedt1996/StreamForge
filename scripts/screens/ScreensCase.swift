@@ -84,7 +84,7 @@ class ScreensCase: XCTestCase {
         let sync = ServerSync.shared, store = DispatcharrStore.shared
         func playlists() async throws -> [Row] { try JSONDecoder().decode(List.self, from: await sync.extraRequest("GET", "api/playlists")).playlists }
         if try await playlists().isEmpty {
-            let body = ["label": "Sample channels", "url": "http://127.0.0.1:8485/sample.m3u", "address": server]
+            let body = ["label": "Sample channels", "url": "http://127.0.0.1:8485/sample.m3u?at=203.0.113.5:8485", "address": server]
             _ = try await sync.extraRequest("POST", "api/playlists", body: JSONEncoder().encode(body))
         }
         let id = try await playlists()[0].id

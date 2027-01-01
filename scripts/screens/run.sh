@@ -40,6 +40,8 @@ print((best or found)[-1]["udid"] if found else "")' "$1" "$2" "${3:-}"
 # A sync server of its own for the dashboard; the simulator shares this Mac's network.
 (cd server && go build -o /tmp/sf-server .) || { echo "::error::The sync server didn't build"; exit 1; }
 python3 scripts/screens/sample.py &
+# An address of the internet, for documents only, that leads to this Mac: the apps save no others.
+sudo ifconfig lo0 alias 203.0.113.5
 STREAMFORGE_DATA=$(mktemp -d) STREAMFORGE_NAME=Home STREAMFORGE_NO_UPDATE_CHECK=1 /tmp/sf-server >/tmp/sf-server.log 2>&1 &
 for _ in $(seq 20); do curl -fs http://127.0.0.1:8484/api/setup >/dev/null && break; sleep 1; done
 curl -sS -i http://127.0.0.1:8484/api/setup || cat /tmp/sf-server.log

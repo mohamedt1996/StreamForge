@@ -2,6 +2,8 @@
 """A playlist of made-up channels with a guide, for the pictures and for trying things out by hand.
 
 python3 scripts/screens/sample.py [port]  →  http://127.0.0.1:8485/sample.m3u
+/sample.m3u?at=203.0.113.5:8485 puts the channels at that address instead, which has to lead here: the apps don't save
+addresses of the home network, so only such channels play without the sync server.
 Some channels answer, some refuse (403) and some are gone (404), so the server's channel check has something to find.
 Those that answer play an endless picture in two qualities, LOW and HIGH, to try the change of quality with:
 /speed/600 sends the pictures at 600 kbit/s from then on (0: as fast as it goes), /seen says what was fetched, newest last.
@@ -46,11 +48,11 @@ def named(name):
 def key(name): return name.split(" (")[0].replace(" ", "")
 
 
-def playlist(host):
+def playlist(host, at):
     out = [f'#EXTM3U url-tvg="http://{host}/guide.xml"']
     for name, country, language, group, answer, _ in CHANNELS:
         before, behind = named(key(name))
-        out += [f'#EXTINF:-1 tvg-id="{key(name)}.{country}" tvg-language="{language}" group-title="{group}",{name}', *before, f"http://{host}/{answer}/{key(name)}.m3u8{behind}"]
+        out += [f'#EXTINF:-1 tvg-id="{key(name)}.{country}" tvg-language="{language}" group-title="{group}",{name}', *before, f"http://{at or host}/{answer}/{key(name)}.m3u8{behind}"]
     return "\n".join(out) + "\n"
 
 
@@ -114,7 +116,7 @@ def window():
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         global speed
-        path = self.path.split("?")[0]
+        path, _, query = self.path.partition("?")
         kind = path.split("/")[1]
         if kind in ("ok", "live") and not self.asked(path.split("/")[2].removesuffix(".m3u8")):
             refused.append([path, self.headers["User-Agent"]])
@@ -123,7 +125,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if kind == "speed": speed = int(path.split("/")[2])
         status, body = {"no": (403, ""), "gone": (404, ""), "ok": (200, master(path.split("/")[-1].removesuffix(".m3u8"))),
                         "speed": (200, str(speed)), "seen": (200, json.dumps(seen)), "refused": (200, json.dumps(refused)),
-                        "sample.m3u": (200, playlist(self.headers["Host"])), "guide.xml": (200, guide())}.get(kind, (404, ""))
+                        "sample.m3u": (200, playlist(self.headers["Host"], query.removeprefix("at="))), "guide.xml": (200, guide())}.get(kind, (404, ""))
         data = body.encode()
         self.send_response(status)
         self.send_header("Content-Length", str(len(data)))
