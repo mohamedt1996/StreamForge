@@ -1,0 +1,24 @@
+name: Shake bench
+# On a side branch, never to merge: how well the big moments of a film are found, with freely licensed films.
+on:
+  push:
+    branches: ["claude/film-shake-bench"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Filters in the players of both apps
+        run: |
+          W="asplit pan lowpass highpass bandpass asetnsamples astats ametadata anullsink aresample aformat ebur128 aspectralstats asubboost acompressor equalizer dynaudnorm amerge volumedetect silencedetect asendcmd abuffersink"
+          mkdir a && cd a && curl -sSLf -o m.aar https://repo1.maven.org/maven2/dev/jdtech/mpv/libmpv/1.0.0/libmpv-1.0.0.aar && unzip -q m.aar && find . -name '*.so' | xargs ls -l
+          for f in jni/armeabi-v7a/libavfilter.so jni/x86_64/libavfilter.so; do strings -n 3 $f > s.txt; echo "$f"; for w in $W; do grep -qx "$w" s.txt && echo -n "$w:yes " || echo -n "$w:NO "; done; echo; grep -m1 -- "--enable" s.txt | head -c 3000; echo; done
+          strings jni/x86_64/libmpv.so | grep -iE "^mpv [0-9v]|mpv v?0\." | head
+          cd .. && mkdir b && cd b && curl -sSLf -o P.swift https://raw.githubusercontent.com/mpvkit/MPVKit/1.1.0-n9.0.2/Package.swift && grep -A2 -iE "Libavfilter|Libmpv" P.swift | grep -oE 'https[^"]+' | sort -u | tee u.txt
+          for u in $(grep -iE "avfilter|libmpv" u.txt | grep -v -i gpl); do curl -sSLf -o z.zip "$u" && unzip -qo z.zip; done; find . -maxdepth 4 | head -40
+          for f in $(find . -path '*tvos-arm64/*' -type f -size +100k | grep -iE "avfilter|mpv"); do strings -n 3 $f > s.txt; echo "$f"; for w in $W; do grep -qx "$w" s.txt && echo -n "$w:yes " || echo -n "$w:NO "; done; echo; grep -m1 -- "--enable" s.txt | head -c 6000; echo; done
+      - name: Films that may be used freely
+        run: python3 scripts/shakebench/find.py
