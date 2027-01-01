@@ -1,0 +1,128 @@
+name: Next episode bench
+# On a side branch: two episodes in a row through the real players of both apps, with this change and without it.
+on:
+  push:
+    branches: ["claude/next-episode-ready-bench"]
+permissions:
+  contents: read
+concurrency:
+  group: nextbench
+  cancel-in-progress: true
+env:
+  BEFORE: f6ec9f057bdef50d2daa84f54239c1263bd5b523
+  TORRSERVER_COMMIT: 98cdbacaddfac278a21a4a4d6424bd3a9dcd407f
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x"
+          cache: false
+      - name: Clips
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null)
+          bash scripts/nextbench/clips.sh kit/clips
+      - name: Torrent server and seeder
+        run: |
+          git init -q ts && cd ts && git remote add origin https://github.com/YouROK/TorrServer.git && git fetch -q --depth 1 origin "$TORRSERVER_COMMIT" && git checkout -q FETCH_HEAD && cd ..
+          bash scripts/trim-torrserver.sh "$PWD/ts/server"
+          mkdir ts/server/labseed && cp scripts/nextbench/seed.go.txt ts/server/labseed/main.go
+          cd ts/server
+          for os in linux darwin; do
+            CGO_ENABLED=0 GOOS=$os GOARCH=amd64 go build -tags=nosqlite,nomsgpack -ldflags="-s -w -checklinkname=0" -o ../../kit/torrserver-$os ./cmd
+            CGO_ENABLED=0 GOOS=$os GOARCH=amd64 go build -ldflags="-s -w -checklinkname=0" -o ../../kit/seed-$os ./labseed
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: kit, path: kit, retention-days: 2 }
+
+  apple:
+    needs: kit
+    strategy:
+      fail-fast: false
+      matrix: { leg: [with, without] }
+    name: Apple TV (${{ matrix.leg }})
+    runs-on: macos-15-intel
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { name: kit, path: kit }
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - name: Cache SwiftPM
+        uses: actions/cache@v4
+        with:
+          path: .build/spm
+          key: spm-tv-formats-${{ hashFiles('project.yml') }}
+      - name: Without the change
+        if: matrix.leg == 'without'
+        run: git checkout -q $BEFORE -- Sources && rm Sources/Shared/Player/NextAhead.swift Tests/NextAheadTests.swift
+      - name: Play
+        run: |
+          # The simulator's graphics driver can't draw the player, and the runner has no sound.
+          sed -i '' 's/("vo", "gpu-next"),/("vo", "null"), ("ao", "null"),/' Sources/Shared/Player/MPVPlayer.swift
+          bash scripts/nextbench/start.sh "$PWD/kit" 127.0.0.1
+          command -v xcodegen >/dev/null || brew install xcodegen
+          mkdir -p Frameworks/TorrServerKit.xcframework
+          xcodegen generate
+          sed -i '' 's/^xcodebuild test /xcodebuild test -only-testing:StreamForgeTVTests\/NextEpisodeBenchTests -only-testing:StreamForgeTVTests\/NextAheadTests /' scripts/xctest-tvos.sh
+          [ "${{ matrix.leg }}" = with ] || sed -i '' 's/ -only-testing:StreamForgeTVTests\/NextAheadTests//' scripts/xctest-tvos.sh
+          S=0; bash scripts/xctest-tvos.sh || S=$?
+          grep -h "NEXT " xctest-tvos.log | sed 's/.*NEXT //' | tee next.txt || true
+          echo "::notice title=apple ${{ matrix.leg }}::$(python3 -c 'print(open("next.txt").read()[:3900].replace("%","%25").replace("\n","%0A"))')"
+          tail -5 kit/site.log kit/seed.log
+          exit $S
+
+  android:
+    needs: kit
+    strategy:
+      fail-fast: false
+      matrix: { leg: [with, without] }
+    name: Android (${{ matrix.leg }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { name: kit, path: kit }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Without the change
+        if: matrix.leg == 'without'
+        run: git checkout -q $BEFORE -- android/app/src/main && rm android/app/src/main/java/com/mohamedt/streamforge/player/NextAhead.kt android/app/src/test/java/com/mohamedt/streamforge/NextAheadTests.kt
+      - name: Build
+        run: bash scripts/gradle-annotate.sh :app:assembleTvDebug :app:assembleTvDebugAndroidTest
+      - name: Start an emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          IMAGE="system-images;android-34;google_apis;x86_64"
+          (yes || true) | sdkmanager --install emulator platform-tools "$IMAGE" >/dev/null
+          echo no | avdmanager create avd -n bench -k "$IMAGE" -d pixel_6
+          nohup emulator -avd bench -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > /tmp/emulator.log 2>&1 &
+          timeout 120 adb wait-for-device || { cat /tmp/emulator.log; exit 1; }
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' || { tail -30 /tmp/emulator.log; exit 1; }
+      - name: Play
+        run: |
+          PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash scripts/nextbench/start.sh "$PWD/kit" 10.0.2.2
+          adb install -r -t "$(find android/app/build/outputs/apk/tv/debug -name '*x86_64*.apk' | head -1)"
+          adb install -r -t "$(find android/app/build/outputs/apk/androidTest -name '*.apk' | head -1)"
+          adb logcat -G 16M; adb logcat -c
+          T="adb shell am instrument -w -e class com.mohamedt.streamforge.NextEpisodeBench"; R=com.mohamedt.streamforge.debug.test/androidx.test.runner.AndroidJUnitRunner
+          timeout 900 $T#wifi $R | tee run.txt || true
+          adb shell svc wifi disable; sleep 8
+          timeout 400 $T#mobileData $R | tee -a run.txt || true
+          adb logcat -d -s NEXT:I | sed 's/.*NEXT *: //' | grep -v "^---" | tee next.txt
+          adb logcat -d | grep -E "FATAL|AndroidRuntime" | head -30
+          echo "::notice title=android ${{ matrix.leg }}::$(python3 -c 'print(open("next.txt").read()[:3900].replace("%","%25").replace("\n","%0A"))')"
+          tail -5 kit/site.log kit/seed.log
+          [ "$(grep -c '^OK' run.txt)" = 2 ]

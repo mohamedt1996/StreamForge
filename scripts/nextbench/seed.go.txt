@@ -1,0 +1,92 @@
+package main
+
+// A seeder and a tiny tracker for the bench: one pack with two episodes, one torrent with a single one.
+import (
+	"fmt"
+	"net/http"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/anacrolix/torrent"
+	"github.com/anacrolix/torrent/bencode"
+	"github.com/anacrolix/torrent/metainfo"
+	"github.com/anacrolix/torrent/storage"
+	"golang.org/x/time/rate"
+)
+
+type disk struct{ dir string }
+
+func (d disk) OpenTorrent(info *metainfo.Info, _ metainfo.Hash) (storage.TorrentImpl, error) {
+	var all []byte
+	for _, f := range info.UpvertedFiles() {
+		p := d.dir + "/" + info.Name
+		if len(f.Path) > 0 {
+			p += "/" + f.Path[0]
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, b...)
+	}
+	return mem{all}, nil
+}
+func (disk) Close() error { return nil }
+
+type mem struct{ b []byte }
+
+func (m mem) Close() error { return nil }
+func (m mem) Piece(p metainfo.Piece) storage.PieceImpl {
+	return piece{m.b[p.Offset() : p.Offset()+p.Length()]}
+}
+
+type piece struct{ b []byte }
+
+func (p piece) ReadAt(b []byte, off int64) (int, error) { return copy(b, p.b[off:]), nil }
+func (p piece) WriteAt(b []byte, off int64) (int, error) { return len(b), nil }
+func (piece) MarkComplete() error                         { return nil }
+func (piece) MarkNotComplete() error                      { return nil }
+func (piece) Completion() storage.Completion              { return storage.Completion{Complete: true, Ok: true} }
+
+func main() {
+	dir := os.Args[1]
+	port, _ := strconv.Atoi(os.Args[2])
+	rateKB, _ := strconv.Atoi(os.Args[3])
+	wait, _ := time.ParseDuration(os.Args[4])
+	cfg := torrent.NewDefaultClientConfig()
+	cfg.ListenPort = port
+	cfg.ListenHost = func(string) string { return "127.0.0.1" }
+	cfg.Seed = true
+	cfg.NoDHT = true
+	cfg.DisableIPv6 = true
+	cfg.NoDefaultPortForwarding = true
+	cfg.DisableUTP = true
+	cfg.UploadRateLimiter = rate.NewLimiter(rate.Limit(rateKB*1000), 256<<10)
+	cfg.DefaultStorage = disk{dir}
+	c, err := torrent.NewClient(cfg)
+	if err != nil {
+		panic(err)
+	}
+	for _, name := range []string{"pack", "Show.S01E03.mkv"} {
+		info := metainfo.Info{PieceLength: 1 << 20}
+		if err := info.BuildFromFilePath(dir + "/" + name); err != nil {
+			panic(err)
+		}
+		var mi metainfo.MetaInfo
+		mi.InfoBytes, _ = bencode.Marshal(info)
+		t, err := c.AddTorrent(&mi)
+		if err != nil {
+			panic(err)
+		}
+		t.VerifyData()
+		fmt.Println(t.InfoHash().HexString(), name, t.BytesCompleted())
+	}
+	os.Stdout.Sync()
+	http.HandleFunc("/announce", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(wait) // finding peers takes a while in real life
+		b, _ := bencode.Marshal(map[string]any{"interval": 5, "peers": string([]byte{127, 0, 0, 1, byte(port >> 8), byte(port)})})
+		w.Write(b)
+	})
+	panic(http.ListenAndServe("127.0.0.1:"+strconv.Itoa(port+1), nil))
+}
