@@ -1473,8 +1473,8 @@
     const agent = line("User-Agent", "if your provider gave you one"), referer = line("Referer", "https://…");
     const others = h("textarea", { class: "input", rows: "2", autocomplete: "off", spellcheck: "false", placeholder: more(used) ? "now " + more(used) : "Origin: https://…", value: more(had) });
     const field = (label, el, hint) => h("label", { class: "field" }, h("span", null, label), el, hint ? h("small", { class: "muted" }, hint) : null);
-    const box = h("details", { class: "assign-details", open: Object.keys(had).length > 0 || open }, h("summary", null, "Connection settings"),
-      h("p", { class: "muted small" }, intro), extra, field("User-Agent", agent), field("Referer", referer), field("Other headers", others, "One a line, as Name: value."));
+    const box = h("details", { class: "assign-details connect", open: Object.keys(had).length > 0 || open }, h("summary", null, "Connection settings"),
+      h("p", { class: "muted small" }, intro), extra, field("User-Agent", agent), field("Referer", referer), field("Other headers", others, "One per line, as Name: value."));
     const check = () => others.setCustomValidity(others.value.split("\n").every((x) => !x.trim() || /^[^:\s]+:\s*\S/.test(x.trim())) ? "" : "Write each line as Name: value.");
     others.addEventListener("input", check);
     others.addEventListener("invalid", () => { box.open = true; });

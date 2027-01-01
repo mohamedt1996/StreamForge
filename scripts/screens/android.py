@@ -72,7 +72,7 @@ def live(name, back, away=False):
     def until(channel, quality, seconds):
         end = time.time() + seconds
         while time.time() < end:
-            if [channel, quality] in sample("seen")[begin:]: return print("LIVE", channel, quality, flush=True)
+            if any(c == channel and q in quality for c, q in sample("seen")[begin:]): return print("LIVE", channel, quality, flush=True)
             time.sleep(0.5)
         picture("-stuck")
         raise RuntimeError(f"no {channel} in {quality}, only {sample('seen')[begin:][-5:]}")
@@ -87,8 +87,10 @@ def live(name, back, away=False):
         if not alive(): raise RuntimeError("the app closed in the player")
         (OUT / (name + what + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
     begin = len(sample("seen"))
+    if away: # in the quality for the slow line it remembers
+        until("NileNews", "180 360", 40); time.sleep(8); picture("")
+        return leave()
     until("NileNews", "360", 40); time.sleep(8); picture("-high")
-    if away: return leave()
     key("CHANNEL_UP"); until("NileCinemaHD", "360", 30); time.sleep(4)
     key("CHANNEL_UP"); until("AlexandriaTV", "360", 30); time.sleep(4)
     sample("speed/700"); until("AlexandriaTV", "180", 90); time.sleep(12); picture("-low")
@@ -204,6 +206,12 @@ def asks():
     return find("Can't see your server") is not None and find("Open Tailscale") is not None
 
 
+def settings(what):
+    """Some sample channels answer only to the headers that the playlist names: nothing may ask without them."""
+    without = sample("refused")
+    expect(not without, f"{what}: channels are always asked with their connection settings {without[:4]}")
+
+
 def phone(id):
     install("mobile", id)
     start("1080x2280", 420, False)
@@ -216,15 +224,16 @@ def phone(id):
     tap("Close"); shoot("phone-6-filtered")
     tap("Nile News", exact=False, wait=0); live("phone-7-live", "Works")
     # Away without Tailscale, the app opened anew.
-    home(False); launch(); time.sleep(8)
+    home(False); launch(); time.sleep(20)
     expect(not asks(), "phone: away, opening the app doesn't ask for Tailscale")
-    tap("Not now", wait=1) if asks() else None
+    if asks(): key("BACK", wait=2)
     tap("Live TV", wait=4); shoot("phone-8-away")
     tap("Filter"); tap("Country"); tap("Egypt"); tap("Check result"); tap("Works"); tap("Close"); shoot("phone-8-away-filtered")
     tap("Nile News", exact=False, wait=0); live("phone-8-away-live", "Works", away=True)
     expect(not asks(), "phone: away, playing a playlist channel doesn't ask for Tailscale")
-    tap("Settings", wait=2); tap("Sync", wait=2); tap("Sync now", wait=14); shoot("phone-9-away-sync")
+    tap("Home", wait=3); tap("Settings", wait=2); tap("Sync", wait=2); tap("Sync now", wait=45); shoot("phone-9-away-sync") # it looks twice, 15 s each
     expect(asks(), "phone: away, syncing by hand asks for Tailscale")
+    settings("phone")
     home(True)
 
 
@@ -255,13 +264,14 @@ def tv(id):
     groups(); key("DPAD_CENTER", wait=1.5); go("DPAD_DOWN", "Quality"); key("DPAD_CENTER", wait=1.5)
     key("BACK", wait=1.5); shoot("tv-7-back"); go("DPAD_DOWN", "Clear filters"); key("DPAD_CENTER", wait=2); shoot("tv-8-cleared")
     # Away without Tailscale, the app opened anew.
-    home(False); launch(); time.sleep(8)
+    home(False); launch(); time.sleep(20)
     expect(not asks(), "tv: away, opening the app doesn't ask for Tailscale")
     if asks(): key("BACK", wait=2)
     page(); groups(); key("DPAD_CENTER", wait=2); pick("Check result", "Works"); pick("Country", "Egypt")
     key("BACK", wait=2); shoot("tv-9-away-filtered")
     go("DPAD_RIGHT", "NN | 1  Nile News"); key("DPAD_CENTER", wait=0); live("tv-9-away-live", "Works", away=True)
     expect(not asks(), "tv: away, playing a playlist channel doesn't ask for Tailscale")
+    settings("tv")
     home(True)
 
 

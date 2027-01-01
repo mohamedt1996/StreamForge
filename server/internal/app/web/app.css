@@ -372,6 +372,8 @@ th.center, td.center { text-align: center; }
 .assign-details { margin: 14px 0 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 14px; background: rgba(255,255,255,.015); }
 .assign-details summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; }
 .assign-details[open] summary { margin-bottom: 10px; }
+.assign-details.connect { margin-bottom: 14px; }
+.assign-details.connect .inline-check { margin: 0 0 14px; }
 .assign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .assign-grid h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .pick { display: flex; flex-direction: column; }
