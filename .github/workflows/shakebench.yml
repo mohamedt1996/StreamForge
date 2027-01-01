@@ -6,12 +6,39 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
+  film:
+    name: ${{ matrix.n }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: tos, s: "https://media.xiph.org/tearsofsteel/tearsofsteel-surround.flac", a: "0", l: "900", c: "51" }
+          - { n: sintel, s: "https://media.xiph.org/sintel/sintel-master-51.flac", a: "0", l: "900", c: "51" }
+          - { n: bbb, s: "https://media.xiph.org/BBB/BigBuckBunny-surround.flac", a: "0", l: "700", c: "51" }
+          - { n: ed, s: "https://media.xiph.org/ED/ED-CM-5.1-DVD.flac", a: "0", l: "700", c: "51" }
+          - { n: cosmos, s: "CosmosLaundromatFirstCycle", a: "0", l: "800", c: "51" }
+          - { n: wreck, s: "StarWreckInThePirkining", a: "0", l: "6300", c: "1" }
+          - { n: valkaama, s: "valkaama", a: "0", l: "5400", c: "1" }
+          - { n: sita, s: "Sita_Sings_the_Blues", a: "0", l: "5000", c: "1" }
+          - { n: pioneer, s: "pioneer-one-ep.-1-earthfall-pilot", a: "0", l: "2400", c: "1" }
+          - { n: agent327, s: "agent327operationbarbershop", a: "0", l: "400", c: "1" }
+          - { n: charge, s: "charge_202601", a: "0", l: "400", c: "1" }
+          - { n: sprite, s: "sprite-fright", a: "0", l: "700", c: "1" }
+          - { n: memphis, s: "TheMemphisBelleAStoryofaFlyingFortress", a: "0", l: "2600", c: "1" }
+          - { n: notld, s: "night_of_the_living_dead_dvd", a: "0", l: "5900", c: "1" }
+          - { n: wedding, s: "royal_wedding", a: "0", l: "5600", c: "1" }
+          - { n: friday, s: "his_girl_friday", a: "0", l: "3600", c: "1" }
+          - { n: pietro, s: "battle_of_san_pietro", a: "0", l: "2000", c: "1" }
     steps:
-      - name: Filters in the Apple player
-        run: |
-          W="asplit pan lowpass highpass bandpass asetnsamples astats ametadata anullsink anull aresample aformat ebur128 aspectralstats acompressor equalizer firequalizer volume dynaudnorm amerge volumedetect silencedetect asendcmd abuffersink channelmap channelsplit"
-          curl -sSLf -o z.zip https://github.com/mpvkit/MPVKit/releases/download/1.1.0-n9.0.2/Libavfilter.xcframework.zip && unzip -qo z.zip; ls Libavfilter.xcframework
-          for f in $(find . -path '*vos-arm64*' -type f -name Libavfilter | grep -v imul) $(find . -path '*ios-arm64*' -type f -name Libavfilter | grep -v imul); do ls -l $f; strings -a -n 3 $f > s.txt; for w in $W; do grep -qx "$w" s.txt && echo -n "$w:yes " || echo -n "$w:NO "; done; echo; grep -m1 -- "--enable" s.txt | head -c 7000; echo; done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/cache@v4
+        with: { path: ~/panns_data, key: panns-v1 }
+      - run: |
+          command -v ffmpeg || { sudo apt-get update -q >/dev/null; sudo apt-get install -yq ffmpeg >/dev/null; }
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy librosa matplotlib panns-inference
+      - run: python scripts/shakebench/corpus.py ${{ matrix.n }} "${{ matrix.s }}" ${{ matrix.a }} ${{ matrix.l }} ${{ matrix.c }}
