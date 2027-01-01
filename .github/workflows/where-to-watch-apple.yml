@@ -1,0 +1,29 @@
+name: Where to watch in the iPhone and Apple TV apps
+on:
+  push:
+    branches: ["claude/where-to-watch-bench"]
+    paths: ["scripts/whereto/apple.sh", "scripts/whereto/WhereToCase.swift", "scripts/whereto/project.yml", ".github/workflows/where-to-watch-apple.yml", "Sources/**"]
+permissions:
+  contents: read
+concurrency:
+  group: wtw-apple
+  cancel-in-progress: true
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [ios, tvos]
+    name: ${{ matrix.kind }}
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - env:
+          SF_TMDB_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          bash scripts/whereto/apple.sh ${{ matrix.kind }}

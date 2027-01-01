@@ -1,0 +1,20 @@
+# Used by scripts/whereto/apple.sh only: the iOS app for a simulator, without the torrent engine
+# (it is built for devices only), and the page tour instead of the unit tests.
+include:
+  - project.yml
+targets:
+  StreamForge:
+    dependencies:REPLACE:
+      - package: MPVKit
+        product: MPVKit
+      - package: Nuke
+        product: Nuke
+      - package: Nuke
+        product: NukeUI
+      - target: StreamForgeWidgets
+  StreamForgeTests:
+    sources:REPLACE:
+      - path: scripts/whereto/WhereToCase.swift
+  StreamForgeTVTests:
+    sources:REPLACE:
+      - path: scripts/whereto/WhereToCase.swift
