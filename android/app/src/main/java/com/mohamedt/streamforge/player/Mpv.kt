@@ -182,9 +182,9 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
     private enum class Ahead { ASKED, READING }
     private var ahead: Ahead? = null
 
-    /** Everything up to the end is in memory: the connection is free. */
-    val hasReadAll: Boolean
-        get() = string("demuxer-cache-state")?.let { runCatching { JSONObject(it).optBoolean("eof") }.getOrNull() } == true
+    /** Everything up to the end is in memory, so the connection is free, and nothing was loaded ahead yet. */
+    val canLoadAhead: Boolean
+        get() = ahead == null && string("demuxer-cache-state")?.let { runCatching { JSONObject(it).optBoolean("eof") }.getOrNull() } == true
 
     /** Opens another file and reads its start while this one plays to its end. A [load] of the same address goes on with it. */
     fun loadAhead(url: String, headers: Map<String, String>, megabytes: Int) {

@@ -277,8 +277,8 @@ final class MPVPlayer {
     private enum Ahead { case asked, reading }
     private var ahead: Ahead?
 
-    /// Everything up to the end is in memory: the connection is free.
-    var hasReadAll: Bool { (node("demuxer-cache-state") as? [String: Any])?["eof"] as? Bool == true }
+    /// Everything up to the end is in memory, so the connection is free, and nothing was loaded ahead yet.
+    var canLoadAhead: Bool { ahead == nil && (node("demuxer-cache-state") as? [String: Any])?["eof"] as? Bool == true }
 
     /// Opens another file and reads its start while this one plays to its end. A `load` of the same address goes on with it.
     @MainActor
