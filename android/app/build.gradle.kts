@@ -101,6 +101,8 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // Ours, which can also write (scripts/build-libavformat-android.sh), instead of the player library's copy.
+            pickFirsts += "lib/*/libavformat.so"
             // Ours and the player library's: the app's own files come first.
             pickFirsts += "lib/*/libavfilter.so"
         }

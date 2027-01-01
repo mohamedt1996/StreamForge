@@ -258,6 +258,7 @@ func (a *App) userServer(userID, serverID string) (channelSource, error) {
 		}
 		all, err := a.playlistChannels(p)
 		s.list, _ = p.edited(all)
+		s.list = a.openConnection(p).connect(s.list)
 		s.p, s.name = p, p.label
 		return s, err
 	}
@@ -304,23 +305,24 @@ func (a *App) userServer(userID, serverID string) (channelSource, error) {
 	return s, nil
 }
 
-func (a *App) channelURL(userID, serverID string, channelID int64) (string, string, error) {
+// channelURL tells where a channel is, the host of it that may be on a private network, and what to ask with.
+func (a *App) channelURL(userID, serverID string, channelID int64) (link, home string, with headers, err error) {
 	s, err := a.userServer(userID, serverID)
 	if err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
 	if s.api != nil {
-		return s.url + strconv.FormatInt(channelID, 10), s.home, nil
+		return s.url + strconv.FormatInt(channelID, 10), s.home, nil, nil
 	}
 	for _, c := range s.list {
 		if c.ID == channelID {
 			if s.p.admin {
-				return c.URL, linkHost(c.URL), nil
+				home = linkHost(c.URL)
 			}
-			return c.URL, "", nil
+			return c.URL, home, c.Headers, nil
 		}
 	}
-	return "", "", errors.New("the channel is no longer in the playlist")
+	return "", "", nil, errors.New("the channel is no longer in the playlist")
 }
 
 // ---- capture --------------------------------------------------------------------------------------------
@@ -350,9 +352,9 @@ func (a *App) capture(ctx context.Context, r *recording) error {
 	var last error
 	for ctx.Err() == nil {
 		began, had := time.Now(), w.total
-		link, home, err := a.channelURL(r.userID, r.ServerID, r.ChannelID)
+		link, home, with, err := a.channelURL(r.userID, r.ServerID, r.ChannelID)
 		if err == nil {
-			err = a.captureOnce(ctx, link, home, w)
+			err = a.captureOnce(ctx, link, home, with, w)
 		}
 		if ctx.Err() != nil {
 			break
@@ -468,8 +470,8 @@ func (a *App) openStream(ctx context.Context, client *http.Client, link string) 
 	return res, stop, stallReader{res.Body, timer}, nil
 }
 
-func (a *App) captureOnce(ctx context.Context, link, home string, w *recordWriter) error {
-	client := playlistClient(home)
+func (a *App) captureOnce(ctx context.Context, link, home string, with headers, w *recordWriter) error {
+	client := playlistClient(home, with)
 	defer client.CloseIdleConnections()
 	res, stop, body, err := a.openStream(ctx, client, link)
 	if err != nil {
@@ -744,7 +746,7 @@ func (a *App) handleScheduleRecording(w http.ResponseWriter, r *http.Request, p 
 		return
 	}
 	in.ServerID = strings.ToLower(in.ServerID)
-	if _, _, err := a.channelURL(p.user.ID, in.ServerID, in.ChannelID); errors.Is(err, errNotFound) {
+	if _, _, _, err := a.channelURL(p.user.ID, in.ServerID, in.ChannelID); errors.Is(err, errNotFound) {
 		writeErr(w, http.StatusNotFound, "not_found", "that source isn't on your account")
 		return
 	} else if err != nil {
@@ -891,7 +893,7 @@ func (a *App) handleRecordSources(w http.ResponseWriter, r *http.Request, p *pri
 }
 
 func (a *App) sourceJSON(ctx context.Context, s channelSource, q url.Values, out any) error {
-	return a.download(ctx, s.api(q), s.home, 30*time.Second, 64<<20, errors.New("The list is too large."), func(r io.Reader) error {
+	return a.download(ctx, s.api(q), s.home, nil, 30*time.Second, 64<<20, errors.New("The list is too large."), func(r io.Reader) error {
 		if json.NewDecoder(r).Decode(out) != nil {
 			return errors.New("The server's answer can't be read.")
 		}

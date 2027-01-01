@@ -20,3 +20,4 @@ android/app/libs/libavfilter/
 android/local.properties
 .kotlin/
 android/.kotlin/
+android/app/src/main/jniLibs/

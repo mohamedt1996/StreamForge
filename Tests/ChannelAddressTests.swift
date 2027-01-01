@@ -24,4 +24,32 @@ final class ChannelAddressTests: XCTestCase {
         channel.directSource = nil
         XCTAssertFalse(String(decoding: try JSONEncoder().encode(channel), as: UTF8.self).contains("secret"))
     }
+
+    func testSettingsAreReadAndNotSavedWithTheList() throws {
+        var channel = try JSONDecoder().decode(XCChannel.self, from: Data(#"""
+            {"stream_id": 1, "name": "One", "sf_headers": {"User-Agent": "Box/1, TV", "Cookie": "pass=secret", "X-Bad": "a\r\nHost: b", "A b": "c", "X-Empty": ""}}
+            """#.utf8))
+        XCTAssertEqual(channel.headers, ["User-Agent": "Box/1, TV", "Cookie": "pass=secret"])
+        channel.headers = [:]
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(channel), as: UTF8.self).contains("secret"))
+        // Other servers don't send them, or something else.
+        for other in ["", #", "sf_headers": null"#, #", "sf_headers": ["a"]"#, #", "sf_headers": {"a": 1}"#] {
+            XCTAssertEqual(try JSONDecoder().decode(XCChannel.self, from: Data(#"{"stream_id": 1, "name": "One"\#(other)}"#.utf8)).headers, [:], other)
+        }
+    }
+
+    func testReadsWhatEarlierVersionsSaved() throws {
+        XCTAssertEqual(ChannelAddresses.Saved.read(Data(#"{"7":"http://tv.example.com/7"}"#.utf8)), ChannelAddresses.Saved(addresses: [7: "http://tv.example.com/7"]))
+        let now = ChannelAddresses.Saved(addresses: [7: "http://tv.example.com/7"], headers: [7: ["Referer": "https://a.example/"], 8: ["User-Agent": "Box/1"]])
+        XCTAssertEqual(ChannelAddresses.Saved.read(try JSONEncoder().encode(now)), now)
+    }
+
+    func testAChannelIsAskedWithItsSettingsAndItsPass() {
+        var plan = LivePlan(address: "http://tv.example.com/7")
+        XCTAssertEqual(plan.sent, [:])
+        plan.own = ["User-Agent": "Box/1", "Cookie": "a=1"]
+        XCTAssertEqual(plan.sent, plan.own)
+        plan.headers = ["Cookie": "b=2"]
+        XCTAssertEqual(plan.sent, ["User-Agent": "Box/1", "Cookie": "b=2; a=1"])
+    }
 }

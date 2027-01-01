@@ -514,6 +514,15 @@ final class TorrentEngine {
         return (final, file, hash)
     }
 
+    /// Finds the peers of a torrent that may play next. With `loads`, the engine also fetches the start and the end of its file.
+    func prepare(_ source: TorrentSource, loads: Bool) async throws {
+        let (_, file, hash) = try await resolve(source) { _ in }
+        guard loads, let base = baseURL,
+              let url = URL(string: base.appendingRawPath("stream/next").appendingQuery(["link": hash, "index": String(file.id)]).absoluteString + "&preload") else { return }
+        // Answers once it is there.
+        _ = try await http.data(url, headers: authHeaders, timeout: 120)
+    }
+
     private func pickFile(_ files: [TorrentFile], source: TorrentSource) -> TorrentFile? {
         // Stremio's fileIdx is 0-based in torrent order; TorrServer ids are 1-based in the same order.
         if let idx = source.fileIdx, let f = files.first(where: { $0.id == idx + 1 }), f.isVideo || files.count == 1 {

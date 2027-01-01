@@ -775,6 +775,15 @@ The channel sent a message instead of video. It may be off air, or not available
 This channel is copy protected (DRM), so it can't play here.	هذه القناة محمية ضد النسخ (DRM)، لذا لا يمكن تشغيلها هنا.	Cette chaîne est protégée contre la copie (DRM) et ne peut pas être lue ici.	Este canal está protegido contra copia (DRM), así que no se puede reproducir aquí.
 The player doesn't know this channel's video format.	لا يتعرّف المشغّل على تنسيق فيديو هذه القناة.	Le lecteur ne connaît pas le format vidéo de cette chaîne.	El reproductor no reconoce el formato de video de este canal.
 The player can't open this channel (%s).	لا يستطيع المشغّل فتح هذه القناة (%s).	Le lecteur ne peut pas ouvrir cette chaîne (%s).	El reproductor no puede abrir este canal (%s).
+In time with the voices	متوافقة مع الأصوات	Synchronisés avec les voix	En sincronía con las voces
+Line up	مزامنة	Synchroniser	Sincronizar
+Line up addon subtitles with the voices	مزامنة ترجمات الإضافات مع الأصوات	Synchroniser les sous-titres des extensions avec les voix	Sincronizar los subtítulos de los complementos con las voces
+Lined up with the voices: %s s	تمت المزامنة مع الأصوات: %s ث	Synchronisés avec les voix : %s s	Sincronizados con las voces: %s s
+Listening to line it up with the voices…	جارٍ الاستماع لمزامنتها مع الأصوات…	Écoute en cours pour les synchroniser avec les voix…	Escuchando para sincronizarlos con las voces…
+Moves a subtitle that comes early or late to where people speak. It listens to what is already loaded, so it uses no extra data. Undo is in the player, under Subtitles.	تُنقل الترجمة المبكرة أو المتأخرة إلى حيث يتكلم الناس. يستمع التطبيق إلى ما تم تحميله بالفعل، فلا يستهلك بيانات إضافية. التراجع موجود في المشغّل ضمن الترجمة.	Déplace un sous-titre en avance ou en retard là où l'on parle. L'app écoute ce qui est déjà chargé, sans données supplémentaires. Pour annuler : dans le lecteur, sous Sous-titres.	Mueve un subtítulo adelantado o atrasado a donde se habla. Escucha lo que ya está cargado, así que no gasta más datos. Para deshacerlo: en el reproductor, en Subtítulos.
+Not lined up with the voices	غير متزامنة مع الأصوات	Non synchronisés avec les voix	Sin sincronizar con las voces
+Subtitles lined up with the voices: %s s	تمت مزامنة الترجمة مع الأصوات: %s ث	Sous-titres synchronisés avec les voix : %s s	Subtítulos sincronizados con las voces: %s s
+The voices don't show where it belongs	لم يتضح التوقيت الصحيح من الأصوات	Les voix ne permettent pas de trouver le bon moment	Las voces no dejan claro dónde va
 Feel the film	اشعر بالفيلم	Ressentir le film	Siente la película
 Light	خفيف	Léger	Suave
 Medium	متوسط	Moyen	Medio

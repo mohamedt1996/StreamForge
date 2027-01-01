@@ -15,4 +15,5 @@ final class ScreensTVTests: ScreensCase {
     }
 
     func testAway() async throws { try await away() }
+    func testPicture() async throws { try await picture() }
 }

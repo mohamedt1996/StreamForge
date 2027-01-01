@@ -84,6 +84,8 @@ final class PlayerPreferences {
         /// mpv `sub-pos`: 100 = bottom edge, lower values move subtitles up.
         var subPosition: Int = 100
         var overrideASS = false
+        /// Put subtitles from addons on the voices.
+        var subtitleSync = true
 
         // Audio
         var volume: Int = 100
@@ -122,7 +124,7 @@ final class PlayerPreferences {
         private enum CodingKeys: String, CodingKey {
             case showSkipButtons, autoSkipIntro, learnIntros, useAniSkip, useIntroDB, nextEpisodeAtCredits
             case subFont, subBold, subColor, subBorderColor, subBorderSize, subShadow, subBackground, subBackColor, subBackOpacity
-            case subPosition, overrideASS
+            case subPosition, overrideASS, subtitleSync
             case volume, nightMode, dialogueBoost
             case matchDisplayCriteria
             case timeshiftEnabled, timeshiftMinutes, timeshiftMaxMB
@@ -151,6 +153,7 @@ final class PlayerPreferences {
             subBackOpacity = v(.subBackOpacity, subBackOpacity)
             subPosition = v(.subPosition, subPosition)
             overrideASS = v(.overrideASS, overrideASS)
+            subtitleSync = v(.subtitleSync, subtitleSync)
             volume = v(.volume, volume)
             nightMode = v(.nightMode, nightMode)
             dialogueBoost = v(.dialogueBoost, dialogueBoost)

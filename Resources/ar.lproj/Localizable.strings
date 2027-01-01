@@ -408,6 +408,7 @@
 "In the TV Guide" = "في دليل القنوات";
 "In the TV guide" = "في دليل القنوات";
 "In the tv guide" = "في دليل القنوات";
+"In time with the voices" = "متوافقة مع الأصوات";
 "Install" = "تثبيت";
 "Install Addon" = "تثبيت إضافة";
 "Install addon" = "تثبيت إضافة";
@@ -456,6 +457,11 @@
 "Letterboxd: settings > data > export your data, then choose the zip here. imdb: open your watchlist or ratings on the website, press export, then choose the csv." = "‏Letterboxd: الإعدادات > البيانات > تصدير بياناتك، ثم اختر ملف ZIP هنا. IMDb: افتح قائمة المشاهدة أو تقييماتك على الموقع، واضغط تصدير، ثم اختر ملف CSV.";
 "Library" = "المكتبة";
 "Light" = "خفيف";
+"Line up" = "مزامنة";
+"Line up addon subtitles with the voices" = "مزامنة ترجمات الإضافات مع الأصوات";
+"Lined up with the voices: %@ s" = "تمت المزامنة مع الأصوات: %@ ث";
+"Lined up with the voices: %lld s" = "تمت المزامنة مع الأصوات: %lld ث";
+"Listening to line it up with the voices…" = "جارٍ الاستماع لمزامنتها مع الأصوات…";
 "Lists" = "القوائم";
 "Live" = "مباشر";
 "Live Sports Now" = "رياضة مباشرة الآن";
@@ -491,6 +497,8 @@
 "More like this" = "أعمال مشابهة";
 "More sources" = "مصادر أخرى";
 "Move closer to the router, use a cable, or choose 720p sources." = "اقترب من الراوتر أو استخدم كابلًا أو اختر مصادر 720p.";
+"Moves a subtitle that comes early or late to where people speak. It listens to what is already loaded, so it uses no extra data. Undo is in the player, under Subtitles." = "تُنقل الترجمة المبكرة أو المتأخرة إلى حيث يتكلم الناس. يستمع التطبيق إلى ما تم تحميله بالفعل، فلا يستهلك بيانات إضافية. التراجع موجود في المشغّل ضمن الترجمة.";
+"Moves a subtitle that comes early or late to where people speak. it listens to what is already loaded, so it uses no extra data. undo is in the player, under subtitles." = "تُنقل الترجمة المبكرة أو المتأخرة إلى حيث يتكلم الناس. يستمع التطبيق إلى ما تم تحميله بالفعل، فلا يستهلك بيانات إضافية. التراجع موجود في المشغّل ضمن الترجمة.";
 "Movie" = "فيلم";
 "Movies" = "الأفلام";
 "Movies, series, channels" = "أفلام ومسلسلات وقنوات";
@@ -570,6 +578,7 @@
 "Not available in the kids profile on the TV" = "غير متاح في ملف الأطفال على التلفزيون";
 "Not available in the kids profile on the tv" = "غير متاح في ملف الأطفال على التلفزيون";
 "Not enough free storage" = "لا توجد مساحة كافية";
+"Not lined up with the voices" = "غير متزامنة مع الأصوات";
 "Not now" = "ليس الآن";
 "Not set up" = "غير مُعدّ";
 "Not tested on mobile data. The test downloads about 27 MB." = "لم يُختبر على بيانات الهاتف. ينزّل الاختبار نحو 27 ميغابايت.";
@@ -861,6 +870,8 @@
 "Subtitle size" = "حجم الترجمة";
 "Subtitle style" = "نمط الترجمة";
 "Subtitles" = "الترجمة";
+"Subtitles lined up with the voices: %@ s" = "تمت مزامنة الترجمة مع الأصوات: %@ ث";
+"Subtitles lined up with the voices: %lld s" = "تمت مزامنة الترجمة مع الأصوات: %lld ث";
 "Subtitles read aloud" = "قراءة الترجمة بصوت";
 "Switch Profile…" = "تبديل الملف الشخصي…";
 "Switch profile" = "تبديل الملف الشخصي";
@@ -934,6 +945,7 @@
 "The tv shows the page i open here" = "يعرض التلفزيون الصفحة التي أفتحها هنا";
 "The voices are the iPhone's own. Better ones can be downloaded in the iPhone's Settings, under Accessibility." = "الأصوات هي أصوات iPhone نفسه. يمكن تنزيل أصوات أفضل من إعدادات iPhone ضمن «تسهيلات الاستخدام».";
 "The voices are the iphone's own. better ones can be downloaded in the iphone's settings, under accessibility." = "الأصوات هي أصوات iPhone نفسه. يمكن تنزيل أصوات أفضل من إعدادات iPhone ضمن «تسهيلات الاستخدام».";
+"The voices don't show where it belongs" = "لم يتضح التوقيت الصحيح من الأصوات";
 "There are no subtitles to read aloud for this film. Add a subtitles add-on to StreamForge to get more." = "لا توجد ترجمة لقراءتها لهذا الفيلم. أضف إضافة ترجمة إلى StreamForge للحصول على المزيد.";
 "There are no subtitles to read aloud for this film. add a subtitles add-on to streamforge to get more." = "لا توجد ترجمة لقراءتها لهذا الفيلم. أضف إضافة ترجمة إلى StreamForge للحصول على المزيد.";
 "There is no account called %@ yet" = "لا يوجد حساب باسم %@ بعد";

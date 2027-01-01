@@ -3,7 +3,10 @@ import Foundation
 /// How a live channel is opened: at its address, or through a list of the app's own with one quality of it.
 struct LivePlan: Sendable {
     var address: String
+    /// What the channel handed out when its list was read.
     var headers: [String: String] = [:]
+    /// What its playlist says that it must be asked with.
+    var own: [String: String] = [:]
     /// What the player gets instead of the address, see `HLSMaster`.
     var list: String?
     /// Found without asking the home server. When it fails, the server may know a newer address.
@@ -20,6 +23,14 @@ struct LivePlan: Sendable {
     /// The second quality tried.
     var isSecond = false
     var limit: Double?
+
+    /// The request headers to open it with.
+    var sent: [String: String] {
+        var all = own.merging(headers) { $1 }
+        // The newer pass first: that one counts.
+        if let pass = headers["Cookie"], let mine = own["Cookie"] { all["Cookie"] = pass + "; " + mine }
+        return all
+    }
 }
 
 /// Finds out what a playlist channel offers before the player opens it. See `HLSMaster` for why.
@@ -44,10 +55,12 @@ enum LiveTuner {
         }
         let settings = AppSettings.shared.values
         let link = NetworkStatus.shared.liveLink
-        let look = Look(agent: agent, language: settings.preferredAudioLanguage, best: settings.bestLiveQuality, link: link, tile: tile, channel: channel)
+        let own = source.client.liveHeaders(source.id)
+        let look = Look(agent: agent, own: own, language: settings.preferredAudioLanguage, best: settings.bestLiveQuality, link: link, tile: tile, channel: channel)
         let saved = source.client.savedURL(source.id)?.absoluteString
         var plan = try await look.plan(url, home: source.client.liveURL(source.id), saved: saved, canAsk: !ServerSync.shared.homeUnreachable)
         plan.channel = channel
+        plan.own = own
         return plan
     }
 
@@ -139,6 +152,7 @@ enum LiveTuner {
 
     private struct Look: Sendable {
         var agent: String
+        var own: [String: String]
         var language: String
         var best: Bool
         var link: String
@@ -225,6 +239,7 @@ enum LiveTuner {
             defer { session.invalidateAndCancel() }
             var request = URLRequest(url: url)
             request.setValue(agent, forHTTPHeaderField: "User-Agent")
+            for (name, value) in own { request.setValue(value, forHTTPHeaderField: name) }
             do {
                 let (bytes, response) = try await session.bytes(for: request)
                 guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode), let at = http.url else { return nil }

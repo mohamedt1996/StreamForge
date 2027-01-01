@@ -87,7 +87,6 @@ def follow(name, begin, length):
     say(len(w) > 0 and len(missed) <= max(1, len(w) // 10) and len(extra) <= max(1, len(mine) // 10), "%s: %d moments, %d not found on the TV %s, %d of %d pieces elsewhere %s" % (name, len(w), len(missed), missed[:5], len(extra), len(mine), extra[:5]))
     return zeros, got
 
-steady("film.mkv", (False, True, False, True)); steady("film.mp4", (False, True))
 if not ALONE:
     # The phone app pairs with the same TV.
     adb(PHONE, "shell", "am", "start", "-n", PKG + "/com.mohamedt.streamforge.MainActivity", "--es", "tv", "10.0.2.2"); time.sleep(8)
@@ -125,9 +124,32 @@ time.sleep(3); print("before the next film", json.dumps(r.state.get("player"))[:
 p = play("film.mkv"); r.l.send({"t": "do", "what": "seek", "value": 26}); time.sleep(6); r.l.send({"t": "do", "what": "pause"}); time.sleep(2); r.shakes.clear(); time.sleep(5); say(len(r.shakes) == 0, "paused: nothing is sent"); print("audio", plays(TV))
 r.l.send({"t": "do", "what": "play"}); time.sleep(3); say(len(plays(TV)) > 0, "sound plays with the measuring on"); r.l.send({"t": "do", "what": "stop"}); time.sleep(2)
 
-# Night mode: its two filters aren't in the player library.
-r.l.send({"t": "shake", "on": False}); adb(TV, "shell", "am", "force-stop", PKG); adb(TV, "shell", "am", "start", "-n", PKG + "/com.mohamedt.streamforge.MainActivity", "--ez", "night", "true"); time.sleep(10)
-r = Remote(me, tvid, key); time.sleep(1); play("film.mkv"); time.sleep(4); n = plays(TV); print("NIGHT with night mode on, sound outputs in use:", len(n), n[:2]); shot(TV, "tv-night")
+# All of it at once: a subtitle that comes late, shaking, the next episode loaded early, and a phone that listens.
+def told():
+    l = [l.split("TOGETHER: ", 1)[1] for l in adb(TV, "logcat", "-d", "-s", "TOGETHER").decode(errors="replace").splitlines() if "TOGETHER: " in l]; return [json.loads(x) for x in l if x.startswith("{")]
+def start(*extra):
+    adb(TV, "shell", "am", "force-stop", PKG); adb(TV, "shell", "am", "start", "-n", PKG + "/com.mohamedt.streamforge.MainActivity", *extra); time.sleep(10); r = Remote(me, tvid, key); time.sleep(1); return r
+def asked(): import urllib.request; return urllib.request.urlopen("http://127.0.0.1:8090/asked").read().decode().split("\n")
+try:
+    r.l.send({"t": "shake", "on": False}); r = start("--es", "together", SITE); r.l.send({"t": "shake", "on": True})
+    end = time.time() + 170
+    while time.time() < end and not any(abs(x["delay"]) > 0.5 for x in told()): time.sleep(3)
+    t = told(); print("together:", t[-1] if t else adb(TV, "logcat", "-d", "-s", "TOGETHER").decode()[-1500:])
+    moved = [x for x in t if abs(x["delay"]) > 0.5]; say(bool(moved) and abs(moved[-1]["delay"] + 3.7) < 0.6, "the late subtitle was lined up while the sound is measured: %s" % (moved[-1:] or t[-1:]))
+    begin = len(asked()); r.l.send({"t": "do", "what": "seek", "value": 262}); end = time.time() + 90
+    while time.time() < end and told()[-1]["ep"] != 2: time.sleep(0.5)
+    early = [x for x in asked()[begin:] if x.endswith("film.mkv")]; time.sleep(6); t = told(); two = [i for i, x in enumerate(t) if x["ep"] == 2]; go = [i for i in two if t[i]["started"] and not t[i]["waits"] and not t[i]["paused"]]
+    last = [i for i, x in enumerate(t) if x["ep"] == 1 and not x["paused"] and x["at"] < x["of"] - 300]
+    say(len(early) > 0, "the next episode was opened before it was due: %s" % early); say(bool(go) and (go[0] - last[-1]) * 0.25 < 8, "the next episode follows by itself after about %.1f s" % ((go[0] - last[-1]) * 0.25 if go else -1)); print(t[-1])
+    say(len(plays(TV)) > 0, "the next episode has sound"); follow("film.mkv", r.film()[2], 90)
+    from phone import Listen
+    n, _, at, _ = r.film(); l = Listen(me, tvid, key); got = l.ask("hear", n, r.state["player"]["audio"][0]["id"], at); r.shakes.clear(); time.sleep(20); f = r.film()
+    say(bool(got) and len(l.bytes) > 50000, "a phone hears it: %s, %d bytes" % (json.dumps(got)[:200], len(l.bytes))); say(f is not None and f[1] > 0 and len(r.shakes) > 0, "and the other still shakes: %d messages, film %s" % (len(r.shakes), f))
+except Exception as e: import traceback; traceback.print_exc(); say(False, "together: %r" % e)
+shot(TV, "tv-together")
+
+# Night mode: a film that starts with it on needs its filters in the player library.
+r = start("--ez", "night", "true"); play("film.mkv"); time.sleep(4); n = plays(TV); say(len(n) > 0, "a film started with Night mode on has sound: %s" % n[:1]); shot(TV, "tv-night")
 for d in (TV,) if ALONE else (TV, PHONE):
     log = adb(d, "logcat", "-d").decode(errors="replace"); died = log.count("Process: " + PKG); say(died == 0, "%s: the app crashed %d times" % (d, died))
     print("\n".join([l for l in log.splitlines() if "AndroidRuntime" in l][:30]))

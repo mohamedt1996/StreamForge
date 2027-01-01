@@ -63,7 +63,8 @@ object LiveRecorder {
         if (recordings != saved) save()
     }
 
-    fun start(title: String, channel: String, icon: String?, url: String) {
+    /** [headers]: what the channel is asked with. */
+    fun start(title: String, channel: String, icon: String?, url: String, headers: Map<String, String> = emptyMap()) {
         if (active != null) return
         notice = null
         if (folder.usableSpace < MIN_FREE) { notice = LOW_SPACE; return }
@@ -72,7 +73,7 @@ object LiveRecorder {
         recordings = listOf(r) + recordings
         save()
         job = scope.launch {
-            val reason = withContext(Dispatchers.IO) { copy(r, url) }
+            val reason = withContext(Dispatchers.IO) { copy(r, url, headers) }
             finish(r, reason)
         }
     }
@@ -104,14 +105,14 @@ object LiveRecorder {
     private fun save() = Store.save(serializer, recordings, "recordings.json")
 
     /** Copies until cancelled, or returns why it had to end. A dropped connection is picked up again, at the end of the same file. */
-    private suspend fun copy(r: LocalRecording, url: String): String? {
+    private suspend fun copy(r: LocalRecording, url: String, headers: Map<String, String>): String? {
         val target = file(r)
         var failures = 0
         FileOutputStream(target, true).use { out ->
             while (true) {
                 val before = target.length()
                 val problem = try {
-                    copyOnce(r, url, target, out)
+                    copyOnce(r, url, headers, target, out)
                 } catch (e: IOException) {
                     kotlin.coroutines.coroutineContext.ensureActive()
                     null
@@ -124,8 +125,8 @@ object LiveRecorder {
         }
     }
 
-    private suspend fun copyOnce(r: LocalRecording, url: String, target: File, out: FileOutputStream): String? {
-        val request = client.newCall(Request.Builder().url(url).header("User-Agent", "StreamForge/1.0 (Android)").build())
+    private suspend fun copyOnce(r: LocalRecording, url: String, headers: Map<String, String>, target: File, out: FileOutputStream): String? {
+        val request = client.newCall(Request.Builder().url(url).header("User-Agent", "StreamForge/1.0 (Android)").apply { headers.forEach { (k, v) -> header(k, v) } }.build())
         call = request
         kotlin.coroutines.coroutineContext.ensureActive()
         request.execute().use { response ->

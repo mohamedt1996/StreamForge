@@ -84,7 +84,7 @@ class ScreensCase: XCTestCase {
         let sync = ServerSync.shared, store = DispatcharrStore.shared
         func playlists() async throws -> [Row] { try JSONDecoder().decode(List.self, from: await sync.extraRequest("GET", "api/playlists")).playlists }
         if try await playlists().isEmpty {
-            let body = ["label": "Sample channels", "url": "http://127.0.0.1:8485/sample.m3u", "address": server]
+            let body = ["label": "Sample channels", "url": "http://127.0.0.1:8485/sample.m3u?at=203.0.113.5:8485", "address": server]
             _ = try await sync.extraRequest("POST", "api/playlists", body: JSONEncoder().encode(body))
         }
         let id = try await playlists()[0].id
@@ -119,6 +119,23 @@ class ScreensCase: XCTestCase {
 
     private func line(_ kbps: Int) async throws { _ = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:8485/speed/\(kbps)")!) }
 
+    /// Some sample channels answer only to the headers that the playlist names: nothing may ask without them.
+    private func settings() async throws {
+        let (data, _) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:8485/refused")!)
+        XCTAssertEqual(String(decoding: data, as: UTF8.self), "[]", "asked without the channel's connection settings")
+        XCTAssertEqual(ScreensTour.player?.livePlan?.own["User-Agent"]?.hasPrefix("Sample Box/"), true)
+    }
+
+    /// The system lets the app read plain http by itself, wherever it is. Nobody has to answer.
+    private func plainHTTP() async {
+        for host in ["203.0.113.5", ProcessInfo.processInfo.environment["SF_LOCAL"] ?? "localhost", "localhost", "sample.example"] {
+            var code = 0
+            do { _ = try await URLSession.shared.data(for: URLRequest(url: URL(string: "http://\(host):8485/refused")!, timeoutInterval: 15)) } catch { code = (error as NSError).code }
+            print("LIVE http \(host) \(code)")
+            XCTAssertNotEqual(code, NSURLErrorAppTransportSecurityRequiresSecureConnection, host)
+        }
+    }
+
     /// Opens the first of the channels, as a tap on it does.
     private func open(_ list: [XCChannel]) throws -> UIViewController {
         XCTAssertEqual(list.map(\.name), ["Nile News (1080p)", "Nile Cinema HD", "Alexandria TV (576p)"])
@@ -128,22 +145,23 @@ class ScreensCase: XCTestCase {
         return show(PlayerView(request: request))
     }
 
-    private func playing(_ name: String, _ height: Int, within seconds: Double) async {
+    private func playing(_ name: String, _ height: Int? = nil, within seconds: Double) async {
         let end = Date().addingTimeInterval(seconds)
         var now = ""
         while Date() < end {
             if let p = ScreensTour.player {
                 let shown = p.livePlan.flatMap { plan in plan.master.map { $0.variants[plan.index].height ?? 0 } } ?? 0
                 now = "\(p.currentChannel?.name ?? "-") \(shown)p started \(p.hasStarted) waiting \(p.isBuffering) \(p.errorText ?? "")"
-                if p.currentChannel?.name == name, shown == height, p.hasStarted, !p.isBuffering { return print("LIVE", now) }
+                if p.currentChannel?.name == name, shown == height ?? shown, p.hasStarted, !p.isBuffering { return print("LIVE", now) }
             }
             await wait(0.5)
         }
-        XCTFail("\(name) in \(height)p, but: \(now)")
+        XCTFail("\(name) in \(height ?? 0)p, but: \(now)")
     }
 
     /// Plays the filtered channels: the next one is the filter's next, and a slow line brings the lower quality.
     private func live(_ list: [XCChannel]) async throws {
+        await plainHTTP()
         try await line(0)
         let host = try open(list)
         await playing(list[0].name, 360, within: 60)
@@ -156,6 +174,16 @@ class ScreensCase: XCTestCase {
         await playing(list[2].name, 180, within: 90)
         await shoot("live-2-low", after: 3)
         try await line(0)
+        try await settings()
+        await close(host)
+    }
+
+    /// The player with its picture.
+    func picture() async throws {
+        await wait(12)
+        let host = try open(Self.playable.apply(DispatcharrStore.shared.channels))
+        await playing("Nile News (1080p)", within: 60)
+        await shoot("live-3-picture", after: 4)
         await close(host)
     }
 
@@ -163,7 +191,7 @@ class ScreensCase: XCTestCase {
     func away() async throws {
         let sync = ServerSync.shared, store = DispatcharrStore.shared
         XCTAssertTrue(sync.isSignedIn)
-        await wait(20)
+        await wait(30)
         XCTAssertFalse(sync.homePrompt, "asks for Tailscale just because the app opened")
         XCTAssertEqual(store.channels.count, 20)
         ScreensTour.filter = Self.playable
@@ -172,11 +200,12 @@ class ScreensCase: XCTestCase {
         let list = Self.playable.apply(store.channels)
         try await line(0)
         let host = try open(list)
-        await playing(list[0].name, 360, within: 60)
+        await playing(list[0].name, within: 60) // in the quality for the slow line it remembers
         ScreensTour.player?.zap(1)
-        await playing(list[1].name, 360, within: 40)
+        await playing(list[1].name, within: 40)
         await shoot("away-2-playing", after: 3)
         XCTAssertFalse(sync.homePrompt, "asks for Tailscale for a channel that plays without the server")
+        try await settings()
         await close(host)
         await sync.syncNow()
         for _ in 0..<40 where !sync.homePrompt { await wait(0.5) }

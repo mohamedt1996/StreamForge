@@ -362,7 +362,7 @@ struct PlayerScreen: View {
             airPlayExplanation = AVPlaybackCompatibility.airPlayExplanation(for: model.resolvedURL)
             return
         }
-        let req = AirPlayHandoffRequest(url: url, headers: model.resolvedHeaders, start: model.isLive ? 0 : model.position, title: model.title)
+        let req = AirPlayHandoffRequest(url: url, headers: model.playingHeaders, start: model.isLive ? 0 : model.position, title: model.title)
         model.pauseForHandoff()
         airPlayHandoff = req
     }

@@ -9,19 +9,34 @@ import java.util.concurrent.Executors
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 
 /**
  * The channels' own addresses in the sync server's playlists, so they play while that server is out of
- * reach. An address can hold a provider's sign-in, so the files are encrypted.
+ * reach, and the request headers that some of them only answer to. Both can hold a provider's sign-in, so the
+ * files are encrypted.
  */
 object ChannelAddresses {
     private const val KEY = "addresses.key"
     private const val SUFFIX = ".addresses"
-    private val serializer = MapSerializer(Long.serializer(), String.serializer())
-    private val maps = HashMap<String, Map<Long, String>>()
+    private val maps = HashMap<String, Saved>()
     private val writer = Executors.newSingleThreadExecutor()
+
+    /** [headers]: by channel, also of those whose address isn't saved. */
+    @Serializable
+    internal data class Saved(val addresses: Map<Long, String> = emptyMap(), val headers: Map<Long, Map<String, String>> = emptyMap())
+
+    /** Earlier versions saved the addresses alone. */
+    internal fun read(text: String): Saved =
+        if (text.startsWith("{\"addresses\":")) AppJson.decodeFromString(Saved.serializer(), text)
+        else Saved(AppJson.decodeFromString(MapSerializer(Long.serializer(), String.serializer()), text))
+
+    /** Headers that can be sent: a line break in one would start another. */
+    fun usable(headers: Map<String, String>) = headers.filter { (name, value) ->
+        name.isNotEmpty() && value.isNotEmpty() && name.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "-_." } && value.all { it in ' '..'~' }
+    }
 
     /** Only the sync server's playlists tell them. */
     fun isPlaylist(server: Server) = "/playlists/" in server.baseUrl
@@ -32,24 +47,24 @@ object ChannelAddresses {
      */
     fun isUseful(address: String) = (address.startsWith("http://") || address.startsWith("https://")) && !HomeServer.isPrivate(address)
 
-    @Synchronized
-    fun count(server: String): Int {
-        get(server, 0) // Reads the file.
-        return maps[server]?.size ?: 0
-    }
+    fun count(server: String): Int = saved(server).addresses.size
+
+    fun get(server: String, channel: Long): String? = saved(server).addresses[channel]
+
+    fun headers(server: String, channel: Long): Map<String, String> = saved(server).headers[channel].orEmpty()
 
     @Synchronized
-    fun get(server: String, channel: Long): String? = maps.getOrPut(server) {
+    private fun saved(server: String): Saved = maps.getOrPut(server) {
         runCatching {
             val file = Store.file(server + SUFFIX)
             val key = Store.secret(KEY)
             if (!file.exists() || key.isEmpty()) null
-            else AppJson.decodeFromString(serializer, String(open(file.readBytes(), Base64.getDecoder().decode(key))))
-        }.getOrNull() ?: emptyMap()
-    }[channel]
+            else read(String(open(file.readBytes(), Base64.getDecoder().decode(key))))
+        }.getOrNull() ?: Saved()
+    }
 
     /** Some are saved, so there is something to watch without the server. */
-    fun any(): Boolean = DispatcharrRepo.servers.any { Store.file(it.id + SUFFIX).exists() }
+    fun any(): Boolean = DispatcharrRepo.servers.any { Store.file(it.id + SUFFIX).exists() && count(it.id) > 0 }
 
     private fun at(server: String) = "addresses.at.$server"
 
@@ -57,21 +72,22 @@ object ChannelAddresses {
     fun loadedAt(server: String): Long = Store.prefs.getLong(at(server), 0L)
 
     /** The addresses of a list that was just loaded, in place of the ones before. */
-    fun replace(server: String, addresses: Map<Long, String>) {
+    fun replace(server: String, addresses: Map<Long, String>, headers: Map<Long, Map<String, String>> = emptyMap()) {
+        val new = Saved(addresses, headers)
         Store.prefs.edit().putLong(at(server), System.currentTimeMillis()).apply()
         synchronized(this) {
-            if (maps[server] == addresses) return
-            maps[server] = addresses
+            if (maps[server] == new) return
+            maps[server] = new
         }
         writer.execute {
             runCatching {
                 val file = Store.file(server + SUFFIX)
-                if (addresses.isEmpty()) { file.delete(); return@execute }
+                if (new == Saved()) { file.delete(); return@execute }
                 val key = Store.secret(KEY).ifEmpty {
                     Base64.getEncoder().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) }).also { Store.setSecret(KEY, it) }
                 }
                 val tmp = Store.file("$server$SUFFIX.tmp")
-                tmp.writeBytes(seal(AppJson.encodeToString(serializer, addresses).toByteArray(), Base64.getDecoder().decode(key)))
+                tmp.writeBytes(seal(AppJson.encodeToString(Saved.serializer(), new).toByteArray(), Base64.getDecoder().decode(key)))
                 tmp.renameTo(file)
             }
         }

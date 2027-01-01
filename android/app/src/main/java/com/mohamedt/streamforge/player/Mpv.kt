@@ -146,10 +146,7 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
         val s = Settings.values
         // libmpv only knows the system DNS: with Control D on, it connects through the app instead. Channels only.
         lib.setPropertyString("http-proxy", if (tv) ControlD.playerProxy else "")
-        // The fields are told apart by commas, which values may hold too.
-        // Set to nothing, mpv sends an empty line in their place: the request ends there, before the proxy's password.
-        if (headers.isEmpty()) lib.command(arrayOf("change-list", "http-header-fields", "clr", ""))
-        else lib.setPropertyString("http-header-fields", headers.entries.joinToString(",") { "${it.key}: ${it.value.replace(",", "\\,")}" })
+        setHeaders(headers)
         lib.setPropertyString("demuxer-lavf-o", if (ownList) LiveTuner.LIST_OPTIONS else "")
         // When ffmpeg can't open that list, mpv would take it for a plain playlist and play what it finds there one by one.
         lib.setPropertyString("demuxer", if (ownList) "lavf" else "")
@@ -188,6 +185,53 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
             lib.setPropertyString("demuxer-readahead-secs", "30")
         }
         command("loadfile", url, "replace")
+        if (ahead == Ahead.ASKED) stopAsking()
+        ahead = null
+    }
+
+    // MARK: The next file
+
+    private enum class Ahead { ASKED, READING }
+    private var ahead: Ahead? = null
+
+    /** Everything up to the end is in memory, so the connection is free, and nothing was loaded ahead yet. */
+    val canLoadAhead: Boolean
+        get() = ahead == null && string("demuxer-cache-state")?.let { runCatching { JSONObject(it).optBoolean("eof") }.getOrNull() } == true
+
+    /** Opens another file and reads its start while this one plays to its end. A [load] of the same address goes on with it. */
+    fun loadAhead(url: String, headers: Map<String, String>, megabytes: Int) {
+        if (destroyed || ahead != null || !surfaceAttached && !videoDropped) return
+        ahead = Ahead.ASKED
+        // Applies to both files. The one playing needs no more.
+        lib.setPropertyString("demuxer-max-bytes", "${megabytes}MiB")
+        lib.setPropertyString("keep-open", "always")
+        lib.setPropertyString("prefetch-playlist", "yes")
+        setHeaders(headers)
+        command("loadfile", url, "append")
+    }
+
+    /**
+     * A moment later: mpv is reading, and no longer needs the entry. It would play it by itself if this file failed.
+     * [headers]: those of the file that plays.
+     */
+    fun settleAhead(headers: Map<String, String>) {
+        if (destroyed || ahead != Ahead.ASKED) return
+        ahead = Ahead.READING
+        command("playlist-clear")
+        stopAsking()
+        setHeaders(headers)
+    }
+
+    private fun stopAsking() {
+        set("prefetch-playlist", "no")
+        set("keep-open", "yes")
+    }
+
+    private fun setHeaders(headers: Map<String, String>) {
+        // The fields are told apart by commas, which values may hold too.
+        // Set to nothing, mpv sends an empty line in their place: the request ends there, before the proxy's password.
+        if (headers.isEmpty()) lib.command(arrayOf("change-list", "http-header-fields", "clr", ""))
+        else lib.setPropertyString("http-header-fields", headers.entries.joinToString(",") { "${it.key}: ${it.value.replace(",", "\\,")}" })
     }
 
     // MARK: Live rewind buffer
@@ -304,6 +348,24 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
         }.getOrDefault(emptyList())
     }
 
+    /**
+     * Writes what is loaded between two moments to a Matroska file, and returns where that starts: at the keyframe
+     * before [from]. mpv does nothing else meanwhile, a few hundredths of a second. Not for the main thread.
+     */
+    fun writeLoaded(from: Double, to: Double, path: String): Double? = synchronized(lib) {
+        if (destroyed) return null
+        // mpv only tells where it would cut through its A-B loop, which stays off.
+        lib.setPropertyString("ab-loop-count", "0")
+        lib.setPropertyString("ab-loop-a", "%.3f".format(java.util.Locale.US, from))
+        lib.setPropertyString("ab-loop-b", "%.3f".format(java.util.Locale.US, to))
+        lib.command(arrayOf("ab-loop-align-cache"))
+        val start = lib.getPropertyDouble("ab-loop-a")
+        lib.setPropertyString("ab-loop-a", "no")
+        lib.setPropertyString("ab-loop-b", "no")
+        if (start != null) lib.command(arrayOf("dump-cache", "%.3f".format(java.util.Locale.US, from), "%.3f".format(java.util.Locale.US, to), path))
+        start
+    }
+
     fun applySubtitleStyle() {
         val s = Settings.values
         set("sub-scale", "%.2f".format(java.util.Locale.US, s.subtitleScale))
@@ -344,8 +406,13 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
     private fun applySoundFilters() = set("af", listOfNotNull(pulse?.filter, night.ifEmpty { null }).joinToString(","))
 
     fun destroy() {
-        if (destroyed) return
-        synchronized(gate) { destroyed = true }
+        // Never in the middle of [clock] or [writeLoaded].
+        synchronized(gate) {
+            synchronized(lib) {
+                if (destroyed) return
+                destroyed = true
+            }
+        }
         pendingLoad = null
         lib.removeObserver(this)
         lib.destroy()

@@ -153,7 +153,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     var segments by mutableStateOf<List<SkipSegment>>(emptyList()); private set
     var nowProgramme by mutableStateOf<Programme?>(null); private set
     var nextProgramme by mutableStateOf<Programme?>(null); private set
-    var subtitleDelay by mutableStateOf(0.0); private set
+    /** Puts addon subtitles on the voices by itself. */
+    val subtitleSync = SubtitleSync(context, scope, mpv).also { it.onMoved = { by -> showToast(tr("Subtitles lined up with the voices: %s s", "%+.1f".format(by))) } }
+    /** What the viewer set by hand and what was found, together. */
+    val subtitleDelay: Double get() = subtitleSync.own + subtitleSync.shift
     var volume by mutableStateOf(100); private set
     var nightMode by mutableStateOf(Settings.values.nightMode); private set
     var toast by mutableStateOf<String?>(null); private set
@@ -181,6 +184,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private var numberJob: Job? = null
     private var resolveJob: Job? = null
     private var nextJob: Job? = null
+    private val ahead = NextAhead(context, scope)
+    /** This episode's source was found while the one before was playing. */
+    private var foundAhead = false
     /** Set when mpv reports START_FILE / FILE_LOADED for the current load; events from the replaced file are ignored. */
     private var fileStarted = false
     @Volatile private var fileLoaded = false
@@ -272,6 +278,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** The address being played, for casting. */
     var playingUrl by mutableStateOf<String?>(null); private set
     var playingHeaders: Map<String, String> = emptyMap(); private set
+    /** With those the channel must be asked with. */
+    val sentHeaders: Map<String, String> get() = playingHeaders + livePlan?.own.orEmpty()
     /** This title was sent to a Chromecast. */
     var casting = false
     var choosingCast by mutableStateOf(false)
@@ -428,7 +436,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         if (r.item.id != request.item.id || r.episode != request.episode) { attemptedSources.clear(); autoSwitches = 0 }
         attemptedSources += r.source.id
         val newTitle = r.item.id != request.item.id || r.episode != request.episode
-        if (newTitle) WatchParty.moving(this)
+        if (newTitle) { WatchParty.moving(this); ahead.clear(r.source) }
+        foundAhead = false
         request = r
         playingUrl = null
         livePlan = null; liveJudge = null
@@ -438,7 +447,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         controlDFound = null
         homeJob?.cancel(); homeJob = null
         fileStarted = false; fileLoaded = false
-        segments = emptyList(); addonSubtitles = emptyList(); autoSkipped.clear()
+        segments = emptyList(); addonSubtitles = emptyList(); autoSkipped.clear(); subtitleSync.clear()
         loadGeneration++
         val generation = loadGeneration
         tapRefused = false; format = null
@@ -469,7 +478,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 follow(plan)
                 val (address, sent) = opening(r, url, headers)
                 beganAt = start
-                mpv.load(plan?.url ?: address, start, sent + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
+                mpv.load(plan?.url ?: address, start, sent + plan?.sent.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
                 resolving = false
                 if (r.isLive) refreshProgramme()
                 loadSubtitles(r)
@@ -629,7 +638,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         scope.launch { loadSegments() }
     }
 
-    fun selectAudio(t: Track) { mpv.set("aid", t.id.toString()); refreshTracks() }
+    fun selectAudio(t: Track) { mpv.set("aid", t.id.toString()); refreshTracks(); subtitleSync.newSound() }
     fun selectSubtitle(t: Track?) {
         // mpv refuses a track that is already the second subtitle.
         if (t != null && t.id == secondSubtitleId) mpv.set("secondary-sid", "no")
@@ -639,7 +648,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** Null turns the second subtitle off. */
     fun selectSecondSubtitle(t: Track?) { mpv.set("secondary-sid", t?.id?.toString() ?: "no"); refreshTracks() }
     fun loadAddonSubtitle(s: Subtitle) { mpv.command("sub-add", s.url, "select", s.lang, s.lang); scope.launch { delay(800); refreshTracks() } }
-    fun changeSubtitleDelay(delta: Double) { subtitleDelay += delta; mpv.setDouble("sub-delay", subtitleDelay) }
+    fun changeSubtitleDelay(delta: Double) { subtitleSync.own += delta; subtitleSync.leave() }
     fun changeVolume(delta: Int) { volume = (volume + delta).coerceIn(0, 200); mpv.set("volume", volume.toString()); showToast("Volume $volume%") }
     fun toggleNightMode() {
         nightMode = !nightMode
@@ -667,6 +676,12 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** The current source is given up on: move to the next one when that's allowed, otherwise show the error. */
     private fun fail(message: String) {
         if (findingAlternative || homeLost) return
+        val episode = request.episode
+        if (foundAhead && !started && !request.source.isTorrent && episode != null) {
+            // The link may have expired since it was found: look again.
+            foundAhead = false
+            return startEpisode(episode, request.upcoming)
+        }
         if (recoveryAttempts == 0 && usesSavedAddress && !ServerSync.homeUnreachable) {
             // The saved address may be out of date: straight to the try that asks the server.
             recoveryAttempts = 1
@@ -804,7 +819,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         scope.launch {
             // Each quality can have a host of its own, and Control D goes by host.
             val quality = livePlan?.let { it.master?.variants?.getOrNull(it.index)?.url }
-            val found = withContext(Dispatchers.IO) { runCatching { ControlD.diagnose(url)?.let { if (it.isClean && quality != null) ControlD.diagnose(quality) ?: it else it } }.getOrNull() }
+            // What the channel is asked with, or it may refuse for that alone.
+            val headers = livePlan?.sent.orEmpty()
+            val found = withContext(Dispatchers.IO) { runCatching { ControlD.diagnose(url, headers)?.let { if (it.isClean && quality != null) ControlD.diagnose(quality, headers) ?: it else it } }.getOrNull() }
             if (generation == loadGeneration && error != null) controlDFound = found
         }
     }
@@ -1027,7 +1044,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 follow(plan)
                 val (address, sent) = opening(r, url, headers)
                 beganAt = resumeAt
-                mpv.load(plan?.url ?: address, resumeAt, sent + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
+                mpv.load(plan?.url ?: address, resumeAt, sent + plan?.sent.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1083,7 +1100,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         fileStarted = false; fileLoaded = false
         lastProgressAt = SystemClock.elapsedRealtime(); lastProgressPos = -1; healthyTicks = 0
         buffering = true
-        mpv.load(plan.url, null, playingHeaders + plan.headers, live = true, title = request.item.title, ownList = plan.ownList, limit = plan.limit)
+        mpv.load(plan.url, null, playingHeaders + plan.sent, live = true, title = request.item.title, ownList = plan.ownList, limit = plan.limit)
     }
 
     /** A live channel ran dry: each time, gather a little more before going on, so it stops less often. */
@@ -1148,18 +1165,31 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             load(request.copy(episode = next, source = it, startMs = null, upcoming = request.upcoming.drop(1)))
             return
         }
+        startEpisode(next, request.upcoming.drop(1))
+    }
+
+    private fun startEpisode(episode: Episode, upcoming: List<Episode>) {
         nextJob = scope.launch {
-            status = "Finding ${next.code}…"
+            status = "Finding ${episode.code}…"
             buffering = true
-            val sources = SourcesModel(request.item, next)
-            sources.load()
-            val prev = request.source
-            val pick = sources.sorted.firstOrNull { it.bingeGroup != null && it.bingeGroup == prev.bingeGroup }
-                ?: sources.sorted.firstOrNull { it.provider == prev.provider && it.resolution == prev.resolution }
-                ?: sources.sorted.firstOrNull()
-            if (pick == null) { error = "No source found for ${next.code}"; buffering = false; return@launch }
-            load(request.copy(episode = next, source = pick, startMs = null, upcoming = request.upcoming.drop(1)))
+            val found = ahead.sources(request.item, episode)
+            val sources = found ?: SourcesModel(request.item, episode).also { it.load() }
+            val pick = AheadRules.pick(sources.sorted, request.source)
+            if (pick == null) { error = "No source found for ${episode.code}"; buffering = false; return@launch }
+            load(request.copy(episode = episode, source = pick, startMs = null, upcoming = upcoming))
+            foundAhead = found != null
         }
+    }
+
+    /** Gets the next episode ready while this one finishes, if it's going to follow. */
+    private fun getNextReady() {
+        mpv.settleAhead(playingHeaders)
+        val next = nextEpisode ?: return
+        val stopsFirst = sleepAtEnd || sleepAt?.let { it < System.currentTimeMillis() + durationMs - positionMs } == true
+        if (!Settings.values.autoplayNext || stopsFirst || nextJob?.isActive == true || !started || isLive || paused || casting ||
+            limit != null || error != null || recoveryJob != null || findingAlternative) return
+        val credits = segments.filter { it.kind == "credits" && it.start > durationMs / 2 }.minOfOrNull { it.start }
+        ahead.tick(request.item, next, request.source, positionMs, durationMs, credits, tap == null && RemoteTv.listeners == 0, mpv)
     }
 
     // MARK: mpv events
@@ -1237,6 +1267,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 format = mpv.string("file-format")
                 // A recovery reload that stays paused never reports "playing": drop the spinner here.
                 if (started && (userPaused || pausedForBackground)) buffering = false
+                // Asked to play on at the end of a file, mpv pauses again at once, and the next file would start that way.
+                if (!userPaused && !pausedForBackground) mpv.setFlag("pause", false)
             }
             // END_FILE of the file being replaced (channel zap, next episode) arrives before START_FILE of the new one: ignore it.
             Mpv.EVENT_END_FILE -> if (fileStarted && recoveryJob == null && liveWay == null && !findingAlternative && error == null) {
@@ -1311,9 +1343,11 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         sleepAt?.let { if (System.currentTimeMillis() >= it) fallAsleep() }
         if (isLive && ++ticks % 10 == 0) mpv.enforceDiskBudget()
         if (isLive) { checkQuality(); lookEarly() }
+        if (!isLive && !casting) subtitleSync.tick(positionMs / 1000.0, durationMs / 1000.0, started && !buffering && !inBackground && error == null)
         WatchParty.tick(this)
         limit = WatchTime.tick(watching(), running = partyReady && !paused)
         if (limit != null && !paused) applyPause(true)
+        getNextReady()
         activeSegment?.let { s ->
             if (Settings.values.autoSkip && s.kind != "credits" && autoSkipped.add("${s.kind}${s.start}")) {
                 seekTo(s.end, exact = true)
@@ -1369,8 +1403,9 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             return
         }
         val channel = currentChannel ?: return
-        val url = DispatcharrRepo.liveSource(channel.id)?.let { it.client.playUrl(it.id) } ?: return
-        LiveRecorder.start(nowProgramme?.title?.ifBlank { null } ?: channel.name, channel.name, channel.icon, url)
+        val from = DispatcharrRepo.liveSource(channel.id) ?: return
+        val url = from.client.playUrl(from.id) ?: return
+        LiveRecorder.start(nowProgramme?.title?.ifBlank { null } ?: channel.name, channel.name, channel.icon, url, from.client.liveHeaders(from.id))
         showToast(if (LiveRecorder.active != null) "Recording to this device" else LiveRecorder.notice ?: "Couldn't start recording")
     }
 
@@ -1384,6 +1419,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         WatchParty.detach(this)
         WatchTime.close()
         saveProgress(force = true)
+        ahead.clear(request.source)
         flushThroughput()
         tap?.close()
         // The Chromecast goes on reading a torrent from the same server.
