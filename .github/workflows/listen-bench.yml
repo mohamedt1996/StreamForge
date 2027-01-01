@@ -51,9 +51,10 @@ jobs:
           S=0; timeout 900 python3 scripts/listen/tv.py /tmp/films http://10.0.2.2:8090 2>&1 | tee tv.txt; S=${PIPESTATUS[0]}
           adb logcat -d | grep -iE "streamforge|mpv|AndroidRuntime" | tail -60 > logcat.txt; [ $S = 0 ] || cat logcat.txt
           exit $S
-      - uses: actions/upload-artifact@v4
+      - name: Pictures
         if: always()
-        with: { name: tv-pictures, path: "/tmp/listen-*.png", if-no-files-found: ignore }
+        run: |
+          for p in /tmp/listen-*.png; do [ -e "$p" ] || continue; n=$(basename $p .png); ffmpeg -v error -y -i "$p" -vf "scale='min(iw,960)':-2" -q:v 6 /tmp/$n.jpg && base64 -w0 /tmp/$n.jpg | tr -d '\n' | fold -w 3000 | sed "s/^/@@$n /"; echo; done
   iphone:
     needs: tv-build
     runs-on: macos-15-intel
@@ -87,6 +88,7 @@ jobs:
           sleep 20; tail -5 /tmp/emulator.log
       - name: Listen
         run: cat /tmp/films.log | tail -3; bash scripts/listen/iphone.sh "$(ls $PWD/apk/*.apk | head -1)"
-      - uses: actions/upload-artifact@v4
+      - name: Pictures
         if: always()
-        with: { name: iphone-listen, path: "/tmp/listen/*", if-no-files-found: ignore }
+        run: |
+          for p in /tmp/listen/*.png; do [ -e "$p" ] || continue; n=$(basename $p .png); ffmpeg -v error -y -i "$p" -vf "scale='min(iw,780)':-2" -q:v 6 /tmp/$n.jpg && base64 -i /tmp/$n.jpg | tr -d '\n' | fold -w 3000 | sed "s/^/@@$n /"; echo; done

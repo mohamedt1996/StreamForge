@@ -65,6 +65,10 @@ if __name__ == "__main__":
     # Does the clock run evenly?
     time.sleep(3); g = r.film(); say(abs((g[2] - f[2]) - (time.monotonic() - t0)) < 0.08, "clock went %.3f s on in %.3f s, answers take %.1f ms" % (g[2] - f[2], time.monotonic() - t0, g[3]))
 
+    even = []
+    for _ in range(40): r.l.send({"t": "clock", "at": time.monotonic() * 1000}); time.sleep(0.25)
+    for trip, ahead, m, got in r.clocks[-40:]: even.append((got / 1000, m["now"] / 1000 - m["position"] / (m["rate"] or 1), m["rate"]))
+    print("when the film began, by each answer, in ms from the first:", [round((b - even[0][1]) * 1000) if q else "still" for _, b, q in even])
     l = Listen(me, tvid, key); before = r.film(); t0 = time.monotonic()
     a = l.ask("hear", before[0], p["audio"][1]["id"], before[2] - 1); took = time.monotonic() - t0
     say(a is not None and "zero" in a, "first phone: answer after %.1f s: %s" % (took, a)); after = r.film(); gone = time.monotonic() - t0
