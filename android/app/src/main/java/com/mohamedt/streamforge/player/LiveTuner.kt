@@ -29,7 +29,10 @@ data class LivePlan(
     val url: String,
     /** The channel's own, also when [url] is a list of the app. */
     val address: String = url,
+    /** What the channel handed out when its list was read. */
     val headers: Map<String, String> = emptyMap(),
+    /** What its playlist says that it must be asked with. */
+    val own: Map<String, String> = emptyMap(),
     /** [url] is a list written by [LiveTuner]. */
     val ownList: Boolean = false,
     /** Found without asking the home server. When it fails, the server may know a newer address. */
@@ -48,6 +51,14 @@ data class LivePlan(
     val limit: Long? = null,
 ) {
     fun at(index: Int) = copy(index = index)
+
+    /** The request headers to open it with. */
+    val sent: Map<String, String> get() {
+        val pass = headers["Cookie"]
+        val mine = own["Cookie"]
+        // The newer pass first: that one counts.
+        return own + headers + if (pass != null && mine != null) mapOf("Cookie" to "$pass; $mine") else emptyMap()
+    }
 }
 
 /** Finds out what a playlist channel offers before the player opens it. See [HlsMaster] for why. */
@@ -66,6 +77,7 @@ object LiveTuner {
         val source = channelId?.let { DispatcharrRepo.liveSource(it) }
         if (source == null || !ChannelAddresses.isPlaylist(source.server)) return LivePlan(url)
         val home = source.client.liveUrl(source.id)
+        val own = source.client.liveHeaders(source.id)
         val canAsk = !ServerSync.homeUnreachable
         return runInterruptible(Dispatchers.IO) {
             val began = System.nanoTime()
@@ -73,14 +85,14 @@ object LiveTuner {
                 val saved = source.client.savedUrl(source.id)
                 val now = ask(url, saved)
                 val first = now ?: saved ?: return@runInterruptible LivePlan(url)
-                return@runInterruptible read(first, now == null, tile, began, channelId) ?: LivePlan(first, fromMemory = now == null)
+                return@runInterruptible read(first, own, now == null, tile, began, channelId) ?: LivePlan(first, fromMemory = now == null)
             }
-            read(url, true, tile, began, channelId) ?: run {
+            read(url, own, true, tile, began, channelId) ?: run {
                 // The saved address didn't answer: the server may know a newer one.
                 val newer = if (canAsk && home != null) ask(home, url)?.takeIf { it != url } else null
-                if (newer == null) LivePlan(url, fromMemory = true) else read(newer, false, tile, began, channelId) ?: LivePlan(newer)
+                if (newer == null) LivePlan(url, fromMemory = true) else read(newer, own, false, tile, began, channelId) ?: LivePlan(newer)
             }
-        }.copy(channel = channelId)
+        }.copy(channel = channelId, own = own)
     }
 
     private val agent: String get() = Settings.values.userAgent.ifEmpty { "StreamForge/1.0 (Android; mpv)" }
@@ -109,7 +121,7 @@ object LiveTuner {
         whole(plan, expected(plan.slow)).copy(isLocked = locked && finding.answer == LiveCheck.Answer.Locked) to finding
     }
 
-    private fun whole(plan: LivePlan, speed: Double?) = LivePlan(plan.address, fromMemory = plan.fromMemory, slow = plan.slow, channel = plan.channel, master = plan.master, index = plan.index,
+    private fun whole(plan: LivePlan, speed: Double?) = LivePlan(plan.address, own = plan.own, fromMemory = plan.fromMemory, slow = plan.slow, channel = plan.channel, master = plan.master, index = plan.index,
         whole = true, limit = speed?.let { (it / HlsMaster.ROOM).toLong() })
 
     /** The player plays what it was given: a channel that needs its whole address gets that at once next time. */
@@ -133,10 +145,10 @@ object LiveTuner {
     }
 
     /** Null when the address didn't answer. */
-    private fun read(address: String, saved: Boolean, tile: Boolean, began: Long, channel: Long): LivePlan? {
+    private fun read(address: String, own: Map<String, String>, saved: Boolean, tile: Boolean, began: Long, channel: Long): LivePlan? {
         val asIs = LivePlan(address, fromMemory = saved)
         if (address in streams || !HlsMaster.mayBeList(address)) return asIs
-        val page = look(address) ?: return null
+        val page = look(address, own) ?: return null
         return when (val found = page.text?.let { HlsMaster.parse(it, page.url) }) {
             null -> asIs.also { streams += address }
             HlsMaster.Found.Single -> write(HlsMaster.wrap(page.url))?.let { LivePlan(it, address, page.headers, ownList = true, fromMemory = saved) } ?: asIs
@@ -181,11 +193,11 @@ object LiveTuner {
     private class Page(val url: String, val text: String?, val headers: Map<String, String>)
 
     /** Null when nothing usable answered. A page without text is something else than a list. */
-    private fun look(url: String): Page? {
+    private fun look(url: String, own: Map<String, String>): Page? {
         val jar = Jar()
         val client = Http.live.newBuilder().cookieJar(jar).connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
             .callTimeout(12, TimeUnit.SECONDS).build()
-        val request = runCatching { Request.Builder().url(url).header("User-Agent", agent).build() }
+        val request = runCatching { Request.Builder().url(url).header("User-Agent", agent).apply { own.forEach { (k, v) -> header(k, v) } }.build() }
             .getOrNull() ?: return null
         return try {
             client.newCall(request).execute().use { r ->

@@ -35,6 +35,7 @@ final class ScreensTests: ScreensCase {
     }
 
     func testAway() async throws { try await away() }
+    func testPicture() async throws { try await picture() }
 
     private struct SavedCalendar: Codable { var profile: UUID; var at: Date; var entries: [Release] }
 

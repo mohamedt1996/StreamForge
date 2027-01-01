@@ -30,7 +30,7 @@ import com.mohamedt.streamforge.player.PlayerController
 /** Chromecasts on the network. Once one plays, [onCast] closes the player on the phone. */
 @Composable
 fun CastDialog(c: PlayerController, onDismiss: () -> Unit, onCast: () -> Unit) {
-    val obstacle = Cast.obstacle(c.playingUrl, c.playingHeaders)
+    val obstacle = Cast.obstacle(c.playingUrl, c.sentHeaders)
     DisposableEffect(Unit) {
         Cast.scan(true)
         onDispose { Cast.scan(false) }

@@ -119,7 +119,7 @@ object ControlD : Dns {
      * an HLS playlist to its first stream and segment) and compares each answer with Control D's unfiltered
      * resolver. Null when nothing can be said. Blocking.
      */
-    fun diagnose(url: String): Finding? {
+    fun diagnose(url: String, headers: Map<String, String> = emptyMap()): Finding? {
         val a = active ?: return null
         val plain = dns(ControlDResolver.parse("p0")!!)
         val client = Http.live.newBuilder().followRedirects(false).followSslRedirects(false)
@@ -139,7 +139,7 @@ object ControlD : Dns {
                 }
             }
             val step = try {
-                client.newCall(okhttp3.Request.Builder().url(next).build()).execute().use { r ->
+                client.newCall(okhttp3.Request.Builder().url(next).apply { headers.forEach { (k, v) -> header(k, v) } }.build()).execute().use { r ->
                     when {
                         r.isRedirect -> r.header("Location")?.let { next.resolve(it) } ?: return null
                         r.code in listOf(401, 403, 451) -> return Finding("$host refused this device (error ${r.code}).", host, r.code)

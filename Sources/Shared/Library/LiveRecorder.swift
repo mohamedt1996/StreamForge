@@ -28,6 +28,7 @@ final class LiveRecorder {
     @ObservationIgnored private var copy: StreamCopy?
     @ObservationIgnored private var failures = 0
     @ObservationIgnored private var url: URL?
+    @ObservationIgnored private var headers: [String: String] = [:]
 
     private static let stateFile = "recording.json"
     private static let minimumFree: Int64 = 500_000_000
@@ -42,7 +43,8 @@ final class LiveRecorder {
         finish(r)
     }
 
-    func start(title: String, channel: XCChannel, url: URL) {
+    /// `headers`: what the channel is asked with.
+    func start(title: String, channel: XCChannel, url: URL, headers: [String: String] = [:]) {
         guard Self.isSupported, active == nil, let server = LiveMix.server(channel.id) else { return }
         notice = nil
         guard hasSpace else { notice = Self.lowSpace; return }
@@ -52,6 +54,7 @@ final class LiveRecorder {
         FileStore.save(r, Self.stateFile)
         active = r
         self.url = url
+        self.headers = headers
         failures = 0
         connect(r)
     }
@@ -79,7 +82,7 @@ final class LiveRecorder {
 
     private func connect(_ r: Recording) {
         guard let url else { return }
-        let copy = StreamCopy(url: url, file: r.file)
+        let copy = StreamCopy(url: url, headers: headers, file: r.file)
         self.copy = copy
         copy.onCheck = { [weak self, weak copy] in
             Task { @MainActor in
@@ -118,6 +121,7 @@ private final class StreamCopy: NSObject, URLSessionDataDelegate, @unchecked Sen
     var onCheck: (() -> Void)?
     var onEnd: ((End) -> Void)?
     private let url: URL
+    private let headers: [String: String]
     private let file: URL
     private var handle: FileHandle?
     private var session: URLSession?
@@ -125,8 +129,9 @@ private final class StreamCopy: NSObject, URLSessionDataDelegate, @unchecked Sen
     private var lastCheck: Int64 = 0
     private var end: End?
 
-    init(url: URL, file: URL) {
+    init(url: URL, headers: [String: String], file: URL) {
         self.url = url
+        self.headers = headers
         self.file = file
     }
 
@@ -140,6 +145,7 @@ private final class StreamCopy: NSObject, URLSessionDataDelegate, @unchecked Sen
         self.session = session
         var request = URLRequest(url: url)
         request.setValue("StreamForge/1.0", forHTTPHeaderField: "User-Agent")
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         session.dataTask(with: request).resume()
         session.finishTasksAndInvalidate()
     }

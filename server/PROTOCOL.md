@@ -424,7 +424,7 @@ managed server; the next `PATCH` of the playlist brings it back.
 Changes need the `write` and `secrets` scopes and are limited to 40 per 15 minutes per user, 20 playlists each.
 
 * `GET /api/playlists` → `{"playlists": [Playlist]}`
-* `POST /api/playlists` `{"label", "url" | "content", "guide"?, "address", "order"?}` → `Playlist`; loading
+* `POST /api/playlists` `{"label", "url" | "content", "guide"?, "address", "order"?, "connection"?}` → `Playlist`; loading
   goes on in the background (`loading`).
 * `PATCH /api/playlists/{id}` any of the same fields → `Playlist`. Empty `url`/`content` keep what is
   saved; `guide: ""` clears the entered guide link.
@@ -435,10 +435,11 @@ Changes need the `write` and `secrets` scopes and are limited to 40 per 15 minut
   (an id from `guides`) and `guideOrder` (all ids, best first).
 * `GET /api/playlists/{id}/channels` → `{"channels": [{"id", "num", "name", "original", "group", "source",
   "hidden", "state": ""|"ok"|"failing"|"dead"|"blocked", "guide", "logo", "guideRef", "guideName", "byHand",
-  "country", "languages": ["…"], "quality", "from"}], "groups": ["…"], "edits": Edits}`. `from` names the playlist a
-  channel is in when there are several under the label.
+  "country", "languages": ["…"], "quality", "from", "headers"?}], "groups": ["…"], "edits": Edits, "canConnect"}`. `from`
+  names the playlist a channel is in when there are several under the label. `headers` are its connection settings
+  without those in `edits`; they, and those in `edits`, are only there with the `secrets` scope (`canConnect`).
 * `PUT /api/playlists/{id}/edits` `Edits` → `Playlist`. Replaces all edits; they are kept apart from the
-  source, so a refresh keeps them.
+  source, so a refresh keeps them. From a device without the `secrets` scope, channels keep the `headers` they have.
 * `GET /api/playlists/{id}/guide-channels?q=` → `{"channels": [{"ref", "name", "host"}], "total"}`: the
   channels of the playlist's guides, to match one by hand.
 * `POST /api/playlists/{id}/check` → tests every channel in the background, one at a time per host.
@@ -452,14 +453,26 @@ Playlist = {"id", "label", "address", "source": "<host of the link>"|"file", "gu
             "guideSource": "link"|"playlist"|"", "order", "channels", "skipped", "guideChannels",
             "error", "guideError", "loading", "removed", "checkedAt", "loadedAt", "createdAt",
             "extra": [{"id", "host"}], "shared": ["<userId>"], "checkDaily", "hideDead", "healthAt",
-            "dead", "blocked", "checking"}
-Edits = {"channels": {"<channel id>": {"hide", "name", "group", "num", "logo", "guide", "shift"}},
+            "dead", "blocked", "checking", "ownSettings", "connection"?: {"useOwn", "headers": Headers}}
+Headers = {"<header>": "<value>"}
+Edits = {"channels": {"<channel id>": {"hide", "name", "group", "num", "logo", "guide", "shift", "headers": Headers}},
          "groups": {"<group in the source>": {"hide", "name"}}, "order": ["<shown group>"], "hideDead", "shift"}
 ```
 A channel's `guide` is a `ref` from `guide-channels`, `"-"` for no guide, or empty to match by itself.
 `shift` moves programmes by minutes (at most 720 either way); a channel's comes on top of the playlist's.
 Links are write-only: only their host is returned.
 
+* **Connection settings** are the request headers to open a channel with. For each header the first of these counts:
+  the channel's `edits`, what the playlist names (unless `connection.useOwn` is false), `connection.headers`.
+  `ownSettings` counts the channels whose playlist names some. Read from a playlist, the nearest to the address first:
+  `address|User-Agent=…&Referer=…` (URL-encoded or not, `!` in front of a name is dropped); on lines between the
+  channels `#EXTVLCOPT:http-user-agent=…`, `http-referrer`, `http-origin`, `http-cookie`, `http-header=Name: value`,
+  `#EXTHTTP:{"Name": "value"}` and `#KODIPROP:inputstream.adaptive.stream_headers=…` (also `manifest_headers`,
+  `common_headers`); attributes of `#EXTINF` and then of `#EXTM3U` (`user-agent`, `http-user-agent`, `referrer`, …).
+  At most 12 a channel, values in printable ASCII up to 4096 characters. Left out, or `400` when entered: what belongs
+  to the connection (`Host`, `Range`, `Connection`, …) and what claims another place (`X-Forwarded-*`, `X-Real-IP`, …).
+  The server uses them for the channel check and recordings, and `connection.headers` also to load the playlist and a
+  guide on the same host. A change signals `channels:<id>`.
 * **Guide.** The entered links when there are any, a channel taking the first one that covers it, otherwise up to 5 links from the `#EXTM3U` line (`url-tvg`, `x-tvg-url`,
   comma separated). Programmes match channels by `tvg-id`, then `tvg-id` without `@variant`, then name.
   From 1 day back to 8 days ahead is kept. A guide named by one of several playlists under a label goes to
@@ -486,6 +499,8 @@ Links are write-only: only their host is returned.
   read the quality from the name and offer no filter for the rest. A check that changes a result signals `channels:<id>`.
   Each stream's `direct_source` is the channel's own address; the apps save it (encrypted) and play from
   it, so a playlist also works while this server can't be reached. They ask `/live/…` when an address fails.
+  `sf_headers` (`{"User-Agent": "…"}`), where there are any, are the channel's connection settings: to be sent with every
+  request for it, its lists, keys and pieces included, and saved like the address. They hold for `/live/…` too.
   Links can hold sign-ins: only devices with the `secrets` scope get this password.
 * `GET /playlists/{id}/xmltv.php` — the guide, only for channels of this playlist.
 * `GET /playlists/{id}/live/{username}/{password}/{streamId}` — `302` to the channel's own address.

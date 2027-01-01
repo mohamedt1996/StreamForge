@@ -90,7 +90,7 @@ enum LiveCheck {
         // A list can lead to a list.
         for _ in 0..<4 {
             guard let url = URL(string: next) else { return finding(step, .unknown, nil) }
-            guard let piece = await get(url, plan.headers, agent) else { return finding(step, .silent, url) }
+            guard let piece = await get(url, plan.sent, agent) else { return finding(step, .silent, url) }
             guard (200..<300).contains(piece.status) else { return finding(step, .refused(piece.status), piece.url) }
             let text = String(decoding: piece.bytes, as: UTF8.self)
             guard isList(text) else { return finding(step, sniff(piece.bytes), piece.url) }
@@ -104,19 +104,19 @@ enum LiveCheck {
             if !opens(text) { return finding(step, .unknown, piece.url) }
             guard let entry = media.entry, let at = URL(string: entry.address, relativeTo: piece.url)?.absoluteURL else { return finding(step, .nothing, piece.url) }
             if let key = entry.key.flatMap({ URL(string: $0, relativeTo: piece.url)?.absoluteURL }), key.scheme?.hasPrefix("http") == true {
-                guard let k = await get(key, plan.headers, agent, limit: 64) else { return finding(.key, .silent, key) }
+                guard let k = await get(key, plan.sent, agent, limit: 64) else { return finding(.key, .silent, key) }
                 guard (200..<300).contains(k.status) else { return finding(.key, .refused(k.status), k.url) }
                 if k.bytes.count != 16 { return finding(.key, k.bytes.isEmpty ? .nothing : .notice, k.url) }
             }
             if let map = entry.map.flatMap({ URL(string: $0, relativeTo: piece.url)?.absoluteURL }) {
-                guard let head = await get(map, plan.headers, agent, limit: 16 * 1024, from: entry.mapFrom) else { return finding(.video, .silent, map) }
+                guard let head = await get(map, plan.sent, agent, limit: 16 * 1024, from: entry.mapFrom) else { return finding(.video, .silent, map) }
                 guard (200..<300).contains(head.status) else { return finding(.video, .refused(head.status), head.url) }
                 // A list that tells which parts are protected is right about the others: they can share this head.
                 if entry.key == nil, !media.tellsLocks, isLocked(head.bytes) {
                     return finding(.video, media.parts.contains { $0.map != entry.map } ? .lockedNow : .locked, head.url)
                 }
             }
-            guard let video = await get(at, plan.headers, agent, limit: 4 * 1024, from: entry.from) else { return finding(.video, .silent, at) }
+            guard let video = await get(at, plan.sent, agent, limit: 4 * 1024, from: entry.from) else { return finding(.video, .silent, at) }
             guard (200..<300).contains(video.status) else { return finding(.video, .refused(video.status), video.url) }
             // Behind a key it can't be told from noise.
             let answer = entry.key != nil && !video.bytes.isEmpty ? .fine : sniff(video.bytes)

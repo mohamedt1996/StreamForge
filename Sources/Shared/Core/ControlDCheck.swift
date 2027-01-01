@@ -32,7 +32,8 @@ enum ControlDCheck {
 
     /// Follows the address like the player does: redirects, then an HLS playlist to its first stream and
     /// segment. Nil when nothing can be said (no connection, not a web address).
-    static func diagnose(_ url: URL, with resolver: ControlDResolver) async -> Finding? {
+    /// `headers`: what the channel is asked with, or it may refuse for that alone.
+    static func diagnose(_ url: URL, with resolver: ControlDResolver, headers: [String: String] = [:]) async -> Finding? {
         var next = url
         var seen = Set<String>()
         for _ in 0..<8 {
@@ -53,7 +54,7 @@ enum ControlDCheck {
                     return .redirected(host)
                 }
             }
-            switch await open(next) {
+            switch await open(next, headers) {
             case .moved(let to): next = to
             case .status(let code): return [401, 403, 451].contains(code) ? .refused(host, code) : .clean
             case .playing: return .clean
@@ -146,8 +147,9 @@ enum ControlDCheck {
 
     private enum Step { case moved(URL), status(Int), playing, failed }
 
-    private static func open(_ url: URL) async -> Step {
+    private static func open(_ url: URL, _ headers: [String: String]) async -> Step {
         var request = URLRequest(url: url, timeoutInterval: 8)
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         request.cachePolicy = .reloadIgnoringLocalCacheData
         // The way of the channel.
         let config = URLSessionConfiguration.ephemeral

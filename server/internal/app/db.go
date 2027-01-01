@@ -151,11 +151,22 @@ func addColumn(db *sql.DB, table, column, def string) error {
 	return err
 }
 
-// migratePlaylists adds the channel editor, the channel check and sharing.
+// migratePlaylists adds the channel editor, the channel check, sharing and connection settings.
 func migratePlaylists(db *sql.DB) error {
+	var known int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('playlists') WHERE name = 'connection'`).Scan(&known); err != nil {
+		return err
+	}
 	for _, c := range [][2]string{{"edits", "TEXT NOT NULL DEFAULT '{}'"}, {"health", "TEXT NOT NULL DEFAULT '{}'"},
-		{"check_daily", "INTEGER NOT NULL DEFAULT 0"}, {"health_at", "INTEGER NOT NULL DEFAULT 0"}} {
+		{"check_daily", "INTEGER NOT NULL DEFAULT 0"}, {"health_at", "INTEGER NOT NULL DEFAULT 0"},
+		{"own_settings", "INTEGER NOT NULL DEFAULT 0"}, {"connection", "TEXT NOT NULL DEFAULT ''"}} {
 		if err := addColumn(db, "playlists", c[0], c[1]); err != nil {
+			return err
+		}
+	}
+	if known == 0 {
+		// Loaded by a version that left out the connection settings of channels: read again now.
+		if _, err := db.Exec(`UPDATE playlists SET checked_at = 0`); err != nil {
 			return err
 		}
 	}
