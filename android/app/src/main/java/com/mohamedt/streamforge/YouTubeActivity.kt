@@ -206,7 +206,7 @@ private fun YouTubePage(follow: YouTubeFollow, player: YouTubePlayer, big: Boole
         BoxWithConstraints(Modifier.fillMaxSize().then(if (big) Modifier else edge)) {
             val wide = maxWidth > maxHeight
             val gap = if (tv) 24.dp else if (wide) 16.dp else 0.dp
-            val width = if (big || !wide) maxWidth else minOf(maxWidth * 0.62f, maxHeight * 0.78f * 16f / 9f)
+            val width = if (big || !wide) maxWidth else minOf(maxWidth * (if (tv) 0.56f else 0.62f), maxHeight * 0.78f * 16f / 9f)
             val height = if (big) maxHeight else width * 9f / 16f
             // The player is placed, not nested: it stays the same view when the page is turned or filled.
             Box(Modifier.size(width, height).background(Color.Black), contentAlignment = Alignment.Center) {

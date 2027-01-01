@@ -171,6 +171,7 @@ final class LibraryStore {
         for (key, data) in map {
             guard let id = UUID(uuidString: key), var snap = try? JSONDecoder().decode(Snapshot.self, from: data) else { continue }
             snap.favoriteChannelIDs = Self.keepingOthers(snap.favoriteChannelIDs, syncLibrary(for: id).favoriteChannelIDs)
+            if snap.youtube == nil { snap.youtube = syncYouTube(for: id) } // from an older version
             FileStore.save(snap, Self.fileName(id), mirrorToDefaults: true)
         }
         reloadActiveProfile()
