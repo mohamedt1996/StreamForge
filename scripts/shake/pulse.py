@@ -19,7 +19,7 @@ def regular(S):
             n=len(s); ac=np.correlate(s,s,"full")[n-1:]; out=max(out,(ac[15:130]/e*n/(n-np.arange(15,130))).max())
     return float(out)
 class Pulse:
-    K=dict(hold=0.29,rough=0.54,top=0.148,bias=3.34,stay=-1.2,tau=750,heat=0.0,free=0.15,beat=10.0,above=9.0,from_=0.3)
+    K=dict(hold=0.098,loud=0.257,rough=1.162,top=0.165,bias=-2.95,stay=-1.2,tau=750,heat=0.0,free=0.15,beat=10.0,above=9.0,from_=0.3)
     def __init__(s,**k): s.k={**s.K,**k}; s.normal=-22.0; s.seen=0; s.warm=0.0; s.beat=0.0; s.usual=-60.0; s.less=0.0; s.S=[]; s.events=[]; s.reset()
     def reset(s): s.L=[];s.T=[];s.E=[];s.on=False;s.len=0;s.tired=False
     def feed(s,t,low,bass,mid):
@@ -43,7 +43,7 @@ class Pulse:
         w=sorted(s.E[i:i+AHEAD]); k=s.k
         rough=sum(min(10,abs(s.L[x]-(s.L[x-1]+s.L[x+1])/2)) for x in range(i,i+AHEAD))/AHEAD
         s.m=dict(hold=w[6],rough=min(3.5,rough),top=min(20,w[-1]-s.normal),normal=s.normal)
-        return k["hold"]*w[6]+k["rough"]*s.m["rough"]+k["top"]*s.m["top"]+k["bias"]
+        return k["loud"]*min(12,w[6]-s.normal)+k["hold"]*w[6]+k["rough"]*s.m["rough"]+k["top"]*s.m["top"]+k["bias"]
     def judge(s,i):
         e=s.E[i]; raw=s.score(i); s.warm+=((1 if raw>0 else 0)-s.warm)/s.k['tau']; c=raw-s.k['heat']*max(0,s.warm-s.k['free'])
         if not s.on: s.less=s.k['beat']*max(0,s.beat-s.k['from_'])*max(0,min(1,(s.usual+s.k['above']-s.m['hold'])/s.k['above']))
