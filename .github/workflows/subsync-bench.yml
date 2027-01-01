@@ -3,34 +3,29 @@ on:
   push:
     branches: ["claude/subtitle-sync-bench"]
 jobs:
-  probe:
+  films:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/subsync/probe.py
-  avformat:
+      - run: python3 scripts/subsync/films.py films.json
+      - uses: actions/upload-artifact@v4
+        with: { name: films, path: films.json }
+  prep:
+    needs: films
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix: { abi: [arm64-v8a, armeabi-v7a] }
+      matrix: { i: [0, 1, 2, 3, 4, 5, 6, 7] }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: films }
       - run: |
-          echo "$ANDROID_NDK_HOME $ANDROID_NDK_LATEST_HOME"; ls $ANDROID_HOME/ndk
-          command -v meson && command -v ninja || { sudo apt-get update -q >/dev/null; sudo apt-get install -yq meson ninja-build >/dev/null; }
-          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
-          ABIS=${{ matrix.abi }} bash scripts/build-libavformat-android.sh
-      - run: |
-          export PATH="$(echo ${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/*/bin):$PATH"
-          curl -sSLo lib.aar https://repo1.maven.org/maven2/dev/jdtech/mpv/libmpv/1.0.0/libmpv-1.0.0.aar; mkdir aar; unzip -qo lib.aar -d aar
-          D=aar/jni/${{ matrix.abi }}; N=android/app/libs/libavformat/${{ matrix.abi }}/libavformat.so; ls -l $D/libavformat.so $N
-          for f in $D/libavformat.so $N; do llvm-readelf -d $f | grep -E 'NEEDED|SONAME'; done
-          all() { for l in avcodec avutil swresample swscale; do [ -f $D/lib$l.so ] && llvm-nm -D --defined-only $D/lib$l.so | awk '{print $3}'; done; }
-          all | sed 's/@.*//' | sort -u > have; llvm-nm -D --undefined-only $N | awk '{print $2}' | sed 's/@.*//' | sort -u > need
-          llvm-nm -D --undefined-only $D/libavformat.so | awk '{print $2}' | sed 's/@.*//' | sort -u > needold
-          echo "missing in the library:"; comm -23 need have | grep -E '^(av|sw|ff)' || echo none
-          echo "needed now and not before:"; comm -13 needold need | tr '\n' ' '
-          echo; echo "exported before and not now:"; comm -23 <(llvm-nm -D --defined-only $D/libavformat.so | awk '{print $3}' | sort) <(llvm-nm -D --defined-only $N | awk '{print $3}' | sort) | tr '\n' ' '
-          strings $N | grep -c 'Matroska / WebM'
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q >/dev/null; sudo apt-get install -yq ffmpeg >/dev/null; }
+          python3 -m venv v; v/bin/pip -q install numpy onnxruntime; mkdir sv; v/bin/pip -q download silero-vad --no-deps -d sv; unzip -qo sv/*.whl -d sv
+          v/bin/python scripts/subsync/prep.py sv/silero_vad/data/silero_vad_16k_sequence.onnx films.json ${{ matrix.i }} 8 out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "prep-${{ matrix.i }}", path: out }
