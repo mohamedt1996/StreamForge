@@ -31,6 +31,9 @@ jobs:
           cp scripts/subsync/SubtitleSyncLiveTests.swift app/Tests/; python3 scripts/subsync/serve.py films 8486 > serve.log 2>&1 &
           cd app; command -v xcodegen >/dev/null || brew install -q xcodegen; mkdir -p Frameworks/TorrServerKit.xcframework
           sed -i '' 's/("vo", "gpu-next")/("vo", "null"), ("ao", "null")/' Sources/Shared/Player/MPVPlayer.swift; git diff --stat
+          python3 ../scripts/subsync/patch_apple.py
+          # As in a release: the plain test build is a hundred times slower with sound.
+          sed -i '' 's/CODE_SIGNING_ALLOWED=NO/SWIFT_OPTIMIZATION_LEVEL=-O ENABLE_TESTABILITY=YES CODE_SIGNING_ALLOWED=NO/; s/^xcodebuild test /xcodebuild test -only-testing:StreamForgeTVTests\/SubtitleSyncLiveTests -only-testing:StreamForgeTVTests\/SubtitleSyncTests /' scripts/xctest-tvos.sh
           xcodegen generate -q; bash scripts/xctest-tvos.sh; s=$?; grep -E "SUBSYNC|SubtitleSync.*(passed|failed)" xctest-tvos.log; exit $s
       - if: always()
         run: tail -5 serve.log

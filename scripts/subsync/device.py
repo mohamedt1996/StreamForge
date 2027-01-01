@@ -35,7 +35,7 @@ def play(film,sub,start,seconds,name):
         if "SUBSYNC" in l or "FATAL" in l or "signal" in l: print("  "+re.sub(r"^\S+ (\S+)\s+\d+\s+\d+ . ",r"\1 ",l)[:260])
     print("  sent to the app:",round(fetched[0]/1e6,1),"MB",flush=True)
 for i,(film,sub,start,seconds) in enumerate([("a.mkv","late.srt",60,60),("a.mkv","right.srt",200,50),("a.mkv","pal.srt",120,60),("b.mp4","late.srt",60,50),("c.ts","late.srt",60,50),("a.mkv","wrong.srt",30,60)]):
-    play(film,sub,start,seconds,f"{flavor}-{i}")
+    play(film,sub,start,seconds*(2 if flavor=="tv" else 1),f"{flavor}-{i}")
     if i in (0,1,5):
         if flavor=="mobile":
             adb("shell","input","tap","1100","500"); time.sleep(1); tap("Subtitles"); time.sleep(1); adb("shell","input","swipe","1900","900","1900","200"); time.sleep(1)

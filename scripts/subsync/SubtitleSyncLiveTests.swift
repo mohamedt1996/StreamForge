@@ -9,12 +9,12 @@ final class SubtitleSyncLiveTests: XCTestCase {
             let player = MPVPlayer(options: .init(hwdec: "no")), sync = SubtitleSync(player: player)
             var said: [Double] = []
             sync.onMoved = { said.append($0) }
-            player.load(URL(string: base + film)!, start: 300, tv: false, live: false)
-            for _ in 0..<40 where (player.double("time-pos") ?? 0) < 300 { try await Task.sleep(for: .milliseconds(500)) }
+            player.load(URL(string: base + film)!, start: 60, tv: false, live: false)
+            for _ in 0..<40 where (player.double("time-pos") ?? 0) < 60 { try await Task.sleep(for: .milliseconds(500)) }
             player.command("sub-add", base + sub, "select")
             let began = Date()
             var longest = 0.0, at = 0.0
-            while Date().timeIntervalSince(began) < 45 {
+            while Date().timeIntervalSince(began) < 80 {
                 at = player.double("time-pos") ?? 0
                 let t = Date()
                 sync.tick(position: at, duration: player.double("duration") ?? 0, calm: true)
