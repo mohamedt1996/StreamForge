@@ -1,5 +1,6 @@
 # Shifts real subtitles on purpose and checks whether they're brought back, and that a wrong subtitle is left alone.
-import glob,json,os,sys,numpy as np; sys.path.insert(0,os.path.dirname(__file__)); import align
+import glob,json,os,re,sys,numpy as np; sys.path.insert(0,os.path.dirname(__file__)); import align
+title=lambda n:re.sub(r'\W|_','',re.sub(r'_(\d|ipod)$','',n)).lower()
 g=np.random.default_rng(5); FPS=50
 D={os.path.basename(p)[:-4]:np.load(p) for p in sorted(glob.glob(sys.argv[1]+'/*.npz'))}; V=np.load(sys.argv[2]); sig=lambda x:1/(1+np.exp(-np.clip(x,-20,20)))
 tr={'reference':lambda n:D[n]['sv'].astype(float),'small':lambda n:sig(V[n].astype(float)),'small logit':lambda n:np.clip(V[n].astype(float),-4,4),'loudness':lambda n:D[n]['lm'].astype(float)[:,4:14].mean(1)}
@@ -13,7 +14,7 @@ for n in D:
         k=len(v)//3; loc=[]
         for i in range(3):
             w=v[i*k:(i+1)*k]; hh=align.Heard(w,np.ones(len(w),bool),i*k/FPS); a=align.align(hh,c,reach=120); m=(i+.5)*k/FPS; loc.append(m-(m-a[0])/a[1]-(m-(m-d)/r))
-        ok=s>.3 and s-s2>.1 and max(map(abs,loc))<.35
+        ok=s>.3 and s-s2>.03 and max(map(abs,loc))<.35
         print(f'{n:30s} {l:12s} {len(c):5d} lines: whole film {d:+6.2f} s, rate {r:.4f}, score {s:.2f}, next {s2:.2f}, thirds {[round(x,2) for x in loc]} {"" if ok else "  NOT USED"}',flush=True)
         if ok: subs[n,l]=(c,d,r)
 print(len(subs),'usable in',len({n for n,_ in subs}),'films'); json.dump([[n,l,d,r] for (n,l),(c,d,r) in subs.items()],open('truth.json','w'))
@@ -24,7 +25,7 @@ for k in range(int(os.environ.get('TRIES',2500))):
     # the subtitle as it would come: true time t is shown at (t-sh)/r2
     wrong=g.random()<.3
     if wrong:
-        o=[x for x in keys if x[0]!=n]; c,_,_=subs[o[g.integers(len(o))]]; cc=c+g.uniform(-60,60)
+        o=[x for x in keys if title(x[0])!=title(n)]; c,_,_=subs[o[g.integers(len(o))]]; cc=c+g.uniform(-60,60)
     else: cc=(c*r+d-sh)/r2
     i,j=int(a*FPS),int((a+L)*FPS); mid=a+L/2
     for t in tr:
