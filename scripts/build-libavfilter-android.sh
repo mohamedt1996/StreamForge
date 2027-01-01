@@ -8,7 +8,7 @@ set -euo pipefail
 # The version inside dev.jdtech.mpv:libmpv 1.0.0 (its buildscripts/include/depinfo.sh): change them together.
 FFMPEG=n8.1
 API=26
-FILTERS=aformat,ametadata,anull,anullsink,aresample,asetnsamples,asplit,astats,bandpass,highpass,lowpass,pan
+FILTERS=acompressor,aformat,ametadata,anull,anullsink,aresample,asetnsamples,asplit,astats,bandpass,dynaudnorm,highpass,lowpass,pan
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="${ROOT}/.build/libavfilter-android"
