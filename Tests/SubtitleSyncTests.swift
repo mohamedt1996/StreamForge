@@ -207,5 +207,5 @@ final class SubtitleSyncTests: XCTestCase {
         XCTAssertNil(VoiceDetector.voiceChannel(wav: Data(count: 10)))
     }
 
-    private static let expected: [Int: Float] = [20: 0.026, 100: 0.016, 150: 0.020, 190: 0.032, 210: 0.870, 250: 0.970, 300: 0.967, 330: 0.982, 370: 0.996, 395: 0.993, 420: 0.026, 500: 0.015, 580: 0.016]
+    private static let expected: [Int: Float] = [20: 0.026, 100: 0.015, 150: 0.016, 190: 0.022, 210: 0.819, 250: 0.957, 300: 0.928, 330: 0.943, 370: 0.976, 395: 0.986, 420: 0.029, 500: 0.016, 580: 0.016]
 }

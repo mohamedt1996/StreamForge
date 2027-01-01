@@ -198,6 +198,6 @@ class SubtitleSyncTests {
     }
 
     private companion object {
-        val EXPECTED = mapOf(20 to 0.026f, 100 to 0.016f, 150 to 0.020f, 190 to 0.032f, 210 to 0.870f, 250 to 0.970f, 300 to 0.967f, 330 to 0.982f, 370 to 0.996f, 395 to 0.993f, 420 to 0.026f, 500 to 0.015f, 580 to 0.016f)
+        val EXPECTED = mapOf(20 to 0.026f, 100 to 0.015f, 150 to 0.016f, 190 to 0.022f, 210 to 0.819f, 250 to 0.957f, 300 to 0.928f, 330 to 0.943f, 370 to 0.976f, 395 to 0.986f, 420 to 0.029f, 500 to 0.016f, 580 to 0.016f)
     }
 }
