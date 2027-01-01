@@ -41,8 +41,11 @@ final class LibraryStore {
         var favoriteDates: [String: Double]?
         /// Watched local key → canonical sync key (see SyncKeys).
         var watchedCanonical: [String: String]?
+        var youtube: [YouTubeFollow]?
     }
 
+    /// What this profile follows on YouTube, in the order it was added.
+    private(set) var youtube: [YouTubeFollow] = []
     private(set) var favorites: [MediaItem] = []
     /// Every source's; those of another source than the active one carry its tag, see LiveMix.
     private var allFavoriteChannelIDs: [Int] = []
@@ -86,12 +89,13 @@ final class LibraryStore {
         hiddenCategoryIDs = s.hiddenCategoryIDs
         favoriteDates = s.favoriteDates ?? [:]
         watchedCanonical = s.watchedCanonical ?? [:]
+        youtube = s.youtube ?? []
     }
 
     private func currentSnapshot() -> Snapshot {
         Snapshot(favorites: favorites, favoriteChannelIDs: allFavoriteChannelIDs, recentChannelIDs: allRecentChannelIDs,
                  progress: progress, watched: watched, lastChannelID: lastChannelID, hiddenCategoryIDs: hiddenCategoryIDs,
-                 favoriteDates: favoriteDates, watchedCanonical: watchedCanonical)
+                 favoriteDates: favoriteDates, watchedCanonical: watchedCanonical, youtube: youtube)
     }
 
     private func apply(_ s: Snapshot) {
@@ -102,6 +106,7 @@ final class LibraryStore {
         watched = s.watched
         lastChannelID = s.lastChannelID
         hiddenCategoryIDs = s.hiddenCategoryIDs
+        youtube = s.youtube ?? []
         // Sync metadata must follow the snapshot too: otherwise records applied from the server lose
         // their dates / canonical keys on the next save, and switching profiles leaks the previous
         // profile's maps into the new one.
@@ -189,6 +194,8 @@ final class LibraryStore {
                 local.favorites = remote.favorites
                 local.favoriteChannelIDs = Self.keepingOthers(remote.favoriteChannelIDs, local.favoriteChannelIDs)
                 local.hiddenCategoryIDs = remote.hiddenCategoryIDs
+                // Older versions send none.
+                if let follows = remote.youtube { local.youtube = follows }
             }
             FileStore.save(local, Self.fileName(id), mirrorToDefaults: true)
         }
@@ -417,6 +424,30 @@ final class LibraryStore {
     func clearProgress(_ key: String) {
         progress[key] = nil
         scheduleSave()
+    }
+
+    // MARK: YouTube
+
+    func followYouTube(_ follow: YouTubeFollow, _ on: Bool) {
+        youtube = Self.follows(youtube, follow, on)
+        scheduleSave()
+    }
+
+    /// What is followed already keeps its place and name.
+    private static func follows(_ list: [YouTubeFollow], _ follow: YouTubeFollow, _ on: Bool) -> [YouTubeFollow] {
+        if !on { return list.filter { $0.id != follow.id } }
+        return list.contains { $0.id == follow.id } ? list : list + [follow]
+    }
+
+    func syncYouTube(for id: UUID) -> [YouTubeFollow] {
+        id == profileID ? youtube : FileStore.load(Snapshot.self, Self.fileName(id))?.youtube ?? []
+    }
+
+    func syncFollowYouTube(_ follow: YouTubeFollow, _ on: Bool, profile: UUID) {
+        if profile == profileID { return followYouTube(follow, on) }
+        var snap = FileStore.load(Snapshot.self, Self.fileName(profile)) ?? Snapshot()
+        snap.youtube = Self.follows(snap.youtube ?? [], follow, on)
+        FileStore.save(snap, Self.fileName(profile), mirrorToDefaults: true)
     }
 
     // MARK: Sync server

@@ -217,6 +217,8 @@ enum Route: Hashable {
     case pick
     /// New episodes and films by day.
     case calendar
+    /// Something followed on YouTube (not on Apple TV).
+    case youtube(YouTubeFollow)
 }
 
 @MainActor

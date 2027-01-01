@@ -132,6 +132,13 @@ extension ServerSync {
                 ]))
             }
 
+            // What is followed on YouTube
+            for follow in library.syncYouTube(for: profile.id) {
+                add("youtube", "\(pk)|\(follow.id)", .object([
+                    "profile": .string(pk), "id": .string(follow.id), "name": .string(follow.name),
+                ]))
+            }
+
             // Favorite channels belong to a server.
             for id in lib.favoriteChannelIDs {
                 guard let server = LiveMix.server(id)?.id.uuidString.lowercased() else { continue }
@@ -183,7 +190,7 @@ extension ServerSync {
         // API keys and Trakt
         if secrets {
             let settings = AppSettings.shared
-            for (name, value) in [("tmdb", settings.tmdbKey), ("omdb", settings.omdbKey), ("fanart", settings.fanartKey)] where !value.isEmpty {
+            for (name, value) in [("tmdb", settings.tmdbKey), ("omdb", settings.omdbKey), ("fanart", settings.fanartKey), ("youtube", settings.youtubeKey)] where !value.isEmpty {
                 add("secrets", "key:\(name)", .object(["value": .string(value)]))
             }
             if let raw = TraktService.shared.exportedToken, let data = raw.data(using: .utf8),
@@ -556,6 +563,11 @@ extension ServerSync {
                 let id = server == DispatcharrStore.shared.activeServer?.id ? channelID : LiveMix.id(server, channelID)
                 LibraryStore.shared.syncFavoriteChannel(id, !r.deleted && (data["favorite"]?.boolValue ?? true), profile: profile)
 
+            case "youtube":
+                let parts = r.id.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+                guard parts.count == 2, YouTubeLink.isID(parts[1]), let profile = profileID(forKey: parts[0]) else { break }
+                LibraryStore.shared.syncFollowYouTube(YouTubeFollow(id: parts[1], name: data["name"]?.stringValue ?? ""), !r.deleted, profile: profile)
+
             case "profiles":
                 applyProfile(r, data)
 
@@ -733,6 +745,7 @@ extension ServerSync {
         case "key:tmdb": if settings.tmdbKey != value { settings.tmdbKey = value }
         case "key:omdb": if settings.omdbKey != value { settings.omdbKey = value }
         case "key:fanart": if settings.fanartKey != value { settings.fanartKey = value }
+        case "key:youtube": if settings.youtubeKey != value { settings.youtubeKey = value }
         case "parentPin":
             if ProfileStore.shared.parentPIN != value { ProfileStore.shared.parentPIN = value }
         case "trakt":

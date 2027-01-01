@@ -168,6 +168,14 @@ final class AppSettings {
             ServerSync.shared.noteLocalChange()
         }
     }
+    /// Google's data service, only to find the channel behind a name like @nasa.
+    var youtubeKey: String {
+        get { Keychain.get("youtube.key") ?? "" }
+        set {
+            Keychain.set(newValue.trimmed, for: "youtube.key")
+            ServerSync.shared.noteLocalChange()
+        }
+    }
     var traktClientID: String {
         get { Keychain.get("trakt.client") ?? "" }
         set { Keychain.set(newValue.trimmed, for: "trakt.client") }
