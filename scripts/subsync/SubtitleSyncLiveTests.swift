@@ -24,6 +24,13 @@ final class SubtitleSyncLiveTests: XCTestCase {
             }
             let want = switch sub { case "late.srt": "-3.7"; case "pal.srt": String(format: "%+.2f", at - (at * 24000 / 25025 - 2)); default: "0 or nothing" }
             print("SUBSYNC \(film) \(sub): \(sync.state) after \(String(format: "%.0f", Date().timeIntervalSince(began))) s at \(String(format: "%.0f", at)), shift \(String(format: "%+.2f", sync.shift)) (right: \(want)), sub-delay \(player.string("sub-delay") ?? "?"), said \(said), longest look \(String(format: "%.0f", longest * 1000)) ms, audio \(player.string("audio-params/channel-count") ?? "-")")
+            if film == "a.mkv", sub == "late.srt" {
+                // By hand, then lined up again: the hand's delay goes.
+                sync.own = 2; sync.leave(); sync.again()
+                for _ in 0..<15 where sync.state != .moved { sync.tick(position: player.double("time-pos") ?? 0, duration: player.double("duration") ?? 0, calm: true); try await Task.sleep(for: .milliseconds(500)) }
+                print("SUBSYNC again after +2 by hand: \(sync.state), sub-delay \(player.string("sub-delay") ?? "?")")
+                XCTAssertEqual(player.double("sub-delay") ?? 9, -3.7, accuracy: 0.3)
+            }
             sync.undo()
             XCTAssertEqual(player.double("sub-delay") ?? 9, 0, accuracy: 0.001)
             player.shutdown()
