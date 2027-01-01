@@ -4,6 +4,7 @@ import com.mohamedt.streamforge.core.bool
 import com.mohamedt.streamforge.core.dbl
 import com.mohamedt.streamforge.core.int
 import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -21,7 +22,7 @@ data class FilmShake(val film: Int, val at: Double, val step: Double, val power:
         put("t", "shake")
         put("film", film)
         put("at", (at * 1000).roundToInt() / 1000.0)
-        put("step", step)
+        put("step", (step * 10000).roundToInt() / 10000.0)
         put("power", JsonArray(power.map { JsonPrimitive((it * 100).roundToInt()) }))
         if (hit) put("hit", true)
     }
@@ -32,6 +33,12 @@ data class FilmShake(val film: Int, val at: Double, val step: Double, val power:
         val gone = ceil(late / step).toInt()
         // A blow that comes much later than its sound feels like a mistake.
         return if (gone < power.size) copy(at = at + gone * step, power = power.drop(gone), hit = hit && late < 0.06) else null
+    }
+
+    /** For Android's motors, 1 to 255 a step. Little can be felt below a third of their strength. */
+    fun amplitudes(gain: Double) = IntArray(power.size) { i ->
+        val p = if (i == 0 && hit) max(power[i], 0.9) else power[i]
+        if (p <= 0.01) 0 else ((0.3 + 0.7 * p) * gain * 255).roundToInt().coerceIn(1, 255)
     }
 
     companion object {

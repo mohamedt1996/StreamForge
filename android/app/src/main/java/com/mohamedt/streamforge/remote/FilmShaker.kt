@@ -15,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mohamedt.streamforge.core.Store
 import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
@@ -115,17 +114,11 @@ object FilmShaker {
         val step = max(1L, (s.step / rate * 1000).roundToLong())
         // The next piece replaces this one: a little longer, so there is no gap between them.
         val timings = LongArray(s.power.size) { i -> if (i == s.power.lastIndex) step + 60 else step }
-        val effect = if (motor.hasAmplitudeControl()) VibrationEffect.createWaveform(timings, amplitudes(s, strength.gain), -1)
+        val effect = if (motor.hasAmplitudeControl()) VibrationEffect.createWaveform(timings, s.amplitudes(strength.gain), -1)
             // Only on and off: on for what is big enough at this strength.
             else if (s.power.average() * strength.gain >= 0.3) VibrationEffect.createOneShot(timings.sum(), VibrationEffect.DEFAULT_AMPLITUDE) else return
         // As media: Android's own setting for that can turn it off.
         if (Build.VERSION.SDK_INT >= 33) motor.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA))
         else @Suppress("DEPRECATION") motor.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
-    }
-
-    /** Little can be felt below a third of the motor's strength. */
-    internal fun amplitudes(s: FilmShake, gain: Double) = IntArray(s.power.size) { i ->
-        val p = if (i == 0 && s.hit) max(s.power[i], 0.9) else s.power[i]
-        if (p <= 0.01) 0 else ((0.3 + 0.7 * p) * gain * 255).roundToInt().coerceIn(1, 255)
     }
 }
