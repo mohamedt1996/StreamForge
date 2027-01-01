@@ -240,8 +240,9 @@ final class RemoteTV {
                                  // Whole seconds: the phone counts on by itself between them.
                                  position: m.position.isFinite ? m.position.rounded(.down) : 0, duration: m.duration.isFinite ? m.duration.rounded(.down) : 0,
                                  next: m.isLive || m.nextEpisode != nil, skip: m.activeSkip?.buttonTitle,
-                                 audio: m.audioTracks.map { RemoteTrack(id: $0.id, name: $0.displayName, on: $0.isSelected) },
-                                 subtitles: m.subtitleTracks.map { RemoteTrack(id: $0.id, name: $0.displayName, on: $0.isSelected) })
+                                 audio: m.audioTracks.map { RemoteTrack(id: $0.id, name: $0.displayName, on: $0.isSelected, lang: $0.lang) },
+                                 subtitles: m.subtitleTracks.map { RemoteTrack(id: $0.id, name: $0.displayName, on: $0.isSelected, lang: $0.lang) },
+                                 episode: m.request.episode, file: m.request.source.filename, size: m.request.source.sizeBytes)
         return s
     }
 
