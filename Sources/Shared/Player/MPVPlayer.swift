@@ -293,14 +293,14 @@ final class MPVPlayer {
     }
 
     /// A moment later: mpv is reading, and no longer needs the entry. It would play it by itself if this file failed.
-    /// `headers`: those of the file that plays.
+    /// `url` and `headers`: those of the file that plays.
     @MainActor
-    func settleAhead(headers: [String: String]) {
+    func settleAhead(_ url: URL, headers: [String: String]) {
         guard let mpv = handle, ahead == .asked else { return }
         ahead = .reading
         command("playlist-clear")
         stopAsking()
-        Self.setHeaders(mpv, headers)
+        _ = Self.prepare(mpv, url, headers: headers, tv: false, plan: nil)
     }
 
     /// Commands, so that they wait for the one before.
@@ -313,18 +313,9 @@ final class MPVPlayer {
     static func prepare(_ mpv: OpaquePointer, _ url: URL, headers: [String: String], tv: Bool, plan: LivePlan?) -> String {
         // Control D is for channels only: they connect through the app, everything else by itself.
         mpv_set_property_string(mpv, "http-proxy", tv ? ControlD.playerProxy : "")
-        setHeaders(mpv, headers.merging(plan?.headers ?? [:]) { $1 })
-        let list = plan?.list.flatMap { LiveTuner.write($0) }
-        mpv_set_property_string(mpv, "demuxer-lavf-o", list == nil ? "" : LiveTuner.listOptions)
-        // When ffmpeg can't open that list, mpv would take it for a plain playlist and play what it finds there one by one.
-        mpv_set_property_string(mpv, "demuxer", list == nil ? "" : "lavf")
-        mpv_set_property_string(mpv, "hls-bitrate", plan?.limit.map { String(Int(min($0, 2_000_000_000))) } ?? "max")
-        return list ?? plan?.address ?? url.absoluteString
-    }
-
-    private static func setHeaders(_ mpv: OpaquePointer, _ headers: [String: String]) {
         // The fields are told apart by commas, which values may hold too.
-        let fields = headers.map { "\($0.key): \($0.value.replacingOccurrences(of: ",", with: "\\,"))" }.joined(separator: ",")
+        let fields = headers.merging(plan?.headers ?? [:]) { $1 }
+            .map { "\($0.key): \($0.value.replacingOccurrences(of: ",", with: "\\,"))" }.joined(separator: ",")
         if fields.isEmpty {
             // Set to nothing, mpv sends an empty line in their place: the request ends there, before the proxy's password.
             let clear: [String] = ["change-list", "http-header-fields", "clr", ""]
@@ -335,6 +326,12 @@ final class MPVPlayer {
         } else {
             mpv_set_property_string(mpv, "http-header-fields", fields)
         }
+        let list = plan?.list.flatMap { LiveTuner.write($0) }
+        mpv_set_property_string(mpv, "demuxer-lavf-o", list == nil ? "" : LiveTuner.listOptions)
+        // When ffmpeg can't open that list, mpv would take it for a plain playlist and play what it finds there one by one.
+        mpv_set_property_string(mpv, "demuxer", list == nil ? "" : "lavf")
+        mpv_set_property_string(mpv, "hls-bitrate", plan?.limit.map { String(Int(min($0, 2_000_000_000))) } ?? "max")
+        return list ?? plan?.address ?? url.absoluteString
     }
 
     /// Carries on with the normal in-memory buffer (a shorter rewind window) without interrupting playback.
