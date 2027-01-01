@@ -20,13 +20,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - uses: actions/cache@v4
         id: filters
-        with: { path: android/app/libs/libavfilter, key: "libavfilter-x86_64-${{ hashFiles('scripts/build-libavfilter-android.sh') }}" }
+        with: { path: android/app/libs/libavfilter, key: "libavfilter-x86_64-arm-${{ hashFiles('scripts/build-libavfilter-android.sh') }}" }
       - if: steps.filters.outputs.cache-hit != 'true'
-        run: ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" ABIS=x86_64 bash scripts/build-libavfilter-android.sh
+        run: ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" ABIS='x86_64 armeabi-v7a' bash scripts/build-libavfilter-android.sh
       - run: bash scripts/gradle-annotate.sh :app:testTvDebugUnitTest --tests '*FilmShake*' --tests '*FilmClock*' --tests '*RemoteTests*' :app:assembleTvDebug :app:assembleMobileDebug
-      - run: for a in $(find android/app/build/outputs/apk -name '*x86_64*.apk'); do echo $a; unzip -p $a lib/x86_64/libavfilter.so | strings -n 3 | grep -x astats; done
+      - run: for a in $(find android/app/build/outputs/apk -name '*universal*.apk'); do echo $a; for b in x86_64 armeabi-v7a; do unzip -p $a lib/$b/libavfilter.so | strings -n 3 | grep -x astats; done; done; rm -f $(find android/app/build/outputs/apk -name '*universal*.apk')
       - uses: actions/upload-artifact@v4
-        with: { name: apks, path: "android/app/build/outputs/apk/**/*x86_64*.apk" }
+        with: { name: apks, path: "android/app/build/outputs/apk/**/*-debug.apk" }
   try:
     needs: build
     runs-on: ubuntu-latest
@@ -59,5 +59,39 @@ jobs:
           (cd /tmp/films; nohup python3 $GITHUB_WORKSPACE/scripts/shake/site.py /tmp/films 8090 > /tmp/site.log 2>&1 &)
           S=0; timeout 1200 python3 scripts/shake/app.py /tmp/films http://10.0.2.2:8090 2>&1 | tee out.txt; S=${PIPESTATUS[0]}
           [ $S = 0 ] || for d in 5554 5556; do echo "== log $d"; adb -s emulator-$d logcat -b crash -d | cut -c1-220 | tail -60; echo "== mpv"; adb -s emulator-$d logcat -d | grep -E " mpv |libc  |DEBUG" | cut -c1-260 | tail -50; done
+          for f in /tmp/shake-*.png; do ffmpeg -v error -y -i $f -vf "scale='if(gt(iw,ih),640,300)':-2" -q:v 6 ${f%.png}.jpg && echo "@@$(basename ${f%.png}) 0" && base64 -w 4000 ${f%.png}.jpg | sed 's/^/@/' && echo "@@end"; done
+          exit $S
+  arm:
+    # The Chromecast's own kind of app (32-bit ARM), which Android 11 for PCs translates.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Films
+        run: |
+          (command -v ffmpeg >/dev/null && python3 -c "import cryptography,numpy") || (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg python3-cryptography python3-numpy >/dev/null)
+          mkdir -p /tmp/films; nohup bash scripts/shake/film.sh /tmp/films > /tmp/films.log 2>&1 &
+      - name: Emulators
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          IMAGE="system-images;android-30;google_apis;x86_64"
+          (yes || true) | sdkmanager --install emulator platform-tools "$IMAGE" >/dev/null
+          for n in tv; do echo no | avdmanager create avd -n $n -k "$IMAGE" -d pixel_6; done
+          nohup emulator -avd tv -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > /tmp/tv.log 2>&1 &
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: apk }
+      - name: Try
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"; find apk -name '*.apk'
+          for d in emulator-5554; do timeout 120 adb -s $d wait-for-device || { cat /tmp/tv.log /tmp/phone.log; exit 1; }
+          timeout 400 bash -c 'until [ "$(adb -s '$d' shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'; done
+          timeout 300 bash -c 'until [ -e /tmp/films/done ]; do sleep 2; done'; cat /tmp/films.log
+          (cd /tmp/films; nohup python3 $GITHUB_WORKSPACE/scripts/shake/site.py /tmp/films 8090 > /tmp/site.log 2>&1 &)
+          S=0; adb -s emulator-5554 shell getprop ro.product.cpu.abilist; ALONE=1 ABI=armeabi-v7a timeout 1200 python3 scripts/shake/app.py /tmp/films http://10.0.2.2:8090 2>&1 | tee out.txt; S=${PIPESTATUS[0]}
+          [ $S = 0 ] || for d in 5554; do echo "== log $d"; adb -s emulator-$d logcat -b crash -d | cut -c1-220 | tail -60; echo "== mpv"; adb -s emulator-$d logcat -d | grep -E " mpv |libc  |DEBUG" | cut -c1-260 | tail -50; done
           for f in /tmp/shake-*.png; do ffmpeg -v error -y -i $f -vf "scale='if(gt(iw,ih),640,300)':-2" -q:v 6 ${f%.png}.jpg && echo "@@$(basename ${f%.png}) 0" && base64 -w 4000 ${f%.png}.jpg | sed 's/^/@/' && echo "@@end"; done
           exit $S

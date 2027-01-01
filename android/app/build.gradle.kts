@@ -88,7 +88,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include("x86_64")
+            include("x86_64", "armeabi-v7a")
             isUniversalApk = true
         }
     }

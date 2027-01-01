@@ -2,7 +2,7 @@
 import glob, json, os, pathlib, re, statistics, subprocess, sys, time, uuid, xml.etree.ElementTree as ET
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from phone import *
-DIR, SITE = sys.argv[1:3]; PKG = "com.mohamedt.streamforge.debug"; TV, PHONE = "emulator-5554", "emulator-5556"; wrong = []
+DIR, SITE = sys.argv[1:3]; PKG = "com.mohamedt.streamforge.debug"; TV, PHONE = "emulator-5554", "emulator-5556"; ALONE = bool(os.environ.get("ALONE")); ABI = os.environ.get("ABI", "x86_64"); wrong = []
 def adb(d, *a, **k): return subprocess.run(["adb", "-s", d, *a], capture_output=True, **k).stdout
 def say(ok, what): print("OK   " if ok else "WRONG", what, flush=True); ok or wrong.append(what); return ok
 def nodes(d):
@@ -39,18 +39,19 @@ def ahead_of(d):
     return best
 def plays(d): return [l.strip()[:200] for l in adb(d, "shell", "dumpsys", "audio").decode(errors="replace").splitlines() if "AudioPlaybackConfiguration" in l and "state:started" in l]
 
-tv_apk = glob.glob("apk/**/*tv*x86_64*.apk", recursive=True)[0]; phone_apk = glob.glob("apk/**/*mobile*x86_64*.apk", recursive=True)[0]
-for d, apk in ((TV, tv_apk), (PHONE, phone_apk)): print(d, adb(d, "install", "-r", "-g", apk).decode().strip()); adb(d, "logcat", "-c"); adb(d, "shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+tv_apk = glob.glob("apk/**/*tv*%s*.apk" % ABI, recursive=True)[0]; phone_apk = glob.glob("apk/**/*mobile*x86_64*.apk", recursive=True)[0]
+for d, apk in ((TV, tv_apk), (PHONE, phone_apk))[:1 if ALONE else 2]: print(d, adb(d, "install", "-r", "-g", apk).decode().strip()); adb(d, "logcat", "-c"); adb(d, "shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
 adb(TV, "shell", "wm", "size", "1920x1080"); adb(TV, "shell", "wm", "density", "320"); adb(TV, "shell", "settings", "put", "system", "user_rotation", "1")
 adb(TV, "shell", "monkey", "-p", PKG, "-c", "android.intent.category.LEANBACK_LAUNCHER", "1"); adb(TV, "forward", "tcp:47180", "tcp:47180"); time.sleep(12); shot(TV, "tv-start")
 me = str(uuid.uuid4()); tvid, key = pair(me, lambda code: (time.sleep(2), tap(TV, "Allow"))); r = Remote(me, tvid, key); time.sleep(1)
 say(r.state.get("shake") is True, "the TV says that it can find big moments: %s" % r.state.get("shake"))
 
-# The phone app pairs with the same TV.
-adb(PHONE, "shell", "am", "start", "-n", PKG + "/com.mohamedt.streamforge.MainActivity", "--es", "tv", "10.0.2.2"); time.sleep(8)
-say(tap(PHONE, "Yes, it's the same", 60), "the phone app reached the TV"); say(tap(TV, "Allow"), "the TV asks"); time.sleep(3)
-shot(PHONE, "phone-remote"); say(tap(PHONE, "Strong", 60, scroll=True), "the phone app has the setting"); time.sleep(0.4); shot(PHONE, "phone-strong")
-print("vibrator", adb(PHONE, "shell", "dumpsys", "vibrator_manager").decode(errors="replace")[:1500])
+if not ALONE:
+    # The phone app pairs with the same TV.
+    adb(PHONE, "shell", "am", "start", "-n", PKG + "/com.mohamedt.streamforge.MainActivity", "--es", "tv", "10.0.2.2"); time.sleep(8)
+    say(tap(PHONE, "Yes, it's the same", 60), "the phone app reached the TV"); say(tap(TV, "Allow"), "the TV asks"); time.sleep(3)
+    shot(PHONE, "phone-remote"); say(tap(PHONE, "Strong", 60, scroll=True), "the phone app has the setting"); time.sleep(0.4); shot(PHONE, "phone-strong")
+    print("vibrator", adb(PHONE, "shell", "dumpsys", "vibrator_manager").decode(errors="replace")[:1500])
 
 def play(name):
     r.l.send({"t": "play", "item": {"type": "other", "id": "bench:" + name, "title": name},
@@ -81,27 +82,28 @@ def follow(name, begin, length):
     say(len(w) > 0 and len(missed) <= max(1, len(w) // 10) and len(extra) <= max(1, len(mine) // 10), "%s: %d moments, %d not found on the TV %s, %d of %d pieces elsewhere %s" % (name, len(w), len(missed), missed[:5], len(extra), len(mine), extra[:5]))
     return zero, got
 
-p = play("film.mkv"); print(json.dumps(p)[:400]); adb(PHONE, "shell", "input", "tap", "500", "300")
+p = play("film.mkv"); print(json.dumps(p)[:400]); ALONE or adb(PHONE, "shell", "input", "tap", "500", "300")
 # The phone app already wants to shake: off for a comparison of the work.
-say(tap(PHONE, "Off", 30, scroll=True), "off"); time.sleep(1); a, ta = cpu(TV); t0 = time.time(); time.sleep(15); b, tb = cpu(TV); idle = (b - a) / (time.time() - t0)
-pos0 = r.film()[2]; r.l.send({"t": "shake", "on": True}); tap(PHONE, "Strong", 30); time.sleep(3); a, ta = cpu(TV); t0 = time.time(); time.sleep(15); b, tb = cpu(TV); busy = (b - a) / (time.time() - t0); pos1 = r.film()[2]
+ALONE or say(tap(PHONE, "Off", 30, scroll=True), "off"); time.sleep(1); a, ta = cpu(TV); t0 = time.time(); time.sleep(15); b, tb = cpu(TV); idle = (b - a) / (time.time() - t0)
+pos0 = r.film()[2]; r.l.send({"t": "shake", "on": True}); ALONE or tap(PHONE, "Strong", 30); time.sleep(3); a, ta = cpu(TV); t0 = time.time(); time.sleep(15); b, tb = cpu(TV); busy = (b - a) / (time.time() - t0); pos1 = r.film()[2]
 print("busiest threads while measuring", sorted(((round(tb[k] - ta.get(k, 0), 2), k) for k in tb), reverse=True)[:12])
 print("CPU of the TV app: %.1f %% of a core before, %.1f %% while measuring" % (100 * idle, 100 * busy)); say(busy - idle < 0.25, "measuring costs %.1f %% of a core here" % (100 * (busy - idle)))
-begin = r.film()[2]; shot(PHONE, "phone-playing"); zero, got = follow("film.mkv", begin, 150); shot(PHONE, "phone-dark"); shot(TV, "tv-film")
+begin = r.film()[2]; ALONE or shot(PHONE, "phone-playing"); zero, got = follow("film.mkv", begin, 150); ALONE or shot(PHONE, "phone-dark"); shot(TV, "tv-film")
 
-# When did the phone app vibrate?
-dump = adb(PHONE, "shell", "dumpsys", "vibrator_manager").decode(errors="replace"); open("/tmp/shake-vibrator.txt", "w").write(dump)
-trip, offset = ahead_of(PHONE); year = time.gmtime().tm_year; starts = []
-for l in dump.splitlines():
-    if PKG not in l: continue
-    m = re.search(r"startTime: (\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})", l)
-    if m:
-        import calendar; base, ms = m[1].split("."); starts.append(calendar.timegm(time.strptime("%d-%s" % (year, base), "%Y-%m-%d %H:%M:%S")) + int(ms) / 1000)
-print("vibrations in the phone's log", len(starts)); zone = adb(PHONE, "shell", "date +%z").decode().strip(); print("zone", zone, "clock known to %.0f ms" % (500 * trip))
-when = sorted(set(round(s - offset - zero, 3) for s in starts)); ats = [m["at"] for _, m in got]
-off = [min((w - a for a in ats), key=abs) for w in when if any(abs(w - a) < 0.3 for a in ats)]
-if say(len(off) >= 5, "%d of %d vibrations belong to a piece" % (len(off), len(when))): say(abs(statistics.median(off)) < 0.04, "the phone vibrates %.0f ms after the film's moment (middle), %.0f to %.0f" % (1000 * statistics.median(off), 1000 * min(off), 1000 * max(off)))
-print("\n".join(l.strip()[:260] for l in dump.splitlines() if PKG in l)[:1500])
+if not ALONE:
+    # When did the phone app vibrate?
+    dump = adb(PHONE, "shell", "dumpsys", "vibrator_manager").decode(errors="replace"); open("/tmp/shake-vibrator.txt", "w").write(dump)
+    trip, offset = ahead_of(PHONE); year = time.gmtime().tm_year; starts = []
+    for l in dump.splitlines():
+        if PKG not in l: continue
+        m = re.search(r"startTime: (\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})", l)
+        if m:
+            import calendar; base, ms = m[1].split("."); starts.append(calendar.timegm(time.strptime("%d-%s" % (year, base), "%Y-%m-%d %H:%M:%S")) + int(ms) / 1000)
+    print("vibrations in the phone's log", len(starts)); zone = adb(PHONE, "shell", "date +%z").decode().strip(); print("zone", zone, "clock known to %.0f ms" % (500 * trip))
+    when = sorted(set(round(s - offset - zero, 3) for s in starts)); ats = [m["at"] for _, m in got]
+    off = [min((w - a for a in ats), key=abs) for w in when if any(abs(w - a) < 0.3 for a in ats)]
+    if say(len(off) >= 5, "%d of %d vibrations belong to a piece" % (len(off), len(when))): say(abs(statistics.median(off)) < 0.04, "the phone vibrates %.0f ms after the film's moment (middle), %.0f to %.0f" % (1000 * statistics.median(off), 1000 * min(off), 1000 * max(off)))
+    print("\n".join(l.strip()[:260] for l in dump.splitlines() if PKG in l)[:1500])
 
 p = play("film.mp4"); time.sleep(6); r.shakes.clear(); follow("film.mp4", r.film()[2], 60)
 p = play("film.mkv"); r.l.send({"t": "do", "what": "seek", "value": 26}); time.sleep(6); r.l.send({"t": "do", "what": "pause"}); time.sleep(2); r.shakes.clear(); time.sleep(5); say(len(r.shakes) == 0, "paused: nothing is sent"); print("audio", plays(TV))
@@ -110,7 +112,7 @@ r.l.send({"t": "do", "what": "play"}); time.sleep(3); say(len(plays(TV)) > 0, "s
 # Night mode: its two filters aren't in the player library.
 r.l.send({"t": "shake", "on": False}); adb(TV, "shell", "am", "force-stop", PKG); adb(TV, "shell", "am", "start", "-n", PKG + "/com.mohamedt.streamforge.MainActivity", "--ez", "night", "true"); time.sleep(10)
 r = Remote(me, tvid, key); time.sleep(1); play("film.mkv"); time.sleep(4); n = plays(TV); print("NIGHT with night mode on, sound outputs in use:", len(n), n[:2]); shot(TV, "tv-night")
-for d in (TV, PHONE):
+for d in (TV,) if ALONE else (TV, PHONE):
     log = adb(d, "logcat", "-d").decode(errors="replace"); print(d, log.count("FATAL EXCEPTION"), "crashes"); say("FATAL EXCEPTION" not in log, d + " never crashed")
     print("\n".join([l for l in log.splitlines() if "AndroidRuntime" in l][:30]))
 print("%d wrong" % len(wrong), *wrong, sep="\n"); sys.exit(1 if wrong else 0)
