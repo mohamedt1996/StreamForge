@@ -954,6 +954,16 @@ final class PlayerModel: MPVPlayerDelegate, PartyPlayer {
         setPausedByUser(!play)
     }
 
+    /// The same after `player` was stopped, so that the other one could have the connection.
+    func reopenAfterHandoff(at seconds: Double?, play: Bool) {
+        trailerHandoffActive = false
+        handoffActive = false
+        var again = request
+        if let seconds, seconds.isFinite, seconds > 1 { again.startPosition = seconds }
+        load(again)
+        if !play { setPausedByUser(true) }
+    }
+
     // MARK: Volume
 
     func changeVolume(by delta: Int) {
