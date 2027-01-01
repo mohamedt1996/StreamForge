@@ -207,7 +207,7 @@ enum YouTubePage {
         <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{display:block;width:100%;height:100%;border:0}</style>
         </head><body><div id="p"></div>
         <script>
-        var player=null,ready=false,list='\(list)',video='\(video)',told='',timer=null,opened=list;
+        var player=null,ready=false,list='\(list)',video='\(video)',told='',timer=null,left=0,opened=list;
         function post(m){try{\(post)(JSON.stringify(m));}catch(e){}}
         function onYouTubeIframeAPIReady(){
           var vars={playsinline:1,enablejsapi:1,fs:1,origin:'\(origin)',widget_referrer:'\(origin)/'};
@@ -215,7 +215,7 @@ enum YouTubePage {
           var o={width:'100%',height:'100%',playerVars:vars,events:{
             onReady:function(){ready=true;if(list!==opened)player.cuePlaylist({listType:'playlist',list:list});ask();},
             onStateChange:function(e){post({t:'state',s:e.data,i:video?0:player.getPlaylistIndex()});},
-            onError:function(){if(timer){var ids=fresh();tell(ids);}}
+            onError:function(){left=Math.min(left,16);}
           }};
           if(video)o.videoId=video;
           player=new YT.Player('p',o);
@@ -224,7 +224,7 @@ enum YouTubePage {
         function fresh(){var ids=(player.getPlaylist&&player.getPlaylist())||[];return ids.join()===told?[]:ids;}
         function ask(){
           if(video){tell([video]);return;}
-          var left=60;clearInterval(timer);
+          left=60;clearInterval(timer);
           timer=setInterval(function(){
             var ids=fresh();
             if(ids.length)tell(ids);else if(--left<0)tell([]);

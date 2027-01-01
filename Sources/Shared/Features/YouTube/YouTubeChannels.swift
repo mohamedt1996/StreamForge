@@ -99,7 +99,7 @@ struct YouTubeFollowSheet: View {
                     }
                     if let problem { Text(problem).font(.footnote).foregroundStyle(Theme.live) }
                 } footer: {
-                    Text("A channel's ID: open the channel on YouTube's website, choose more, Share channel, Copy channel ID. Links to playlists, videos and live streams work as they are.")
+                    Text("A channel's ID: open the channel on YouTube's website on a computer, press its description, then Share channel and Copy channel ID. Links to playlists, videos and live streams work as they are.")
                 }
                 Section {
                     Link("YouTube's terms", destination: URL(string: "https://www.youtube.com/t/terms")!)

@@ -75,8 +75,8 @@
 "4-digit pin (empty for none)" = "Code PIN à 4 chiffres (vide pour aucun)";
 "5 min" = "5 min";
 "A DNS of your own, for live TV only" = "Votre propre DNS, pour la TV en direct uniquement";
-"A channel's ID: open the channel on YouTube's website, choose more, Share channel, Copy channel ID. Links to playlists, videos and live streams work as they are." = "ID d'une chaîne : ouvrez la chaîne sur le site de YouTube, choisissez plus, Partager la chaîne, Copier l'ID de la chaîne. Les liens de playlists, de vidéos et de directs fonctionnent tels quels.";
-"A channel's id: open the channel on youtube's website, choose more, share channel, copy channel id. links to playlists, videos and live streams work as they are." = "ID d'une chaîne : ouvrez la chaîne sur le site de YouTube, choisissez plus, Partager la chaîne, Copier l'ID de la chaîne. Les liens de playlists, de vidéos et de directs fonctionnent tels quels.";
+"A channel's ID: open the channel on YouTube's website on a computer, press its description, then Share channel and Copy channel ID. Links to playlists, videos and live streams work as they are." = "ID d'une chaîne : ouvrez la chaîne sur le site de YouTube depuis un ordinateur, cliquez sur sa description, puis Partager la chaîne et Copier l'ID de la chaîne. Les liens de playlists, de vidéos et de directs fonctionnent tels quels.";
+"A channel's id: open the channel on youtube's website on a computer, press its description, then share channel and copy channel id. links to playlists, videos and live streams work as they are." = "ID d'une chaîne : ouvrez la chaîne sur le site de YouTube depuis un ordinateur, cliquez sur sa description, puis Partager la chaîne et Copier l'ID de la chaîne. Les liens de playlists, de vidéos et de directs fonctionnent tels quels.";
 "A dns of your own, for live tv only" = "Votre propre DNS, pour la TV en direct uniquement";
 "A title or a channel" = "Un titre ou une chaîne";
 "API key" = "Clé API";
