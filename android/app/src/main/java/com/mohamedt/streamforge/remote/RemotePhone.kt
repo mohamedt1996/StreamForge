@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +12,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.mohamedt.streamforge.core.Store
+import com.mohamedt.streamforge.core.dbl
 import com.mohamedt.streamforge.core.str
 import com.mohamedt.streamforge.core.tr
 import com.mohamedt.streamforge.dispatcharr.Channel
@@ -66,6 +68,12 @@ object RemotePhone {
     var paired by mutableStateOf<List<Pair<String, String>>>(emptyList()); private set
     /** What is typed on the search page. */
     var query by mutableStateOf("")
+
+    /** Where the TV's film is, while somebody follows it ([followFilm]). Main thread. */
+    val clock get() = filmClock
+    private var filmClock = FilmClock()
+    private var followers = 0
+    private var asking: Job? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val pairs = RemotePairs("remote.tvs")
@@ -244,7 +252,9 @@ object RemotePhone {
                 }
                 while (true) {
                     val m = opened.read()
+                    val at = SystemClock.elapsedRealtimeNanos() / 1e9
                     when (m.str("t")) {
+                        "clock" -> FilmTime.parse(m)?.let { t -> ui { filmClock.feed(t, m.dbl("at")?.div(1000), at) } }
                         "state" -> { val s = RemoteWire.state(m); ui { arrived(tv, opened, s) } }
                         "note" -> ui { note = m.str("text") }
                         "bye" -> { ui { Store.prefs.edit().putLong(LAST_AT, System.currentTimeMillis()).apply() }; break }
@@ -302,6 +312,28 @@ object RemotePhone {
             }
         }
         discover()
+        askClock()
+    }
+
+    /** Keeps [clock] right until called with false as often as with true. */
+    fun followFilm(on: Boolean) {
+        followers += if (on) 1 else -1
+        askClock()
+    }
+
+    private fun askClock() {
+        if (followers <= 0 || connected == null) { asking?.cancel(); asking = null; return }
+        if (asking?.isActive == true) return
+        filmClock = FilmClock()
+        asking = scope.launch {
+            var turns = -1
+            var quick = 0
+            while (isActive) {
+                link?.send(buildJsonObject { put("t", "clock"); put("at", SystemClock.elapsedRealtimeNanos() / 1e6) })
+                if (filmClock.turns != turns) { turns = filmClock.turns; quick = 8 }
+                delay(if (quick-- > 0) 150 else 1000)
+            }
+        }
     }
 
     private fun lost(why: String?) {
@@ -314,6 +346,9 @@ object RemotePhone {
     private fun close() {
         attempt++
         pinger?.cancel()
+        asking?.cancel()
+        asking = null
+        filmClock = FilmClock()
         link?.close()
         link = null
         connected = null

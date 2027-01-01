@@ -38,6 +38,10 @@ final class RemotePhone {
     /// When `state` arrived, to count the position on until the next one.
     private(set) var stateAt = Date()
     private(set) var paired: [RemotePairs.Device] = []
+    /// Where the TV's film is, while somebody follows it (`followFilm`).
+    @ObservationIgnored private(set) var clock = FilmClock()
+    @ObservationIgnored private var followers = 0
+    @ObservationIgnored private var asking: Task<Void, Never>?
     var note: String?
     /// The remote's own screen is open.
     var isOpen = false
@@ -178,7 +182,7 @@ final class RemotePhone {
 
     /// The same TV with its id and name; nil when StreamForge isn't open there.
     private static func ask(_ tv: TV, within seconds: Double) async -> TV? {
-        let link = RemoteLink(NWConnection(to: tv.endpoint, using: .tcp))
+        let link = RemoteLink(NWConnection(to: tv.endpoint, using: RemoteLink.parameters))
         defer { link.close() }
         do {
             try await link.open(within: seconds)
@@ -230,7 +234,7 @@ final class RemotePhone {
         close()
         error = nil
         connecting = tv.name
-        let link = RemoteLink(NWConnection(to: tv.endpoint, using: .tcp))
+        let link = RemoteLink(NWConnection(to: tv.endpoint, using: RemoteLink.parameters))
         self.link = link
         session = Task { [weak self] in await self?.run(tv, link) }
     }
@@ -251,8 +255,10 @@ final class RemotePhone {
             }
             while true {
                 let m = try await link.read()
+                let now = FilmClock.now
                 guard self.link === link else { return }
                 switch m["t"]?.stringValue {
+                case "clock": if let t = FilmTime(m) { clock.feed(t, asked: m["at"]?.doubleValue.map { $0 / 1000 }, got: now) }
                 case "state": arrived(tv, link, RemoteWire.state(m))
                 case "note": note = m["text"]?.stringValue
                 case "bye": throw RemoteLink.Failure.closed
@@ -315,6 +321,35 @@ final class RemotePhone {
         }
         discover()
         showPage()
+        askClock()
+    }
+
+    /// Keeps `clock` right until called with false as often as with true.
+    func followFilm(_ on: Bool) {
+        followers += on ? 1 : -1
+        askClock()
+    }
+
+    private func askClock() {
+        guard followers > 0, connected != nil else {
+            asking?.cancel()
+            asking = nil
+            return
+        }
+        guard asking == nil else { return }
+        clock = FilmClock()
+        asking = Task { [weak self] in
+            var turns = -1, quick = 0
+            while !Task.isCancelled, let self {
+                self.link?.send(["t": .string("clock"), "at": .number(FilmClock.now * 1000)])
+                if self.clock.turns != turns {
+                    turns = self.clock.turns
+                    quick = 8
+                }
+                quick -= 1
+                try? await Task.sleep(nanoseconds: quick >= 0 ? 150_000_000 : 1_000_000_000)
+            }
+        }
     }
 
     private func lost(_ why: String?) {
@@ -326,6 +361,9 @@ final class RemotePhone {
 
     private func close() {
         pinger?.cancel()
+        asking?.cancel()
+        asking = nil
+        clock = FilmClock()
         showing?.cancel()
         link?.close()
         link = nil

@@ -3,6 +3,7 @@ package com.mohamedt.streamforge.player
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Surface
 import com.mohamedt.streamforge.core.ControlD
 import com.mohamedt.streamforge.core.Settings
@@ -226,6 +227,32 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
     fun string(name: String): String? = if (destroyed) null else lib.getPropertyString(name)
     fun double(name: String): Double? = if (destroyed) null else lib.getPropertyDouble(name)
     fun int(name: String): Int? = if (destroyed) null else lib.getPropertyInt(name)
+    /** Held while another thread asks for the clock, so the player isn't taken away meanwhile. */
+    private val gate = Any()
+
+    /** At [at] (ns since the device started) the film was at [position] s, going on at [speed]. */
+    class Clock(val position: Double, val at: Long, val speed: Double)
+
+    /** The moment of the film that is heard and seen now; null while it stands still. Any thread. */
+    fun clock(): Clock? {
+        synchronized(gate) {
+            if (destroyed || lib.getPropertyBoolean("core-idle") != false) return null
+            val speed = lib.getPropertyDouble("speed") ?: 1.0
+            var best: Clock? = null
+            var took = Long.MAX_VALUE
+            for (i in 1..3) {
+                val before = SystemClock.elapsedRealtimeNanos()
+                // The sound's own clock: the picture's goes up in steps of a frame.
+                val position = lib.getPropertyDouble("audio-pts") ?: lib.getPropertyDouble("time-pos") ?: break
+                val after = SystemClock.elapsedRealtimeNanos()
+                // mpv answers when it gets to it: a slow answer says less about the moment it was true.
+                if (after - before < took) { took = after - before; best = Clock(position, (before + after) / 2, speed) }
+                if (took < 2_000_000) break
+            }
+            return best
+        }
+    }
+
     fun flag(name: String): Boolean = if (destroyed) false else lib.getPropertyBoolean(name) ?: false
 
     /** [exact] false lands on the keyframe just before [seconds]. */
@@ -282,7 +309,7 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
 
     fun destroy() {
         if (destroyed) return
-        destroyed = true
+        synchronized(gate) { destroyed = true }
         pendingLoad = null
         lib.removeObserver(this)
         lib.destroy()

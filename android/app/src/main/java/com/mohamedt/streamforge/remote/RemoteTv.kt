@@ -8,6 +8,7 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +65,10 @@ object RemoteTv {
         fun deny() = answer(false)
     }
 
-    private class Phone(val id: String, val name: String, val link: RemoteLink)
+    private class Phone(val id: String, val name: String, val link: RemoteLink) {
+        /** When it last asked where the film is. */
+        @Volatile var followedAt = Long.MIN_VALUE / 2
+    }
 
     var request by mutableStateOf<Request?>(null); private set
     /** Where the phone wants the app to be, until the UI goes there. */
@@ -81,7 +85,7 @@ object RemoteTv {
     /** What the shell shows, for the phone's screen. */
     internal var tab = Tab.HOME
     internal var title: String? = null
-    internal var player: PlayerController? = null
+    @Volatile internal var player: PlayerController? = null
     internal var activity: Activity? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -221,8 +225,15 @@ object RemoteTv {
                     try {
                         while (true) {
                             val message = link.read()
-                            if (message.str("t") == "ping") link.send(buildJsonObject { put("t", "pong") })
-                            else scope.launch { runCatching { handle(message, phone) } }
+                            when (message.str("t")) {
+                                "ping" -> link.send(buildJsonObject { put("t", "pong") })
+                                // Here and now: every wait makes the answer worth less.
+                                "clock" -> {
+                                    phone.followedAt = SystemClock.elapsedRealtime()
+                                    player?.filmTime()?.let { link.send(it.json(message.dbl("at"))) }
+                                }
+                                else -> scope.launch { runCatching { handle(message, phone) } }
+                            }
                         }
                     } finally {
                         phones.remove(phone)
@@ -272,9 +283,15 @@ object RemoteTv {
         }
     }
 
+    /** The film started, stopped or jumped: phones that go along with it shouldn't have to find out. */
+    fun filmTurned() {
+        val following = phones.filter { SystemClock.elapsedRealtime() - it.followedAt < 5000 }.ifEmpty { return }
+        scope.launch(Dispatchers.IO) { player?.filmTime()?.json(null)?.let { now -> following.forEach { it.link.send(now) } } }
+    }
+
     private fun note(phone: Phone, text: String) = phone.link.send(buildJsonObject { put("t", "note"); put("text", text) })
 
-    internal fun state(): RemoteState = RemoteState(tab, title, arrows = true, kids = Profiles.kidsMode, player = player?.let { c ->
+    internal fun state(): RemoteState = RemoteState(tab, title, arrows = true, kids = Profiles.kidsMode, clock = true, player = player?.let { c ->
         RemotePlaying(
             title = c.title, subtitle = c.subtitle, poster = c.request.item.poster ?: c.request.item.backdrop,
             item = c.request.item.takeIf { it.type == MediaType.MOVIE || it.type == MediaType.SERIES },

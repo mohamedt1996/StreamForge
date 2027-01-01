@@ -24,6 +24,13 @@ final class RemoteLink {
     private(set) var isClosed = false
     private var silence: Task<Void, Never>?
 
+    /// Small messages leave at once instead of waiting for more.
+    static var parameters: NWParameters {
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        return NWParameters(tls: nil, tcp: tcp)
+    }
+
     init(_ connection: NWConnection) { self.connection = connection }
 
     /// Waits until the other side can be reached.

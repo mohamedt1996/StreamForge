@@ -68,6 +68,7 @@ so replayed, reordered or forged frames do nothing. The TV acts on nothing befor
 | `catchup` | `id`, `name`, `start`, `end` (ms), `title` | play an earlier programme |
 | `do` | `what`, `value`? | see below |
 | `ping` | | every 5 s; the TV answers `pong`. Either side gives up after 15 s of silence |
+| `clock` | `at` | where exactly is the film? See "The film's clock". Only when the TV's `state` says `clock` |
 
 `tab`: `home live movies series search activity settings`. `screen.kind`: `detail` (`item`),
 `person` (`id`, `name`), `collection` (`id`, `name`), `catalog` (`addonId`, `type`, `id`, `name`),
@@ -85,8 +86,8 @@ with `genres` added. `source`: `id`, `title`, `provider`, `detail`, `resolution`
 ## TV to phone
 
 `{"t":"state", …}` when something changes, at most twice a second: `tab`, `title` (open page),
-`arrows` (whether the TV can move its selection; Apple TV doesn't let apps do that), `kids`, and while
-something plays `player`: `title`, `subtitle`, `poster`, `item`, `live`, `paused`, `buffering`,
+`arrows` (whether the TV can move its selection; Apple TV doesn't let apps do that), `kids`, `clock` (true
+when the TV answers `clock`), and while something plays `player`: `title`, `subtitle`, `poster`, `item`, `live`, `paused`, `buffering`,
 `position`, `duration`, `next`, `skip`, `audio` and `subtitles` (`id`, `name`, `on`).
 
 `{"t":"note","text":…}`: a short message to show, e.g. a channel the TV doesn't have.
@@ -94,3 +95,30 @@ something plays `player`: `title`, `subtitle`, `poster`, `item`, `live`, `paused
 
 With a kids profile on the TV, `play` and titles are refused unless the kids filter allows them, and
 Settings still ask for the parent PIN.
+
+## The film's clock
+
+`state` rounds the position to whole seconds. A phone that does something in step with the picture asks for
+it exactly:
+
+| | Message |
+|---|---|
+| phone | `{"t":"clock","at":81234567.1}` |
+| TV | `{"t":"clock","at":81234567.1,"now":5511223.9,"position":3121.0482,"rate":1,"film":4}` |
+
+- `at`: anything the phone wants back, in ms of its own clock: when the question left.
+- `now`: ms of the TV's own clock, which has nothing to do with the phone's or with the time of day.
+- `position`: film seconds that are heard and seen at `now`, as the player knows it: the delay of the TV
+  device's own sound output is taken into account, what the television or a soundbar adds after it is not.
+- `rate`: film seconds a second: 1, another speed, or 0 while the film is paused, loads or waits for data.
+- `film`: a number that changes with every title and source.
+
+The TV answers at once, and not at all while it plays nothing or live TV. When the film starts, stops, jumps or
+changes speed, it sends the same message without `at`, unasked, to phones that asked in the last 5 s.
+
+How far apart the two clocks are follows from the quickest recent answer: `now` was the middle between the
+question and the answer, give or take half the time it took. The moment the film would have been at 0,
+`now - position / rate`, stays the same while it plays, so the middle of the last few answers evens out what the
+player isn't sure of; more than 0.12 s off means that the film jumped. `FilmClock` (Swift and Kotlin) does both:
+on the phone, call `RemotePhone.followFilm(true)`, then ask `RemotePhone.clock` for `position(at:)` or
+`moment(of:)`, and plan again when `turns` changes. It asks 8 times quickly after every turn, then once a second.

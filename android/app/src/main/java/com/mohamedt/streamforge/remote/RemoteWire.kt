@@ -54,6 +54,8 @@ data class RemoteState(
     val title: String? = null,
     val arrows: Boolean = false,
     val kids: Boolean = false,
+    /** The TV answers `clock`. */
+    val clock: Boolean = false,
     val player: RemotePlaying? = null,
 )
 
@@ -220,6 +222,7 @@ internal object RemoteWire {
         s.title?.let { put("title", it) }
         put("arrows", s.arrows)
         put("kids", s.kids)
+        put("clock", s.clock)
         s.player?.let { p ->
             put("player", buildJsonObject {
                 put("title", p.title)
@@ -240,7 +243,7 @@ internal object RemoteWire {
     }
 
     fun state(o: JsonObject): RemoteState = RemoteState(
-        tab(o.str("tab")) ?: Tab.HOME, o.str("title"), o.bool("arrows"), o.bool("kids"),
+        tab(o.str("tab")) ?: Tab.HOME, o.str("title"), o.bool("arrows"), o.bool("kids"), o.bool("clock"),
         o.child("player")?.let { p ->
             RemotePlaying(p.str("title") ?: "", p.str("subtitle"), p.str("poster"), item(p.child("item")), p.bool("live"), p.bool("paused"), p.bool("buffering"),
                 p.dbl("position") ?: 0.0, p.dbl("duration") ?: 0.0, p.bool("next"), p.str("skip"), tracks(p, "audio"), tracks(p, "subtitles"))

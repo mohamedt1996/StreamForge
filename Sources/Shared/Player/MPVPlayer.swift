@@ -347,6 +347,28 @@ final class MPVPlayer {
         return mpv_get_property(mpv, name, MPV_FORMAT_DOUBLE, &v) >= 0 ? v : nil
     }
 
+    /// The moment of the film that is heard and seen now, in seconds, when that was (`FilmClock.now`) and how fast it goes on;
+    /// nil while it stands still.
+    func clock() -> (position: Double, at: Double, speed: Double)? {
+        guard handle != nil, !flag("core-idle") else { return nil }
+        let speed = double("speed") ?? 1
+        var best: (position: Double, at: Double, speed: Double)?
+        var took = Double.infinity
+        for _ in 1...3 {
+            let before = FilmClock.now
+            // The sound's own clock: the picture's goes up in steps of a frame.
+            guard let position = double("audio-pts") ?? double("time-pos") else { break }
+            let after = FilmClock.now
+            // mpv answers when it gets to it: a slow answer says less about the moment it was true.
+            if after - before < took {
+                took = after - before
+                best = (position, (before + after) / 2, speed)
+            }
+            if took < 0.002 { break }
+        }
+        return best
+    }
+
     func int(_ name: String) -> Int? {
         guard let mpv = handle else { return nil }
         var v = Int64()

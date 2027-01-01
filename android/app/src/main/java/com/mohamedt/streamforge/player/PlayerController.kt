@@ -24,6 +24,8 @@ import com.mohamedt.streamforge.dispatcharr.toItem
 import com.mohamedt.streamforge.library.Library
 import com.mohamedt.streamforge.library.LiveRecorder
 import com.mohamedt.streamforge.metadata.IntroDb
+import com.mohamedt.streamforge.remote.FilmTime
+import com.mohamedt.streamforge.remote.RemoteTv
 import com.mohamedt.streamforge.stremio.Addons
 import com.mohamedt.streamforge.stremio.Subtitle
 import com.mohamedt.streamforge.sync.PartyPlayer
@@ -161,7 +163,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     private var nextJob: Job? = null
     /** Set when mpv reports START_FILE / FILE_LOADED for the current load; events from the replaced file are ignored. */
     private var fileStarted = false
-    private var fileLoaded = false
+    @Volatile private var fileLoaded = false
 
     // Recovery after the app was in the background / the stream dropped. While away, mpv's HTTP
     // connections time out, live streams hit EOF and TorrServer may drop the torrent (or the engine may
@@ -209,7 +211,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     /** Automatic switches since playback was last healthy. */
     private var autoSwitches = 0
     /** Bumped by every [load], so work started for an older load never touches a newer one. */
-    private var loadGeneration = 0
+    @Volatile private var loadGeneration = 0
     private var resolving = false
     /** What the user asked for (mpv's own pause also flips at keep-open EOF and when leaving the app). */
     private var userPaused = false
@@ -1034,6 +1036,16 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     // MARK: mpv events
 
+    /** Where the film is, for phones that go along with it; null for live TV. Any thread. */
+    fun filmTime(): FilmTime? {
+        if (request.isLive) return null
+        val film = loadGeneration
+        val clock = if (fileLoaded) mpv.clock() else null
+        val now = SystemClock.elapsedRealtimeNanos()
+        if (clock == null) return FilmTime(now / 1e6, positionMs / 1000.0, 0.0, film)
+        return FilmTime(now / 1e6, clock.position + (now - clock.at) / 1e9 * clock.speed, clock.speed, film)
+    }
+
     override fun onProperty(name: String, value: Any?) {
         when (name) {
             "time-pos" -> if (fileLoaded) (value as? Double)?.let {
@@ -1056,9 +1068,12 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 if (now && !buffering && playedFile && isLive) ranDry()
                 buffering = now
             }
-            "core-idle" -> if (value == false) {
-                if (fileLoaded) playedFile = true
-                if (started) buffering = false
+            "core-idle" -> {
+                if (value == false) {
+                    if (fileLoaded) playedFile = true
+                    if (started) buffering = false
+                }
+                RemoteTv.filmTurned()
             }
             "demuxer-cache-time" -> cachedMs = ((value as? Double) ?: 0.0).times(1000).toLong()
             "eof-reached" -> if (value == true) handleEndOfStream()
@@ -1069,6 +1084,8 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
 
     override fun onEvent(id: Int) {
         when (id) {
+            // After a jump, among others.
+            Mpv.EVENT_PLAYBACK_RESTART -> RemoteTv.filmTurned()
             Mpv.EVENT_START_FILE -> { fileStarted = true; files++ }
             Mpv.EVENT_FILE_LOADED -> {
                 fileLoaded = true; status = null; error = null; refreshTracks(); chapters = mpv.chapters()
