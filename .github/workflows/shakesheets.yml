@@ -1,0 +1,28 @@
+name: Shake sheets
+on:
+  push:
+    branches: ["claude/film-shake-bench"]
+    paths: ["scripts/shakebench/sheets.json"]
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs: { films: "${{ steps.l.outputs.films }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        run: echo "films=$(jq -c keys scripts/shakebench/sheets.json)" >> "$GITHUB_OUTPUT"
+  sheet:
+    name: ${{ matrix.n }}
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix: { n: "${{ fromJSON(needs.list.outputs.films) }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v ffmpeg || { sudo apt-get update -q >/dev/null; sudo apt-get install -yq ffmpeg fonts-dejavu-core >/dev/null; }
+      - run: python3 scripts/shakebench/sheets.py ${{ matrix.n }}
