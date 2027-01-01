@@ -2,6 +2,7 @@ package com.mohamedt.streamforge.ui.screens
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,7 +77,8 @@ fun YouTubeChannels(modifier: Modifier = Modifier, first: FocusRequester = remem
         EmptyState("No YouTube channels yet", "Follow a channel, a playlist or a live stream with its link. It then shows here on all your devices.",
             "Follow a channel", Icons.Filled.SmartDisplay) { adding = true }
     } else {
-        LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = if (tv) 10.dp else Dims.gutter(), end = Dims.gutter(), top = 6.dp, bottom = Dims.overscanY + 24.dp),
+        // From the groups the remote lands on a channel, not on whatever is at the same height.
+        LazyColumn(modifier.fillMaxSize().then(if (tv) Modifier.focusRestorer(first).focusGroup() else Modifier), contentPadding = PaddingValues(start = if (tv) 10.dp else Dims.gutter(), end = Dims.gutter(), top = 6.dp, bottom = Dims.overscanY + 24.dp),
             verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 8.dp)) {
             itemsIndexed(followed, key = { _, f -> f.id }) { i, follow ->
                 FollowRow(follow, if (i == 0) first else null, onUnfollow = { asked = follow }) { YouTubeActivity.open(context, follow) }
