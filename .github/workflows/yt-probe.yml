@@ -1,44 +1,15 @@
-name: YouTube bench
+name: YouTube player probe
 on:
   push:
     branches: [claude/youtube-channels-bench]
 permissions:
   contents: read
-concurrency:
-  group: yt-bench-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  android:
-    strategy:
-      fail-fast: false
-      matrix:
-        kind: [tv]
+  probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v5
-        with: {distribution: temurin, java-version: "17"}
-      - uses: actions/setup-go@v5
-        with: {go-version-file: server/go.mod, cache: false}
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Build
-        run: bash scripts/gradle-annotate.sh ${{ matrix.kind == 'tv' && ':app:assembleTvDebug' || ':app:assembleMobileDebug :app:testMobileDebugUnitTest' }}
-      - name: Start an emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" # or the two tools below look in different places
-          IMAGE="system-images;android-34;google_apis;x86_64"
-          (yes || true) | sdkmanager --install emulator platform-tools "$IMAGE" >/dev/null
-          echo no | avdmanager create avd -n screens -k "$IMAGE" -d pixel_6
-          nohup emulator -avd screens -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > /tmp/emulator.log 2>&1 &
-          timeout 120 adb wait-for-device || { cat /tmp/emulator.log; emulator -list-avds; exit 1; }
-          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' || { tail -30 /tmp/emulator.log; exit 1; }
-          adb shell settings put global window_animation_scale 0
-          adb shell getprop ro.product.cpu.abilist
-      - name: Take the pictures
-        run: |
-          command -v convert >/dev/null || sudo apt-get install -y imagemagick >/dev/null
-          PATH="$ANDROID_HOME/platform-tools:$PATH" python3 scripts/screens/youtube_android.py ${{ matrix.kind }}
+      - run: |
+          cd bench; npm init -y >/dev/null; npm i playwright@1.49.1 >/dev/null 2>&1
+          node probe.mjs
