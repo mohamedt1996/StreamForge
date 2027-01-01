@@ -39,11 +39,13 @@ struct SoundStep {
         guard now - jumpedAt >= 0.4 else { return .nothing }
         errors.append(error)
         if errors.count > 5 { errors.removeFirst() }
+        // Not begun yet: the film goes on, this doesn't. Judged only once both do.
+        if now - jumpedAt < 2.5, errors.count > 1, abs(error - errors[errors.count - 2]) > 0.05 { errors = [error] }
         guard errors.count >= 3 else { return .nothing }
         let middle = errors.sorted()[errors.count / 2]
         off = middle
         // What the first jumps miss by, the next ones allow for. Later, a jump would be heard: only when it is really off.
-        let fresh = now - jumpedAt < 2 && tries < 3
+        let fresh = now - jumpedAt < 2.5 && tries < 3
         if abs(middle) > (fresh ? 0.04 : 0.25) {
             if fresh {
                 beyond = min(1.5, max(0, beyond + middle))
