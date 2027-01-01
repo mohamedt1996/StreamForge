@@ -18,6 +18,11 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
       - run: bash scripts/gradle-annotate.sh :app:assembleTvDebug
+      - run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null)
+          mkdir -p /tmp/films; bash scripts/listen/film.sh /tmp/films; tar cf films.tar -C /tmp/films --exclude=n3.wav .
+      - uses: actions/upload-artifact@v4
+        with: { name: films, path: films.tar, compression-level: 1 }
       - uses: actions/upload-artifact@v4
         with: { name: tv-apk, path: "android/app/build/outputs/apk/tv/debug/*x86_64*.apk" }
   tv:
@@ -67,12 +72,13 @@ jobs:
         with: { path: .build/spm, key: "spm-listen-${{ hashFiles('project.yml') }}" }
       - uses: actions/download-artifact@v4
         with: { name: tv-apk, path: apk }
+      - uses: actions/download-artifact@v4
+        with: { name: films, path: films }
       - name: Tools
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen >/dev/null
-          command -v ffmpeg >/dev/null || brew install ffmpeg >/dev/null
-          python3 -m pip install --break-system-packages -q numpy cryptography || python3 -m pip install -q numpy cryptography
-          mkdir -p /tmp/films; nohup bash scripts/listen/film.sh /tmp/films > /tmp/films.log 2>&1 &
+          python3 -m venv /tmp/py; /tmp/py/bin/pip install -q numpy cryptography sounddevice; echo "/tmp/py/bin" >> $GITHUB_PATH
+          mkdir -p /tmp/films; tar xf films/films.tar -C /tmp/films
           # A sound card that only exists in software: without one nothing could be heard here.
           brew install --cask blackhole-2ch && sudo killall coreaudiod && sleep 3 && brew install switchaudio-osx >/dev/null && SwitchAudioSource -s "BlackHole 2ch" && echo "ROOM=BlackHole 2ch" >> $GITHUB_ENV || true
           system_profiler SPAudioDataType | head -30
@@ -87,8 +93,8 @@ jobs:
           nohup emulator -avd tv -no-window -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > /tmp/emulator.log 2>&1 &
           sleep 20; tail -5 /tmp/emulator.log
       - name: Listen
-        run: cat /tmp/films.log | tail -3; bash scripts/listen/iphone.sh "$(ls $PWD/apk/*.apk | head -1)"
+        run: bash scripts/listen/iphone.sh "$(ls $PWD/apk/*.apk | head -1)"
       - name: Pictures
         if: always()
         run: |
-          for p in /tmp/listen/*.png; do [ -e "$p" ] || continue; n=$(basename $p .png); ffmpeg -v error -y -i "$p" -vf "scale='min(iw,780)':-2" -q:v 6 /tmp/$n.jpg && base64 -i /tmp/$n.jpg | tr -d '\n' | fold -w 3000 | sed "s/^/@@$n /"; echo; done
+          for p in /tmp/listen/*.png; do [ -e "$p" ] || continue; n=$(basename $p .png); sips -s format jpeg -s formatOptions 70 -Z 1400 "$p" --out /tmp/$n.jpg >/dev/null && base64 -i /tmp/$n.jpg | tr -d '\n' | fold -w 3000 | sed "s/^/@@$n /"; echo; done

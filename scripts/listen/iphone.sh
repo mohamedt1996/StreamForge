@@ -28,7 +28,7 @@ nohup python3 scripts/listen/site.py /tmp/films 8090 >/tmp/site.log 2>&1 &
       shot-*) xcrun simctl io $ID screenshot /tmp/listen/$n.png >/dev/null 2>&1; adb exec-out screencap -p > /tmp/listen/$n-tv.png;;
       away) xcrun simctl launch $ID com.apple.Preferences >/dev/null;;
       back) xcrun simctl launch $ID com.mohamedt.streamforge >/dev/null;;
-      record-french-start) [ -z "${ROOM:-}" ] || { nohup ffmpeg -v error -y -f avfoundation -i ":$ROOM" -ac 1 -ar 48000 /tmp/listen/room.wav > /tmp/room.log 2>&1 & echo $! > /tmp/room.pid; sleep 1; };;
+      record-french-start) [ -z "${ROOM:-}" ] || { nohup python3 record.py "$ROOM" /tmp/listen/room.wav > /tmp/room.log 2>&1 & echo $! > /tmp/room.pid; sleep 1; };;
       record-stop) [ ! -e /tmp/room.pid ] || { kill -INT "$(cat /tmp/room.pid)"; sleep 1; cat /tmp/room.log; };;
     esac; rm -f $a; done; sleep 0.2; done ) &
 HELP=$!
