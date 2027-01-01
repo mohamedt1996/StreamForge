@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -65,6 +66,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** The YouTube channels, playlists and live streams this profile follows: a group of Live TV. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun YouTubeChannels(modifier: Modifier = Modifier, first: FocusRequester = remember { FocusRequester() }) {
     val tv = isTv()
