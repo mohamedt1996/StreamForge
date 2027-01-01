@@ -5,16 +5,15 @@ on:
     paths: [scripts/subsync/steps.txt]
 permissions: { actions: read, contents: read }
 jobs:
-  steps:
+  rows:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { fold: [0, 1, 2] } }
     steps:
       - uses: actions/checkout@v4
-      - run: echo "RUN=$(head -1 scripts/subsync/steps.txt)" >> "$GITHUB_ENV"
-      - uses: actions/download-artifact@v4
-        with: { pattern: "prep-*", path: data, merge-multiple: true, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}" }
-      - uses: actions/download-artifact@v4
-        with: { name: voice, path: voice, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}" }
-      - run: |
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          teach=$(head -1 scripts/subsync/steps.txt); mkdir data; for run in $(grep -E '^[0-9]+$' scripts/subsync/teach.txt); do gh run download $run -p 'prep-*' -D got || true; done; find got -name '*.npz' -exec mv {} data/ \;
+          gh run download $teach -n voice-${{ matrix.fold }} -D voice
           python3 -m venv v; v/bin/pip -q install numpy
-          v/bin/python scripts/subsync/steps.py data voice/voice.npz voice/truth.json
+          TRIES=900 v/bin/python scripts/subsync/rows.py data voice/voice.npz voice/truth.json voice/net.json
