@@ -1,0 +1,45 @@
+name: PiP bench
+# On a side branch, never merged: Picture in Picture through the real player on an iPad simulator.
+on: { push: { branches: ["claude/pip-start-bench"] } }
+permissions: { contents: read }
+concurrency: { group: pipbench, cancel-in-progress: true }
+jobs:
+  clips:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null)
+          mkdir -p clips/hls; F="ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:r=25 -f lavfi -i sine=440:r=48000 -t 120 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -b:v 2500k -maxrate 2500k -bufsize 2500k -c:a aac"
+          $F clips/film.mkv; $F -f mpegts clips/live.ts; $F -f hls -hls_time 4 -hls_list_size 0 clips/hls/list.m3u8; ls -la clips
+      - uses: actions/upload-artifact@v4
+        with: { name: clips, path: clips, retention-days: 2 }
+  ipad:
+    needs: clips
+    strategy: { fail-fast: false, matrix: { leg: [with, without] } }
+    name: iPad (${{ matrix.leg }})
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { name: clips, path: clips }
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - uses: actions/cache@v4
+        with: { path: .build/spm, key: "spm-pip-${{ hashFiles('project.yml') }}" }
+      - if: matrix.leg == 'without'
+        run: git checkout -q origin/claude/next-episode-ready -- Sources
+      - run: |
+          sed -i '' 's/("vo", "gpu-next"),/("vo", "null"), ("ao", "null"),/' Sources/Shared/Player/MPVPlayer.swift
+          sed -i '' 's/("vo", "libmpv"),/("vo", "libmpv"), ("ao", "null"),/' Sources/Shared/Player/MPVSoftwareRenderer.swift
+          nohup python3 scripts/pipbench/site.py "$PWD/clips" 8099 > site.log 2>&1 &
+          command -v xcodegen >/dev/null || brew install xcodegen >/dev/null
+          sed -e '/ScreensCase/d' -e 's#scripts/screens/ScreensTests.swift#scripts/pipbench/PiPBench.swift#' scripts/screens/project.yml > pip.yml
+          xcodegen generate --spec pip.yml >/dev/null
+          ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys
+          r=json.load(sys.stdin)["devices"]; print([d["udid"] for n in sorted(r) if "iOS" in n for d in r[n] if "iPad" in d["name"]][-1])')
+          A=(-project StreamForge.xcodeproj -scheme StreamForge -destination "id=$ID" -derivedDataPath build-pip -clonedSourcePackagesDirPath .build/spm -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="")
+          xcodebuild build-for-testing "${A[@]}" > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -30; tail -5 build.log; exit 1; }
+          perl -e 'alarm shift; exec @ARGV' 900 xcodebuild test-without-building "${A[@]}" > run.log 2>&1; S=$?
+          grep -E "^PIP |error:|Executed|crash" run.log | awk '!x[$0]++' | head -40; echo == site; tail -60 site.log; exit $S
