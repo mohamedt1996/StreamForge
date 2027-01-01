@@ -1,0 +1,16 @@
+name: YouTube player probe
+on:
+  push:
+    branches: [claude/youtube-channels-bench]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p /tmp/shots; cd bench; npm init -y >/dev/null; npm i playwright@1.49.1 >/dev/null 2>&1
+          node probe.mjs
+          cd /tmp/shots; for f in *.png; do convert $f -resize 480x $f.jpg; echo "@@IMG ${f%.png} $(base64 -w0 $f.jpg)"; done
