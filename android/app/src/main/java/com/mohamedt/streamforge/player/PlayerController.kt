@@ -272,6 +272,18 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     var casting = false
     var choosingCast by mutableStateOf(false)
 
+    // Sharing the sound with phones, see below. Before init as well.
+
+    /** What the player reads through while phones listen. */
+    private var tap: SoundTap? = null
+    /** This film didn't play through it. */
+    private var tapRefused = false
+    private var tappedAt = 0L
+    private val sharing = Mutex()
+    private var format by mutableStateOf<String?>(null)
+    /** Where the player was last told to begin. */
+    private var beganAt: Double? = null
+
     init {
         load(initial)
         scope.launch {
@@ -315,16 +327,6 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
     }
 
     // MARK: Sharing the sound with phones (docs/REMOTE.md, "Hearing the film")
-
-    /** What the player reads through while phones listen. */
-    private var tap: SoundTap? = null
-    /** This film didn't play through it. */
-    private var tapRefused = false
-    private var tappedAt = 0L
-    private val sharing = Mutex()
-    private var format by mutableStateOf<String?>(null)
-    /** Where the player was last told to begin. */
-    private var beganAt: Double? = null
 
     /** Phones can have this film's soundtracks. */
     val sharesSound: Boolean get() = !request.isTv && !casting && !tapRefused && (format == "hls" || format in TAPPED)
