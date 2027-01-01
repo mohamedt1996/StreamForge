@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.mohamedt.streamforge.BuildConfig
 import com.mohamedt.streamforge.MainActivity
 import com.mohamedt.streamforge.PlayerActivity
 import com.mohamedt.streamforge.core.MediaItem
@@ -68,6 +69,8 @@ object RemoteTv {
     private class Phone(val id: String, val name: String, val link: RemoteLink) {
         /** When it last asked where the film is. */
         @Volatile var followedAt = Long.MIN_VALUE / 2
+        /** It wants to shake with the film. */
+        @Volatile var shakes = false
     }
 
     var request by mutableStateOf<Request?>(null); private set
@@ -232,6 +235,10 @@ object RemoteTv {
                                     phone.followedAt = SystemClock.elapsedRealtime()
                                     player?.filmTime()?.let { link.send(it.json(message.dbl("at"))) }
                                 }
+                                "shake" -> {
+                                    phone.shakes = message.bool("on")
+                                    scope.launch { player?.measureIfWanted() }
+                                }
                                 else -> scope.launch { runCatching { handle(message, phone) } }
                             }
                         }
@@ -289,9 +296,18 @@ object RemoteTv {
         scope.launch(Dispatchers.IO) { player?.filmTime()?.json(null)?.let { now -> following.forEach { it.link.send(now) } } }
     }
 
+    /** A phone wants to know about the big moments of the film. */
+    val wantsShakes: Boolean get() = phones.any { it.shakes }
+
+    /** Any thread. */
+    fun shake(s: FilmShake) {
+        val message = s.json()
+        phones.forEach { if (it.shakes) it.link.send(message) }
+    }
+
     private fun note(phone: Phone, text: String) = phone.link.send(buildJsonObject { put("t", "note"); put("text", text) })
 
-    internal fun state(): RemoteState = RemoteState(tab, title, arrows = true, kids = Profiles.kidsMode, clock = true, player = player?.let { c ->
+    internal fun state(): RemoteState = RemoteState(tab, title, arrows = true, kids = Profiles.kidsMode, clock = true, shake = BuildConfig.MEASURES_SOUND, player = player?.let { c ->
         RemotePlaying(
             title = c.title, subtitle = c.subtitle, poster = c.request.item.poster ?: c.request.item.backdrop,
             item = c.request.item.takeIf { it.type == MediaType.MOVIE || it.type == MediaType.SERIES },

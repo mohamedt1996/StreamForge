@@ -775,3 +775,9 @@ The channel sent a message instead of video. It may be off air, or not available
 This channel is copy protected (DRM), so it can't play here.	هذه القناة محمية ضد النسخ (DRM)، لذا لا يمكن تشغيلها هنا.	Cette chaîne est protégée contre la copie (DRM) et ne peut pas être lue ici.	Este canal está protegido contra copia (DRM), así que no se puede reproducir aquí.
 The player doesn't know this channel's video format.	لا يتعرّف المشغّل على تنسيق فيديو هذه القناة.	Le lecteur ne connaît pas le format vidéo de cette chaîne.	El reproductor no reconoce el formato de video de este canal.
 The player can't open this channel (%s).	لا يستطيع المشغّل فتح هذه القناة (%s).	Le lecteur ne peut pas ouvrir cette chaîne (%s).	El reproductor no puede abrir este canal (%s).
+Feel the film	اشعر بالفيلم	Ressentir le film	Siente la película
+Light	خفيف	Léger	Suave
+Medium	متوسط	Moyen	Medio
+Strong	قوي	Fort	Fuerte
+This phone shakes with the explosions and engines of a film on the TV. Keep StreamForge open on it: the screen stays on, but dark. It uses some battery.	يهتز هذا الهاتف مع انفجارات ومحركات الفيلم على التلفزيون. أبقِ StreamForge مفتوحًا عليه: تبقى الشاشة قيد التشغيل لكنها معتمة. يستهلك ذلك بعض البطارية.	Ce téléphone vibre avec les explosions et les moteurs du film sur la TV. Gardez StreamForge ouvert dessus : l'écran reste allumé, mais sombre. Cela consomme un peu de batterie.	Este teléfono vibra con las explosiones y los motores de la película en la TV. Mantén StreamForge abierto en él: la pantalla sigue encendida, pero oscura. Gasta algo de batería.
+Tap to show the remote	انقر لإظهار جهاز التحكم	Touchez pour afficher la télécommande	Toca para mostrar el control

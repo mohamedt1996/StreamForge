@@ -66,6 +66,7 @@ so replayed, reordered or forged frames do nothing. The TV acts on nothing befor
 | `play` | `item`, `episode`?, `source`?, `position`? (s), `upcoming`? | play; without `source`, open the title and let the TV choose |
 | `channel` | `id`, `name` | tune a channel of the TV's own list |
 | `catchup` | `id`, `name`, `start`, `end` (ms), `title` | play an earlier programme |
+| `shake` | `on` | tell me about the big moments of the film, or no longer. See "Feeling the film". Only when the TV's `state` says `shake` |
 | `do` | `what`, `value`? | see below |
 | `ping` | | every 5 s; the TV answers `pong`. Either side gives up after 15 s of silence |
 | `clock` | `at` | where exactly is the film? See "The film's clock". Only when the TV's `state` says `clock` |
@@ -87,7 +88,7 @@ with `genres` added. `source`: `id`, `title`, `provider`, `detail`, `resolution`
 
 `{"t":"state", …}` when something changes, at most twice a second: `tab`, `title` (open page),
 `arrows` (whether the TV can move its selection; Apple TV doesn't let apps do that), `kids`, `clock` (true
-when the TV answers `clock`), and while something plays `player`: `title`, `subtitle`, `poster`, `item`, `live`, `paused`, `buffering`,
+when the TV answers `clock`), `shake` (true when the TV can find the big moments of a film), and while something plays `player`: `title`, `subtitle`, `poster`, `item`, `live`, `paused`, `buffering`,
 `position`, `duration`, `next`, `skip`, `audio` and `subtitles` (`id`, `name`, `on`).
 
 `{"t":"note","text":…}`: a short message to show, e.g. a channel the TV doesn't have.
@@ -122,3 +123,21 @@ question and the answer, give or take half the time it took. The moment the film
 player isn't sure of; more than 0.12 s off means that the film jumped. `FilmClock` (Swift and Kotlin) does both:
 on the phone, call `RemotePhone.followFilm(true)`, then ask `RemotePhone.clock` for `position(at:)` or
 `moment(of:)`, and plan again when `turns` changes. It asks 8 times quickly after every turn, then once a second.
+
+## Feeling the film
+
+A phone can shake with the explosions and engines of the film on the TV. Nothing in a film says where those are, so
+the TV measures the sound while it plays it, about a second before it is heard (`PulseTap.kt`, `FilmPulse.kt`), and
+sends each big moment in pieces to the phones that asked with `{"t":"shake","on":true}`:
+
+`{"t":"shake","film":4,"at":3121.4,"step":0.04,"power":[62,88,95,90],"hit":true}`
+
+- `film`, `at`: the film's number and its seconds, as in the film's clock. The phone plans the piece with
+  `FilmClock.moment(of: at)`, skips what has passed already, and drops everything planned when `turns` changes.
+- `step`: film seconds that each of `power` lasts; `power`: how strong, 0 to 100. Pieces of one moment follow
+  each other without a gap.
+- `hit`: it begins with a blow, such as an explosion, and not slowly like an engine.
+
+The TV measures films and episodes only, and only while a phone asks. Everything else is the phone's business: the
+strength, whether it can vibrate at all, and that iOS and Android only let the app in front do so, with the screen on.
+Android TV can measure; Apple TV can't yet: its player library has no filter that does.

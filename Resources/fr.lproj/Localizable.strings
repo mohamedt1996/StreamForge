@@ -333,6 +333,7 @@
 "Favorites" = "Favoris";
 "Favourite quality" = "Qualité préférée";
 "Featured" = "À LA UNE";
+"Feel the film" = "Ressentir le film";
 "Files from Letterboxd and IMDb are imported on a phone or tablet. With a sync server the titles then appear here too." = "Les fichiers Letterboxd et IMDb s'importent sur un téléphone ou une tablette. Avec un serveur de synchronisation, les titres apparaissent ensuite ici aussi.";
 "Files from letterboxd and imdb are imported on a phone or tablet. with a sync server the titles then appear here too." = "Les fichiers Letterboxd et IMDb s'importent sur un téléphone ou une tablette. Avec un serveur de synchronisation, les titres apparaissent ensuite ici aussi.";
 "Filmography" = "Filmographie";
@@ -446,6 +447,7 @@
 "Letterboxd: Settings > Data > Export your data, then choose the ZIP here. IMDb: open your watchlist or ratings on the website, press Export, then choose the CSV." = "Letterboxd : Settings > Data > Export your data, puis choisissez le ZIP ici. IMDb : ouvrez votre liste ou vos notes sur le site, appuyez sur Export, puis choisissez le CSV.";
 "Letterboxd: settings > data > export your data, then choose the zip here. imdb: open your watchlist or ratings on the website, press export, then choose the csv." = "Letterboxd : Settings > Data > Export your data, puis choisissez le ZIP ici. IMDb : ouvrez votre liste ou vos notes sur le site, appuyez sur Export, puis choisissez le CSV.";
 "Library" = "Bibliothèque";
+"Light" = "Léger";
 "Lists" = "Listes";
 "Live" = "Direct";
 "Live Sports Now" = "Sport en direct";
@@ -469,6 +471,7 @@
 "Matches and events on air" = "Matchs et événements à l'antenne";
 "Maximum quality" = "Qualité maximale";
 "May buffer" = "Risque de coupures";
+"Medium" = "Moyen";
 "Member" = "Membre";
 "Metadata" = "Métadonnées";
 "More" = "Plus";
@@ -835,6 +838,7 @@
 "Streamforge can't see your server. open tailscale and connect to it, then come back here. if you are at home, check that the server is on." = "StreamForge ne trouve pas votre serveur. Ouvrez Tailscale et connectez-vous, puis revenez ici. Si vous êtes chez vous, vérifiez que le serveur est allumé.";
 "Stremio addons" = "Extensions Stremio";
 "Stremio catalogs and streams" = "Catalogues et flux Stremio";
+"Strong" = "Fort";
 "Style" = "Style";
 "Subtitle size" = "Taille des sous-titres";
 "Subtitle style" = "Style des sous-titres";
@@ -855,6 +859,7 @@
 "Tap the clock next to a channel, then Add to favorites." = "Touchez l'horloge à côté d'une chaîne, puis Ajouter aux favoris.";
 "Tap the clock next to a channel, then add to favorites." = "Touchez l'horloge à côté d'une chaîne, puis Ajouter aux favoris.";
 "Tap to pair" = "Touchez pour associer";
+"Tap to show the remote" = "Touchez pour afficher la télécommande";
 "Tell me about new versions" = "Me prévenir des nouvelles versions";
 "Test the speed" = "Tester la vitesse";
 "Text colour" = "Couleur du texte";
@@ -919,6 +924,8 @@
 "This channel isn't responding" = "Cette chaîne ne répond pas";
 "This device" = "Cet appareil";
 "This list is empty." = "Cette liste est vide.";
+"This phone shakes with the explosions and engines of a film on the TV. Keep StreamForge open on it: the screen stays on, but dark. It uses some battery." = "Ce téléphone vibre avec les explosions et les moteurs du film sur la TV. Gardez StreamForge ouvert dessus : l'écran reste allumé, mais sombre. Cela consomme un peu de batterie.";
+"This phone shakes with the explosions and engines of a film on the tv. keep streamforge open on it: the screen stays on, but dark. it uses some battery." = "Ce téléphone vibre avec les explosions et les moteurs du film sur la TV. Gardez StreamForge ouvert dessus : l'écran reste allumé, mais sombre. Cela consomme un peu de batterie.";
 "This server doesn't take new accounts from here. Its admin can allow them in the dashboard, under Users, or add you there." = "Ce serveur n'accepte pas de nouveaux comptes d'ici. Son administrateur peut les autoriser dans le tableau de bord, sous Utilisateurs, ou vous y ajouter.";
 "This server doesn't take new accounts from here. its admin can allow them in the dashboard, under users, or add you there." = "Ce serveur n'accepte pas de nouveaux comptes d'ici. Son administrateur peut les autoriser dans le tableau de bord, sous Utilisateurs, ou vous y ajouter.";
 "This server has no accounts yet. Yours will be its admin account." = "Ce serveur n'a pas encore de compte. Le vôtre sera le compte administrateur.";

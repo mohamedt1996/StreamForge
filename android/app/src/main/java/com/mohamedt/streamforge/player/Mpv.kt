@@ -304,8 +304,26 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
 
     /** Night mode: compress dynamics so dialogue is audible without loud peaks. */
     fun setNightMode(on: Boolean) {
-        set("af", if (on) "lavfi=[acompressor=threshold=0.089:ratio=4:attack=5:release=50:makeup=2],lavfi=[dynaudnorm=f=150:g=15]" else "")
+        night = if (on) "lavfi=[acompressor=threshold=0.089:ratio=4:attack=5:release=50:makeup=2],lavfi=[dynaudnorm=f=150:g=15]" else ""
+        applySoundFilters()
     }
+
+    private var night = ""
+    private var pulse: PulseTap? = null
+
+    /** Measures the sound a good second before it is heard, see [PulseTap]; null stops that. */
+    fun measure(onFrame: ((PulseFrame) -> Unit)?) {
+        if (destroyed || (onFrame == null) == (pulse == null)) return
+        val old = pulse
+        pulse = onFrame?.let { PulseTap(it) }
+        // Counts for the sound output that opens next: with the filters, or with the next film.
+        set("audio-buffer", if (onFrame != null) "1.2" else "0.2")
+        applySoundFilters()
+        old?.close()
+    }
+
+    // The film as it is comes first: night mode makes the loud parts quiet.
+    private fun applySoundFilters() = set("af", listOfNotNull(pulse?.filter, night.ifEmpty { null }).joinToString(","))
 
     fun destroy() {
         if (destroyed) return
@@ -313,6 +331,7 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
         pendingLoad = null
         lib.removeObserver(this)
         lib.destroy()
+        pulse?.close()
     }
 
     // MPVLib.EventObserver — called on mpv's thread; forward to main.

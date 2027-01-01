@@ -258,7 +258,12 @@ final class RemotePhone {
                 let now = FilmClock.now
                 guard self.link === link else { return }
                 switch m["t"]?.stringValue {
-                case "clock": if let t = FilmTime(m) { clock.feed(t, asked: m["at"]?.doubleValue.map { $0 / 1000 }, got: now) }
+                case "clock":
+                    guard let t = FilmTime(m) else { break }
+                    let turns = clock.turns
+                    clock.feed(t, asked: m["at"]?.doubleValue.map { $0 / 1000 }, got: now)
+                    if clock.turns != turns { FilmShaker.shared.turned() }
+                case "shake": if let shake = FilmShake(m) { FilmShaker.shared.take(shake) }
                 case "state": arrived(tv, link, RemoteWire.state(m))
                 case "note": note = m["text"]?.stringValue
                 case "bye": throw RemoteLink.Failure.closed
@@ -307,6 +312,7 @@ final class RemotePhone {
         state = new
         stateAt = Date()
         if stopped { showPage() }
+        defer { FilmShaker.shared.update() }
         guard connected == nil else { return }
         connected = tv.name
         connecting = nil
@@ -372,6 +378,7 @@ final class RemotePhone {
         connecting = nil
         pairing = nil
         state = RemoteState()
+        FilmShaker.shared.update()
     }
 
     /// Back to playing on this phone.
@@ -391,6 +398,9 @@ final class RemotePhone {
     }
 
     // MARK: Commands
+
+    /// The TV tells this phone about the film's big moments, or no longer does.
+    func askForShakes(_ on: Bool) { link?.send(["t": .string("shake"), "on": .bool(on)]) }
 
     func act(_ what: String, _ value: Double? = nil) {
         var m: RemoteWire.Message = ["t": .string("do"), "what": .string(what)]

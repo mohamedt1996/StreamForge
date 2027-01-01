@@ -31,6 +31,8 @@ struct RemoteState: Equatable {
     var kids = false
     /// The TV answers `clock`.
     var clock = false
+    /// The TV can find the big moments of a film, see FilmShaker.
+    var shake = false
     var player: RemotePlaying?
 }
 
@@ -235,7 +237,7 @@ enum RemoteWire {
     // MARK: State
 
     static func state(_ s: RemoteState) -> Message {
-        var o: Message = ["t": .string("state"), "arrows": .bool(s.arrows), "kids": .bool(s.kids), "clock": .bool(s.clock)]
+        var o: Message = ["t": .string("state"), "arrows": .bool(s.arrows), "kids": .bool(s.kids), "clock": .bool(s.clock), "shake": .bool(s.shake)]
         if let v = s.tab { o["tab"] = .string(v.rawValue) }
         if let v = s.title { o["title"] = .string(v) }
         guard let p = s.player else { return o }
@@ -252,7 +254,8 @@ enum RemoteWire {
 
     static func state(_ o: SyncJSON) -> RemoteState {
         var s = RemoteState(tab: o["tab"]?.stringValue.flatMap(AppTab.init(rawValue:)), title: o["title"]?.stringValue,
-                            arrows: o["arrows"]?.boolValue ?? false, kids: o["kids"]?.boolValue ?? false, clock: o["clock"]?.boolValue ?? false)
+                            arrows: o["arrows"]?.boolValue ?? false, kids: o["kids"]?.boolValue ?? false, clock: o["clock"]?.boolValue ?? false,
+                            shake: o["shake"]?.boolValue ?? false)
         if let p = o["player"] {
             s.player = RemotePlaying(title: p["title"]?.stringValue ?? "", subtitle: p["subtitle"]?.stringValue, poster: url(p["poster"]), item: item(p["item"]),
                                      live: p["live"]?.boolValue ?? false, paused: p["paused"]?.boolValue ?? false, buffering: p["buffering"]?.boolValue ?? false,

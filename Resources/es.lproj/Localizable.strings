@@ -333,6 +333,7 @@
 "Favorites" = "Favoritos";
 "Favourite quality" = "Calidad preferida";
 "Featured" = "DESTACADO";
+"Feel the film" = "Siente la película";
 "Files from Letterboxd and IMDb are imported on a phone or tablet. With a sync server the titles then appear here too." = "Los archivos de Letterboxd e IMDb se importan en un teléfono o tableta. Con un servidor de sincronización, los títulos aparecen después también aquí.";
 "Files from letterboxd and imdb are imported on a phone or tablet. with a sync server the titles then appear here too." = "Los archivos de Letterboxd e IMDb se importan en un teléfono o tableta. Con un servidor de sincronización, los títulos aparecen después también aquí.";
 "Filmography" = "Filmografía";
@@ -446,6 +447,7 @@
 "Letterboxd: Settings > Data > Export your data, then choose the ZIP here. IMDb: open your watchlist or ratings on the website, press Export, then choose the CSV." = "Letterboxd: Settings > Data > Export your data y elige aquí el ZIP. IMDb: abre tu lista o tus puntuaciones en la web, pulsa Export y elige el CSV.";
 "Letterboxd: settings > data > export your data, then choose the zip here. imdb: open your watchlist or ratings on the website, press export, then choose the csv." = "Letterboxd: Settings > Data > Export your data y elige aquí el ZIP. IMDb: abre tu lista o tus puntuaciones en la web, pulsa Export y elige el CSV.";
 "Library" = "Biblioteca";
+"Light" = "Suave";
 "Lists" = "Listas";
 "Live" = "En directo";
 "Live Sports Now" = "Deportes en directo";
@@ -469,6 +471,7 @@
 "Matches and events on air" = "Partidos y eventos en emisión";
 "Maximum quality" = "Calidad máxima";
 "May buffer" = "Puede cortarse";
+"Medium" = "Medio";
 "Member" = "Miembro";
 "Metadata" = "Metadatos";
 "More" = "Más";
@@ -835,6 +838,7 @@
 "Streamforge can't see your server. open tailscale and connect to it, then come back here. if you are at home, check that the server is on." = "StreamForge no encuentra tu servidor. Abre Tailscale y conéctate, luego vuelve aquí. Si estás en casa, comprueba que el servidor está encendido.";
 "Stremio addons" = "Complementos de Stremio";
 "Stremio catalogs and streams" = "Catálogos y fuentes de Stremio";
+"Strong" = "Fuerte";
 "Style" = "Estilo";
 "Subtitle size" = "Tamaño de los subtítulos";
 "Subtitle style" = "Estilo de los subtítulos";
@@ -855,6 +859,7 @@
 "Tap the clock next to a channel, then Add to favorites." = "Toca el reloj junto a un canal y luego Añadir a favoritos.";
 "Tap the clock next to a channel, then add to favorites." = "Toca el reloj junto a un canal y luego Añadir a favoritos.";
 "Tap to pair" = "Toca para vincular";
+"Tap to show the remote" = "Toca para mostrar el control";
 "Tell me about new versions" = "Avisarme de nuevas versiones";
 "Test the speed" = "Probar la velocidad";
 "Text colour" = "Color del texto";
@@ -919,6 +924,8 @@
 "This channel isn't responding" = "Este canal no responde";
 "This device" = "Este dispositivo";
 "This list is empty." = "Esta lista está vacía.";
+"This phone shakes with the explosions and engines of a film on the TV. Keep StreamForge open on it: the screen stays on, but dark. It uses some battery." = "Este teléfono vibra con las explosiones y los motores de la película en la TV. Mantén StreamForge abierto en él: la pantalla sigue encendida, pero oscura. Gasta algo de batería.";
+"This phone shakes with the explosions and engines of a film on the tv. keep streamforge open on it: the screen stays on, but dark. it uses some battery." = "Este teléfono vibra con las explosiones y los motores de la película en la TV. Mantén StreamForge abierto en él: la pantalla sigue encendida, pero oscura. Gasta algo de batería.";
 "This server doesn't take new accounts from here. Its admin can allow them in the dashboard, under Users, or add you there." = "Este servidor no acepta cuentas nuevas desde aquí. Su administrador puede permitirlas en el panel, en Usuarios, o añadirte allí.";
 "This server doesn't take new accounts from here. its admin can allow them in the dashboard, under users, or add you there." = "Este servidor no acepta cuentas nuevas desde aquí. Su administrador puede permitirlas en el panel, en Usuarios, o añadirte allí.";
 "This server has no accounts yet. Yours will be its admin account." = "Este servidor aún no tiene cuentas. La tuya será la de administrador.";

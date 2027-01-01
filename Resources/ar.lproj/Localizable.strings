@@ -333,6 +333,7 @@
 "Favorites" = "المفضلة";
 "Favourite quality" = "الجودة المفضلة";
 "Featured" = "مختارات";
+"Feel the film" = "اشعر بالفيلم";
 "Files from Letterboxd and IMDb are imported on a phone or tablet. With a sync server the titles then appear here too." = "تُستورد ملفات Letterboxd وIMDb من الهاتف أو الجهاز اللوحي. ومع خادم مزامنة تظهر العناوين هنا أيضًا.";
 "Files from letterboxd and imdb are imported on a phone or tablet. with a sync server the titles then appear here too." = "تُستورد ملفات Letterboxd وIMDb من الهاتف أو الجهاز اللوحي. ومع خادم مزامنة تظهر العناوين هنا أيضًا.";
 "Filmography" = "الأعمال";
@@ -446,6 +447,7 @@
 "Letterboxd: Settings > Data > Export your data, then choose the ZIP here. IMDb: open your watchlist or ratings on the website, press Export, then choose the CSV." = "‏Letterboxd: الإعدادات > البيانات > تصدير بياناتك، ثم اختر ملف ZIP هنا. IMDb: افتح قائمة المشاهدة أو تقييماتك على الموقع، واضغط تصدير، ثم اختر ملف CSV.";
 "Letterboxd: settings > data > export your data, then choose the zip here. imdb: open your watchlist or ratings on the website, press export, then choose the csv." = "‏Letterboxd: الإعدادات > البيانات > تصدير بياناتك، ثم اختر ملف ZIP هنا. IMDb: افتح قائمة المشاهدة أو تقييماتك على الموقع، واضغط تصدير، ثم اختر ملف CSV.";
 "Library" = "المكتبة";
+"Light" = "خفيف";
 "Lists" = "القوائم";
 "Live" = "مباشر";
 "Live Sports Now" = "رياضة مباشرة الآن";
@@ -469,6 +471,7 @@
 "Matches and events on air" = "مباريات وأحداث تُبث الآن";
 "Maximum quality" = "أعلى جودة";
 "May buffer" = "قد يتقطع";
+"Medium" = "متوسط";
 "Member" = "عضو";
 "Metadata" = "البيانات الوصفية";
 "More" = "المزيد";
@@ -835,6 +838,7 @@
 "Streamforge can't see your server. open tailscale and connect to it, then come back here. if you are at home, check that the server is on." = "لا يستطيع StreamForge العثور على خادمك. افتح Tailscale واتصل به، ثم عد إلى هنا. إذا كنت في المنزل، فتأكد من أن الخادم يعمل.";
 "Stremio addons" = "إضافات Stremio";
 "Stremio catalogs and streams" = "كتالوجات وبث Stremio";
+"Strong" = "قوي";
 "Style" = "النمط";
 "Subtitle size" = "حجم الترجمة";
 "Subtitle style" = "نمط الترجمة";
@@ -855,6 +859,7 @@
 "Tap the clock next to a channel, then Add to favorites." = "اضغط على الساعة بجانب القناة، ثم إضافة إلى المفضلة.";
 "Tap the clock next to a channel, then add to favorites." = "اضغط على الساعة بجانب القناة، ثم إضافة إلى المفضلة.";
 "Tap to pair" = "انقر للاقتران";
+"Tap to show the remote" = "انقر لإظهار جهاز التحكم";
 "Tell me about new versions" = "أخبرني بالإصدارات الجديدة";
 "Test the speed" = "اختبار السرعة";
 "Text colour" = "لون النص";
@@ -919,6 +924,8 @@
 "This channel isn't responding" = "هذه القناة لا تستجيب";
 "This device" = "هذا الجهاز";
 "This list is empty." = "هذه القائمة فارغة.";
+"This phone shakes with the explosions and engines of a film on the TV. Keep StreamForge open on it: the screen stays on, but dark. It uses some battery." = "يهتز هذا الهاتف مع انفجارات ومحركات الفيلم على التلفزيون. أبقِ StreamForge مفتوحًا عليه: تبقى الشاشة قيد التشغيل لكنها معتمة. يستهلك ذلك بعض البطارية.";
+"This phone shakes with the explosions and engines of a film on the tv. keep streamforge open on it: the screen stays on, but dark. it uses some battery." = "يهتز هذا الهاتف مع انفجارات ومحركات الفيلم على التلفزيون. أبقِ StreamForge مفتوحًا عليه: تبقى الشاشة قيد التشغيل لكنها معتمة. يستهلك ذلك بعض البطارية.";
 "This server doesn't take new accounts from here. Its admin can allow them in the dashboard, under Users, or add you there." = "لا يقبل هذا الخادم حسابات جديدة من هنا. يمكن للمشرف السماح بها في لوحة التحكم ضمن المستخدمين أو إضافتك هناك.";
 "This server doesn't take new accounts from here. its admin can allow them in the dashboard, under users, or add you there." = "لا يقبل هذا الخادم حسابات جديدة من هنا. يمكن للمشرف السماح بها في لوحة التحكم ضمن المستخدمين أو إضافتك هناك.";
 "This server has no accounts yet. Yours will be its admin account." = "لا توجد حسابات على هذا الخادم بعد. سيكون حسابك هو حساب المشرف.";

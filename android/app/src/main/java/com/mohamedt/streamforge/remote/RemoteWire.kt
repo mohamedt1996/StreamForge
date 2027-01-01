@@ -56,6 +56,8 @@ data class RemoteState(
     val kids: Boolean = false,
     /** The TV answers `clock`. */
     val clock: Boolean = false,
+    /** The TV can find the big moments of a film, see [FilmShaker]. */
+    val shake: Boolean = false,
     val player: RemotePlaying? = null,
 )
 
@@ -223,6 +225,7 @@ internal object RemoteWire {
         put("arrows", s.arrows)
         put("kids", s.kids)
         put("clock", s.clock)
+        put("shake", s.shake)
         s.player?.let { p ->
             put("player", buildJsonObject {
                 put("title", p.title)
@@ -243,7 +246,7 @@ internal object RemoteWire {
     }
 
     fun state(o: JsonObject): RemoteState = RemoteState(
-        tab(o.str("tab")) ?: Tab.HOME, o.str("title"), o.bool("arrows"), o.bool("kids"), o.bool("clock"),
+        tab(o.str("tab")) ?: Tab.HOME, o.str("title"), o.bool("arrows"), o.bool("kids"), o.bool("clock"), o.bool("shake"),
         o.child("player")?.let { p ->
             RemotePlaying(p.str("title") ?: "", p.str("subtitle"), p.str("poster"), item(p.child("item")), p.bool("live"), p.bool("paused"), p.bool("buffering"),
                 p.dbl("position") ?: 0.0, p.dbl("duration") ?: 0.0, p.bool("next"), p.str("skip"), tracks(p, "audio"), tracks(p, "subtitles"))

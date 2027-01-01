@@ -104,6 +104,7 @@ data class SkipSegment(val kind: String, val start: Long, val end: Long) {
 class PlayerController(private val context: Context, initial: PlaybackRequest) : MpvListener, PartyPlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val mpv = Mpv(context, this)
+    private val beats = FilmPulse()
 
     var request by mutableStateOf(initial); private set
     var positionMs by mutableStateOf(0L); private set
@@ -343,6 +344,7 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
                 lastProgressAt = SystemClock.elapsedRealtime()
                 playingUrl = url; playingHeaders = headers
                 follow(plan)
+                measureIfWanted()
                 mpv.load(plan?.url ?: url, start, headers + plan?.headers.orEmpty(), r.isLive, r.catchup?.title ?: r.item.title, plan?.ownList == true, plan?.limit, r.isTv)
                 resolving = false
                 if (r.isLive) refreshProgramme()
@@ -1044,6 +1046,20 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
         val now = SystemClock.elapsedRealtimeNanos()
         if (clock == null) return FilmTime(now / 1e6, positionMs / 1000.0, 0.0, film)
         return FilmTime(now / 1e6, clock.position + (now - clock.at) / 1e9 * clock.speed, clock.speed, film)
+    }
+
+    /** Listens for the big moments while a phone wants to shake with them; films and episodes only. */
+    fun measureIfWanted() {
+        // Stays until the next film once it is there: taking it out is a tiny skip in the sound.
+        if (RemoteTv.wantsShakes && !request.isTv) mpv.measure(::heard) else if (request.isTv || !started) mpv.measure(null)
+    }
+
+    /** On the thread that reads the measurements. */
+    private fun heard(frame: PulseFrame) {
+        val film = loadGeneration
+        // What is left of another film, or of before a jump.
+        if (!fileLoaded || frame.time < positionMs / 1000.0 - 1 || frame.time > positionMs / 1000.0 + 10) return
+        beats.feed(frame).forEach { RemoteTv.shake(it.copy(film = film)) }
     }
 
     override fun onProperty(name: String, value: Any?) {

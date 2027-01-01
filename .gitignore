@@ -16,6 +16,7 @@ android/.gradle/
 android/build/
 android/app/build/
 android/app/libs/*.aar
+android/app/libs/libavfilter/
 android/local.properties
 .kotlin/
 android/.kotlin/
