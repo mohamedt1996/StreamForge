@@ -55,6 +55,10 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
     private val lowEnd = com.mohamedt.streamforge.ui.Perf.lowEnd(context)
     private val videoOutput = if (lowEnd || preview) "gpu" else "gpu-next"
 
+    // Above init, which sets the first of them.
+    private var night = ""
+    private var pulse: PulseTap? = null
+
     init {
         val config = File(context.filesDir, "mpv").apply { mkdirs() }
         val cache = File(context.cacheDir, "mpv").apply { mkdirs() }
@@ -321,9 +325,6 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
         night = if (on) "lavfi=[acompressor=threshold=0.089:ratio=4:attack=5:release=50:makeup=2],lavfi=[dynaudnorm=f=150:g=15]" else ""
         applySoundFilters()
     }
-
-    private var night = ""
-    private var pulse: PulseTap? = null
 
     /**
      * Measures the sound a good second before it is heard, see [PulseTap]; null stops that. Only while sound plays: then
