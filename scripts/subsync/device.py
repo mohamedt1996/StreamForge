@@ -3,26 +3,9 @@
 Arguments: the debug APK's flavor. The app is patched by the workflow to log each step (tag SUBSYNC)."""
 import base64, glob, http.server, os, pathlib, re, subprocess, sys, threading, time
 import xml.etree.ElementTree as ET
-ROOT=pathlib.Path(os.environ["APP"]); PKG="com.mohamedt.streamforge.debug"; DIR=pathlib.Path("/tmp/films"); flavor=sys.argv[1]; fetched=[0]
+ROOT=pathlib.Path(os.environ["APP"]); PKG="com.mohamedt.streamforge.debug"; DIR=pathlib.Path("/tmp/films"); flavor=sys.argv[1]
 def adb(*a,**k): return subprocess.run(["adb",*a],check=k.pop("check",True),capture_output=True,**k).stdout
-class H(http.server.BaseHTTPRequestHandler):
-    protocol_version="HTTP/1.1"
-    def log_message(s,*a): pass
-    def do_GET(s):
-        p=DIR/s.path.split("/")[-1].split("?")[0]
-        if not p.exists(): s.send_response(404); s.send_header("Content-Length","0"); s.end_headers(); return
-        n=p.stat().st_size; r=re.match(r"bytes=(\d+)-(\d*)",s.headers.get("Range") or ""); a=int(r[1]) if r else 0; b=int(r[2]) if r and r[2] else n-1
-        s.send_response(206 if r else 200); s.send_header("Accept-Ranges","bytes"); s.send_header("Content-Length",str(b-a+1))
-        if r: s.send_header("Content-Range",f"bytes {a}-{b}/{n}")
-        s.end_headers()
-        with open(p,"rb") as f:
-            f.seek(a); left=b-a+1
-            while left>0:
-                d=f.read(min(65536,left)); left-=len(d); fetched[0]+=len(d)
-                try: s.wfile.write(d)
-                except OSError: return
-                time.sleep(len(d)*8/40e6)
-threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0",8486),H).serve_forever,daemon=True).start()
+sys.path.insert(0,str(pathlib.Path(__file__).parent)); import serve; fetched=serve.start("/tmp/films",8486)
 adb("root",check=False); time.sleep(2); adb("wait-for-device"); adb("shell","settings","put","secure","immersive_mode_confirmations","confirmed")
 adb("uninstall",PKG,check=False); apk=sorted(glob.glob(str(ROOT/f"android/app/build/outputs/apk/{flavor}/debug/*universal*.apk")))[0]; print(adb("install","-g",apk).decode().strip())
 adb("reverse","tcp:8486","tcp:8486"); adb("shell","wm","size","1080x2280" if flavor=="mobile" else "1920x1080"); adb("shell","wm","density","420" if flavor=="mobile" else "320")
