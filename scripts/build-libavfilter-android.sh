@@ -19,7 +19,7 @@ rm -rf "${WORK}"
 mkdir -p "${WORK}" "${OUT}"
 git clone -q --depth 1 --branch "${FFMPEG}" https://github.com/FFmpeg/FFmpeg.git "${WORK}/ffmpeg"
 
-build() { # ABI, clang triple, FFmpeg arch, cpu, extra flags
+build() { # ABI, clang triple, FFmpeg arch, cpu, compiler flags, more options
   local abi="$1" cc="$2${API}-clang"
   mkdir -p "${WORK}/${abi}" "${OUT}/${abi}"
   cd "${WORK}/${abi}"
@@ -29,7 +29,7 @@ build() { # ABI, clang triple, FFmpeg arch, cpu, extra flags
     --extra-cflags="$5" --extra-ldflags="-Wl,-O1,--icf=safe -Wl,-z,max-page-size=16384" \
     --disable-static --enable-shared --enable-gpl --enable-version3 --disable-vulkan --disable-v4l2-m2m \
     --disable-doc --disable-programs --disable-everything --disable-autodetect --enable-protocol=pipe \
-    --enable-filter="${FILTERS}" >/dev/null || { tail -40 ffbuild/config.log; exit 1; }
+    --enable-filter="${FILTERS}" ${6:-} >/dev/null || { tail -40 ffbuild/config.log; exit 1; }
   for f in ${FILTERS//,/ }; do
     grep -qi "^#define CONFIG_${f}_FILTER 1" config_components.h || { echo "FFmpeg left out ${f}"; exit 1; }
   done
@@ -42,6 +42,6 @@ for abi in ${ABIS:-arm64-v8a armeabi-v7a}; do
   case "${abi}" in
     arm64-v8a) build "${abi}" aarch64-linux-android aarch64 armv8-a "" ;;
     armeabi-v7a) build "${abi}" armv7a-linux-androideabi arm armv7-a "-mfpu=neon -mcpu=cortex-a8" ;;
-    x86_64) build "${abi}" x86_64-linux-android x86_64 generic "" ;;
+    x86_64) build "${abi}" x86_64-linux-android x86_64 generic "" --disable-x86asm ;; # emulators only
   esac
 done

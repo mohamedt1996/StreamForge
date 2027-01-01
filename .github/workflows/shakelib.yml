@@ -11,7 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
-      matrix: { abi: [arm64-v8a, armeabi-v7a, x86_64] }
+      fail-fast: false
+      matrix: { abi: [armeabi-v7a, arm64-v8a, x86_64] }
     steps:
       - uses: actions/checkout@v4
       - run: |
