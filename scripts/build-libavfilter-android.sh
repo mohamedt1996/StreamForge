@@ -13,6 +13,7 @@ FILTERS=aformat,ametadata,anull,anullsink,aresample,asetnsamples,asplit,astats,b
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="${ROOT}/.build/libavfilter-android"
 OUT="${ROOT}/android/app/libs/libavfilter"
+JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
 export PATH="$(echo "${ANDROID_NDK_HOME}"/toolchains/llvm/prebuilt/*/bin):${PATH}"
 
 rm -rf "${WORK}"
@@ -33,7 +34,10 @@ build() { # ABI, clang triple, FFmpeg arch, cpu, compiler flags, more options
   for f in ${FILTERS//,/ }; do
     grep -qi "^#define CONFIG_${f}_FILTER 1" config_components.h || { echo "FFmpeg left out ${f}"; exit 1; }
   done
-  make -s -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)" libavfilter/libavfilter.so
+  # ametadata writes through libavformat; FFmpeg only names that library for filters that read files.
+  make -s -j"${JOBS}" libavformat/libavformat.so
+  make -s -j"${JOBS}" libavfilter/libavfilter.so EXTRALIBS-avfilter="-Llibavformat -lavformat -lm"
+  llvm-readelf -d libavfilter/libavfilter.so | grep -q 'libavformat.so' || { echo "libavfilter.so doesn't name libavformat.so"; exit 1; }
   llvm-strip --strip-unneeded -o "${OUT}/${abi}/libavfilter.so" libavfilter/libavfilter.so
   ls -l "${OUT}/${abi}/libavfilter.so"
 }
