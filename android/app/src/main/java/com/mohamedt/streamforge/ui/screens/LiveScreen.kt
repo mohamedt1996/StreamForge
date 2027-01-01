@@ -119,13 +119,15 @@ private sealed interface LiveFilter {
     data object Recent : LiveFilter
     data object Sports : LiveFilter
     data object All : LiveFilter
+    /** Not channels of a server: what the profile follows on YouTube. */
+    data object YouTube : LiveFilter
     data class Category(val id: String) : LiveFilter
 
     companion object {
         /** Coming back from the guide or the player keeps the chosen group. */
         val Saver: Saver<LiveFilter, String> = Saver(
-            { f -> when (f) { Favorites -> "favorites"; Recent -> "recent"; Sports -> "sports"; All -> "all"; is Category -> "c:${f.id}" } },
-            { s -> when (s) { "favorites" -> Favorites; "recent" -> Recent; "sports" -> Sports; "all" -> All; else -> Category(s.removePrefix("c:")) } },
+            { f -> when (f) { Favorites -> "favorites"; Recent -> "recent"; Sports -> "sports"; All -> "all"; YouTube -> "youtube"; is Category -> "c:${f.id}" } },
+            { s -> when (s) { "favorites" -> Favorites; "recent" -> Recent; "sports" -> Sports; "all" -> All; "youtube" -> YouTube; else -> Category(s.removePrefix("c:")) } },
         )
     }
 }
@@ -158,7 +160,7 @@ fun LiveScreen() {
     }
 
     when {
-        !DispatcharrRepo.isConfigured -> { EmptyState("No channels yet", "Sign in to your Dispatcharr server in Settings, or add a playlist on your StreamForge Sync server, to watch live channels with the full TV guide.", icon = Icons.Filled.LiveTv); return }
+        !DispatcharrRepo.isConfigured -> { WithoutServer(); return }
         DispatcharrRepo.liveState is LoadState.Failed && DispatcharrRepo.channels.isEmpty() -> {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.padding(horizontal = if (tv) Dims.gutter() else 12.dp, vertical = 8.dp)) { SourceButton() }
@@ -171,11 +173,15 @@ fun LiveScreen() {
         DispatcharrRepo.channels.isEmpty() -> { Loading("Loading channels…"); return }
     }
 
+    // Switching to a kids profile while it is open.
+    LaunchedEffect(Profiles.kidsMode) { if (filter == LiveFilter.YouTube && Profiles.kidsMode) filter = LiveFilter.All }
+
     val inGroup: List<Channel> = remember(filter, DispatcharrRepo.channels, Library.favoriteChannels, Library.recentChannels, GuideRepo.programmes) {
         when (val f = filter) {
             LiveFilter.Favorites -> Library.favoriteChannels.mapNotNull { DispatcharrRepo.channel(it) }
             LiveFilter.Recent -> Library.recentChannels.mapNotNull { DispatcharrRepo.channel(it) }
             LiveFilter.Sports -> DispatcharrRepo.channels.filter { GuideRepo.isSportsChannel(it) }
+            LiveFilter.YouTube -> emptyList()
             LiveFilter.All -> DispatcharrRepo.channels.filter { !Library.isHidden("live:${it.categoryId}") }
             is LiveFilter.Category -> DispatcharrRepo.channelsByCategory[f.id] ?: emptyList()
         }
@@ -187,6 +193,7 @@ fun LiveScreen() {
         add(Triple(LiveFilter.Recent, "Recent", Library.recentChannels.size))
         add(Triple(LiveFilter.Sports, "Sports & Events", 0))
         add(Triple(LiveFilter.All, "All Channels", DispatcharrRepo.channels.size))
+        if (!Profiles.kidsMode) add(Triple(LiveFilter.YouTube, "YouTube", Library.youtube.size))
         DispatcharrRepo.liveCategories.filter { !Library.isHidden("live:${it.id}") }.forEach {
             add(Triple(LiveFilter.Category(it.id), it.name, DispatcharrRepo.channelsByCategory[it.id]?.size ?: 0))
         }
@@ -263,7 +270,9 @@ fun LiveScreen() {
         }
 
         val channelList: @Composable () -> Unit = {
-            if (list.isEmpty() && narrow.active) {
+            if (filter == LiveFilter.YouTube && !Profiles.kidsMode) {
+                YouTubeChannels()
+            } else if (list.isEmpty() && narrow.active) {
                 EmptyState("Nothing here", "No channels match.", "Clear filters", Icons.Filled.LiveTv) { narrow = ChannelFilter() }
             } else if (list.isEmpty()) {
                 EmptyState(if (filter == LiveFilter.Favorites) "No favorites yet" else "Nothing here",
@@ -294,6 +303,23 @@ fun LiveScreen() {
 
     programmeFor?.let { ch -> ProgrammeDialog(ch) { programmeFor = null } }
     if (narrowing) ChannelFilterDialog(narrow, inGroup, { narrow = it }) { narrowing = false }
+}
+
+/** No server and no playlist: YouTube needs neither. */
+@Composable
+private fun WithoutServer() {
+    var adding by remember { mutableStateOf(false) }
+    val youtube = !Profiles.kidsMode
+    if (youtube && Library.youtube.isNotEmpty()) {
+        Column(Modifier.fillMaxSize().padding(top = if (isTv()) Dims.overscanY else 12.dp, start = if (isTv()) Dims.gutter() else 0.dp)) {
+            PageTitle("Live TV", Modifier.padding(start = if (isTv()) 0.dp else Dims.gutter(), bottom = 12.dp))
+            YouTubeChannels()
+        }
+        return
+    }
+    EmptyState("No channels yet", "Sign in to your Dispatcharr server in Settings, or add a playlist on your StreamForge Sync server, to watch live channels with the full TV guide.",
+        if (youtube) "Follow a YouTube channel" else null, Icons.Filled.LiveTv, if (youtube) ({ adding = true }) else null)
+    if (adding) FollowDialog { adding = false }
 }
 
 /** Which server or playlist (by its label) the channels come from. Only shown when there is a choice. */
@@ -391,7 +417,9 @@ private fun LiveTv(
                 }
                 // Channels
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    if (list.isEmpty() && narrow.active) {
+                    if (filter == LiveFilter.YouTube && !Profiles.kidsMode) {
+                        YouTubeChannels()
+                    } else if (list.isEmpty() && narrow.active) {
                         EmptyState("Nothing here", "No channels match.", "Clear filters") { onNarrow(ChannelFilter()) }
                     } else if (list.isEmpty()) {
                         EmptyState(if (filter == LiveFilter.Favorites) "No favorites yet" else "Nothing here",
@@ -408,7 +436,7 @@ private fun LiveTv(
                         }
                     }
                 }
-                ChannelPreview(focus, onSchedule, Modifier.width(300.dp).fillMaxHeight().padding(end = Dims.gutter(), bottom = Dims.overscanY))
+                if (filter != LiveFilter.YouTube) ChannelPreview(focus, onSchedule, Modifier.width(300.dp).fillMaxHeight().padding(end = Dims.gutter(), bottom = Dims.overscanY))
             }
         }
         if (numberEntry.isNotEmpty()) {

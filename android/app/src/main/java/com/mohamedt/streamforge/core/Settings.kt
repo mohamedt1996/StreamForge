@@ -91,6 +91,14 @@ object Settings {
             RemoteSync.changed()
         }
 
+    /** Google's data service, only to find the channel behind a name like @nasa. */
+    var youtubeKey: String
+        get() = Store.secret("youtube")
+        set(v) {
+            Store.setSecret("youtube", v.trim())
+            RemoteSync.changed()
+        }
+
     /** Keys typed in Settings win; otherwise the ones built into the app by CI (never synced). */
     val effectiveTmdbKey: String get() = tmdbKey.ifEmpty { com.mohamedt.streamforge.BuildConfig.TMDB_KEY }
     val effectiveOmdbKey: String get() = omdbKey.ifEmpty { com.mohamedt.streamforge.BuildConfig.OMDB_KEY }
