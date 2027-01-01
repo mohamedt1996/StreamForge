@@ -50,5 +50,5 @@ for n in names:
             s=lm[a:a+1500]; s=s if len(s)>=200 else lm[-1500:]; r=q(torch.tensor(norm(s.T[None]),dtype=torch.float32))[0].numpy(); o.append(r[-(len(lm)-a):] if len(lm)-a<200 else r)
     v=np.concatenate(o)[:len(lm)]; out[n]=v.astype(np.float16)
     if n in held: e=lm[:,4:14].mean(1); print(f'{n:42s} agrees with the reference: {auc(v,sv):.3f}, loudness alone {auc(e,sv):.3f}')
-np.savez_compressed('voice.npz',**out); json.dump(dict(ch=CH,dil=DIL,scales=scales,blob=base64.b64encode(blob).decode()),open('net.json','w'))
+np.savez_compressed('voice.npz',**out); json.dump(dict(ch=CH,dil=DIL,scales=scales,blob=base64.b64encode(blob).decode(),held=held),open('net.json','w'))
 print('weights',len(blob),'bytes'); print('NET '+open('net.json').read())

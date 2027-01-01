@@ -4,7 +4,8 @@ import glob,json,os,sys,time,numpy as np; from multiprocessing import Pool
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import align
 FPS=50; D={os.path.basename(p)[:-4]:np.load(p) for p in sorted(glob.glob(sys.argv[1]+'/*.npz'))}; V=np.load(sys.argv[2]); V={k:1/(1+np.exp(-np.clip(V[k].astype(float),-20,20))) for k in V.files}
 subs={(n,l):(align.merge(json.loads(str(D[n]['cues']))[l]),d,r) for n,l,d,r in json.load(open(sys.argv[3]))}
-keys=list(subs); films=sorted({n for n,_ in keys}); STEPS=range(2,16)
+keys=list(subs); films=sorted({n for n,_ in keys}); print('films',films)
+if os.environ.get('HELD'): films=[n for n in films if n in json.load(open('net.json'))['held']]; print('only films the detector never heard:',films); STEPS=range(2,16)
 def one(k):
     g=np.random.default_rng(1000+k); n=films[k%len(films)]; mine=[x for x in keys if x[0]==n]; key=mine[g.integers(len(mine))]; c,d,r=subs[key]; end=len(V[n])/FPS
     a=g.uniform(0,max(1,end*.95-300)) if g.random()<.7 else g.uniform(0,min(600,end*.5)); sh=0 if g.random()<.2 else g.uniform(-30,30); pal=g.random()<.2; r2=[25/23.976,23.976/25][g.integers(2)] if pal else 1; wrong=g.random()<.35
@@ -31,6 +32,7 @@ if __name__=='__main__':
             elif abs(y[6])<.6: good+=1; when.append(y[5]); errs.append(y[6])
             else: bad+=1
             if show and (y[2] or abs(y[6])>=.6): print('   ',films[int(y[1])],'wrong subtitle' if y[2] else 'right subtitle',[round(float(v),2) for v in y[4:]])
+        if not when: print(f'{name:44s} found nothing'); return
         print(f'{name:44s} found {good/T*100:5.1f}%, misplaced {bad/T*100:5.2f}%, another film\'s taken {lied/W*100:5.2f}%; after {np.median(when):.0f} s (9 in 10 within {np.percentile(when,90):.0f} s), {np.mean(np.array(when)<=60)*100:.0f}% by 60 s; off by {np.median(errs):+.2f} s, 9 in 10 within {np.percentile(np.abs(errs),90):.2f} s',flush=True)
     for m in (40,60,80):
         for a in (.15,.2,.25,.3):
