@@ -80,6 +80,7 @@ final class FilmVoice {
     /// The sound output changed, or a call is over.
     func outputChanged() {
         engine.stop()
+        triedAt = -.infinity
         turn = nil
     }
 
@@ -117,6 +118,7 @@ final class FilmVoice {
             let length = Double(sound.frameLength) / sound.format.sampleRate * clock.rate
             guard let plan = SpokenTurn.plan(line, length: length, free: want, next: i + 1 < lines.count ? lines[i + 1].start : nil) else { continue }
             run(sound.format)
+            guard engine.isRunning, format == sound.format else { return }
             pace.rate = Float(plan.pace * max(1, clock.rate))
             player.scheduleBuffer(sound, at: nil, options: .interrupts)
             if !player.isPlaying { player.play() }
@@ -128,6 +130,9 @@ final class FilmVoice {
 
     private func run(_ wanted: AVAudioFormat?) {
         guard let wanted = wanted ?? AVAudioFormat(standardFormatWithSampleRate: 22_050, channels: 1) else { return }
+        // Without an output, such as during a call, the engine ends the app instead of saying so.
+        let out = engine.outputNode.outputFormat(forBus: 0)
+        guard out.sampleRate > 0, out.channelCount > 0 else { return }
         if format != wanted {
             player.stop()
             engine.connect(player, to: pace, format: wanted)

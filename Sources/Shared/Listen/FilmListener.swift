@@ -5,27 +5,38 @@ import Observation
 
 /// Plays nothing, all the time: iOS puts an app that isn't on screen to sleep as soon as it is silent, such as
 /// between two episodes.
+@MainActor
 private final class Quiet {
-    let engine = AVAudioEngine()
+    private let player: AVAudioPlayer?
     private var triedAt = -Double.infinity
 
     init() {
-        let nothing = AVAudioSourceNode { isSilence, _, _, list in
-            isSilence.pointee = true
-            for b in UnsafeMutableAudioBufferListPointer(list) { memset(b.mData, 0, Int(b.mDataByteSize)) }
-            return noErr
-        }
-        engine.attach(nothing)
-        engine.connect(nothing, to: engine.mainMixerNode, format: nil)
+        // A second of silence: WAV, one channel, 8000 samples of 16 bits.
+        var wav = Data("RIFF".utf8)
+        func add(_ n: UInt32) { withUnsafeBytes(of: n.littleEndian) { wav.append(contentsOf: $0) } }
+        add(36 + 16_000)
+        wav += Data("WAVEfmt ".utf8)
+        add(16)
+        add(1 | 1 << 16)
+        add(8_000)
+        add(16_000)
+        add(2 | 16 << 16)
+        wav += Data("data".utf8)
+        add(16_000)
+        wav += Data(count: 16_000)
+        player = try? AVAudioPlayer(data: wav, fileTypeHint: AVFileType.wav.rawValue)
+        player?.numberOfLoops = -1
     }
 
     /// Another player in the app, or a phone call, may have stopped it.
     func keep() {
-        guard !engine.isRunning, FilmClock.now - triedAt > 1 else { return }
+        guard let player, !player.isPlaying, FilmClock.now - triedAt > 1 else { return }
         triedAt = FilmClock.now
         try? AVAudioSession.sharedInstance().setActive(true)
-        try? engine.start()
+        player.play()
     }
+
+    func stop() { player?.stop() }
 }
 
 /// This device plays the film's sound in the language its listener picked, in step with the picture on the TV:
@@ -169,7 +180,7 @@ final class FilmListener {
         silence()
         sound?.close()
         sound = nil
-        quiet?.engine.stop()
+        quiet?.stop()
         quiet = nil
         linking?.cancel()
         linking = nil
