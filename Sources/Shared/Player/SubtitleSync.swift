@@ -181,7 +181,8 @@ final class SubtitleSync {
         // The file is only complete once the player is gone.
         defer { mpv_terminate_destroy(mpv) }
         guard mpv_initialize(mpv) >= 0 else { return }
-        var words: [UnsafePointer<CChar>?] = ["loadfile", film.path].map { UnsafePointer(strdup($0)) }
+        let load: [String] = ["loadfile", film.path]
+        var words: [UnsafePointer<CChar>?] = load.map { UnsafePointer(strdup($0)) }
         words.append(nil)
         mpv_command(mpv, &words)
         for word in words where word != nil { free(UnsafeMutablePointer(mutating: word)) }

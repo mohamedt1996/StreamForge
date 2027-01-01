@@ -13,6 +13,7 @@ A media hub for **iPhone, iPad, Apple TV, Android phones/tablets and Android TV*
 - **Sync server extras**: record live TV and whole series on the server and watch it anywhere, shared watchlists, title requests, watch history with time limits per profile, invite links, guests, two-step sign-in, and Telegram or email messages ([details](server/README.md)).
 - **Watch together**: share play, pause and seeking with others on your sync server; join with a code, everyone plays their own source.
 - **Record live TV to the device** (iPhone, iPad, Android) while the app is open, **two subtitles at once**, and **automatic switching** to another source when one fails.
+- **Subtitles line themselves up**: when a subtitle from an addon is early, late or made for another speed, the player moves it onto the voices. It listens to what is already loaded, on the device and without extra data. Undo is in the subtitle panel, a delay set by hand always wins, and *Settings* turns it off.
 - **Control D DNS** (optional): enter your resolver ID in Settings and live TV (channels, catch-up, recording a channel) uses it on any network. Torrents, films, series and downloads keep the device's own DNS, also while a channel plays. Channels that aren't web addresses (rtmp, rtsp, udp) keep it too.
 
 ### Also on Apple platforms
@@ -78,6 +79,8 @@ Sources/iOS, Sources/tvOS   small platform shims
 ## Licensing notes
 
 MPVKit's LGPL build links mpv/FFmpeg dynamically-compatible static libraries; TorrServer is GPL-3.0. If you distribute builds, comply with those licenses (publish this source alongside your binaries).
+
+The voice detector that lines up subtitles is StreamForge's own: a network of about 11,000 weights, taught on public-domain and Creative Commons films with [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) as its teacher. Nothing of Silero VAD is in the apps. [scripts/subsync](scripts/subsync) holds how it was taught and tested. The Android app replaces one FFmpeg library of its player with one built from the same FFmpeg release plus the Matroska writer ([script](scripts/build-libavformat-android.sh), LGPL).
 
 ### October issue fixes
 
