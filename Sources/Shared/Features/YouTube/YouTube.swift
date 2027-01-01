@@ -20,14 +20,14 @@ struct YouTubeFollow: Codable, Hashable, Identifiable {
     /// The list that the player opens: a channel's uploads are a playlist of their own.
     var list: String? {
         switch kind {
-        case .channel: return "UU" + id.dropFirst(2)
+        case .channel: return "UU\(id.dropFirst(2))"
         case .playlist: return id
         case .video: return nil
         }
     }
 
     /// A channel's live streams, the newest first.
-    var liveList: String? { kind == .channel ? "UULV" + id.dropFirst(2) : nil }
+    var liveList: String? { kind == .channel ? "UULV\(id.dropFirst(2))" : nil }
 
     /// Its page on YouTube.
     var page: URL? {
@@ -83,7 +83,7 @@ enum YouTubeLink: Equatable {
 
     /// A channel's own list of uploads is the channel. Mixes and private lists (RD…, WL, LL) belong to one person.
     private static func list(_ id: String) -> YouTubeLink? {
-        let channel = "UC" + id.dropFirst(2)
+        let channel = "UC\(id.dropFirst(2))"
         if id.hasPrefix("UU"), isChannel(channel) { return .direct(channel) }
         return isPlaylist(id) ? .direct(id) : nil
     }
@@ -207,30 +207,38 @@ enum YouTubePage {
         <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{display:block;width:100%;height:100%;border:0}</style>
         </head><body><div id="p"></div>
         <script>
-        var player=null,ready=false,list='\(list)',video='\(video)',told='',timer=null,left=0,opened=list;
+        var player=null,api=false,ready=false,loaded=false,round=0,list='\(list)',video='\(video)',timer=null,left=0;
         function post(m){try{\(post)(JSON.stringify(m));}catch(e){}}
-        function onYouTubeIframeAPIReady(){
-          var vars={playsinline:1,enablejsapi:1,fs:1,origin:'\(origin)',widget_referrer:'\(origin)/'};
+        function onYouTubeIframeAPIReady(){api=true;make();}
+        function make(){
+          var mine=++round,vars={playsinline:1,enablejsapi:1,fs:1,origin:'\(origin)',widget_referrer:'\(origin)/'};
+          ready=false;
           if(list){vars.listType='playlist';vars.list=list;}
           var o={width:'100%',height:'100%',playerVars:vars,events:{
-            onReady:function(){ready=true;if(list!==opened)player.cuePlaylist({listType:'playlist',list:list});ask();},
-            onStateChange:function(e){post({t:'state',s:e.data,i:video?0:player.getPlaylistIndex()});},
-            onError:function(){left=Math.min(left,16);}
+            onReady:function(){if(mine===round){ready=loaded=true;ask();}},
+            onStateChange:function(e){if(mine===round)post({t:'state',s:e.data,i:video?0:player.getPlaylistIndex()});},
+            onError:function(){left=Math.min(left,8);}
           }};
           if(video)o.videoId=video;
           player=new YT.Player('p',o);
         }
-        function tell(ids){clearInterval(timer);timer=null;told=ids.join();post({t:'list',list:list||null,ids:ids});}
-        function fresh(){var ids=(player.getPlaylist&&player.getPlaylist())||[];return ids.join()===told?[]:ids;}
+        function tell(ids){clearInterval(timer);post({t:'list',list:list||null,ids:ids});}
         function ask(){
           if(video){tell([video]);return;}
-          left=60;clearInterval(timer);
+          left=40;clearInterval(timer);
           timer=setInterval(function(){
-            var ids=fresh();
-            if(ids.length)tell(ids);else if(--left<0)tell([]);
+            var ids=(player.getPlaylist&&player.getPlaylist())||[];
+            if(ids.length||--left<0)tell(ids);
           },250);
         }
-        function sfList(id){list=id;if(!ready)return;player.cuePlaylist({listType:'playlist',list:id});ask();}
+        // A new player for another list: after cuePlaylist, getPlaylist goes on naming the videos of the list before.
+        function sfList(id){
+          list=id;
+          if(!api)return;
+          clearInterval(timer);player.destroy();
+          if(!document.getElementById('p')){var d=document.createElement('div');d.id='p';document.body.insertBefore(d,document.body.firstChild);}
+          make();
+        }
         function sfPlayAt(i){if(!ready)return;if(video)player.playVideo();else player.playVideoAt(i);}
         function sfPlay(){if(ready)player.playVideo();}
         function sfPause(){if(ready)player.pauseVideo();}
@@ -239,7 +247,7 @@ enum YouTubePage {
         function sfStep(d){if(ready&&!video){if(d>0)player.nextVideo();else player.previousVideo();}}
         function sfFocus(){document.getElementById('p').focus();}
         function sfBlur(){document.getElementById('p').blur();window.focus();}
-        setTimeout(function(){if(!ready)post({t:'failed'});},20000);
+        setTimeout(function(){if(!loaded)post({t:'failed'});},20000);
         </script>
         <script src="https://www.youtube.com/iframe_api" onerror="post({t:'failed'})"></script>
         </body></html>
