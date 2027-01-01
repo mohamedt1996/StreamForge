@@ -126,6 +126,16 @@ class ScreensCase: XCTestCase {
         XCTAssertEqual(ScreensTour.player?.livePlan?.own["User-Agent"]?.hasPrefix("Sample Box/"), true)
     }
 
+    /// The system lets the app read plain http by itself, wherever it is. Nobody has to answer.
+    private func plainHTTP() async {
+        for host in ["203.0.113.5", ProcessInfo.processInfo.environment["SF_LOCAL"] ?? "localhost", "localhost", "sample.example"] {
+            var code = 0
+            do { _ = try await URLSession.shared.data(for: URLRequest(url: URL(string: "http://\(host):8485/refused")!, timeoutInterval: 15)) } catch { code = (error as NSError).code }
+            print("LIVE http \(host) \(code)")
+            XCTAssertNotEqual(code, NSURLErrorAppTransportSecurityRequiresSecureConnection, host)
+        }
+    }
+
     /// Opens the first of the channels, as a tap on it does.
     private func open(_ list: [XCChannel]) throws -> UIViewController {
         XCTAssertEqual(list.map(\.name), ["Nile News (1080p)", "Nile Cinema HD", "Alexandria TV (576p)"])
@@ -151,6 +161,7 @@ class ScreensCase: XCTestCase {
 
     /// Plays the filtered channels: the next one is the filter's next, and a slow line brings the lower quality.
     private func live(_ list: [XCChannel]) async throws {
+        await plainHTTP()
         try await line(0)
         let host = try open(list)
         await playing(list[0].name, 360, within: 60)

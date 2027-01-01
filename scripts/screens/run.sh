@@ -1,6 +1,6 @@
 #!/bin/bash
 # Photographs pages of the iPhone and Apple TV apps in simulators and prints the pictures into the log as base64
-# ("@@name data"), one JPEG per page. macOS with Xcode and xcodegen only.
+# ("@@name data"), one JPEG per page. macOS with Xcode and xcodegen only. "run.sh ios" or "run.sh tv" takes one of them.
 set -uo pipefail
 LOG=screens.log
 OUT=/tmp/sf-shots
@@ -42,6 +42,8 @@ print((best or found)[-1]["udid"] if found else "")' "$1" "$2" "${3:-}"
 python3 scripts/screens/sample.py &
 # An address of the internet, for documents only, that leads to this Mac: the apps save no others.
 sudo ifconfig lo0 alias 203.0.113.5
+# And this Mac by a name of the home network.
+export TEST_RUNNER_SF_LOCAL="$(scutil --get LocalHostName).local"
 STREAMFORGE_DATA=$(mktemp -d) STREAMFORGE_NAME=Home STREAMFORGE_NO_UPDATE_CHECK=1 /tmp/sf-server >/tmp/sf-server.log 2>&1 &
 for _ in $(seq 20); do curl -fs http://127.0.0.1:8484/api/setup >/dev/null && break; sleep 1; done
 curl -sS -i http://127.0.0.1:8484/api/setup || cat /tmp/sf-server.log
@@ -121,15 +123,19 @@ pictures() {
 }
 
 STATUS=0
-ID=$(simulator iOS iPhone Pro)
-if [[ -z "$ID" ]]; then echo "::error::No iPhone simulator on this runner"; exit 1; fi
-xcrun simctl bootstatus "$ID" -b
-xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-tour StreamForge "$ID" || STATUS=1
-pictures
-ID=$(simulator tvOS "Apple TV")
-if [[ -z "$ID" ]]; then echo "::error::No Apple TV simulator on this runner"; exit 1; fi
-tour StreamForgeTV "$ID" || STATUS=1
-pictures
+if [[ ${1:-ios} != tv ]]; then
+  ID=$(simulator iOS iPhone Pro)
+  if [[ -z "$ID" ]]; then echo "::error::No iPhone simulator on this runner"; exit 1; fi
+  xcrun simctl bootstatus "$ID" -b
+  xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+  tour StreamForge "$ID" || STATUS=1
+  pictures
+fi
+if [[ ${1:-tv} != ios ]]; then
+  ID=$(simulator tvOS "Apple TV")
+  if [[ -z "$ID" ]]; then echo "::error::No Apple TV simulator on this runner"; exit 1; fi
+  tour StreamForgeTV "$ID" || STATUS=1
+  pictures
+fi
 
 exit $STATUS
