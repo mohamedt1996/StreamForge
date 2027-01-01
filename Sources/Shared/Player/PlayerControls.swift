@@ -67,7 +67,7 @@ extension PlayerScreen {
                     .opacity(model.isAirPlayCompatible ? 1 : 0.45)
                     .accessibilityLabel("Play on AirPlay device")
                 if PiPController.isSupported {
-                    compactButton(model.pip.isActive ? "pip.exit" : "pip.enter") {
+                    compactButton(model.pip.isStarting ? "hourglass" : model.pip.isActive ? "pip.exit" : "pip.enter") {
                         model.togglePictureInPicture()
                         scheduleHide()
                     }
