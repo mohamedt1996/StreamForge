@@ -1,0 +1,11 @@
+name: Subtitle timing bench
+on:
+  push:
+    branches: ["claude/subtitle-sync-bench"]
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/subsync/find.py
