@@ -11,6 +11,7 @@
 "%@ episodes" = "%@ épisodes";
 "%@ found" = "%@ trouvées";
 "%@ free" = "%@ libres";
+"%@ is joining with its own sound" = "%@ se joint avec son propre son";
 "%@ isn't answering." = "%@ ne répond pas.";
 "%@ min left" = "%@ min restantes";
 "%@ minutes" = "%@ minutes";
@@ -45,6 +46,7 @@
 "%lld episodes" = "%lld épisodes";
 "%lld found" = "%lld trouvées";
 "%lld free" = "%lld libres";
+"%lld is joining with its own sound" = "%lld se joint avec son propre son";
 "%lld isn't answering." = "%lld ne répond pas.";
 "%lld min left" = "%lld min restantes";
 "%lld minutes" = "%lld minutes";
@@ -245,6 +247,7 @@
 "Connect" = "Se connecter";
 "Connect to a TV" = "Se connecter à une TV";
 "Connect to a tv" = "Se connecter à une TV";
+"Connect your earphones first, or everyone hears it." = "Connectez d'abord vos écouteurs, sinon tout le monde l'entendra.";
 "Connected" = "Connecté";
 "Connecting…" = "Connexion…";
 "Connection speed" = "Vitesse de connexion";
@@ -366,12 +369,15 @@
 "Funny" = "Drôle";
 "GO LIVE" = "EN DIRECT";
 "Get started" = "Commencer";
+"Getting in step with the TV…" = "Synchronisation avec la TV…";
+"Getting in step with the tv…" = "Synchronisation avec la TV…";
 "Give your user a channel profile in Dispatcharr, or refresh the playlist there." = "Donnez un profil de chaînes à votre utilisateur dans Dispatcharr, ou actualisez-y la playlist.";
 "Give your user a channel profile in dispatcharr, or refresh the playlist there." = "Donnez un profil de chaînes à votre utilisateur dans Dispatcharr, ou actualisez-y la playlist.";
 "Go live" = "EN DIRECT";
 "Grid" = "Grille";
 "Guide" = "Guide";
 "Half an hour" = "Une demi-heure";
+"Hear it in your language" = "Écoutez dans votre langue";
 "Help" = "Aide";
 "Hide Category" = "Masquer la catégorie";
 "Hide adult content" = "Masquer le contenu pour adultes";
@@ -397,6 +403,8 @@
 "In cinemas" = "Au cinéma";
 "In dispatcharr" = "Dans Dispatcharr";
 "In my list" = "Dans ma liste";
+"In step with the TV" = "Synchronisé avec la TV";
+"In step with the tv" = "Synchronisé avec la TV";
 "In the TV Guide" = "Dans le guide TV";
 "In the TV guide" = "Dans le guide TV";
 "In the tv guide" = "Dans le guide TV";
@@ -465,6 +473,9 @@
 "Looking for TVs…" = "Recherche de TV…";
 "Looking for chromecasts on your wi-fi…" = "Recherche de Chromecast sur votre Wi-Fi…";
 "Looking for something good…" = "Recherche de quelque chose de bien…";
+"Looking for subtitles…" = "Recherche de sous-titres…";
+"Looking for the TV…" = "Recherche de la TV…";
+"Looking for the tv…" = "Recherche de la TV…";
 "Looking for tvs…" = "Recherche de TV…";
 "Mark unwatched" = "Marquer comme non vu";
 "Mark watched" = "Marquer comme vu";
@@ -595,6 +606,8 @@
 "On the phone, open streamforge and tap the remote on home. both need to be on the same wi-fi." = "Sur le téléphone, ouvrez StreamForge et touchez la télécommande sur l'accueil. Les deux doivent être sur le même Wi-Fi.";
 "On the tv, settings > phone as tv remote shows it." = "La TV l'affiche dans Réglages > Téléphone comme télécommande.";
 "On this device" = "Sur cet appareil";
+"On your earphones, while the TV keeps its own sound" = "Dans vos écouteurs, la TV garde son propre son";
+"On your earphones, while the tv keeps its own sound" = "Dans vos écouteurs, la TV garde son propre son";
 "On your server" = "Sur votre serveur";
 "On your sync server" = "Sur votre serveur de synchronisation";
 "Only for admins" = "Réservé aux administrateurs";
@@ -642,6 +655,8 @@
 "Pin (4 digits, optional)" = "Code PIN (4 chiffres, facultatif)";
 "Play" = "Lecture";
 "Play Now" = "Lire maintenant";
+"Play a film or an episode on the TV first." = "Lancez d'abord un film ou un épisode sur la TV.";
+"Play a film or an episode on the tv first." = "Lancez d'abord un film ou un épisode sur la TV.";
 "Play from the start" = "Lire depuis le début";
 "Play now" = "Lire maintenant";
 "Play on" = "Lire sur";
@@ -811,6 +826,8 @@
 "Something went wrong." = "Une erreur s'est produite.";
 "Sort" = "Trier";
 "Sound" = "Son";
+"Sound earlier" = "Son plus tôt";
+"Sound later" = "Son plus tard";
 "Source: %@" = "Source : %@";
 "Source: %lld" = "Source : %lld";
 "Sources" = "Sources";
@@ -830,6 +847,7 @@
 "Still searching…" = "Recherche en cours…";
 "Stop" = "Arrêter";
 "Stop casting" = "Arrêter la diffusion";
+"Stop listening" = "Arrêter l'écoute";
 "Stop recording" = "Arrêter l'enregistrement";
 "Storage" = "Stockage";
 "StreamForge can't look for devices on your network. Turn on Local Network for it in the iPhone's Settings." = "StreamForge ne peut pas chercher d'appareils sur votre réseau. Activez Réseau local pour l'app dans les Réglages de l'iPhone.";
@@ -843,6 +861,7 @@
 "Subtitle size" = "Taille des sous-titres";
 "Subtitle style" = "Style des sous-titres";
 "Subtitles" = "Sous-titres";
+"Subtitles read aloud" = "Sous-titres lus à voix haute";
 "Switch Profile…" = "Changer de profil…";
 "Switch profile" = "Changer de profil";
 "Switch profile…" = "Changer de profil…";
@@ -856,6 +875,10 @@
 "TMDB, ratings, Trakt account" = "TMDB, notes, compte Trakt";
 "TV guide" = "Guide TV";
 "TV remote" = "Télécommande TV";
+"Tap Sound later when the voice speaks before the actors do." = "Touchez Son plus tard si la voix parle avant les acteurs.";
+"Tap Sound later when you hear the words before the lips move. It is kept for these earphones." = "Touchez Son plus tard si vous entendez les mots avant que les lèvres bougent. C'est gardé pour ces écouteurs.";
+"Tap sound later when the voice speaks before the actors do." = "Touchez Son plus tard si la voix parle avant les acteurs.";
+"Tap sound later when you hear the words before the lips move. it is kept for these earphones." = "Touchez Son plus tard si vous entendez les mots avant que les lèvres bougent. C'est gardé pour ces écouteurs.";
 "Tap the clock next to a channel, then Add to favorites." = "Touchez l'horloge à côté d'une chaîne, puis Ajouter aux favoris.";
 "Tap the clock next to a channel, then add to favorites." = "Touchez l'horloge à côté d'une chaîne, puis Ajouter aux favoris.";
 "Tap to pair" = "Touchez pour associer";
@@ -885,6 +908,11 @@
 "The dashboard on a phone or tablet has everything the server's web page has, such as playlists, Dispatcharr servers and default settings." = "Le tableau de bord sur téléphone ou tablette contient tout ce que propose la page web du serveur, comme les playlists, les serveurs Dispatcharr et les réglages par défaut.";
 "The dashboard on a phone or tablet has everything the server's web page has, such as playlists, dispatcharr servers and default settings." = "Le tableau de bord sur téléphone ou tablette contient tout ce que propose la page web du serveur, comme les playlists, les serveurs Dispatcharr et les réglages par défaut.";
 "The download failed" = "Le téléchargement a échoué";
+"The film's own soundtracks" = "Les pistes audio du film";
+"The first listener makes the TV pause for a moment." = "La TV s'arrête un instant quand la première personne écoute.";
+"The first listener makes the tv pause for a moment." = "La TV s'arrête un instant quand la première personne écoute.";
+"The iPhone couldn't play this soundtrack." = "L'iPhone n'a pas pu lire cette piste audio.";
+"The iphone couldn't play this soundtrack." = "L'iPhone n'a pas pu lire cette piste audio.";
 "The microphone is off" = "Le micro est désactivé";
 "The next %@ episodes are kept on this device" = "Les %@ prochains épisodes sont gardés sur cet appareil";
 "The next %lld episodes are kept on this device" = "Les %lld prochains épisodes sont gardés sur cet appareil";
@@ -896,6 +924,7 @@
 "The same library on every device" = "La même bibliothèque partout";
 "The server is on but has a problem. Restart Dispatcharr, or ask whoever runs it." = "Le serveur est allumé mais a un problème. Redémarrez Dispatcharr, ou demandez à la personne qui le gère.";
 "The server is on but has a problem. restart dispatcharr, or ask whoever runs it." = "Le serveur est allumé mais a un problème. Redémarrez Dispatcharr, ou demandez à la personne qui le gère.";
+"The soundtracks of this film can't be played here, but its subtitles can be read aloud." = "Les pistes audio de ce film ne peuvent pas être lues ici, mais ses sous-titres peuvent être lus à voix haute.";
 "The test didn't finish" = "Le test ne s'est pas terminé";
 "The torrent engine isn't running, so nothing can be downloaded." = "Le moteur de torrents ne tourne pas, donc rien ne peut être téléchargé.";
 "The tv can't pair right now. close what it plays, or open streamforge on it again." = "La TV ne peut pas s'associer maintenant. Fermez la lecture ou rouvrez StreamForge dessus.";
@@ -903,6 +932,10 @@
 "The tv doesn't have %lld" = "La TV n'a pas %lld";
 "The tv found no source" = "La TV n'a trouvé aucune source";
 "The tv shows the page i open here" = "La TV affiche la page que j'ouvre ici";
+"The voices are the iPhone's own. Better ones can be downloaded in the iPhone's Settings, under Accessibility." = "Les voix sont celles de l'iPhone. De meilleures se téléchargent dans Réglages > Accessibilité.";
+"The voices are the iphone's own. better ones can be downloaded in the iphone's settings, under accessibility." = "Les voix sont celles de l'iPhone. De meilleures se téléchargent dans Réglages > Accessibilité.";
+"There are no subtitles to read aloud for this film. Add a subtitles add-on to StreamForge to get more." = "Aucun sous-titre à lire à voix haute pour ce film. Ajoutez une extension de sous-titres à StreamForge pour en avoir plus.";
+"There are no subtitles to read aloud for this film. add a subtitles add-on to streamforge to get more." = "Aucun sous-titre à lire à voix haute pour ce film. Ajoutez une extension de sous-titres à StreamForge pour en avoir plus.";
 "There is no account called %@ yet" = "Il n'y a pas encore de compte nommé %@";
 "There is no account called %@ yet. Check the spelling, or create it." = "Il n'y a pas encore de compte nommé %@. Vérifiez l'orthographe ou créez-le.";
 "There is no account called %@ yet. check the spelling, or create it." = "Il n'y a pas encore de compte nommé %@. Vérifiez l'orthographe ou créez-le.";
@@ -923,6 +956,9 @@
 "This channel isn't available in your region." = "Cette chaîne n'est pas disponible dans votre région.";
 "This channel isn't responding" = "Cette chaîne ne répond pas";
 "This device" = "Cet appareil";
+"This film has neither a soundtrack nor subtitles in this language." = "Ce film n'a ni piste audio ni sous-titres dans cette langue.";
+"This film has no soundtrack in this language, and the iPhone has no voice for it." = "Ce film n'a pas de piste audio dans cette langue, et l'iPhone n'a pas de voix pour elle.";
+"This film has no soundtrack in this language, and the iphone has no voice for it." = "Ce film n'a pas de piste audio dans cette langue, et l'iPhone n'a pas de voix pour elle.";
 "This list is empty." = "Cette liste est vide.";
 "This phone shakes with the explosions and engines of a film on the TV. Keep StreamForge open on it: the screen stays on, but dark. It uses some battery." = "Ce téléphone vibre avec les explosions et les moteurs du film sur la TV. Gardez StreamForge ouvert dessus : l'écran reste allumé, mais sombre. Cela consomme un peu de batterie.";
 "This phone shakes with the explosions and engines of a film on the tv. keep streamforge open on it: the screen stays on, but dark. it uses some battery." = "Ce téléphone vibre avec les explosions et les moteurs du film sur la TV. Gardez StreamForge ouvert dessus : l'écran reste allumé, mais sombre. Cela consomme un peu de batterie.";
@@ -939,6 +975,7 @@
 "This week on tmdb" = "Cette semaine sur TMDB";
 "Thriller" = "Thriller";
 "Time for a break" = "C'est l'heure d'une pause";
+"Timing" = "Décalage";
 "Tmdb answers" = "TMDB répond";
 "Tmdb has a problem right now" = "TMDB a un problème en ce moment";
 "Tmdb refused the key" = "TMDB a refusé la clé";
@@ -967,6 +1004,7 @@
 "Try again in a minute." = "Réessayez dans une minute.";
 "Try another mood or length." = "Essayez une autre humeur ou durée.";
 "Try another title or fewer filters." = "Essayez un autre titre ou moins de filtres.";
+"Try other subtitles" = "Essayer d'autres sous-titres";
 "Trying another way…" = "Essai d'une autre façon…";
 "Turn Back On" = "Réactiver";
 "Turn Off" = "Désactiver";
@@ -990,8 +1028,10 @@
 "Up next in %@s" = "À suivre dans %@s";
 "Up next in %llds" = "À suivre dans %llds";
 "Update" = "Mettre à jour";
+"Update StreamForge on the TV to hear its films here." = "Mettez à jour StreamForge sur la TV pour entendre ses films ici.";
 "Update available" = "Mise à jour disponible";
 "Update now" = "Mettre à jour maintenant";
+"Update streamforge on the tv to hear its films here." = "Mettez à jour StreamForge sur la TV pour entendre ses films ici.";
 "Update your sync server, then open StreamForge once at home or with Tailscale connected. Channels with an address on your home network always need the server." = "Mettez à jour votre serveur de synchronisation, puis ouvrez StreamForge une fois à la maison ou avec Tailscale connecté. Les chaînes dont l'adresse est sur votre réseau domestique ont toujours besoin du serveur.";
 "Update your sync server, then open streamforge once at home or with tailscale connected. channels with an address on your home network always need the server." = "Mettez à jour votre serveur de synchronisation, puis ouvrez StreamForge une fois à la maison ou avec Tailscale connecté. Les chaînes dont l'adresse est sur votre réseau domestique ont toujours besoin du serveur.";
 "Use it as the TV's screensaver" = "L'utiliser comme économiseur de la TV";
@@ -1014,6 +1054,7 @@
 "Volume up" = "Monter le volume";
 "Volume −25%" = "Volume −25 %";
 "Waiting for the code…" = "En attente du code…";
+"Waiting for the film" = "En attente du film";
 "Watch" = "Regarder";
 "Watch Full Screen" = "Regarder en plein écran";
 "Watch Together" = "Regarder ensemble";

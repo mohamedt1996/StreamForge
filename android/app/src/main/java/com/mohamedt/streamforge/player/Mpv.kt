@@ -14,7 +14,13 @@ import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Track(val id: Int, val type: String, val title: String?, val lang: String?, val codec: String?, val selected: Boolean, val external: Boolean, val channels: Int?) {
+data class Track(val id: Int, val type: String, val title: String?, val lang: String?, val codec: String?, val selected: Boolean, val external: Boolean, val channels: Int?,
+    /** The file's own number for it. */
+    val source: Long? = null,
+) {
+    /** Subtitles inside the film that are words, not pictures of them. */
+    val isText: Boolean get() = type == "sub" && !external && codec in setOf("subrip", "ass", "ssa", "webvtt", "webvtt-webm", "mov_text", "text")
+
     val label: String
         get() {
             val language = lang?.let { java.util.Locale.forLanguageTag(it).displayLanguage.takeIf { d -> d.isNotBlank() && d != it } ?: it.uppercase() }
@@ -271,9 +277,16 @@ class Mpv(context: Context, private val listener: MpvListener, private val tile:
                 val o = arr.getJSONObject(i)
                 Track(o.optInt("id"), o.optString("type"), o.optString("title").takeIf { it.isNotEmpty() },
                     o.optString("lang").takeIf { it.isNotEmpty() }, o.optString("codec").takeIf { it.isNotEmpty() },
-                    o.optBoolean("selected"), o.optBoolean("external"), o.optInt("demux-channel-count").takeIf { it > 0 })
+                    o.optBoolean("selected"), o.optBoolean("external"), o.optInt("demux-channel-count").takeIf { it > 0 }, o.optLong("src-id", -1).takeIf { it >= 0 })
             }
         }.getOrDefault(emptyList())
+    }
+
+    /** The address of a track that isn't inside the film. */
+    fun externalFile(t: Track): String? {
+        val arr = runCatching { JSONArray(string("track-list")) }.getOrNull() ?: return null
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.optString("type") == t.type && it.optInt("id") == t.id }
+            ?.optString("external-filename")?.takeIf { it.isNotEmpty() }
     }
 
     data class Chapter(val title: String, val time: Double)

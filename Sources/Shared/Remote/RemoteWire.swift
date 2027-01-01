@@ -4,6 +4,10 @@ struct RemoteTrack: Identifiable, Hashable {
     var id: Int
     var name: String
     var on: Bool
+    /// As the file writes it, such as "fre" or "pt-BR".
+    var lang: String?
+    /// Subtitles that are letters, not pictures of them.
+    var text = false
 }
 
 /// What the TV is playing. Times in seconds.
@@ -21,6 +25,12 @@ struct RemotePlaying: Equatable {
     var skip: String?
     var audio: [RemoteTrack] = []
     var subtitles: [RemoteTrack] = []
+    var episode: EpisodeRef?
+    /// The film's file, for finding subtitles that fit it.
+    var file: String?
+    var size: Int64?
+    /// The TV can hand out the film's soundtracks and subtitles (docs/REMOTE.md, "Hearing the film").
+    var shares = false
 }
 
 struct RemoteState: Equatable {
@@ -248,6 +258,10 @@ enum RemoteWire {
         if let v = p.poster { j["poster"] = .string(v.absoluteString) }
         if let v = p.item { j["item"] = item(v) }
         if let v = p.skip { j["skip"] = .string(v) }
+        if let v = p.episode { j["episode"] = episode(v) }
+        if let v = p.file { j["file"] = .string(v) }
+        if let v = p.size { j["size"] = .number(Double(v)) }
+        j["shares"] = .bool(p.shares)
         o["player"] = .object(j)
         return o
     }
@@ -257,19 +271,28 @@ enum RemoteWire {
                             arrows: o["arrows"]?.boolValue ?? false, kids: o["kids"]?.boolValue ?? false, clock: o["clock"]?.boolValue ?? false,
                             shake: o["shake"]?.boolValue ?? false)
         if let p = o["player"] {
-            s.player = RemotePlaying(title: p["title"]?.stringValue ?? "", subtitle: p["subtitle"]?.stringValue, poster: url(p["poster"]), item: item(p["item"]),
+            let shown = Self.item(p["item"])
+            s.player = RemotePlaying(title: p["title"]?.stringValue ?? "", subtitle: p["subtitle"]?.stringValue, poster: url(p["poster"]), item: shown,
                                      live: p["live"]?.boolValue ?? false, paused: p["paused"]?.boolValue ?? false, buffering: p["buffering"]?.boolValue ?? false,
                                      position: p["position"]?.doubleValue ?? 0, duration: p["duration"]?.doubleValue ?? 0, next: p["next"]?.boolValue ?? false,
-                                     skip: p["skip"]?.stringValue, audio: tracks(p["audio"]), subtitles: tracks(p["subtitles"]))
+                                     skip: p["skip"]?.stringValue, audio: tracks(p["audio"]), subtitles: tracks(p["subtitles"]),
+                                     episode: shown.flatMap { episode(p["episode"], item: $0, origin: p["item"]?["origin"]) },
+                                     file: p["file"]?.stringValue, size: p["size"]?.int64Value, shares: p["shares"]?.boolValue ?? false)
         }
         return s
     }
 
     private static func tracks(_ list: [RemoteTrack]) -> SyncJSON {
-        .array(list.map { .object(["id": .integer($0.id), "name": .string($0.name), "on": .bool($0.on)]) })
+        .array(list.map {
+            var o: Message = ["id": .integer($0.id), "name": .string($0.name), "on": .bool($0.on)]
+            if let v = $0.lang { o["lang"] = .string(v) }
+            if $0.text { o["text"] = .bool(true) }
+            return .object(o)
+        })
     }
 
     private static func tracks(_ v: SyncJSON?) -> [RemoteTrack] {
-        list(v).compactMap { t in t["id"]?.intValue.map { RemoteTrack(id: $0, name: t["name"]?.stringValue ?? "", on: t["on"]?.boolValue ?? false) } }
+        list(v).compactMap { t in t["id"]?.intValue.map { RemoteTrack(id: $0, name: t["name"]?.stringValue ?? "", on: t["on"]?.boolValue ?? false,
+                                                                                lang: t["lang"]?.stringValue, text: t["text"]?.boolValue ?? false) } }
     }
 }
