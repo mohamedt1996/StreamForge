@@ -113,7 +113,8 @@ class FilmPulse {
         val top = min(20.0, next.last() - normal)
         var flicker = 0.0
         for (j in i until i + AHEAD) flicker += min(10.0, abs(frames[j].low - (frames[j - 1].low + frames[j + 1].low) / 2))
-        return 0.29 * hold + 0.54 * min(3.5, flicker / AHEAD) + 0.148 * top + 3.34
+        // Loud against the voices of this film counts most, and how loud it is in itself a little.
+        return 0.257 * min(12.0, hold - normal) + 0.098 * hold + 1.162 * min(3.5, flicker / AHEAD) + 0.165 * top - 2.95
     }
 
     companion object {
