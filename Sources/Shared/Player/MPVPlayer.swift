@@ -268,6 +268,45 @@ final class MPVPlayer {
             mpv_set_property_string(mpv, "demuxer-max-back-bytes", "\(max(32, options.cacheMB / 3))MiB")
         }
         command("loadfile", target, "replace")
+        if ahead == .asked { stopAsking() }
+        ahead = nil
+    }
+
+    // MARK: The next file
+
+    private enum Ahead { case asked, reading }
+    private var ahead: Ahead?
+
+    /// Everything up to the end is in memory, so the connection is free, and nothing was loaded ahead yet.
+    var canLoadAhead: Bool { ahead == nil && (node("demuxer-cache-state") as? [String: Any])?["eof"] as? Bool == true }
+
+    /// Opens another file and reads its start while this one plays to its end. A `load` of the same address goes on with it.
+    @MainActor
+    func loadAhead(_ url: URL, headers: [String: String], megabytes: Int) {
+        guard let mpv = handle, ahead == nil else { return }
+        ahead = .asked
+        // Applies to both files. The one playing needs no more.
+        mpv_set_property_string(mpv, "demuxer-max-bytes", "\(megabytes)MiB")
+        mpv_set_property_string(mpv, "keep-open", "always")
+        mpv_set_property_string(mpv, "prefetch-playlist", "yes")
+        command("loadfile", Self.prepare(mpv, url, headers: headers, tv: false, plan: nil), "append")
+    }
+
+    /// A moment later: mpv is reading, and no longer needs the entry. It would play it by itself if this file failed.
+    /// `url` and `headers`: those of the file that plays.
+    @MainActor
+    func settleAhead(_ url: URL, headers: [String: String]) {
+        guard let mpv = handle, ahead == .asked else { return }
+        ahead = .reading
+        command("playlist-clear")
+        stopAsking()
+        _ = Self.prepare(mpv, url, headers: headers, tv: false, plan: nil)
+    }
+
+    /// Commands, so that they wait for the one before.
+    private func stopAsking() {
+        command("set", "prefetch-playlist", "no")
+        command("set", "keep-open", "yes")
     }
 
     /// Sets what belongs to one address, and returns what to open: with a plan for a live channel, that.

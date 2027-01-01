@@ -312,6 +312,13 @@ object TorrServer {
         return url to hash
     }
 
+    /** Finds the peers of a torrent that may play next. With [loads], the engine also fetches the start and the end of its file. */
+    suspend fun prepare(source: TorrentSource, loads: Boolean) {
+        val (url, _) = resolve(source) {}
+        // Answers once it is there.
+        if (loads) Http.text(url.removeSuffix("&play") + "&preload", authHeaders, timeoutSeconds = 120)
+    }
+
     private fun pickFile(files: List<TorrentFile>, s: TorrentSource): TorrentFile? {
         s.fileIdx?.let { idx -> files.firstOrNull { it.id == idx + 1 }?.let { if (it.isVideo || files.size == 1) return it } }
         s.filename?.lowercase()?.let { n -> files.firstOrNull { it.name.lowercase() == n }?.let { return it } }
