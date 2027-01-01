@@ -3,6 +3,31 @@ import AVFoundation
 import Foundation
 import Observation
 
+/// Plays nothing, all the time: iOS puts an app that isn't on screen to sleep as soon as it is silent, such as
+/// between two episodes.
+private final class Quiet {
+    let engine = AVAudioEngine()
+    private var triedAt = -Double.infinity
+
+    init() {
+        let nothing = AVAudioSourceNode { isSilence, _, _, list in
+            isSilence.pointee = true
+            for b in UnsafeMutableAudioBufferListPointer(list) { memset(b.mData, 0, Int(b.mDataByteSize)) }
+            return noErr
+        }
+        engine.attach(nothing)
+        engine.connect(nothing, to: engine.mainMixerNode, format: nil)
+    }
+
+    /// Another player in the app, or a phone call, may have stopped it.
+    func keep() {
+        guard !engine.isRunning, FilmClock.now - triedAt > 1 else { return }
+        triedAt = FilmClock.now
+        try? AVAudioSession.sharedInstance().setActive(true)
+        try? engine.start()
+    }
+}
+
 /// This device plays the film's sound in the language its listener picked, in step with the picture on the TV:
 /// one of the film's own soundtracks, or else its subtitles read aloud (docs/REMOTE.md, "Hearing the film").
 @MainActor
@@ -71,6 +96,7 @@ final class FilmListener {
 
     private let remote = RemotePhone.shared
     private var loop: Task<Void, Never>?
+    private var quiet: Quiet?
     private var sound: FilmSound?
     private var voice: FilmVoice?
     private var pipe: SoundPipe?
@@ -126,6 +152,7 @@ final class FilmListener {
         idleSince = nil
         session()
         observe()
+        quiet = Quiet()
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 self?.tick()
@@ -142,6 +169,8 @@ final class FilmListener {
         silence()
         sound?.close()
         sound = nil
+        quiet?.engine.stop()
+        quiet = nil
         linking?.cancel()
         linking = nil
         link?.close()
@@ -230,9 +259,11 @@ final class FilmListener {
     private func tick() {
         guard let choice else { return }
         let now = FilmClock.now
+        quiet?.keep()
         guard remote.isActive else { return idle(.away, now, atMost: 120) }
-        connectSound(now)
         guard let p = remote.state.player, !p.live else { return idle(.waiting, now, atMost: 15 * 60) }
+        // Another TV app would take it for the remote's own connection, and close that.
+        if p.shares { connectSound(now) }
         let clock = remote.clock
         guard clock.isReady, let number = clock.film else { return }
         let new = Film(number: number, item: p.item?.id, episode: p.episode, audio: p.audio, text: p.subtitles, shares: p.shares)
@@ -315,7 +346,9 @@ final class FilmListener {
         guard let language = c.language, voices.contains(language) else {
             return fail("This film has no soundtrack in this language, and the iPhone has no voice for it.")
         }
-        if p.shares, let t = p.subtitles.first(where: { $0.text && SpokenLanguage.code($0.lang) == language && !refused.contains(.text($0.id)) }) {
+        let texts = p.subtitles.filter { $0.text && SpokenLanguage.code($0.lang) == language && !refused.contains(.text($0.id)) }
+        // Some only translate the signs, or the few lines that are in yet another language.
+        if p.shares, let t = texts.first(where: { $0.name.range(of: "forced|signs|songs", options: [.regularExpression, .caseInsensitive]) == nil }) ?? texts.first {
             guard kind != .text(t.id), link != nil else { return }
             silence()
             voice = FilmVoice(language: language)
@@ -363,9 +396,11 @@ final class FilmListener {
             files = []
             return
         }
-        let id = p.episode.map { e in e.stremioVideoID ?? item.imdbID.map { "\($0):\(e.season):\(e.episode)" } } ?? item.stremioID
-        guard filesFor != id ?? item.id else { return }
-        filesFor = id ?? item.id
+        let id: String?
+        if let e = p.episode { id = e.stremioVideoID ?? item.imdbID.map { "\($0):\(e.season):\(e.episode)" } } else { id = item.type == .movie ? item.stremioID : nil }
+        let about = id ?? item.id + (p.episode?.id ?? "")
+        guard filesFor != about else { return }
+        filesFor = about
         files = []
         fetching?.cancel()
         isLooking = false

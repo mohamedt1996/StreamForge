@@ -10,6 +10,7 @@ final class FilmVoice {
     private let synthesizer = AVSpeechSynthesizer()
     private let voice: AVSpeechSynthesisVoice
     private var format: AVAudioFormat?
+    private var triedAt = -Double.infinity
 
     private(set) var lines: [SpokenLine] = []
     /// Lines turned into sound ahead of their moment, by when they begin. Nil: the voice has nothing to say for it.
@@ -133,8 +134,8 @@ final class FilmVoice {
             engine.connect(pace, to: engine.mainMixerNode, format: wanted)
             format = wanted
         }
-        guard !engine.isRunning else { return }
-        engine.prepare()
+        guard !engine.isRunning, FilmClock.now - triedAt > 1 else { return }
+        triedAt = FilmClock.now
         // Fails during a phone call; the next time will do.
         try? engine.start()
     }

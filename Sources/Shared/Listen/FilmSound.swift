@@ -96,7 +96,7 @@ final class FilmSound {
         self.handle = handle
         mpv_request_log_messages(handle, "no")
         for (name, value) in [
-            "vid": "no", "sid": "no", "pause": "yes", "idle": "yes", "keep-open": "yes", "ytdl": "no", "input-default-bindings": "no",
+            "vid": "no", "sid": "no", "pause": "yes", "idle": "yes", "keep-open": "yes", "keep-open-pause": "no", "ytdl": "no", "input-default-bindings": "no",
             "hr-seek": "yes",
             // The film's own times, not counted from where this begins.
             "rebase-start-time": "no",
@@ -247,7 +247,7 @@ final class FilmSound {
         let want = film - later
         if turn != clock.turns {
             // An address can be read from anywhere once it is open. From the TV it has to be here already, or on its way.
-            let ready = pipe == nil ? double("duration") != nil : has(max(0, want) + zero)
+            let ready = pipe == nil ? double("duration") != nil : has(max(0, want) + zero + 0.2)
             guard ready else { return now - loadedAt > 5 ? .data : .nothing }
             turn = clock.turns
             act(step.begin(at: now), clock: clock, later: later)
