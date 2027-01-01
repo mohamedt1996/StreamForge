@@ -46,6 +46,10 @@ final class ListenBench: XCTestCase {
 
     func testListen() async throws {
         try? FileManager.default.createDirectory(at: desk, withIntermediateDirectories: true)
+        // The home page's trailers leave a slow Mac nothing for the rest.
+        AppSettings.shared.values.trailerAutoplayStored = false
+        AppRouter.shared.tab = .settings
+        await wait(5)
         say("voices: \(FilmVoice.languages().sorted().joined(separator: " "))")
         remote.isOpen = true
         remote.connect(address: "127.0.0.1")
@@ -57,7 +61,9 @@ final class ListenBench: XCTestCase {
         guard await until("film plays on the TV", 60, { (remote.state.player?.position ?? 0) > 3 && remote.state.player?.shares == true }) else { return }
         say("audio \(remote.state.player!.audio) subtitles \(remote.state.player!.subtitles)")
         await ask("shot-remote")
+        say("remote connected \(remote.isActive), still \(String(describing: remote.state.player?.position))")
         listener.start(.init(language: "fr", aloud: false, track: nil))
+        say("started: \(listener.status)")
         _ = await until("French in step", 40) { listener.status == .playing && listener.off != nil }
         let out = AVAudioSession.sharedInstance()
         say("output \(listener.output) loud \(listener.isLoud) latency \(out.outputLatency) buffer \(out.ioBufferDuration) later \(listener.later)")

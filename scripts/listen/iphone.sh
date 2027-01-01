@@ -34,7 +34,10 @@ HELP=$!
 
 # listen <name>: the test, and what was heard meanwhile.
 listen() {
+  # When nothing was said for a while: where does it hang?
+  ( sleep 60; n=0; while sleep 10; do m=$(grep -c "LISTEN " $1.log); [ "$m" = "$n" ] && q=$((${q:-0}+1)) || q=0; n=$m; [ "$q" = 5 ] && { uptime; sample StreamForge 2 -file /tmp/hang.txt >/dev/null 2>&1; echo "HANG after:"; grep "LISTEN " $1.log | tail -1 | cut -c1-200; grep -A45 "Thread_.*main-thread" /tmp/hang.txt | cut -c1-170 | head -45; }; done ) & local W=$!
   timeout 900 xcodebuild test-without-building "${ARGS[@]}" -only-testing:StreamForgeTests/ListenBench > $1.log 2>&1; local S=$?
+  kill $W; python3 scripts/listen/crash.py
   echo "== $1"; grep -E "LISTEN |error:|Executed|crash" $1.log | sed 's/.*LISTEN /  /' | awk '!x[$0]++' | cut -c1-600 | head -90
   grep -q "LISTEN " $1.log || tail -25 $1.log | cut -c1-400
   [ ! -s /tmp/listen/room.wav ] || { python3 scripts/listen/room.py /tmp/listen/room.wav /tmp/films/n1.wav /tmp/films/n2.wav; mv /tmp/listen/room.wav /tmp/listen/$1.wav; }
