@@ -40,7 +40,9 @@ class SubtitleSync(private val context: Context, private val scope: CoroutineSco
     /** Called when a subtitle was moved, with the shift. */
     var onMoved: (Double) -> Unit = {}
 
-    private val plan = SyncPlan()
+    /** A weak TV gets small pieces, so the picture never waits. */
+    private val plan = if (Perf.lowEnd(context)) SyncPlan(3e6) else SyncPlan()
+    private var hearing = Hearing()
     private val fits = HashMap<String, SubtitleFit>()
     /** Subtitles the viewer moved or put back by hand: theirs stays. */
     private val left = HashSet<String>()
@@ -56,14 +58,14 @@ class SubtitleSync(private val context: Context, private val scope: CoroutineSco
     fun clear() {
         listening?.cancel(); listening = null
         reading?.cancel(); reading = null
-        plan.clear(); fits.clear(); left.clear()
+        plan.clear(); hearing = Hearing(); fits.clear(); left.clear()
         address = null; times = null; broken = 0
         state = State.OFF
         move(0.0)
     }
 
     /** Another sound track: what was heard no longer counts, what was found does. */
-    fun newSound() { listening?.cancel(); listening = null; plan.clear() }
+    fun newSound() { listening?.cancel(); listening = null; plan.clear(); hearing = Hearing() }
 
     /** The viewer set the delay by hand: nothing moves by itself any more, only a known drift goes on. */
     fun leave() {
@@ -98,10 +100,11 @@ class SubtitleSync(private val context: Context, private val scope: CoroutineSco
         if (!plan.wants(position)) { if (fits[a] == null && state == State.LISTENING) state = State.UNSURE; return }
         val piece = if (due) null else plan.next(position, duration, loaded()) ?: return
         due = false
+        val hearing = hearing
         listening = scope.launch {
             try {
                 if (piece != null) {
-                    val voices = withContext(Dispatchers.IO) { listen(piece) }
+                    val voices = withContext(Dispatchers.IO) { listen(piece, hearing) }
                     if (voices == null) { broken++; if (broken >= 3 && fits[a] == null) state = State.UNSURE; return@launch }
                     broken = 0
                     plan.add(voices.first, voices.second, piece.to)
@@ -148,9 +151,10 @@ class SubtitleSync(private val context: Context, private val scope: CoroutineSco
     private fun wanted(fit: SubtitleFit, position: Double) = if (fit.rate == 1.0 && abs(fit.shift) < SyncPlan.SAME) 0.0 else fit.delayAt(position)
 
     private fun found(a: String, fit: SubtitleFit, position: Double) {
-        val before = fits[a]?.let { wanted(it, position) } ?: 0.0
+        val known = fits[a]
+        val before = known?.let { wanted(it, position) } ?: 0.0
         val after = wanted(fit, position)
-        plan.settled(position)
+        plan.settled(position, known != null && abs(after - before) < SyncPlan.WORTH_SAYING)
         fits[a] = fit
         state = if (after == 0.0) State.IN_TIME else State.MOVED
         move(after)
@@ -176,15 +180,15 @@ class SubtitleSync(private val context: Context, private val scope: CoroutineSco
     }.getOrNull()
 
     /** Where the piece really starts, and how likely somebody speaks from there on. */
-    private fun listen(piece: SyncPlan.Piece): Pair<Double, FloatArray>? {
+    private fun listen(piece: SyncPlan.Piece, hearing: Hearing): Pair<Double, FloatArray>? {
         val folder = File(context.cacheDir, "listen").apply { mkdirs() }
-        val film = File(folder, "piece.mkv"); val sound = File(folder, "piece.wav")
+        val film = File.createTempFile("piece", ".mkv", folder); val sound = File(film.path + ".wav")
         try {
             val start = mpv.writeLoaded(piece.from, piece.to, film.path) ?: return null
             if (film.length() == 0L) return null
             play(film, sound)
             val samples = if (sound.exists()) VoiceDetector.voiceChannel(sound.readBytes()) else null
-            return samples?.let { VoiceDetector.listen(it) }?.takeIf { it.isNotEmpty() }?.let { start to it }
+            return samples?.let { hearing.hear(start, it) }?.takeIf { it.second.isNotEmpty() }
         } finally {
             film.delete(); sound.delete()
         }

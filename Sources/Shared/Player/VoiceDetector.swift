@@ -103,6 +103,26 @@ enum VoiceDetector {
     }
 }
 
+/// Puts pieces that follow each other together: the detector needs to hear about half a minute to know what is usual.
+struct Hearing {
+    private static let longest = 30
+    private var start = 0.0
+    private var sound: [Float] = []
+
+    /// `piece` starts at `at` seconds. Returns how likely somebody speaks, and the second from which.
+    mutating func hear(at: Double, _ piece: [Float]) -> (start: Double, voice: [Float]) {
+        let rate = VoiceDetector.rate
+        var before = sound.isEmpty ? 0 : Int(((at - start) * Double(rate)).rounded())
+        if before < 0 || before > sound.count + rate { before = 0 }
+        // A moment between two pieces sounds like the one before it.
+        if before > sound.count { let old = sound; for i in old.count..<before { sound.append(old[max(0, 2 * old.count - 1 - i)]) } }
+        let from = min(before, max(0, before + piece.count - Self.longest * rate))
+        sound = Array(sound[from..<before]) + piece
+        start = at - Double(before - from) / Double(rate)
+        return (start, VoiceDetector.listen(sound))
+    }
+}
+
 /// Layers of weighted sums over neighbouring moments, wider with each layer. Learned by scripts/subsync, see there.
 enum VoiceNet {
     private struct Layer { let inputs: Int, outputs: Int, width: Int, gap: Int, weights: [Float], offsets: [Float] }

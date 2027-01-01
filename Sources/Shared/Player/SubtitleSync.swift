@@ -20,6 +20,7 @@ final class SubtitleSync {
 
     @ObservationIgnored private weak var player: MPVPlayer?
     @ObservationIgnored private var plan = SyncPlan()
+    @ObservationIgnored private var hearing = Hearing()
     @ObservationIgnored private var fits: [String: SubtitleFit] = [:]
     /// Subtitles the viewer moved or put back by hand: theirs stays.
     @ObservationIgnored private var left: Set<String> = []
@@ -46,7 +47,7 @@ final class SubtitleSync {
     /// Another sound track: what was heard no longer counts, what was found does.
     func newSound() {
         listening?.cancel(); listening = nil
-        plan.clear()
+        plan.clear(); hearing = Hearing()
     }
 
     /// The viewer set the delay by hand: nothing moves by itself any more, only a known drift goes on.
@@ -87,11 +88,13 @@ final class SubtitleSync {
         let piece = due ? nil : plan.next(position: position, duration: duration, loaded: loaded())
         guard due || piece != nil else { return }
         due = false
+        let hearing = hearing
         listening = Task { [weak self] in
-            let heard = await Task.detached(priority: .utility) { piece.flatMap { Self.listen(player, $0) } }.value
+            let heard = await Task.detached(priority: .utility) { piece.flatMap { Self.listen(player, $0, hearing) } }.value
             guard let self, !Task.isCancelled else { return }
             if let heard, let piece {
                 self.broken = 0
+                self.hearing = heard.hearing
                 self.plan.add(start: heard.start, voice: heard.voice, end: piece.to)
             }
             if heard != nil || piece == nil {
@@ -130,8 +133,9 @@ final class SubtitleSync {
     }
 
     private func found(_ a: String, _ fit: SubtitleFit, _ position: Double) {
-        let before = fits[a].map { Self.wanted($0, position) } ?? 0, after = Self.wanted(fit, position)
-        plan.settled(at: position)
+        let known = fits[a]
+        let before = known.map { Self.wanted($0, position) } ?? 0, after = Self.wanted(fit, position)
+        plan.settled(at: position, asBefore: known != nil && abs(after - before) < SyncPlan.worthSaying)
         fits[a] = fit
         state = after == 0 ? .inTime : .moved
         move(to: after)
@@ -158,7 +162,7 @@ final class SubtitleSync {
     }
 
     /// Where the piece really starts, and how likely somebody speaks from there on.
-    nonisolated private static func listen(_ player: MPVPlayer, _ piece: SyncPlan.Piece) -> (start: Double, voice: [Float])? {
+    nonisolated private static func listen(_ player: MPVPlayer, _ piece: SyncPlan.Piece, _ hearing: Hearing) -> (start: Double, voice: [Float], hearing: Hearing)? {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("listen-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -166,8 +170,9 @@ final class SubtitleSync {
         guard let start = player.writeLoaded(from: piece.from, to: piece.to, path: film.path) else { return nil }
         play(film, into: sound)
         guard let wav = try? Data(contentsOf: sound), let samples = VoiceDetector.voiceChannel(wav: wav) else { return nil }
-        let voice = VoiceDetector.listen(samples)
-        return voice.isEmpty ? nil : (start, voice)
+        var hearing = hearing
+        let (from, voice) = hearing.hear(at: start, samples)
+        return voice.isEmpty ? nil : (from, voice, hearing)
     }
 
     /// A second player without picture or loudspeaker: as fast as it can, into a file.

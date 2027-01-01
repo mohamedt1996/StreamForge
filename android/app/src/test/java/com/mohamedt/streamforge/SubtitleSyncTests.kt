@@ -1,6 +1,7 @@
 package com.mohamedt.streamforge
 
 import com.mohamedt.streamforge.player.HeardVoices
+import com.mohamedt.streamforge.player.Hearing
 import com.mohamedt.streamforge.player.Loaded
 import com.mohamedt.streamforge.player.SubtitleFit
 import com.mohamedt.streamforge.player.SubtitleTimes
@@ -105,7 +106,7 @@ class SubtitleSyncTests {
 
     @Test fun listensToWhatIsLoadedAroundTheViewer() {
         val plan = SyncPlan()
-        fun loaded(a: Double, b: Double, rate: Double = 600_000.0, end: Boolean = false) = Loaded(listOf(a..b), ((b - a) * rate).toLong(), end)
+        fun loaded(a: Double, b: Double, rate: Double = 250_000.0, end: Boolean = false) = Loaded(listOf(a..b), ((b - a) * rate).toLong(), end)
         // Nothing while the film itself waits for data.
         assertNull(plan.next(1000.0, 6000.0, loaded(990.0, 1005.0)))
         assertNull(plan.next(1000.0, 6000.0, null))
@@ -117,6 +118,8 @@ class SubtitleSyncTests {
         assertEquals(1000.5, piece.from, 1e-6)
         // A film of 70 Mbit/s comes in smaller pieces.
         assertEquals(4.0, SyncPlan().next(1000.0, 6000.0, loaded(980.0, 1020.0, 9e6))!!.let { it.to - it.from }, 1e-6)
+        // A weak TV writes less at a time.
+        assertEquals(12.0, SyncPlan(3e6).next(1000.0, 6000.0, loaded(980.0, 1100.0))!!.let { it.to - it.from }, 1e-6)
         // The rest of a film, however short.
         assertEquals(5990.0, SyncPlan().next(5980.0, 5991.0, loaded(5970.0, 5990.0))!!.to, 1e-6)
     }
@@ -128,7 +131,14 @@ class SubtitleSyncTests {
         assertFalse(plan.wants(400.0)); assertTrue(plan.wants(700.0))
         // A second look without an answer ends, and what was found stays.
         repeat(13) { plan.add(700.0 + it * 20, FloatArray(1000), 720.0 + it * 20) }
-        assertFalse(plan.wants(720.0)); assertFalse(plan.wants(1000.0)); assertTrue(plan.wants(1300.0))
+        assertFalse(plan.wants(720.0)); assertFalse(plan.wants(1300.0)); assertTrue(plan.wants(1700.0))
+        // The same answer again and again: looks grow rarer. Another one: back to the start.
+        plan.settled(1300.0, asBefore = true); assertFalse(plan.wants(2000.0)); assertTrue(plan.wants(3300.0))
+        plan.settled(3300.0); assertTrue(plan.wants(3800.0))
+        // What is heard twice counts once.
+        val twice = SyncPlan()
+        twice.add(0.0, FloatArray(1000), 20.0); twice.add(10.0, FloatArray(1000), 30.0); twice.add(5.0, FloatArray(1000), 25.0)
+        assertEquals(30.0, twice.progress, 1e-6)
         // A film whose voices never fit.
         val hopeless = SyncPlan()
         repeat(31) { hopeless.add(it * 20.0, FloatArray(1000), (it + 1) * 20.0) }
@@ -154,6 +164,20 @@ class SubtitleSyncTests {
         assertEquals(1 + (8000 * 12 - 256) / 160, voice.size)
         // From scripts/subsync/export.py, which holds the detector as it was taught.
         for ((i, value) in EXPECTED) assertEquals("at $i", value, voice[i], 0.03f)
+    }
+
+    @Test fun hearsTheSameInSmallPieces() {
+        val sound = sound(); val whole = VoiceDetector.listen(sound); val hearing = Hearing()
+        for (at in 0 until 12 step 4) {
+            // Each begins a little late, as between two keyframes.
+            val from = at * 8000 + if (at > 0) 1600 else 0
+            val (start, voice) = hearing.hear(100.0 + from / 8000.0, sound.copyOfRange(from, (at + 4) * 8000))
+            assertEquals(100.0, start, 1e-3)
+            if (at == 8) { assertEquals(whole.size, voice.size); assertTrue(voice.indices.count { abs(voice[it] - whole[it]) < 0.2 } > 0.93 * whole.size) }
+        }
+        // Elsewhere in the film it starts anew, and never holds more than half a minute.
+        assertEquals(500.0, hearing.hear(500.0, sound).first, 1e-6)
+        hearing.hear(512.0, sound); assertEquals(506.0, hearing.hear(524.0, sound).first, 1e-3)
     }
 
     @Test fun takesTheMiddleChannelOfSurroundSound() {

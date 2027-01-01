@@ -120,6 +120,26 @@ object VoiceDetector {
     }
 }
 
+/** Puts pieces that follow each other together: the detector needs to hear about half a minute to know what is usual. */
+class Hearing {
+    private var start = 0.0
+    private var sound = FloatArray(0)
+
+    /** [piece] starts at [at] seconds. Returns how likely somebody speaks, and the second from which. */
+    fun hear(at: Double, piece: FloatArray): Pair<Double, FloatArray> {
+        var before = ((at - start) * VoiceDetector.RATE).roundToInt()
+        if (sound.isEmpty() || before <= 0 || before > sound.size + VoiceDetector.RATE) before = 0
+        val from = max(0, before + piece.size - LONGEST * VoiceDetector.RATE).coerceAtMost(before)
+        val old = sound; val kept = before - from
+        // A moment between two pieces sounds like the one before it.
+        sound = FloatArray(kept + piece.size) { i -> if (i >= kept) piece[i - kept] else (from + i).let { if (it < old.size) old[it] else old[max(0, 2 * old.size - 1 - it)] } }
+        start = at - kept.toDouble() / VoiceDetector.RATE
+        return start to VoiceDetector.listen(sound)
+    }
+
+    private companion object { const val LONGEST = 30 }
+}
+
 /** Layers of weighted sums over neighbouring moments, wider with each layer. Learned by scripts/subsync, see there. */
 internal object VoiceNet {
     private class Layer(val inputs: Int, val outputs: Int, val width: Int, val gap: Int, val weights: FloatArray, val offsets: FloatArray)

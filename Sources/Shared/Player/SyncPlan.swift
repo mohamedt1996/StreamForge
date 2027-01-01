@@ -7,12 +7,13 @@ struct SyncPlan {
     struct Loaded { var ranges: [ClosedRange<Double>]; var bytes: Double; var toTheEnd: Bool }
     private struct Heard { var start: Double; var end: Double; var voice: [Float] }
 
-    /// Seconds of film listened to at a time, and the most such a piece may weigh.
+    /// Seconds of film listened to at a time, and the most such a piece may weigh: the player waits while it is written.
     private static let piece = 20.0
-    private static let mostBytes = 12e6
+    private static let mostBytes = 6e6
     private static let window = 300.0
     /// Seconds of film after which a subtitle that is set is checked again.
     private static let again = 480.0
+    private static let longestPause = 1920.0
     private static let enough = 240.0
     private static let giveUp = 600.0
     /// Closer than this nobody sees a difference.
@@ -24,21 +25,26 @@ struct SyncPlan {
     private var fresh = 0
     /// Where the last decision was made, or the last attempt given up.
     private var decidedAt: Double?
+    /// Seconds of film until the next look: more each time nothing has changed.
+    private var pause = again
     /// Seconds of film heard since the last decision.
     private(set) var progress = 0.0
 
     mutating func clear() { heard = []; again() }
 
     /// Another subtitle, or another try: what was heard so far counts for it too.
-    mutating func again() { fresh = 0; decidedAt = nil; progress = 0 }
+    mutating func again() { fresh = 0; decidedAt = nil; progress = 0; pause = Self.again }
 
-    /// Decided here: look again further on, for a subtitle that drifts or was made for another cut.
-    mutating func settled(at position: Double) { decidedAt = position; fresh = heard.count; progress = 0 }
+    /// Decided here: look again further on, for a subtitle that drifts or was made for another cut. `asBefore`: with the same answer.
+    mutating func settled(at position: Double, asBefore: Bool = false) {
+        pause = asBefore ? min(pause * 2, Self.longestPause) : Self.again
+        decidedAt = position; fresh = heard.count; progress = 0
+    }
 
     mutating func wants(_ position: Double) -> Bool {
         if let at = decidedAt {
-            if abs(position - at) < Self.again { return false }
-            if progress >= Self.enough { settled(at: position); return false }
+            if abs(position - at) < pause { return false }
+            if progress >= Self.enough { settled(at: position, asBefore: true); return false }
         }
         return progress < Self.giveUp || !heard.contains { abs($0.start - position) < Self.again }
     }
@@ -60,13 +66,14 @@ struct SyncPlan {
         return left >= length + 1 ? Piece(from: from, to: from + length) : atEnd && left > 5 ? Piece(from: from, to: end) : nil
     }
 
-    /// `voice` from `start` on, heard for a piece up to `end`.
+    /// `voice` from `start` on, heard for a piece up to `end`. It may say again, and better, what came before.
     mutating func add(start: Double, voice: [Float], end: Double) {
         let to = max(end, start + Double(voice.count) / Double(HeardVoices.perSecond))
+        let known = heard.filter { $0.start <= to && $0.end >= start }.map(\.end).max() ?? start
+        progress += to - max(start, min(to, known))
         heard.append(Heard(start: start, end: to, voice: voice))
-        progress += to - start
         // Far more than one decision needs.
-        while heard.count > 60 { heard.removeFirst(); fresh = max(0, fresh - 1) }
+        while heard.count > 120 { heard.removeFirst(); fresh = max(0, fresh - 1) }
     }
 
     /// What the sound says about this subtitle, when it is clear enough.

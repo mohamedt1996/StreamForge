@@ -7,8 +7,11 @@ import kotlin.math.min
 /** What the player holds: stretches of the film in seconds, and their size together. */
 class Loaded(val ranges: List<ClosedFloatingPointRange<Double>>, val bytes: Long, val toTheEnd: Boolean)
 
-/** For [SubtitleSync]: which piece of the film to listen to next, and when there is enough to go by. */
-class SyncPlan {
+/**
+ * For [SubtitleSync]: which piece of the film to listen to next, and when there is enough to go by.
+ * [mostBytes]: the most a piece may weigh, as the player waits while it is written.
+ */
+class SyncPlan(private val mostBytes: Double = 6e6) {
     class Piece(val from: Double, val to: Double)
     private class Heard(val start: Double, val end: Double, val voice: FloatArray)
 
@@ -17,6 +20,8 @@ class SyncPlan {
     private var fresh = 0
     /** Where the last decision was made, or the last attempt given up. */
     private var decidedAt: Double? = null
+    /** Seconds of film until the next look: more each time nothing has changed. */
+    private var pause = AGAIN
     private var listened = 0.0
 
     /** Seconds of film heard since the last decision. */
@@ -25,13 +30,16 @@ class SyncPlan {
     fun clear() { heard.clear(); again() }
 
     /** Another subtitle, or another try: what was heard so far counts for it too. */
-    fun again() { fresh = 0; decidedAt = null; listened = 0.0 }
+    fun again() { fresh = 0; decidedAt = null; listened = 0.0; pause = AGAIN }
 
-    /** Decided here: look again further on, for a subtitle that drifts or was made for another cut. */
-    fun settled(position: Double) { decidedAt = position; fresh = heard.size; listened = 0.0 }
+    /** Decided here: look again further on, for a subtitle that drifts or was made for another cut. [asBefore]: with the same answer. */
+    fun settled(position: Double, asBefore: Boolean = false) {
+        pause = if (asBefore) min(pause * 2, LONGEST_PAUSE) else AGAIN
+        decidedAt = position; fresh = heard.size; listened = 0.0
+    }
 
     fun wants(position: Double): Boolean {
-        decidedAt?.let { if (abs(position - it) < AGAIN) return false else if (listened >= ENOUGH) { settled(position); return false } }
+        decidedAt?.let { if (abs(position - it) < pause) return false else if (listened >= ENOUGH) { settled(position, true); return false } }
         return listened < GIVE_UP || heard.none { abs(it.start - position) < AGAIN }
     }
 
@@ -46,18 +54,18 @@ class SyncPlan {
         var from = max(range.start, position - 60)
         // A piece starts at the keyframe before: half a second more, or the one just heard would come again.
         for (h in heard.sortedBy { it.start }) if (h.start <= from + 1 && h.end + 0.5 > from) from = h.end + 0.5
-        val length = min(PIECE, max(4.0, MOST_BYTES / max(1.0, loaded.bytes / max(1.0, loaded.ranges.sumOf { it.endInclusive - it.start }))))
+        val length = min(PIECE, max(4.0, mostBytes / max(1.0, loaded.bytes / max(1.0, loaded.ranges.sumOf { it.endInclusive - it.start }))))
         val left = end - from
         return if (left >= length + 1) Piece(from, from + length) else if (atEnd && left > 5) Piece(from, end) else null
     }
 
-    /** [voice] from [start] on, heard for a piece up to [end]. */
+    /** [voice] from [start] on, heard for a piece up to [end]. It may say again, and better, what came before. */
     fun add(start: Double, voice: FloatArray, end: Double) {
         val to = max(end, start + voice.size.toDouble() / HeardVoices.PER_SECOND)
+        listened += to - max(start, min(to, heard.filter { it.start <= to && it.end >= start }.maxOfOrNull { it.end } ?: start))
         heard += Heard(start, to, voice)
-        listened += to - start
         // Far more than one decision needs.
-        while (heard.size > 60) { heard.removeAt(0); fresh = max(0, fresh - 1) }
+        while (heard.size > 120) { heard.removeAt(0); fresh = max(0, fresh - 1) }
     }
 
     /** What the sound says about this subtitle, when it is clear enough. */
@@ -75,12 +83,12 @@ class SyncPlan {
     }
 
     companion object {
-        /** Seconds of film listened to at a time, and the most such a piece may weigh. */
+        /** Seconds of film listened to at a time. */
         private const val PIECE = 20.0
-        private const val MOST_BYTES = 12e6
         private const val WINDOW = 300.0
         /** Seconds of film after which a subtitle that is set is checked again. */
         private const val AGAIN = 480.0
+        private const val LONGEST_PAUSE = 1920.0
         private const val ENOUGH = 240.0
         private const val GIVE_UP = 600.0
         /** Closer than this nobody sees a difference. */

@@ -104,7 +104,7 @@ final class SubtitleSyncTests: XCTestCase {
 
     func testListensToWhatIsLoadedAroundTheViewer() throws {
         var plan = SyncPlan()
-        func loaded(_ a: Double, _ b: Double, rate: Double = 600_000) -> SyncPlan.Loaded { .init(ranges: [a...b], bytes: (b - a) * rate, toTheEnd: false) }
+        func loaded(_ a: Double, _ b: Double, rate: Double = 250_000) -> SyncPlan.Loaded { .init(ranges: [a...b], bytes: (b - a) * rate, toTheEnd: false) }
         // Nothing while the film itself waits for data.
         XCTAssertNil(plan.next(position: 1000, duration: 6000, loaded: loaded(990, 1005)))
         XCTAssertNil(plan.next(position: 1000, duration: 6000, loaded: nil))
@@ -126,7 +126,14 @@ final class SubtitleSyncTests: XCTestCase {
         XCTAssertFalse(plan.wants(400)); XCTAssertTrue(plan.wants(700))
         // A second look without an answer ends, and what was found stays.
         for i in 0..<13 { plan.add(start: 700 + Double(i) * 20, voice: silence, end: 720 + Double(i) * 20) }
-        XCTAssertFalse(plan.wants(720)); XCTAssertFalse(plan.wants(1000)); XCTAssertTrue(plan.wants(1300))
+        XCTAssertFalse(plan.wants(720)); XCTAssertFalse(plan.wants(1300)); XCTAssertTrue(plan.wants(1700))
+        // The same answer again and again: looks grow rarer. Another one: back to the start.
+        plan.settled(at: 1300, asBefore: true); XCTAssertFalse(plan.wants(2000)); XCTAssertTrue(plan.wants(3300))
+        plan.settled(at: 3300); XCTAssertTrue(plan.wants(3800))
+        // What is heard twice counts once.
+        var twice = SyncPlan()
+        twice.add(start: 0, voice: silence, end: 20); twice.add(start: 10, voice: silence, end: 30); twice.add(start: 5, voice: silence, end: 25)
+        XCTAssertEqual(twice.progress, 30, accuracy: 1e-6)
         // A film whose voices never fit.
         var hopeless = SyncPlan()
         for i in 0..<31 { hopeless.add(start: Double(i) * 20, voice: silence, end: Double(i + 1) * 20) }
@@ -153,6 +160,24 @@ final class SubtitleSyncTests: XCTestCase {
         XCTAssertEqual(voice.count, 1 + (8000 * 12 - 256) / 160)
         // From scripts/subsync/export.py, which holds the detector as it was taught.
         for (i, value) in Self.expected { XCTAssertEqual(voice[i], value, accuracy: 0.03, "at \(i)") }
+    }
+
+    func testHearsTheSameInSmallPieces() {
+        let sound = sound(), whole = VoiceDetector.listen(sound)
+        var hearing = Hearing()
+        for at in stride(from: 0, to: 12, by: 4) {
+            // Each begins a little late, as between two keyframes.
+            let from = at * 8000 + (at > 0 ? 1600 : 0)
+            let (start, voice) = hearing.hear(at: 100 + Double(from) / 8000, Array(sound[from..<(at + 4) * 8000]))
+            XCTAssertEqual(start, 100, accuracy: 1e-3)
+            if at == 8 {
+                XCTAssertEqual(voice.count, whole.count)
+                XCTAssertGreaterThan(Double(zip(voice, whole).filter { abs($0 - $1) < 0.2 }.count), 0.93 * Double(whole.count))
+            }
+        }
+        // Elsewhere in the film it starts anew, and never holds more than half a minute.
+        XCTAssertEqual(hearing.hear(at: 500, sound).start, 500, accuracy: 1e-6)
+        _ = hearing.hear(at: 512, sound); XCTAssertEqual(hearing.hear(at: 524, sound).start, 506, accuracy: 1e-3)
     }
 
     func testTakesTheMiddleChannelOfSurroundSound() throws {
