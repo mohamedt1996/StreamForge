@@ -72,6 +72,10 @@ class NextEpisodeBench {
             }
             val wait = if (on != null && over != null) "%.2f s".format((on - over) / 1e9 - 0.3) else "never (${main { p.error }})"
             val at = main { p.positionMs }
+            if (on == null) {
+                say("$name STUCK: ${main { "episode ${p.request.episode?.number} status ${p.status} paused ${p.paused} buffering ${p.buffering} started ${p.started} at ${p.positionMs} of ${p.durationMs} cached ${p.cachedMs}" }}")
+                app.filesDir.listFiles { f -> f.name.startsWith("mpvlog") }!!.maxBy { it.name }.readLines().filter { "[d]" !in it && "swscale" !in it }.takeLast(170).forEach { Log.i("NEXT", "  " + it.take(190)) }
+            }
             Thread.sleep(3000)
             say("$name: wait $wait$note; before the end: looked ${asked}x, loaded ${loaded / 1_000_000} MB, torrents [$peers]; looked ${log(show).count { it.getString("path").endsWith("$show:1:2.json") }}x in all; " +
                 "3 s later at ${(main { p.positionMs } - at) / 1000.0} s more, buffering ${main { p.buffering }}, saved ${main { Library.progress(item, episodes[1])?.position }}")
@@ -100,6 +104,16 @@ class NextEpisodeBench {
         main { Settings.update { it.copy(autoplayNext = false) } }
         run("autoplay off", "tt102", press = true)
         main { Settings.update { it.copy(autoplayNext = true) } }
+    }
+
+    /** Many times, to catch what happens rarely. */
+    @Test fun often() {
+        prepare()
+        repeat(9) { i ->
+            val off = i % 3 != 2
+            main { Settings.update { it.copy(autoplayNext = !off) } }
+            run("$i ${if (off) "autoplay off, Next pressed" else "to the end"}", "tt10$i", press = off)
+        }
     }
 
     /** Run after the computer switched the phone's Wi-Fi off. */
