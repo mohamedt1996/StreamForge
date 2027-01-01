@@ -5,8 +5,8 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import align
 title=lambda n:re.sub(r'\W|_','',re.sub(r'_(\d|ipod)$','',n)).lower()
 FPS=50; D={os.path.basename(p)[:-4]:np.load(p) for p in sorted(glob.glob(sys.argv[1]+'/*.npz'))}; V=np.load(sys.argv[2]); V={k:1/(1+np.exp(-np.clip(V[k].astype(float),-20,20))) for k in V.files}
 subs={(n,l):(align.merge(json.loads(str(D[n]['cues']))[l]),d,r) for n,l,d,r in json.load(open(sys.argv[3]))}
-keys=list(subs); films=sorted({n for n,_ in keys}); print('films',films)
-if os.environ.get('HELD'): films=[n for n in films if n in json.load(open('net.json'))['held']]; print('only films the detector never heard:',films); STEPS=range(2,16)
+STEPS=range(2,16); keys=list(subs); films=sorted({n for n,_ in keys}); print('films',films)
+if os.environ.get('HELD'): films=[n for n in films if n in json.load(open('net.json'))['held']]; print('only films the detector never heard:',films)
 def one(k):
     g=np.random.default_rng(1000+k); n=films[k%len(films)]; mine=[x for x in keys if x[0]==n]; key=mine[g.integers(len(mine))]; c,d,r=subs[key]; end=len(V[n])/FPS
     a=g.uniform(0,max(1,end*.95-300)) if g.random()<.7 else g.uniform(0,min(600,end*.5)); sh=0 if g.random()<.2 else g.uniform(-30,30); pal=g.random()<.2; r2=[25/23.976,23.976/25][g.integers(2)] if pal else 1; wrong=g.random()<.35
