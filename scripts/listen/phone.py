@@ -16,9 +16,9 @@ def ecdh(k, theirs): return k.exchange(ec.ECDH(), ec.EllipticCurvePublicKey.from
 class Link:
     def __init__(s, at=("127.0.0.1", 47180)):
         s.c = socket.create_connection(at, 10); s.c.setsockopt(6, 1, 1); s.c.settimeout(15); s.out = s.into = None; s.lock = threading.Lock()
-    def send(s, m):
+    def send(s, m, raw=False):
         with s.lock:
-            b = json.dumps(m).encode()
+            b = b"\1" + m if raw else json.dumps(m).encode()
             if s.out: b = AESGCM(s.out[0]).encrypt(struct.pack(">IQ", 0, s.out[1]), b, None); s.out[1] += 1
             s.c.sendall(struct.pack(">I", len(b)) + b)
     def exactly(s, n):

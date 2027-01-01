@@ -13,6 +13,7 @@ ffmpeg -v error -y -f lavfi -i "testsrc2=s=640x360:r=25:d=$N" -i n1.wav -i n2.wa
  -metadata:s:a:0 language=eng -metadata:s:a:1 language=fre -metadata:s:a:2 language=ara -metadata:s:s:0 language=eng -metadata:s:s:1 language=ara film.mkv
 ffmpeg -v error -y -i film.mkv -map 0 -c copy -c:a:2 aac -c:s mov_text -movflags +faststart film.mp4
 ffmpeg -v error -y -i film.mkv -map 0:v -map 0:a:0 -map 0:a:1 -c copy film.ts
+for f in film.mkv film.mp4; do for i in 1 2 3; do ffmpeg -v error -y -i $f -map 0:a:$((i-1)) -c copy -cluster_time_limit 1000 -f matroska $f.$i.mka; done; done
 mkdir -p hls; ffmpeg -v error -y -i film.mp4 -map 0:v -map 0:a:0 -map 0:a:2 -c copy -f hls -hls_time 6 -hls_playlist_type vod \
  -var_stream_map "a:0,agroup:s,language:eng,default:yes a:1,agroup:s,language:ara v:0,agroup:s" -master_pl_name master.m3u8 -hls_segment_filename "hls/%v_%03d.ts" hls/%v.m3u8
 mv master.m3u8 hls/ 2>/dev/null || true; ls -la . hls | head -30; cat hls/master.m3u8
