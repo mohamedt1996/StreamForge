@@ -1095,10 +1095,10 @@ class PlayerController(private val context: Context, initial: PlaybackRequest) :
             Mpv.EVENT_START_FILE -> { fileStarted = true; files++ }
             Mpv.EVENT_FILE_LOADED -> {
                 fileLoaded = true; status = null; error = null; refreshTracks(); chapters = mpv.chapters()
-                // Asked to play on at the end of a file, mpv pauses again at once, and the next file would start that way.
-                if (!userPaused && !pausedForBackground) mpv.setFlag("pause", false)
                 // A recovery reload that stays paused never reports "playing": drop the spinner here.
                 if (started && (userPaused || pausedForBackground)) buffering = false
+                // Asked to play on at the end of a file, mpv pauses again at once, and the next file would start that way.
+                if (!userPaused && !pausedForBackground) mpv.setFlag("pause", false)
             }
             // END_FILE of the file being replaced (channel zap, next episode) arrives before START_FILE of the new one: ignore it.
             Mpv.EVENT_END_FILE -> if (fileStarted && recoveryJob == null && liveWay == null && !findingAlternative && error == null) {
