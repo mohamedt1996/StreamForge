@@ -116,6 +116,11 @@ final class FilmSound {
             mpv_terminate_destroy(handle)
             return nil
         }
+        Self.serve(shelf, to: handle)
+    }
+
+    /// The player asks on threads of its own.
+    private nonisolated static func serve(_ shelf: Shelf, to handle: OpaquePointer) {
         mpv_stream_cb_add_ro(handle, "sftv", Unmanaged.passUnretained(shelf).toOpaque()) { shelf, address, info in
             guard let shelf, let address, let info else { return -1 }
             guard let pipe = Unmanaged<Shelf>.fromOpaque(shelf).takeUnretainedValue().take(String(cString: address)) else { return -1 }

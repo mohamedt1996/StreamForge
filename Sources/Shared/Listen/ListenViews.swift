@@ -189,7 +189,7 @@ struct ListenView: View {
         }
     }
 
-    private func list(_ title: String, _ foot: String, @ViewBuilder rows: () -> some View) -> some View {
+    private func list<Rows: View>(_ title: String, _ foot: String, @ViewBuilder rows: () -> Rows) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title.localizedUI).font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondaryText)
             VStack(spacing: 0) { rows() }

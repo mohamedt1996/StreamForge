@@ -150,7 +150,7 @@ final class FilmListener {
         status = .waiting
         remote.followFilm(false)
         remote.staysConnected = false
-        observers.forEach(NotificationCenter.default.removeObserver)
+        for o in observers { NotificationCenter.default.removeObserver(o) }
         observers = []
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
@@ -188,7 +188,7 @@ final class FilmListener {
     func readOutput() {
         let out = AVAudioSession.sharedInstance().currentRoute.outputs.first
         output = out?.portName ?? ""
-        isLoud = out.map { [.builtInSpeaker, .airPlay, .HDMI, .carAudio].contains($0.portType) } ?? true
+        isLoud = out.map { [AVAudioSession.Port.builtInSpeaker, .airPlay, .HDMI, .carAudio].contains($0.portType) } ?? true
         later = (UserDefaults.standard.dictionary(forKey: Self.store) as? [String: Double])?[route] ?? Self.usual
         voices = FilmVoice.languages()
     }
