@@ -1,124 +1,72 @@
 import XCTest
 import SwiftUI
-import Network
+import WebKit
 @testable import StreamForge
 
-/// Opens the iPhone app's pages one after the other with sample titles.
+/// Bench only: real YouTube channels on the iPhone.
 @MainActor
 final class ScreensTests: ScreensCase {
-    private func title(_ id: String, _ tmdb: Int, _ name: String, _ year: Int, _ type: MediaType, _ genres: [String]) -> MediaItem {
-        func art(_ kind: String) -> URL? { URL(string: "https://images.metahub.space/\(kind)/medium/\(id)/img") }
-        return MediaItem(id: "stremio:" + id, type: type, title: name, year: year, poster: art("poster"), backdrop: art("background"), logo: art("logo"),
-                         genres: genres, imdbID: id, tmdbID: tmdb, origin: .stremio(addonID: "com.linvo.cinemeta", metaID: id))
+    private let nasa = YouTubeFollow(id: "UCLA_DiR1FfKNvjuUpBHmylQ", name: "NASA")
+    private let aj = "UCfiwzLy-8yKzIbsmZTzxDgw"
+
+    private struct Box: UIViewRepresentable {
+        let web: WKWebView
+        func makeUIView(context: Context) -> WKWebView { web }
+        func updateUIView(_ web: WKWebView, context: Context) {}
     }
 
-    /// Against the real sync server that run.sh starts: a first account, then the dashboard signed in with it.
-    func testDashboard() async throws {
-        let server = HomeServer.addresses[0]
-        let setup = try await ServerSync.shared.setup(serverURL: server)
-        XCTAssertTrue(setup.setup.needsSetup)
-        await page("sign-in", seconds: 3, ServerSyncView())
-        await page("create-account", seconds: 4, ServerSignUpView(url: server, username: "sara", password: "sample-password"))
-        try await ServerSync.shared.createAccount(serverURL: server, username: "mohamed", password: "sample-password")
-        XCTAssertTrue(ServerSync.shared.isAdmin)
-        do {
-            try await ServerSync.shared.signIn(serverURL: server, username: "nobody", password: "sample-password")
-            XCTFail("signed in without an account")
-        } catch SyncServerError.noAccount {}
-        try await ServerAdmin.addUser("sara", password: "sample-password", admin: false)
-        await page("account", seconds: 4, ServerSyncView())
-        await page("dashboard", seconds: 8, ServerDashboardView())
-        // The page signs in by itself only when the hand-over worked: the server then saw this device open it.
-        let web = try await ServerAdmin.users()
-        XCTAssertEqual(web.count, 2)
-        try await channelFilter(server)
+    func testPlayer() async throws {
+        let p = YouTubePlayer(nasa)
+        let pictures = Task { await page("player-cued", seconds: 14, Box(web: p.view).frame(width: 390, height: 219)) }
+        for _ in 0..<60 where p.videos == nil && !p.unreachable { await wait(0.5) }
+        print("LIVE list", p.videos?.count ?? -1, p.videos?.prefix(4) ?? [], "unreachable", p.unreachable)
+        XCTAssertGreaterThan(p.videos?.count ?? 0, 10)
+        await pictures.value
+        let playing = Task { await page("player-playing", seconds: 14, Box(web: p.view).frame(width: 390, height: 219)) }
+        await wait(1); p.play(1); await wait(10)
+        print("LIVE playing", p.playing, p.current ?? -1)
+        await playing.value
+        p.show(nasa.liveList!)
+        for _ in 0..<40 where p.videos == nil { await wait(0.5) }
+        print("LIVE streams", p.videos?.count ?? -1)
+        XCTAssertNotNil(p.videos)
+        p.stop()
     }
 
-    func testAway() async throws { try await away() }
-
-    private struct SavedCalendar: Codable { var profile: UUID; var at: Date; var entries: [Release] }
-
-    func testTour() async throws {
-        let dune = title("tt15239678", 693134, "Dune: Part Two", 2024, .movie, ["Science Fiction", "Adventure"])
-        let oppenheimer = title("tt15398776", 872585, "Oppenheimer", 2023, .movie, ["Drama", "History"])
-        let severance = title("tt11280740", 95396, "Severance", 2022, .series, ["Drama", "Mystery"])
-        let shogun = title("tt2788316", 126308, "Shōgun", 2024, .series, ["Drama", "War"])
-        let bear = title("tt14452776", 136315, "The Bear", 2022, .series, ["Drama", "Comedy"])
-        let library = LibraryStore.shared, router = AppRouter.shared, remote = RemotePhone.shared
-
-        // Sample dates: the calendar is about what comes next, which changes every week.
-        func day(_ n: Int) -> String {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.dateFormat = "yyyy-MM-dd"
-            return f.string(from: Calendar.current.date(byAdding: .day, value: n, to: Date())!)
+    func testPages() async throws {
+        let server = "http://127.0.0.1:8484", sync = ServerSync.shared, library = LibraryStore.shared
+        try await sync.createAccount(serverURL: server, username: "mohamed", password: "sample-password")
+        await page("live-empty", seconds: 3, LiveTVView())
+        do { _ = try await YouTubeInfo.shared.find("@nasa"); XCTFail("found a name without a key") }
+        catch let e as YouTubeInfo.Problem { print("LIVE name:", e.errorDescription ?? "") }
+        let found = try await YouTubeInfo.shared.find("https://www.youtube.com/channel/" + nasa.id)
+        XCTAssertEqual(found.name, "NASA")
+        library.followYouTube(found, true)
+        await wait(8)
+        func call(_ method: String, _ path: String, _ body: [String: Any]? = nil, _ token: String = "") async throws -> [String: Any] {
+            var r = URLRequest(url: URL(string: server + path)!); r.httpMethod = method
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type"); if !token.isEmpty { r.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+            if let body { r.httpBody = try JSONSerialization.data(withJSONObject: body) }
+            return try JSONSerialization.jsonObject(with: try await URLSession.shared.data(for: r).0) as? [String: Any] ?? [:]
         }
-        func episode(_ s: Int, _ e: Int, _ name: String) -> EpisodeRef { EpisodeRef(id: "s\(s)e\(e)", season: s, episode: e, title: name) }
-        FileStore.save(SavedCalendar(profile: ProfileStore.shared.activeProfileID, at: Date(), entries: [
-            Release(item: bear, date: day(-3), kind: .episode, episode: episode(5, 1, "Sample episode")),
-            Release(item: severance, date: day(0), kind: .episode, episode: episode(3, 1, "Sample episode")),
-            Release(item: shogun, date: day(1), kind: .episode, episode: episode(2, 4, "Sample episode")),
-            Release(item: dune, date: day(5), kind: .home),
-            Release(item: severance, date: day(7), kind: .episode, episode: episode(3, 2, "Sample episode")),
-        ]), "calendar.json")
-
-        _ = try? await AddonManager.shared.install(from: "https://v3-cinemeta.strem.io/manifest.json")
-        for item in [shogun, bear, dune, severance] where !library.isFavorite(item) { library.toggleFavorite(item) }
-        library.updateProgress(item: oppenheimer, episode: nil, position: 4_300, duration: 10_800)
-        library.updateProgress(item: severance, episode: episode(1, 3, "In Perpetuity"), position: 1_500, duration: 3_300)
-
-        await shoot("home", after: 25)
-        router.push(.pick)
-        await shoot("pick", after: 12)
-        router.paths[.home] = NavigationPath()
-        await wait(1)
-        router.push(.calendar)
-        await shoot("calendar", after: 6)
-        router.paths[.home] = NavigationPath()
-        await wait(1)
-        router.push(.detail(dune))
-        await shoot("title", after: 12)
-        router.paths[.home] = NavigationPath()
-
-        await wait(1)
-        router.push(.watchTogether)
-        await shoot("watch-together", after: 3)
-        router.paths[.home] = NavigationPath()
-        await wait(1)
-        router.push(.settings)
-        await shoot("settings", after: 3)
-        router.paths[.home] = NavigationPath()
-
-        await page("check", seconds: 25, SelfCheckView())
-        let csv = FileManager.default.temporaryDirectory.appendingPathComponent("watchlist.csv")
-        try "Date,Name,Year,Letterboxd URI\n2026-01-02,Dune: Part Two,2024,https://boxd.it/a\n2026-01-03,Oppenheimer,2023,https://boxd.it/b\n".write(to: csv, atomically: true, encoding: .utf8)
-        ListImport.shared.open([csv])
-        await page("import", seconds: 3, ImportListsView())
-        AutoDownloads.shared.set(severance, true)
-        await page("episodes", seconds: 3, AutoDownloadsView())
-
-        await page("media-servers", seconds: 3, MediaServersSettingsView())
-        await page("control-d", seconds: 3, ControlDSettingsView())
-
-        func tv(_ name: String) -> RemotePhone.TV { .init(id: name, name: name, endpoint: .hostPort(host: "127.0.0.1", port: 9)) }
-        remote.isOpen = true
-        await wait(2)
-        remote.tvs = [tv("Bedroom"), tv("Living room")]
-        await shoot("remote-tvs", after: 2)
-        remote.pairing = .init(tv: tv("Living room"), code: "482913", key: Data())
-        await shoot("remote-pair", after: 2)
-        remote.pairing = nil
-        remote.connected = "Living room"
-        remote.stateAt = Date()
-        remote.state = RemoteState(tab: .home, title: nil, arrows: true, player: nil)
-        await shoot("remote-arrows", after: 2)
-        remote.stateAt = Date()
-        remote.state = RemoteState(tab: .home, title: nil, arrows: false,
-                                   player: RemotePlaying(title: dune.title, subtitle: "2024", poster: dune.poster, item: dune, position: 3_720, duration: 9_960,
-                                                         audio: [RemoteTrack(id: 1, name: "English", on: true), RemoteTrack(id: 2, name: "French", on: false)],
-                                                         subtitles: [RemoteTrack(id: 1, name: "Arabic", on: true)]))
-        await shoot("remote-playing", after: 5)
-        remote.isOpen = false
-        await shoot("remote-bar", after: 4)
+        let token = try await call("POST", "/api/auth/login", ["username": "mohamed", "password": "sample-password",
+            "device": ["id": UUID().uuidString.lowercased(), "name": "Other", "platform": "web", "model": "", "appVersion": ""]])["token"] as? String ?? ""
+        func follows() async throws -> [[String: Any]] {
+            (try await call("GET", "/api/sync?since=0", nil, token)["records"] as? [[String: Any]] ?? []).filter { $0["collection"] as? String == "youtube" }
+        }
+        let sent = try await follows()
+        print("LIVE sent", sent)
+        XCTAssertEqual(sent.map { $0["id"] as? String }, ["default|" + nasa.id])
+        _ = try await call("POST", "/api/sync", ["records": [["collection": "youtube", "id": "default|" + aj, "data": ["profile": "default", "id": aj, "name": "Al Jazeera"],
+            "deleted": false, "updatedAt": Int(Date().timeIntervalSince1970 * 1000)]]], token)
+        for _ in 0..<40 where library.youtube.count < 2 { await wait(0.5) }
+        XCTAssertEqual(library.youtube.map(\.id), [nasa.id, aj])
+        await page("live-list", seconds: 6, LiveTVView())
+        await page("follow", seconds: 3, YouTubeFollowSheet())
+        await page("channel", seconds: 20, YouTubeView(follow: nasa))
+        library.followYouTube(nasa, false)
+        await wait(8)
+        let after = try await follows()
+        XCTAssertEqual(after.first { $0["id"] as? String == "default|" + nasa.id }?["deleted"] as? Bool, true)
     }
 }
