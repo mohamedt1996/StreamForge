@@ -17,6 +17,8 @@ import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.wifi.WifiManager
 import android.os.PowerManager
 import android.os.SystemClock
@@ -80,6 +82,10 @@ object RadioPlayer {
     /** Where the directory says the station is now, asked once the saved address failed. */
     private var addresses: List<String> = emptyList()
     private val waits = listOf(500L, 2_000L, 5_000L, 10_000L, 15_000L)
+    /** When this station was last heard; 0: not yet. */
+    private var soundAt = 0L
+    /** Waiting to try again. */
+    private var resting = false
 
     // MARK: For screens, the lock screen and the car
 
@@ -141,6 +147,7 @@ object RadioPlayer {
         error = null
         song = null
         tries = 0
+        soundAt = 0
         addresses = emptyList()
         takeOver()
         // Refused during a phone call.
@@ -153,6 +160,7 @@ object RadioPlayer {
     private fun open() {
         val s = station ?: return
         val mine = ++turn
+        resting = false
         waiting = true
         heardAt = SystemClock.elapsedRealtime()
         lastPosition = 0.0
@@ -201,6 +209,7 @@ object RadioPlayer {
                 if (event.seconds == lastPosition) return
                 lastPosition = event.seconds
                 heardAt = SystemClock.elapsedRealtime()
+                if (event.seconds > 0) soundAt = heardAt
                 if (waiting && event.seconds > 0) { waiting = false; publish() }
                 if (event.seconds > 30) tries = 0
             }
@@ -218,11 +227,14 @@ object RadioPlayer {
         }
     }
 
-    /** The stream broke off or didn't open: again, a little later each time. */
+    /**
+     * The stream broke off or didn't open: again, a little later each time. A station that was heard gets ten
+     * minutes, which is a long tunnel; one that wasn't gets three tries.
+     */
     private fun lost() {
         if (station == null || paused) return
-        if (tries >= waits.size || (tries >= 2 && lastPosition <= 0 && song == null)) return fail()
-        val wait = waits[tries++]
+        if (if (soundAt > 0) SystemClock.elapsedRealtime() - soundAt > 600_000 else tries >= 2) return fail()
+        val wait = waits[minOf(tries++, waits.size - 1)]
         waiting = true
         val mine = ++turn
         watch?.cancel()
@@ -230,6 +242,7 @@ object RadioPlayer {
         engine?.close()
         engine = null
         publish()
+        resting = true
         opening = scope.launch {
             delay(wait)
             if (turn == mine) open()
@@ -244,6 +257,7 @@ object RadioPlayer {
 
     private fun silence() {
         turn++
+        resting = false
         opening?.cancel()
         watch?.cancel()
         engine?.close()
@@ -305,6 +319,12 @@ object RadioPlayer {
         }
     }
 
+    /** The network is back: no need to wait for the next try. */
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) { scope.launch { if (resting && !paused) { opening?.cancel(); open() } } }
+    }
+    private val networks get() = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
     private fun takeOver() {
         if (!hasFocus) hasFocus = audio.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         if (session != null) return
@@ -320,6 +340,7 @@ object RadioPlayer {
         }
         ContextCompat.registerReceiver(app, receiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY).apply { addAction(Intent.ACTION_SCREEN_OFF) },
             ContextCompat.RECEIVER_NOT_EXPORTED)
+        runCatching { networks.registerDefaultNetworkCallback(network) }
     }
 
     private fun letGo() {
@@ -328,6 +349,7 @@ object RadioPlayer {
         hasFocus = false
         session?.let {
             runCatching { app.unregisterReceiver(receiver) }
+            runCatching { networks.unregisterNetworkCallback(network) }
             it.isActive = false
             it.release()
         }

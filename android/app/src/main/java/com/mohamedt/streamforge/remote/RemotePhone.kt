@@ -16,6 +16,7 @@ import com.mohamedt.streamforge.core.tr
 import com.mohamedt.streamforge.dispatcharr.Channel
 import com.mohamedt.streamforge.dispatcharr.Programme
 import com.mohamedt.streamforge.player.PlaybackRequest
+import com.mohamedt.streamforge.core.bool
 import com.mohamedt.streamforge.radio.RadioStation
 import com.mohamedt.streamforge.sync.SyncMapping
 import com.mohamedt.streamforge.ui.DeviceInput
@@ -247,7 +248,7 @@ object RemotePhone {
                 while (true) {
                     val m = opened.read()
                     when (m.str("t")) {
-                        "state" -> { val s = RemoteWire.state(m); ui { arrived(tv, opened, s) } }
+                        "state" -> { val s = RemoteWire.state(m).copy(radio = m.bool("radio")); ui { arrived(tv, opened, s) } }
                         "note" -> ui { note = m.str("text") }
                         "bye" -> { ui { Store.prefs.edit().putLong(LAST_AT, System.currentTimeMillis()).apply() }; break }
                     }

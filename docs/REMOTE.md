@@ -86,9 +86,11 @@ with `genres` added. `source`: `id`, `title`, `provider`, `detail`, `resolution`
 ## TV to phone
 
 `{"t":"state", …}` when something changes, at most twice a second: `tab`, `title` (open page),
-`arrows` (whether the TV can move its selection; Apple TV doesn't let apps do that), `kids`, `radio` (whether it can play a station it is given), and while
+`arrows` (whether the TV can move its selection; Apple TV doesn't let apps do that), `kids`, and while
 something plays `player`: `title`, `subtitle`, `poster`, `item`, `live`, `paused`, `buffering`,
 `position`, `duration`, `next`, `skip`, `audio` and `subtitles` (`id`, `name`, `on`).
+
+`radio` in `state`: whether the TV can play a station it is given.
 
 `{"t":"note","text":…}`: a short message to show, e.g. a channel the TV doesn't have.
 `{"t":"bye"}`: the TV app is closing or this phone was forgotten.

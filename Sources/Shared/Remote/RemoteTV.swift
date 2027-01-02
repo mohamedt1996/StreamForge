@@ -155,7 +155,7 @@ final class RemoteTV {
                     phones.removeAll { $0.link === link }
                     connected = phones.map(\.name)
                 }
-                link.send(RemoteWire.state(state))
+                link.send(RemoteWire.state(state.withRadio))
                 while true {
                     let message = try await link.read()
                     if message["t"]?.stringValue == "ping" { link.send(["t": .string("pong")]) } else { handle(message, phone) }
@@ -205,7 +205,7 @@ final class RemoteTV {
         while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 500_000_000)
             if phones.isEmpty { last = nil; continue }
-            let now = state
+            let now = state.withRadio
             guard now != last else { continue }
             last = now
             let message = RemoteWire.state(now)
@@ -214,15 +214,8 @@ final class RemoteTV {
     }
 
     private var state: RemoteState {
-        var s = RemoteState(tab: AppRouter.shared.tab, kids: ProfileStore.shared.isKidsMode, radio: true)
-        guard PlayerCoordinator.shared.current != nil, let m = model else {
-            let radio = RadioPlayer.shared
-            if let station = radio.station {
-                s.player = RemotePlaying(title: station.name, subtitle: radio.errorText ?? radio.song ?? station.detail, poster: station.pictureURL, live: true,
-                                         paused: !radio.isPlaying, buffering: radio.isWaiting, next: radio.hasNext)
-            }
-            return s
-        }
+        var s = RemoteState(tab: AppRouter.shared.tab, kids: ProfileStore.shared.isKidsMode)
+        guard PlayerCoordinator.shared.current != nil, let m = model else { return s }
         let item = m.request.item
         s.player = RemotePlaying(title: m.title, subtitle: m.subtitle, poster: item.poster ?? item.backdrop,
                                  item: SyncKeys.itemKey(item) == nil ? nil : item,

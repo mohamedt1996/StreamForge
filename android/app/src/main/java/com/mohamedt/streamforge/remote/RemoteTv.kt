@@ -30,13 +30,14 @@ import com.mohamedt.streamforge.core.tr
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
 import com.mohamedt.streamforge.dispatcharr.Programme
 import com.mohamedt.streamforge.library.KidsFilter
+import com.mohamedt.streamforge.radio.RadioPlayer
+import com.mohamedt.streamforge.radio.withRadio
+import com.mohamedt.streamforge.sync.SyncMapping
 import com.mohamedt.streamforge.library.Profiles
 import com.mohamedt.streamforge.player.PlaybackRequest
 import com.mohamedt.streamforge.player.Player
 import com.mohamedt.streamforge.player.PlayerController
 import com.mohamedt.streamforge.player.SourcesModel
-import com.mohamedt.streamforge.radio.RadioPlayer
-import com.mohamedt.streamforge.sync.SyncMapping
 import com.mohamedt.streamforge.ui.DeviceInput
 import com.mohamedt.streamforge.ui.Screen
 import com.mohamedt.streamforge.ui.Tab
@@ -221,7 +222,7 @@ object RemoteTv {
                     phones.filter { it.id == phone.id }.forEach { it.link.close() }
                     phones.add(phone)
                     listPhones()
-                    scope.launch { link.send(RemoteWire.state(state())) }
+                    scope.launch { link.send(RemoteWire.state(state().withRadio())) }
                     try {
                         while (true) {
                             val message = link.read()
@@ -271,14 +272,14 @@ object RemoteTv {
         while (scope.isActive) {
             delay(500)
             if (phones.isEmpty()) { last = null; continue }
-            val now = RemoteWire.state(state())
+            val now = RemoteWire.state(state().withRadio())
             if (now != last) { phones.forEach { it.link.send(now) }; last = now }
         }
     }
 
     private fun note(phone: Phone, text: String) = phone.link.send(buildJsonObject { put("t", "note"); put("text", text) })
 
-    internal fun state(): RemoteState = RemoteState(tab, title, arrows = true, kids = Profiles.kidsMode, radio = true, player = player?.let { c ->
+    internal fun state(): RemoteState = RemoteState(tab, title, arrows = true, kids = Profiles.kidsMode, player = player?.let { c ->
         RemotePlaying(
             title = c.title, subtitle = c.subtitle, poster = c.request.item.poster ?: c.request.item.backdrop,
             item = c.request.item.takeIf { it.type == MediaType.MOVIE || it.type == MediaType.SERIES },
@@ -289,9 +290,6 @@ object RemoteTv {
             audio = c.audioTracks.map { RemoteTrack(it.id, it.label, it.selected) },
             subtitles = c.subtitleTracks.map { RemoteTrack(it.id, it.label, it.selected) },
         )
-    } ?: RadioPlayer.station?.let { s ->
-        RemotePlaying(title = s.name, subtitle = RadioPlayer.line, poster = s.picture, live = true, paused = !RadioPlayer.playing,
-            buffering = RadioPlayer.waiting, next = RadioPlayer.hasNext)
     })
 
     // MARK: Doing what the phone says

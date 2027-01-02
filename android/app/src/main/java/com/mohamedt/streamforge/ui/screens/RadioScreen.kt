@@ -54,6 +54,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import coil3.compose.AsyncImage
 import com.mohamedt.streamforge.core.Store
 import com.mohamedt.streamforge.core.tr
 import com.mohamedt.streamforge.dispatcharr.DispatcharrRepo
@@ -73,7 +75,6 @@ import com.mohamedt.streamforge.radio.RadioKind
 import com.mohamedt.streamforge.radio.RadioPlayer
 import com.mohamedt.streamforge.radio.RadioQuery
 import com.mohamedt.streamforge.radio.RadioStation
-import com.mohamedt.streamforge.ui.ChannelLogo
 import com.mohamedt.streamforge.ui.Chip
 import com.mohamedt.streamforge.ui.Dims
 import com.mohamedt.streamforge.ui.EmptyState
@@ -298,7 +299,7 @@ private fun RadioRow(station: RadioStation, list: List<RadioStation>) {
         Row(Modifier.weight(1f).card({ press(context, station, list) }, star, shape, focusScale = if (tv) 1.02f else null, glow = false, focusKey = "radio/${station.id}")
             .background(Palette.surface).hairline(shape).padding(start = 12.dp, end = if (tv) 16.dp else 4.dp, top = if (tv) 10.dp else 8.dp, bottom = if (tv) 10.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            ChannelLogo(station.picture, station.name, if (tv) 56.dp else 46.dp)
+            RadioLogo(station, if (tv) 56.dp else 46.dp)
             Column(Modifier.weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(station.name, fontSize = if (tv) 19.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (on) Palette.accent else Color.White)
                 val line = if (on) RadioPlayer.line else station.detail
@@ -311,6 +312,16 @@ private fun RadioRow(station: RadioStation, list: List<RadioStation>) {
             Spacer(Modifier.width(12.dp))
             SfButton(null, star, icon = if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = if (favorite) "Remove from favorites" else "Add to favorites")
         }
+    }
+}
+
+/** The station's picture, or its first letters: many addresses in the directory lead nowhere by now. */
+@Composable
+private fun RadioLogo(station: RadioStation, size: Dp) {
+    var failed by remember(station.picture) { mutableStateOf(station.picture == null) }
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.22f)).background(Palette.surfaceHigh), contentAlignment = Alignment.Center) {
+        if (failed) Text(station.name.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }.uppercase(), fontWeight = FontWeight.Bold, fontSize = (size.value * 0.32f).sp)
+        else AsyncImage(station.picture, null, Modifier.fillMaxSize().padding(size * 0.1f), contentScale = ContentScale.Fit, onError = { failed = true })
     }
 }
 
@@ -329,7 +340,7 @@ fun RadioTile(station: RadioStation, list: List<RadioStation>) {
     val shape = RoundedCornerShape(size * 0.22f)
     Column(Modifier.width(size), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.card({ press(context, station, list) }, shape = shape, dimUnfocused = true, focusKey = shelf?.let { "$it/${station.id}" }).hairline(shape)) {
-            ChannelLogo(station.picture, station.name, size)
+            RadioLogo(station, size)
             if (on) Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(CircleShape).background(Palette.background).padding(5.dp)) { RadioSign(16.dp) }
         }
         Text(station.name, Modifier.padding(top = 8.dp), fontSize = if (tv) 14.sp else 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -371,7 +382,7 @@ fun RadioBar() {
     var open by rememberSaveable { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().background(Palette.raised).card({ open = true }, shape = RoundedCornerShape(0.dp), border = false).padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        ChannelLogo(station.picture, station.name, 38.dp)
+        RadioLogo(station, 38.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 9.dp)) {
             Text(station.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(RadioPlayer.line.ifEmpty { tr("Radio") }, fontSize = 12.sp, color = Palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)

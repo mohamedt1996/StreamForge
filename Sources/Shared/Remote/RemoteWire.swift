@@ -29,9 +29,9 @@ struct RemoteState: Equatable {
     /// The TV can move its selection when told to. Apple TV doesn't let apps do that.
     var arrows = false
     var kids = false
+    var player: RemotePlaying?
     /// The TV can play a radio station it is given.
     var radio = false
-    var player: RemotePlaying?
 }
 
 /// App data ⇄ the remote's JSON (docs/REMOTE.md). Items look the same as in the sync protocol.
@@ -237,9 +237,10 @@ enum RemoteWire {
     // MARK: State
 
     static func state(_ s: RemoteState) -> Message {
-        var o: Message = ["t": .string("state"), "arrows": .bool(s.arrows), "kids": .bool(s.kids), "radio": .bool(s.radio)]
+        var o: Message = ["t": .string("state"), "arrows": .bool(s.arrows), "kids": .bool(s.kids)]
         if let v = s.tab { o["tab"] = .string(v.rawValue) }
         if let v = s.title { o["title"] = .string(v) }
+        o["radio"] = .bool(s.radio)
         guard let p = s.player else { return o }
         var j: Message = ["title": .string(p.title), "live": .bool(p.live), "paused": .bool(p.paused), "buffering": .bool(p.buffering),
                           "position": .number(p.position), "duration": .number(p.duration), "next": .bool(p.next),
@@ -254,13 +255,14 @@ enum RemoteWire {
 
     static func state(_ o: SyncJSON) -> RemoteState {
         var s = RemoteState(tab: o["tab"]?.stringValue.flatMap(AppTab.init(rawValue:)), title: o["title"]?.stringValue,
-                            arrows: o["arrows"]?.boolValue ?? false, kids: o["kids"]?.boolValue ?? false, radio: o["radio"]?.boolValue ?? false)
+                            arrows: o["arrows"]?.boolValue ?? false, kids: o["kids"]?.boolValue ?? false)
         if let p = o["player"] {
             s.player = RemotePlaying(title: p["title"]?.stringValue ?? "", subtitle: p["subtitle"]?.stringValue, poster: url(p["poster"]), item: item(p["item"]),
                                      live: p["live"]?.boolValue ?? false, paused: p["paused"]?.boolValue ?? false, buffering: p["buffering"]?.boolValue ?? false,
                                      position: p["position"]?.doubleValue ?? 0, duration: p["duration"]?.doubleValue ?? 0, next: p["next"]?.boolValue ?? false,
                                      skip: p["skip"]?.stringValue, audio: tracks(p["audio"]), subtitles: tracks(p["subtitles"]))
         }
+        s.radio = o["radio"]?.boolValue ?? false
         return s
     }
 
