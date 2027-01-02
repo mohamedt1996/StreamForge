@@ -230,13 +230,19 @@ private struct YouTubeVideoRow: View {
     let action: () -> Void
     private let info = YouTubeInfo.shared
 
+    private func title(_ now: YouTubeInfo.Info?) -> String {
+        guard let now else { return "" }
+        if now.elsewhere { return "Its owner lets it play on YouTube only.".localizedUI }
+        return now.title.isEmpty ? "YouTube video".localizedUI : now.title
+    }
+
     var body: some View {
         let now = info.of(id)
         Button(action: action) {
             HStack(spacing: 12) {
                 YouTubePicture(url: YouTubeInfo.thumbnail(id)).frame(width: 128, height: 72)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(now?.elsewhere == true ? "Its owner lets it play on YouTube only.".localizedUI : now?.title ?? "")
+                    Text(title(now))
                         .font(.subheadline.weight(.semibold)).lineLimit(3).multilineTextAlignment(.leading)
                         .foregroundStyle(now?.elsewhere == true ? Theme.secondaryText : .white)
                     if current { Text("In the player").font(.caption).foregroundStyle(Theme.accent) }

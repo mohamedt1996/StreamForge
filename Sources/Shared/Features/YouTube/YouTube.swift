@@ -136,7 +136,8 @@ final class YouTubeInfo {
         guard known[id] == nil, YouTubeLink.isID(id), loading.insert(id).inserted else { return }
         defer { loading.remove(id) }
         let (status, info) = (try? await Self.fetch(id)) ?? (0, nil)
-        if let info { known[id] = info } else if status == 401 || status == 403 { known[id] = Info(elsewhere: true) }
+        // YouTube names no title for some, such as streams that haven't begun.
+        if let info { known[id] = info } else if (400...499).contains(status), status != 429 { known[id] = Info(elsewhere: status == 401 || status == 403) }
     }
 
     private nonisolated static func fetch(_ id: String) async throws -> (status: Int, info: Info?) {
