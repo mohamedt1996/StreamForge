@@ -22,9 +22,10 @@ final class MPVSoftwareRenderer: @unchecked Sendable {
     private let height: Int32
     private var formatPtr: UnsafeMutablePointer<CChar>?
     private var destroyed = false
-    /// Called on the main queue once the first frame has been enqueued.
-    var onFirstFrame: (() -> Void)?
-    private var deliveredFirstFrame = false
+    /// The layer shows a frame. Set on the main queue, like `failure`.
+    private(set) var hasPicture = false
+    /// Why the address given to `load` didn't open.
+    private(set) var failure: String?
 
     init?(layer: AVSampleBufferDisplayLayer, width: Int32 = 960, height: Int32 = 540, userAgent: String?) {
         self.layer = layer
@@ -100,6 +101,7 @@ final class MPVSoftwareRenderer: @unchecked Sendable {
 
     func load(_ url: URL, start: Double?, headers: [String: String], tv: Bool, live: Bool, plan: LivePlan? = nil) {
         guard let mpv = handle else { return }
+        failure = nil
         let target = MPVPlayer.prepare(mpv, url, headers: headers, tv: tv, plan: plan)
         mpv_set_property_string(mpv, "start", start.map { String(format: "%.2f", max(0, $0)) } ?? "none")
         mpv_set_property_string(mpv, "cache-pause-initial", live ? "yes" : "no")
@@ -187,12 +189,10 @@ final class MPVSoftwareRenderer: @unchecked Sendable {
 
         guard let sample = Self.sampleBuffer(buffer) else { return }
         let layer = self.layer
-        let first = !deliveredFirstFrame
-        deliveredFirstFrame = true
         DispatchQueue.main.async { [weak self] in
             if layer.status == .failed { layer.flush() }
             layer.enqueue(sample)
-            if first { self?.onFirstFrame?() }
+            self?.hasPicture = true
         }
     }
 
@@ -224,6 +224,10 @@ final class MPVSoftwareRenderer: @unchecked Sendable {
             while let mpv = self.handle, !self.destroyed {
                 guard let event = mpv_wait_event(mpv, 0) else { break }
                 if event.pointee.event_id == MPV_EVENT_NONE || event.pointee.event_id == MPV_EVENT_SHUTDOWN { break }
+                guard event.pointee.event_id == MPV_EVENT_END_FILE,
+                      let end = event.pointee.data?.assumingMemoryBound(to: mpv_event_end_file.self).pointee, end.reason == MPV_END_FILE_REASON_ERROR else { continue }
+                let reason = String(cString: mpv_error_string(end.error))
+                DispatchQueue.main.async { self.failure = reason }
             }
         }
     }

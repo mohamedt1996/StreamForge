@@ -30,6 +30,9 @@ data class RadioStation(
     val detail: String
         get() = listOfNotNull(country?.let(::countryName), tags.take(3).joinToString(", ").ifEmpty { null }, bitrate?.let { "$it kbps" }).joinToString(" · ")
 
+    /** For a station without a picture. Apart, or Arabic letters would join. */
+    val initials: String get() = name.split(" ").filter { it.isNotEmpty() }.take(2).map { it.take(1).uppercase() }.let { l -> l.joinToString(if (l.any { it > "\u024F" }) " " else "") }
+
     companion object {
         private const val CHANNEL = "channel:"
         private val SCHEMES = setOf("http", "https", "rtsp", "rtmp", "mms", "mmsh")
@@ -65,12 +68,24 @@ data class RadioStation(
         /** What a station says is on, cleaned: null when it says nothing, only its own name, or something unreadable. */
         fun song(raw: String?, on: RadioStation?): String? {
             // Some add fields of their own after the title: Artist - Title";StreamUrl="…
-            val text = raw?.substringBefore("\";")?.trim { it.isWhitespace() || it in "-–|" } ?: return null
+            val text = raw?.let { arabic(it, on?.country) }?.substringBefore("\";")?.trim { it.isWhitespace() || it in "-–|" } ?: return null
             if (text.length < 2 || text.equals(on?.name, ignoreCase = true) || text.startsWith("http", ignoreCase = true)) return null
             return text.take(200).takeIf { readable(it, on?.country) }
         }
 
-        /** Older stations send titles in the alphabet of their country instead of UTF-8, and the player's library turns those into nonsense. */
+        /**
+         * Older Arab stations send titles in the Arabic alphabet of Windows, which the player takes for the western one:
+         * "ÚãÑæ" for "عمرو". Only for words without a single plain letter, so that "Beyoncé" stays.
+         */
+        private fun arabic(text: String, country: String?): String {
+            if (country !in ARABIC || text.any { it in '\u0600'..'\u06FF' }) return text
+            if (text.split(Regex("[^\\p{L}]+")).none { w -> w.length > 2 && w.all { it > '\u007F' } }) return text
+            val western = charset("windows-1252")
+            val bytes = ByteArray(text.length) { i -> if (text[i] <= '\u00FF') text[i].code.toByte() else text[i].toString().toByteArray(western)[0] }
+            return String(bytes, charset("windows-1256"))
+        }
+
+        /** Titles in another old alphabet can arrive as nonsense. */
         private fun readable(text: String, country: String?): Boolean {
             if (text.any { it == '\uFFFD' || it.isISOControl() || it in '\uE000'..'\uF8FF' }) return false
             if (country in ARABIC) {

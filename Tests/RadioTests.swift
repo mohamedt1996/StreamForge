@@ -49,6 +49,11 @@ final class RadioTests: XCTestCase {
         let old = Data([0xE3, 0xD5, 0xD1]) // مصر in the Arabic alphabet of Windows
         XCTAssertEqual(RadioStation.text(old, country: "EG"), "مصر")
         XCTAssertEqual(RadioStation.text(Data("مصر".utf8), country: "FR"), "مصر")
+        // The same after the player took it for western letters.
+        XCTAssertEqual(RadioStation.text(Data("ÚãÑæ ÏíÇÈ - Êãáí ãÚÇß".utf8), country: "EG"), "عمرو دياب - تملي معاك")
+        XCTAssertEqual(RadioStation.text(Data("Beyoncé - Déjà vu".utf8), country: "EG"), "Beyoncé - Déjà vu")
+        XCTAssertEqual(RadioStation(id: "x", name: "إذاعة القرآن الكريم", address: "").initials, "إ ا")
+        XCTAssertEqual(RadioStation(id: "x", name: "101 smooth jazz", address: "").initials, "1S")
         XCTAssertEqual(RadioStation.text(Data([0x43, 0x61, 0x66, 0xE9]), country: "FR"), "Café")
     }
 

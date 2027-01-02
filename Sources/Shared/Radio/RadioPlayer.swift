@@ -390,17 +390,17 @@ final class RadioPlayer {
 
     private func loadArtwork(_ station: RadioStation) {
         guard artwork == nil else { return }
-        artwork = Self.picture(nil, name: station.name)
+        artwork = Self.picture(nil, initials: station.initials)
         guard let url = station.pictureURL else { return }
         Task { [weak self] in
             guard let logo = try? await ImagePipeline.shared.image(for: url), logo.size.width > 0, let self, self.station?.id == station.id else { return }
-            self.artwork = Self.picture(logo, name: station.name)
+            self.artwork = Self.picture(logo, initials: station.initials)
             self.publish()
         }
     }
 
     /// A square for the lock screen: station logos come in every shape, small, and often transparent.
-    nonisolated static func picture(_ logo: UIImage?, name: String) -> UIImage {
+    nonisolated static func picture(_ logo: UIImage?, initials: String) -> UIImage {
         let side = 600.0, size = CGSize(width: side, height: side)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -411,7 +411,7 @@ final class RadioPlayer {
                 context.cgContext.drawLinearGradient(shade, start: .zero, end: CGPoint(x: side, y: side), options: [])
             }
             guard let logo else {
-                let initials = String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased() as NSString
+                let initials = initials as NSString
                 let look: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 220, weight: .bold), .foregroundColor: UIColor.white]
                 let box = initials.size(withAttributes: look)
                 return initials.draw(at: CGPoint(x: (side - box.width) / 2, y: (side - box.height) / 2), withAttributes: look)
