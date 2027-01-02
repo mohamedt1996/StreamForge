@@ -306,7 +306,7 @@ private fun VideoRow(id: String, current: Boolean, requester: FocusRequester?, o
         Box(Modifier.size(width = 128.dp, height = 72.dp).clip(RoundedCornerShape(8.dp))) { Artwork(YouTubeInfo.thumbnail(id), Modifier.fillMaxSize()) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).then(if (tv) Modifier.height(72.dp.withText()) else Modifier), verticalArrangement = Arrangement.Center) {
-            Text(if (info?.elsewhere == true) tr("Its owner lets it play on YouTube only.") else info?.title ?: "", fontSize = if (tv) 15.sp else 14.sp,
+            Text(if (info?.elsewhere == true) tr("Its owner lets it play on YouTube only.") else info?.title?.ifEmpty { tr("YouTube video") } ?: "", fontSize = if (tv) 15.sp else 14.sp,
                 lineHeight = if (tv) 20.sp else 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 color = if (info?.elsewhere == true) Palette.secondary else Color.White)
             if (current) Text(tr("In the player"), fontSize = 12.sp, color = Palette.accent, maxLines = 1)

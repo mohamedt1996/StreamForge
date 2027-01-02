@@ -66,7 +66,7 @@ def tv(id, token):
         time.sleep(wait); (OUT / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p")); print("SHOT", name, adb("shell", "dumpsys activity activities | grep -m1 ResumedActivity", check=False).decode().strip()[-60:])
     key("DPAD_DOWN", wait=1); snap("tv-4-second")
     key("DPAD_UP", "DPAD_UP", "DPAD_RIGHT", "DPAD_CENTER", wait=1); snap("tv-4b-live", 9); print("PAGE", texts()[-10:])
-    key("DPAD_LEFT", "DPAD_CENTER", wait=1); time.sleep(8); key("DPAD_DOWN", "DPAD_DOWN", wait=1); snap("tv-4c-videos")
+    snap("tv-4c-live", 8); key("DPAD_DOWN", "DPAD_DOWN", wait=1)
     key("DPAD_CENTER", wait=10); snap("tv-5-full")
     key("DPAD_UP", wait=2); snap("tv-6-buttons"); key("DPAD_DOWN", wait=1); snap("tv-6b-buttons")
     key("BACK", wait=2); key("BACK", wait=2); snap("tv-7-small")

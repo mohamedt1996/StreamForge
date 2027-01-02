@@ -132,7 +132,8 @@ object YouTubeInfo {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HttpException) {
-                if (e.code == 401 || e.code == 403) known[id] = Info("", "", elsewhere = true)
+                // YouTube names no title for some, such as streams that haven't begun.
+                if (e.code in 400..499 && e.code != 429) known[id] = Info("", "", elsewhere = e.code == 401 || e.code == 403)
             } catch (_: Exception) {
             }
         }
