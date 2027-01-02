@@ -49,6 +49,8 @@ Live TV with the full guide, catch-up and DVR, the organized movie/series librar
 
 Everything builds in GitHub Actions (see `.github/workflows/build.yml`). Every green build of `main` publishes a GitHub release with unsigned `.ipa` files for iOS and tvOS (sign/sideload them with AltStore, SideStore, Sideloadly, etc.) and signed Android APKs.
 
+The Android apps update themselves from these releases (`core/Updates.kt`): they look when opened, every hour while used and every six hours otherwise, fetch the file while nothing plays, and install it once the app has been left. Android 12 and later don't ask, after StreamForge was allowed once to install apps; older versions ask each time. Settings → About turns it off.
+
 Android APKs are signed with the sideload key in `android/app/streamforge-release.jks` (password in `android/app/build.gradle.kts`) so updates install over older versions. To use your own key, add `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_PASSWORD` secrets and replace the keystore.
 
 Widgets, Top Shelf and iCloud sync rely on an App Group and iCloud entitlements; they work when the app is signed with a paid Apple Developer account that has those capabilities. Free sideloading usually strips them; everything else keeps working.

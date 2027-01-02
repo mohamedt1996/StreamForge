@@ -54,6 +54,8 @@ data class SettingsValues(
     /** Pictures while seeking: "off", "auto" or "all" (also from the own server). */
     val seekPreviews: String = "auto",
     val updateAlerts: Boolean = true,
+    /** Newer versions are fetched and installed by themselves. Device-local, not synced. */
+    val autoUpdate: Boolean = true,
     /** Phones: wait for Wi-Fi before downloading films and episodes. */
     val downloadWifiOnly: Boolean = true,
     /** Next episodes to keep of series that download by themselves. */

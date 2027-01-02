@@ -470,11 +470,24 @@ private fun AboutSection(s: SettingsValues) {
         val context = LocalContext.current
         val update = Updates.available
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(updateStatus() ?: update?.let { "Build ${it.build} is available." } ?: "Updates come from GitHub.",
-                Modifier.weight(1f), fontSize = if (isTv()) 16.sp else 13.sp, color = Palette.secondary)
-            if (!Updates.busy) {
-                if (update != null) ActionText(onClick = { Updates.install(context) }) { Text(tr("Update now")) }
-                else ActionText(onClick = { Updates.check() }) { Text(tr("Check for updates")) }
+            Text(updateStatus() ?: when {
+                update == null -> if (Updates.checkedAt > 0) tr("You have the latest version.") + " " + tr("Last checked: %s", timeText(Updates.checkedAt)) else tr("Updates come from GitHub.")
+                !Updates.ready -> tr("Version %s is out", update.name)
+                Updates.silent() -> tr("Version %s is ready. Update now, or it installs by itself after you leave the app.", update.name)
+                else -> tr("Version %s is ready.", update.name)
+            }, Modifier.weight(1f).padding(end = 12.dp), fontSize = if (isTv()) 16.sp else 13.sp, color = Palette.secondary)
+            // Stays in place while something is going on, so the remote doesn't lose it.
+            ActionText(onClick = { if (update != null) Updates.updateNow(context) else Updates.check() }) { Text(tr(if (update != null) "Update now" else "Check for updates")) }
+        }
+        Toggle("Update automatically", s.autoUpdate) { Updates.setAutomatic(it) }
+        if (s.autoUpdate) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr(when {
+                    !Updates.allowed -> "Android first wants you to allow StreamForge to install its updates."
+                    android.os.Build.VERSION.SDK_INT >= 31 -> "New versions download by themselves and install when nothing is playing."
+                    else -> "New versions download by themselves. This version of Android asks you to confirm each one."
+                }), Modifier.weight(1f).padding(end = 12.dp), fontSize = if (isTv()) 15.sp else 12.sp, color = Palette.secondary)
+                if (!Updates.allowed) ActionText(onClick = { Updates.openSwitch(context) }) { Text(tr("Allow")) }
             }
         }
         Toggle("Tell me about new versions", s.updateAlerts) { v -> upd { it.copy(updateAlerts = v) } }

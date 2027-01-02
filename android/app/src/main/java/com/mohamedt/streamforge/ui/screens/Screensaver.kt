@@ -189,20 +189,26 @@ class ArtworkDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
+        showing = true
         registry.currentState = Lifecycle.State.RESUMED
     }
 
     override fun onDreamingStopped() {
+        showing = false
         registry.currentState = Lifecycle.State.CREATED
         super.onDreamingStopped()
     }
 
     override fun onDestroy() {
+        showing = false
         registry.currentState = Lifecycle.State.DESTROYED
         super.onDestroy()
     }
 
     companion object {
+        /** The TV's screensaver is this app's. */
+        var showing = false; private set
+
         /** Opens the TV's screensaver choice. False on TVs that don't have one (many with Google TV). */
         fun choose(context: Context): Boolean {
             val pages = listOf(

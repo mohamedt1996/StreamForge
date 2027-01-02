@@ -310,6 +310,36 @@ Up next in %ss	التالي خلال %s ث	À suivre dans %ss	A continuación en
 Update	تحديث	Mettre à jour	Actualizar
 Update available	يتوفر تحديث	Mise à jour disponible	Actualización disponible
 Update now	التحديث الآن	Mettre à jour maintenant	Actualizar ahora
+Update ready	التحديث جاهز	Mise à jour prête	Actualización lista
+Update automatically	التحديث تلقائيًا	Mettre à jour automatiquement	Actualizar automáticamente
+Version %s is ready.	الإصدار %s جاهز.	La version %s est prête.	La versión %s está lista.
+Version %s is ready. Update now, or it installs by itself after you leave the app.	الإصدار %s جاهز. حدّث الآن، أو يُثبَّت تلقائيًا بعد خروجك من التطبيق.	La version %s est prête. Mettez à jour maintenant, ou elle s'installera toute seule quand vous aurez quitté l'application.	La versión %s está lista. Actualiza ahora, o se instalará sola cuando salgas de la aplicación.
+Version %s is ready. Android asks you to confirm it.	الإصدار %s جاهز. سيطلب منك Android تأكيد التثبيت.	La version %s est prête. Android vous demandera de confirmer.	La versión %s está lista. Android te pedirá que la confirmes.
+Version %s is out. Your settings and library stay as they are.	صدر الإصدار %s. تبقى إعداداتك ومكتبتك كما هي.	La version %s est sortie. Vos réglages et votre bibliothèque restent tels quels.	Ya salió la versión %s. Tus ajustes y tu biblioteca se quedan como están.
+Version %s is out. Allow StreamForge to install its updates once, and from then on it updates itself.	صدر الإصدار %s. اسمح لـ StreamForge بتثبيت تحديثاته مرة واحدة، وبعدها يحدّث نفسه بنفسه.	La version %s est sortie. Autorisez une fois StreamForge à installer ses mises à jour : ensuite, il se mettra à jour tout seul.	Ya salió la versión %s. Permite una vez que StreamForge instale sus actualizaciones y, desde entonces, se actualizará solo.
+Version %s is out. Android first wants you to allow StreamForge to install its updates.	صدر الإصدار %s. يريد Android أولًا أن تسمح لـ StreamForge بتثبيت تحديثاته.	La version %s est sortie. Android veut d'abord que vous autorisiez StreamForge à installer ses mises à jour.	Ya salió la versión %s. Android quiere primero que permitas a StreamForge instalar sus actualizaciones.
+Android first wants you to allow StreamForge to install its updates.	يريد Android أولًا أن تسمح لـ StreamForge بتثبيت تحديثاته.	Android veut d'abord que vous autorisiez StreamForge à installer ses mises à jour.	Android quiere primero que permitas a StreamForge instalar sus actualizaciones.
+StreamForge closes for the update. Open it again after a few seconds.	يُغلق StreamForge أثناء التحديث. افتحه من جديد بعد بضع ثوانٍ.	StreamForge se ferme pendant la mise à jour. Rouvrez-le après quelques secondes.	StreamForge se cierra para actualizarse. Ábrelo de nuevo a los pocos segundos.
+StreamForge was updated to version %s.	تم تحديث StreamForge إلى الإصدار %s.	StreamForge a été mis à jour vers la version %s.	StreamForge se actualizó a la versión %s.
+New versions download by themselves and install when nothing is playing.	تُنزَّل الإصدارات الجديدة تلقائيًا وتُثبَّت عندما لا يكون شيء قيد التشغيل.	Les nouvelles versions se téléchargent toutes seules et s'installent quand rien n'est en lecture.	Las versiones nuevas se descargan solas y se instalan cuando no se reproduce nada.
+New versions download by themselves. This version of Android asks you to confirm each one.	تُنزَّل الإصدارات الجديدة تلقائيًا. يطلب منك هذا الإصدار من Android تأكيد كل واحد منها.	Les nouvelles versions se téléchargent toutes seules. Cette version d'Android vous demande de confirmer chacune d'elles.	Las versiones nuevas se descargan solas. Esta versión de Android te pide que confirmes cada una.
+Updates come from GitHub.	تأتي التحديثات من GitHub.	Les mises à jour viennent de GitHub.	Las actualizaciones vienen de GitHub.
+You have the latest version.	لديك أحدث إصدار.	Vous avez la dernière version.	Tienes la última versión.
+Last checked: %s	آخر فحص: %s	Dernière vérification : %s	Última comprobación: %s
+Downloading the update: %s%	جارٍ تنزيل التحديث: %s%	Téléchargement de la mise à jour : %s %	Descargando la actualización: %s %
+Updating. StreamForge closes in a moment.	جارٍ التحديث. سيُغلق StreamForge بعد لحظات.	Mise à jour en cours. StreamForge va se fermer dans un instant.	Actualizando. StreamForge se cerrará en un momento.
+Confirm the update in the Android window.	أكّد التحديث في نافذة Android.	Confirmez la mise à jour dans la fenêtre d'Android.	Confirma la actualización en la ventana de Android.
+Couldn't update. Try again later.	تعذّر التحديث. حاول مرة أخرى لاحقًا.	Mise à jour impossible. Réessayez plus tard.	No se pudo actualizar. Inténtalo más tarde.
+GitHub isn't answering right now. Try again later.	لا يستجيب GitHub الآن. حاول مرة أخرى لاحقًا.	GitHub ne répond pas pour l'instant. Réessayez plus tard.	GitHub no responde ahora mismo. Inténtalo más tarde.
+Couldn't reach GitHub. Check the internet connection.	تعذّر الوصول إلى GitHub. تحقق من اتصال الإنترنت.	Impossible de joindre GitHub. Vérifiez la connexion Internet.	No se pudo conectar con GitHub. Comprueba la conexión a internet.
+The download was cut off. It goes on when the connection is back.	انقطع التنزيل. سيُستأنف عند عودة الاتصال.	Le téléchargement a été coupé. Il reprendra au retour de la connexion.	La descarga se cortó. Seguirá cuando vuelva la conexión.
+The downloaded file was damaged. Trying again later.	الملف الذي تم تنزيله تالف. ستُعاد المحاولة لاحقًا.	Le fichier téléchargé était endommagé. Nouvel essai plus tard.	El archivo descargado estaba dañado. Se intentará de nuevo más tarde.
+Not enough free storage for the update. Free up about %s MB, then try again.	لا توجد مساحة كافية للتحديث. وفّر نحو %s ميغابايت ثم حاول مرة أخرى.	Pas assez de stockage libre pour la mise à jour. Libérez environ %s Mo, puis réessayez.	No hay espacio suficiente para la actualización. Libera unos %s MB e inténtalo de nuevo.
+Not enough free storage to update.	لا توجد مساحة كافية للتحديث.	Pas assez de stockage libre pour la mise à jour.	No hay espacio suficiente para actualizar.
+This release can't replace the installed app (different signing key or device type).	لا يمكن لهذا الإصدار أن يحلّ محل التطبيق المثبّت (مفتاح توقيع أو نوع جهاز مختلف).	Cette version ne peut pas remplacer l'application installée (clé de signature ou type d'appareil différent).	Esta versión no puede sustituir a la aplicación instalada (clave de firma o tipo de dispositivo distinto).
+This device blocked the update.	منع هذا الجهاز التحديث.	Cet appareil a bloqué la mise à jour.	Este dispositivo bloqueó la actualización.
+Android couldn't install the update.	تعذّر على Android تثبيت التحديث.	Android n'a pas pu installer la mise à jour.	Android no pudo instalar la actualización.
+Allow StreamForge under “Install unknown apps” in the system settings, then try again.	اسمح لـ StreamForge ضمن «تثبيت التطبيقات غير المعروفة» في إعدادات النظام، ثم حاول مرة أخرى.	Autorisez StreamForge sous « Installer des applis inconnues » dans les réglages du système, puis réessayez.	Permite StreamForge en «Instalar aplicaciones desconocidas» en los ajustes del sistema e inténtalo de nuevo.
 Username	اسم المستخدم	Nom d'utilisateur	Nombre de usuario
 Username (optional)	اسم المستخدم (اختياري)	Nom d'utilisateur (facultatif)	Nombre de usuario (opcional)
 Version	الإصدار	Version	Versión

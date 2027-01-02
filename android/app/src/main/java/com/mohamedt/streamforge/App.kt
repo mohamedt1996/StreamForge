@@ -47,6 +47,7 @@ class App : Application(), SingletonImageLoader.Factory {
         com.mohamedt.streamforge.remote.RemotePhone.init(this)
         if (BuildConfig.TV_BUILD) com.mohamedt.streamforge.library.WatchNext.start(this, scope)
         com.mohamedt.streamforge.library.Reminders.start(this, scope)
+        com.mohamedt.streamforge.core.Updates.start(this)
         if (!BuildConfig.TV_BUILD) com.mohamedt.streamforge.library.Widgets.start(this, scope)
         // Back from another app: drop HTTP connections that died meanwhile and check the torrent engine,
         // so starting anything after returning never reuses a stale socket or a dead engine.

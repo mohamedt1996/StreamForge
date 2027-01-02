@@ -25,7 +25,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
+        versionName = "0.1.$buildNumber" // The release's own name.
 
         // Built-in TMDB / OMDb keys, injected by CI from repository secrets (TMDB_API_KEY /
         // OMDB_API_KEY → SF_TMDB_KEY / SF_OMDB_KEY). Empty in local builds without them; keys typed
