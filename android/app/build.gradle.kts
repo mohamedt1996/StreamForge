@@ -102,10 +102,10 @@ android {
         jniLibs {
             useLegacyPackaging = true
             excludes += setOf("lib/x86/**", "lib/x86_64/**")
-            // Ours, which can also write (scripts/build-libavformat-android.sh), instead of the player library's copy.
-            pickFirsts += "lib/*/libavformat.so"
-            // Ours and the player library's: the app's own files come first.
-            pickFirsts += "lib/*/libavfilter.so"
+            // Ours instead of the player library's copies: one that can also write (scripts/build-libavformat-android.sh)
+            // and one that can measure sound (scripts/build-libavfilter-android.sh). By name of the kinds of processor
+            // that are packaged: a rule for all of them would bring these two back for x86, without the player.
+            for (abi in listOf("arm64-v8a", "armeabi-v7a")) pickFirsts += listOf("lib/$abi/libavformat.so", "lib/$abi/libavfilter.so")
         }
     }
 
