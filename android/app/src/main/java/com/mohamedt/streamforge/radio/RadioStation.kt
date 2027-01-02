@@ -81,6 +81,8 @@ data class RadioStation(
             if (country !in ARABIC || text.any { it in '\u0600'..'\u06FF' }) return text
             if (text.split(Regex("[^\\p{L}]+")).none { w -> w.length > 2 && w.all { it > '\u007F' } }) return text
             val western = charset("windows-1252")
+            val encoder = western.newEncoder()
+            if (text.any { it > '\u00FF' && !encoder.canEncode(it) }) return text
             val bytes = ByteArray(text.length) { i -> if (text[i] <= '\u00FF') text[i].code.toByte() else text[i].toString().toByteArray(western)[0] }
             return String(bytes, charset("windows-1256"))
         }
