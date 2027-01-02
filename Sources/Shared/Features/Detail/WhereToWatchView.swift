@@ -51,7 +51,13 @@ struct WhereToWatchView: View {
             }
         }
         .sheet(isPresented: $picksCountry) {
-            NavigationStack { StreamingCountryList { picksCountry = false } }
+            NavigationStack {
+                StreamingCountryList { picksCountry = false }
+                    #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { picksCountry = false } } }
+                    #endif
+            }
         }
         .alert(text("%@ didn't open", unopened ?? ""), isPresented: Binding(get: { unopened != nil }, set: { if !$0 { unopened = nil } })) {
             Button("OK", role: .cancel) {}
@@ -141,7 +147,7 @@ struct StreamingCountryList: View {
             HStack {
                 Text(name)
                 Spacer()
-                if let detail { Text(detail).foregroundStyle(Theme.secondaryText) }
+                if let detail { Text(detail).foregroundStyle(.secondary) } // the theme's own stays white on a focused row of Apple TV
                 if code == chosen { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
             }
             .contentShape(Rectangle())
