@@ -11,9 +11,10 @@ class Player:
     def __init__(s):
         s.noise = {n: wave.open("%s/n%d.wav" % (DIR, n)) for n in (1,)}; w = s.noise[1]; s.pcm = np.frombuffer(w.readframes(w.getnframes()), "<i2")
         s.lock = threading.Lock(); s.at = 0; s.on = False; s.film = 0; s.name = None; s.wait = 0; s.heard = None; s.turned = lambda: None
-        s.out = sd.RawOutputStream(samplerate=48000, channels=1, dtype="int16", callback=s.fill); s.out.start()
+        s.out = sd.RawOutputStream(samplerate=48000, channels=1, dtype="int16", callback=s.fill, blocksize=4096, latency=0.3); s.out.start()
         print("TV sound: latency %.3f s, %s" % (s.out.latency, sd.query_devices(s.out.device)["name"]), flush=True)
     def fill(s, out, n, t, status):
+        if status: print("TV sound gap", status, flush=True)
         with s.lock:
             if s.wait > 0: s.wait -= n
             if not s.on or s.wait > 0 or s.name is None: out[:] = bytes(2 * n); s.heard = None; return

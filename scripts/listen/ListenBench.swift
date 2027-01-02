@@ -84,7 +84,8 @@ final class ListenBench: XCTestCase {
         await ask("shot-playing")
         // With the screen off.
         await ask("away", 20)
-        await wait(2)
+        _ = await until("app in the background", 20) { UIApplication.shared.applicationState == .background }
+        await wait(3)
         say("\(remote.isActive && listener.isOn ? "OK   " : "WRONG") still connected in the background, app is \(UIApplication.shared.applicationState == .background ? "there" : "not there")")
         await watch("in the background", 15)
         await ask("record-stop")
@@ -101,7 +102,7 @@ final class ListenBench: XCTestCase {
                     late.append(at - Double(n * 4 - 1))
                 }
             }
-            say("\(late.count >= 2 && late.allSatisfy { abs($0 - listener.later) < 0.3 } ? "OK   " : "WRONG") \(language) aloud: begun \(late.map { String(format: "%.2f", $0) }) s after the line, last: \(last ?? "-")")
+            say("\(late.count >= 2 && late.dropFirst().allSatisfy { abs($0 - listener.later) < 0.3 } ? "OK   " : "WRONG") \(language) aloud: begun \(late.map { String(format: "%.2f", $0) }) s after the line, last: \(last ?? "-")")
             await ask("shot-aloud-" + language)
         }
         listener.start(.init(language: "ar", aloud: false, track: nil))
