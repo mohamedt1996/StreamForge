@@ -24,7 +24,7 @@ object TogetherBench {
                 delay(250)
                 val p = RemoteTv.player ?: continue
                 if (!added && p.started && p.positionMs > 1000) { added = true; p.loadAddonSubtitle(Subtitle("late", "$site/late.srt", "eng")) }
-                Log.i("TOGETHER", "{\"ep\": ${p.request.episode?.number}, \"at\": ${p.positionMs}, \"of\": ${p.durationMs}, \"started\": ${p.started}, \"paused\": ${p.paused}, \"waits\": ${p.buffering}, \"delay\": ${p.subtitleDelay}, \"lining\": \"${p.subtitleSync.state}\", \"error\": ${p.error != null}}")
+                Log.i("TOGETHER", "{\"ep\": ${episodes.indexOf(p.request.episode) + 1}, \"at\": ${p.positionMs}, \"of\": ${p.durationMs}, \"started\": ${p.started}, \"paused\": ${p.paused}, \"waits\": ${p.buffering}, \"delay\": ${p.subtitleDelay}, \"lining\": \"${p.subtitleSync.state}\", \"error\": ${p.error != null}}")
             }
         } catch (e: Exception) { Log.e("TOGETHER", "failed", e) }
     }
