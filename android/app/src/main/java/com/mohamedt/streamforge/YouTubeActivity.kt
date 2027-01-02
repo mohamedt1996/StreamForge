@@ -33,10 +33,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material3.CircularProgressIndicator
@@ -199,7 +202,10 @@ private fun YouTubePage(follow: YouTubeFollow, player: YouTubePlayer, big: Boole
     val first = remember { FocusRequester() }
     val videos = player.videos
     LaunchedEffect(follow.id) { YouTubeInfo.load(follow.id) }
-    InitialFocus(first, key = videos?.isNotEmpty())
+    val rows = rememberLazyListState()
+    // Out of the full screen: back on the video that is in the player, which may be further down by now.
+    LaunchedEffect(big) { if (tv && !big && player.current >= 0) rows.scrollToItem(player.current) }
+    InitialFocus(first, key = videos?.isNotEmpty() to big, enabled = !big, always = true)
     val edge = if (tv) Modifier.padding(horizontal = Dims.gutter(), vertical = Dims.overscanY) else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
 
     Box(Modifier.fillMaxSize().background(if (big) Color.Black else Palette.background)) {
@@ -227,9 +233,9 @@ private fun YouTubePage(follow: YouTubeFollow, player: YouTubePlayer, big: Boole
             if (!big) {
                 if (wide) {
                     Column(Modifier.offset(y = height + 14.dp).width(width)) { About(follow, player, onBig) }
-                    Videos(follow, player, first, onPlay, Modifier.offset(x = width + gap).width(maxWidth - width - gap), null)
+                    Videos(follow, player, rows, first, onPlay, Modifier.offset(x = width + gap).width(maxWidth - width - gap), null)
                 } else {
-                    Videos(follow, player, first, onPlay, Modifier.padding(top = height)) {
+                    Videos(follow, player, rows, first, onPlay, Modifier.padding(top = height)) {
                         Column(Modifier.padding(top = 14.dp, bottom = 4.dp)) { About(follow, player, onBig) }
                     }
                 }
@@ -254,7 +260,7 @@ private fun About(follow: YouTubeFollow, player: YouTubePlayer, onBig: () -> Uni
             icon = if (followed) Icons.Filled.PersonRemove else Icons.Filled.PersonAdd)
         SfButton("YouTube", { YouTubePlayer.openOutside(context, Uri.parse(currentPage(follow, player))) }, icon = Icons.AutoMirrored.Filled.OpenInNew,
             contentDescription = "Open in YouTube")
-        if (tv && player.current >= 0) SfButton("Full screen", onBig, kind = ButtonKind.PRIMARY)
+        if (tv && player.current >= 0) SfButton(null, onBig, icon = Icons.Filled.Fullscreen, kind = ButtonKind.PRIMARY, contentDescription = "Full screen")
     }
     if (tv) {
         Spacer(Modifier.height(10.dp))
@@ -267,11 +273,11 @@ private fun currentPage(follow: YouTubeFollow, player: YouTubePlayer): String =
     player.videos?.getOrNull(player.current)?.let { YouTubeFollow(it).page } ?: follow.page
 
 @Composable
-private fun Videos(follow: YouTubeFollow, player: YouTubePlayer, first: FocusRequester, onPlay: (Int) -> Unit, modifier: Modifier, top: (@Composable () -> Unit)?) {
+private fun Videos(follow: YouTubeFollow, player: YouTubePlayer, rows: LazyListState, first: FocusRequester, onPlay: (Int) -> Unit, modifier: Modifier, top: (@Composable () -> Unit)?) {
     val tv = isTv()
     val videos = player.videos
     val live = player.list == follow.liveList && follow.liveList != null
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = if (top != null) 16.dp else 4.dp, end = if (top != null) 16.dp else 4.dp, bottom = 24.dp),
+    LazyColumn(modifier.fillMaxSize(), rows, contentPadding = PaddingValues(start = if (top != null) 16.dp else 4.dp, end = if (top != null) 16.dp else 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 8.dp)) {
         if (top != null) item(key = "top") { top() }
         follow.liveList?.let { liveList ->
