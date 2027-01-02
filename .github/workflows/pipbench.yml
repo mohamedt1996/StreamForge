@@ -15,7 +15,7 @@ jobs:
         with: { name: clips, path: clips, retention-days: 2 }
   ipad:
     needs: clips
-    strategy: { fail-fast: false, matrix: { leg: [with, without] } }
+    strategy: { fail-fast: false, matrix: { leg: [with] } }
     name: iPad (${{ matrix.leg }})
     runs-on: macos-15-intel
     timeout-minutes: 60

@@ -163,7 +163,7 @@ final class PiPController {
         hostView.playerLayer.player = player
         hostView.playerLayer.isHidden = false
         hostView.sampleLayer.isHidden = true
-        player.seek(to: CMTime(seconds: max(0, position), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        player.seek(to: CMTime(seconds: max(0, position), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
         if playing { player.play() }
         avPlayer = player
         let layer = hostView.playerLayer
