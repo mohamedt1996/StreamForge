@@ -46,8 +46,10 @@ type playlistChannel struct {
 	// As the playlist has them; country() and languages() make sense of them.
 	Country string `json:"country,omitempty"`
 	Lang    string `json:"lang,omitempty"`
-	Src     string `json:"src,omitempty"`   // which of the playlist's sources it came from
-	Guide   string `json:"guide,omitempty"` // channel id in the guide we serve, "" = no guide
+	// The request headers the playlist names for it, see playlist_headers.go.
+	Headers headers `json:"headers,omitempty"`
+	Src     string  `json:"src,omitempty"`   // which of the playlist's sources it came from
+	Guide   string  `json:"guide,omitempty"` // channel id in the guide we serve, "" = no guide
 	// The guide channel it takes that from: "<guide>|<id>" as in guideCatalog, and its name.
 	GuideRef  string `json:"guideRef,omitempty"`
 	GuideName string `json:"guideName,omitempty"`
@@ -133,6 +135,7 @@ func parseM3U(r io.Reader, base string) (parsedPlaylist, error) {
 	seen := map[string]int{}
 	header := false
 	var info, group string
+	all, lines := headers{}, headers{} // named for the whole playlist, and for the next address
 	first := true
 	for sc.Scan() {
 		line := strings.TrimSpace(strings.ToValidUTF8(strings.TrimPrefix(sc.Text(), "\ufeff"), ""))
@@ -151,6 +154,7 @@ func parseM3U(r io.Reader, base string) (parsedPlaylist, error) {
 			}
 			header = true
 			attrs := m3uAttrs(line)
+			all.attrs(attrs)
 			for _, k := range []string{"url-tvg", "x-tvg-url", "tvg-url", "url-epg", "epg-url"} {
 				for _, g := range strings.Split(attrs[k], ",") {
 					g = strings.TrimSpace(g)
@@ -160,22 +164,31 @@ func parseM3U(r io.Reader, base string) (parsedPlaylist, error) {
 				}
 			}
 		case strings.HasPrefix(upper, "#EXTINF"):
+			if info != "" {
+				lines = headers{} // those of an entry without an address
+			}
 			info, group = line, ""
 		case strings.HasPrefix(upper, "#EXTGRP:"):
 			group = strings.TrimSpace(line[len("#EXTGRP:"):])
 		case strings.HasPrefix(line, "#EXT-X-STREAM-INF"), strings.HasPrefix(line, "#EXT-X-TARGETDURATION"):
 			// A single stream's HLS playlist, not a list of channels.
 			return parsedPlaylist{}, errors.New("That link is a single stream, not a playlist of channels.")
+		case strings.HasPrefix(strings.ToUpper(line[:min(len(line), 11)]), "#EXTVLCOPT:"):
+			lines.option(line[len("#EXTVLCOPT:"):])
+		case strings.HasPrefix(strings.ToUpper(line[:min(len(line), 10)]), "#KODIPROP:"):
+			lines.option(line[len("#KODIPROP:"):])
+		case strings.HasPrefix(strings.ToUpper(line[:min(len(line), 9)]), "#EXTHTTP:"):
+			lines.json(line[len("#EXTHTTP:"):])
 		case line[0] == '#':
 		default:
-			entry, grp := info, group
-			info, group = "", ""
+			entry, grp, named := info, group, lines
+			info, group, lines = "", "", headers{}
 			if entry == "" {
 				out.Skipped++
 				continue
 			}
-			// Some players accept "address|User-Agent=…"; the part after | is not the address.
-			stream, _, _ := strings.Cut(line, "|")
+			// "address|User-Agent=…"
+			stream, tail, _ := strings.Cut(line, "|")
 			if u, err := url.Parse(strings.TrimSpace(stream)); err != nil {
 				out.Skipped++
 				continue
@@ -197,6 +210,10 @@ func parseM3U(r io.Reader, base string) (parsedPlaylist, error) {
 				TvgID: cleanText(attrs["tvg-id"], 200), Group: cleanText(attrs["group-title"], 100), URL: stream,
 				Radio: strings.EqualFold(attrs["radio"], "true"), Country: cleanText(attrs["tvg-country"], 200), Lang: cleanText(attrs["tvg-language"], 200),
 			}
+			at, behind := headers{}, headers{}
+			at.attrs(attrs)
+			behind.list(tail)
+			ch.Headers = all.join(at, named, behind)
 			if n, err := strconv.Atoi(attrs["tvg-chno"]); err == nil && n > 0 && n < 1000000 {
 				ch.Num = n
 			}

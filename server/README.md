@@ -179,6 +179,11 @@ Everyone with an account can add playlists on the **Playlists** page:
 * **M3U link** (or a file). No playlists come with the server; only add ones you may use.
 * **Guide link** (XMLTV, `.gz` works) — optional. When the playlist names its own guide
   (`url-tvg` / `x-tvg-url`), that one is used; a link you enter wins over it.
+* **Connection settings** — optional. Some channels only play when they are asked for with certain request
+  headers, such as a *User-Agent* or a *Referer*. Many playlists name them per channel, and those are used by
+  themselves. Enter settings here when your provider gave you some: they go to every channel whose playlist doesn't
+  name that header, and along when the playlist is loaded. One channel's own settings are under
+  *Channels > Edit* and win over both.
 * **This server's address** — what your devices use to reach the server.
 
 Changes show up in open apps within seconds: playlists, channels, servers, addons, settings, shared lists,
@@ -187,10 +192,12 @@ requests, recordings and limits. Nobody has to reopen the app.
 The server checks playlist and guide every 6 hours and keeps the last good copy when a source is down.
 Streams are not relayed: each device connects to the channel's own address, so a channel has to be
 reachable and permitted where the device is. Films and episodes in a playlist are left out, and
-channels that need special request headers or DRM won't play.
+channels with DRM won't play. Connection settings don't get around a region block: headers that claim another
+location (`X-Forwarded-For` and the like) are left out.
 
-Links may contain sign-ins, so they and the downloaded channel lists are stored encrypted, never shown
-again, and only devices with the **Secrets** scope can use a playlist. Members' links can only reach
+Links may contain sign-ins, so they, the connection settings and the downloaded channel lists are stored
+encrypted. Links are never shown again, and only devices with the **Secrets** scope can use a playlist or see
+connection settings. Members' links can only reach
 public addresses; an admin's own links may also point to their home network.
 Details: [PROTOCOL.md §7](PROTOCOL.md#7-playlists).
 
