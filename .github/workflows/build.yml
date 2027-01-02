@@ -283,7 +283,7 @@ jobs:
               # Without these, a film that starts with Night mode on has no sound at all.
               for f in acompressor dynaudnorm; do grep -qx $f <<< "$filters" || { echo "::error::$app $abi: $f is missing (Night mode would be silent)"; exit 1; }; done
             done
-            if unzip -l "$u" | grep -q "lib/x86"; then echo "::error::$app: x86 libraries should not be packaged"; fi
+            if unzip -l "$u" | grep -q "lib/x86"; then echo "::error::$app: x86 libraries should not be packaged, Intel devices would close the app at once"; exit 1; fi
           done
       - uses: actions/upload-artifact@v4
         with:
