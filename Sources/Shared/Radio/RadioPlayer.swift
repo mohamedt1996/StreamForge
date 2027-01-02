@@ -1,5 +1,6 @@
 import AVFoundation
 import MediaPlayer
+import Network
 import Nuke
 import Observation
 import UIKit
@@ -38,6 +39,13 @@ final class RadioPlayer {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var pausedByOther = false
     @ObservationIgnored private var background: UIBackgroundTaskIdentifier = .invalid
+    /// When this station was last heard; nil: not yet.
+    @ObservationIgnored private var soundAt: Date?
+    /// Waiting to try again.
+    @ObservationIgnored private var isResting = false
+    @ObservationIgnored private var quiet: AVAudioPlayer?
+    @ObservationIgnored private var network: NWPathMonitor?
+
     /// Waits until the station is heard. False when it can't be.
     func started() async -> Bool {
         for _ in 0..<120 {
@@ -100,6 +108,8 @@ final class RadioPlayer {
         pausedByOther = false
         for o in observers { NotificationCenter.default.removeObserver(o) }
         observers = []
+        network?.cancel()
+        network = nil
         releaseCommands()
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -134,6 +144,7 @@ final class RadioPlayer {
         errorText = nil
         song = nil
         tries = 0
+        soundAt = nil
         addresses = []
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default)
@@ -149,6 +160,7 @@ final class RadioPlayer {
         guard let station else { return }
         turn += 1
         let turn = self.turn
+        isResting = false
         isWaiting = true
         heardAt = Date()
         lastPosition = 0
@@ -205,6 +217,7 @@ final class RadioPlayer {
             guard seconds != lastPosition else { return }
             lastPosition = seconds
             heardAt = Date()
+            if seconds > 0 { soundAt = heardAt }
             if isWaiting, seconds > 0 {
                 isWaiting = false
                 sleepAgain()
@@ -226,11 +239,12 @@ final class RadioPlayer {
         }
     }
 
-    /// The stream broke off or didn't open: again, a little later each time.
+    /// The stream broke off or didn't open: again, a little later each time. A station that was heard gets ten
+    /// minutes, which is a long tunnel; one that wasn't gets three tries.
     private func lost(_ reason: String?) {
         guard station != nil, !isPaused else { return }
-        guard tries < Self.waits.count, tries < 2 || lastPosition > 0 || song != nil else { return fail() }
-        let wait = Self.waits[tries]
+        if let soundAt { guard Date().timeIntervalSince(soundAt) < 600 else { return fail() } } else if tries >= 2 { return fail() }
+        let wait = Self.waits[min(tries, Self.waits.count - 1)]
         tries += 1
         isWaiting = true
         stayAwake()
@@ -240,6 +254,7 @@ final class RadioPlayer {
         opening?.cancel()
         engine?.shutdown()
         engine = nil
+        isResting = true
         opening = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
             guard let self, !Task.isCancelled, self.turn == turn else { return }
@@ -255,6 +270,7 @@ final class RadioPlayer {
 
     private func silence() {
         turn += 1
+        isResting = false
         opening?.cancel()
         watch?.cancel()
         engine?.shutdown()
@@ -263,15 +279,34 @@ final class RadioPlayer {
         sleepAgain()
     }
 
-    /// Without sound iOS puts an app in the background to sleep within seconds: this keeps it up while it connects again.
+    /// Without sound iOS puts an app in the background to sleep within seconds, and a station that is gone in a tunnel
+    /// would never come back. While it connects again, the app plays silence.
     private func stayAwake() {
+        if quiet == nil, soundAt != nil {
+            quiet = try? AVAudioPlayer(data: Self.silentSecond)
+            quiet?.numberOfLoops = -1
+            quiet?.play()
+        }
         guard background == .invalid else { return }
         background = UIApplication.shared.beginBackgroundTask(withName: "radio") { [weak self] in
-            MainActor.assumeIsolated { self?.sleepAgain() }
+            MainActor.assumeIsolated { self?.endBackground() }
         }
     }
 
+    /// A second of nothing: 8000 samples of 8 bits, whose middle is 128.
+    nonisolated static let silentSecond: Data = {
+        func number(_ n: UInt32, _ bytes: Int) -> Data { Data((0..<bytes).map { UInt8((n >> (8 * UInt32($0))) & 255) }) }
+        return Data("RIFF".utf8) + number(36 + 8000, 4) + Data("WAVEfmt ".utf8) + number(16, 4) + number(1, 2) + number(1, 2)
+            + number(8000, 4) + number(8000, 4) + number(1, 2) + number(8, 2) + Data("data".utf8) + number(8000, 4) + Data(repeating: 128, count: 8000)
+    }()
+
     private func sleepAgain() {
+        quiet?.stop()
+        quiet = nil
+        endBackground()
+    }
+
+    private func endBackground() {
         guard background != .invalid else { return }
         UIApplication.shared.endBackgroundTask(background)
         background = .invalid
@@ -281,6 +316,18 @@ final class RadioPlayer {
 
     private func observe() {
         guard observers.isEmpty else { return }
+        // The network is back: no need to wait for the next try.
+        let network = NWPathMonitor()
+        network.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in
+                guard let self, self.isResting, !self.isPaused else { return }
+                self.opening?.cancel()
+                self.open()
+            }
+        }
+        network.start(queue: .global(qos: .utility))
+        self.network = network
         let center = NotificationCenter.default, session = AVAudioSession.sharedInstance()
         observers = [
             center.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: .main) { [weak self] note in
