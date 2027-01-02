@@ -76,6 +76,10 @@ final class PiPController {
     @ObservationIgnored private var startTask: Task<Void, Never>?
     /// The player let go of the stream, and has to open it again afterwards.
     @ObservationIgnored private var tookConnection = false
+    /// Opens it again once the other player is gone.
+    @ObservationIgnored private var reopenTask: Task<Void, Never>?
+    /// iOS said that the window is on its way.
+    @ObservationIgnored private var opening = false
     /// What iOS answered when it didn't start.
     @ObservationIgnored private var refused: String?
 
@@ -98,9 +102,10 @@ final class PiPController {
         }
         self.model = model
         isStarting = true
+        if let reopenTask { reopenTask.cancel(); self.reopenTask = nil; tookConnection = true }
         let playing = !model.isPaused
         let position = model.position
-        try? AVAudioSession.sharedInstance().setActive(true)
+        takeSound()
         model.pauseForHandoff()
         model.showToast("Starting Picture in Picture…")
         startTask = Task { [weak self] in await self?.begin(url, model, at: position, playing: playing) }
@@ -135,17 +140,21 @@ final class PiPController {
             controller.canStartPictureInPictureAutomaticallyFromInline = false
             pip = controller
             refused = nil
+            opening = false
             // `isPictureInPicturePossible` turns true a moment later, and only an app on screen may start it.
             guard await wait(15, { controller.isPictureInPicturePossible && UIApplication.shared.applicationState == .active ? true : nil }) else {
                 return giveUp("iOS doesn't allow it right now")
             }
             refreshProxyFromRenderer()
             // The player that let go of the stream may have ended the session.
-            try? AVAudioSession.sharedInstance().setActive(true)
+            takeSound()
             controller.startPictureInPicture()
-            if await wait(8, { self.isActive ? true : self.refused != nil ? false : nil }) { return }
+            // No sign within a few seconds: ask again. Once it opens, it may take its time.
+            _ = await wait(6, { self.opening || self.isActive || self.refused != nil ? true : nil })
+            if await wait(opening ? 20 : 0, { self.isActive ? true : self.refused != nil ? false : nil }) { return }
             guard !Task.isCancelled else { return }
             if attempt == 3 { return giveUp("iOS refused it (\(refused ?? "no answer"))") }
+            controller.stopPictureInPicture()
             controller.delegate = nil
             pip = nil
             try? await Task.sleep(nanoseconds: 700_000_000)
@@ -218,6 +227,13 @@ final class PiPController {
         return false
     }
 
+    /// A trailer on the page behind the player leaves the sound in a mode that Picture in Picture waits long for.
+    private func takeSound() {
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .playback { try? session.setCategory(.playback, mode: .moviePlayback) }
+        try? session.setActive(true)
+    }
+
     private func giveUp(_ reason: String) {
         guard !Task.isCancelled else { return }
         let model = self.model
@@ -237,7 +253,9 @@ final class PiPController {
     private func finish(restored: Bool) {
         startTask?.cancel()
         startTask = nil
+        if !restored { reopenTask?.cancel(); reopenTask = nil }
         var at: Double?
+        var gone: MPVSoftwareRenderer?
         var playing = !(proxy?.paused ?? false)
         if let player = avPlayer {
             let t = player.currentTime().seconds
@@ -251,6 +269,7 @@ final class PiPController {
             at = renderer.hasPicture ? renderer.position : proxy?.position
             playing = !renderer.isPaused
             renderer.destroy()
+            gone = renderer
             hostView.sampleLayer.flush()
         }
         let reopens = tookConnection && restored
@@ -266,7 +285,15 @@ final class PiPController {
         isStarting = false
         guard handedOver, let model else { return }
         if reopens {
-            model.reopenAfterHandoff(at: model.isLive ? nil : at, play: playing)
+            let position = model.isLive ? nil : at
+            reopenTask = Task { [weak self] in
+                // Its connection has to be closed first, and the provider to have noticed.
+                await gone?.closed()
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                guard !Task.isCancelled else { return }
+                self?.reopenTask = nil
+                model.reopenAfterHandoff(at: position, play: playing)
+            }
         } else {
             model.resumeAfterHandoff(at: model.isLive ? nil : at, play: playing)
             if model.isLive { model.goLive() }
@@ -274,6 +301,8 @@ final class PiPController {
     }
 
     // MARK: Delegate callbacks (via proxy, on the main actor)
+
+    fileprivate func willStart() { opening = true }
 
     fileprivate func didStart() {
         isStarting = false
@@ -328,6 +357,11 @@ final class PiPDelegateProxy: NSObject, AVPictureInPictureControllerDelegate, AV
     var position: Double = 0
 
     // MARK: AVPictureInPictureControllerDelegate
+
+    func pictureInPictureControllerWillStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        let o = owner
+        Task { @MainActor in o?.willStart() }
+    }
 
     func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
         let o = owner
