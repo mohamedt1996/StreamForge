@@ -131,7 +131,7 @@ def phone():
     # The app in Arabic.
     sh(f"cmd locale set-app-locales {PKG} --user 0 --locales ar"); time.sleep(3); launch(); say("play", url=LOCAL + "/utf8", name="إذاعة القرآن الكريم", country="EG"); until(heard, 30)
     tap("البث المباشر", wait=3, tries=3) or tap("مباشر", exact=False, wait=3, tries=3); tap("الراديو", wait=6, tries=4); shoot("phone-13-arabic"); say("stop"); sh(f"cmd locale set-app-locales {PKG} --user 0 --locales en"); time.sleep(3); launch()
-    say("sample"); end = time.time() + 400
+    say("sample"); end = time.time() + 200
     while time.time() < end and "SAMPLE DONE" not in adb("logcat", "-d", "-s", "RadioBench"): time.sleep(5)
     print("\n".join(l.split("RadioBench: ")[-1] for l in adb("logcat", "-d", "-s", "RadioBench").splitlines() if "SAMPLE" in l or "FAILED" in l))
     expect(not ended(), "phone: still running at the end")

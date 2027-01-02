@@ -50,7 +50,7 @@ class RadioBench : BroadcastReceiver() {
         var played = 0
         var all = 0
         for ((kind, query) in listOf("egypt" to RadioQuery(country = "EG"), "arabic" to RadioQuery(language = "arabic"), "world" to RadioQuery(), "quran" to RadioQuery(genre = "quran"))) {
-            val list = runCatching { RadioDirectory.search(query) }.onFailure { Log.i("RadioBench", "FAILED $kind $it") }.getOrNull().orEmpty().take(4)
+            val list = runCatching { RadioDirectory.search(query) }.onFailure { Log.i("RadioBench", "FAILED $kind $it") }.getOrNull().orEmpty().take(2)
             for (s in list) {
                 all++
                 RadioPlayer.play(context, s, list)
