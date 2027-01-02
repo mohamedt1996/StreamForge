@@ -25,7 +25,8 @@ final class RadioEngine {
         let options: [(String, String)] = [
             ("vid", "no"), ("vo", "null"), ("sid", "no"), ("audio-display", "no"), ("force-window", "no"),
             ("idle", "yes"), ("keep-open", "no"), ("ytdl", "no"), ("input-default-bindings", "no"),
-            ("cache", "yes"), ("demuxer-max-bytes", "8MiB"), ("demuxer-max-back-bytes", "0"), ("demuxer-readahead-secs", "20"),
+            // With nothing kept behind, mpv never tells a song after the first.
+            ("cache", "yes"), ("demuxer-max-bytes", "8MiB"), ("demuxer-max-back-bytes", "1MiB"), ("demuxer-readahead-secs", "20"),
             // Two seconds in hand before it starts and after a gap, so a weak signal doesn't stutter.
             ("cache-pause-initial", "yes"), ("cache-pause-wait", "2"), ("network-timeout", "20"),
             ("stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=6"),
