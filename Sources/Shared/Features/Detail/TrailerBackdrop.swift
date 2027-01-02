@@ -44,6 +44,11 @@ enum TrailerAudio {
     static func prepare(muted: Bool) {
         // The main player owns the session while it is up (trailers are paused then anyway).
         guard PlayerCoordinator.shared.current == nil, PlayerCoordinator.shared.multiview == nil else { return }
+        // The radio goes on under a silent trailer, also with the screen off, and pauses for one with sound.
+        if RadioPlayer.shared.isPlaying {
+            if muted { return }
+            RadioPlayer.shared.pause()
+        }
         let session = AVAudioSession.sharedInstance()
         if muted {
             try? session.setCategory(.ambient, mode: .default, options: [])
