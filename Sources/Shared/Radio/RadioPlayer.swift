@@ -146,6 +146,10 @@ final class RadioPlayer {
         tries = 0
         soundAt = nil
         addresses = []
+        #if os(iOS)
+        // This phone plays either the film that is on the TV or the radio.
+        FilmListener.shared.stop()
+        #endif
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default)
         try? session.setActive(true)

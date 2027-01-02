@@ -152,6 +152,7 @@ final class FilmListener {
 
     func start(_ new: Choice) {
         let first = choice == nil
+        RadioPlayer.shared.makeWay()
         choice = new
         refused = []
         film = nil

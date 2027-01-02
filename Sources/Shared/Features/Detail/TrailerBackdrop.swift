@@ -48,6 +48,11 @@ enum TrailerAudio {
         // Nor while the TV's film is heard here.
         guard !FilmListener.shared.isOn else { return }
         #endif
+        // The radio goes on under a silent trailer, also with the screen off, and pauses for one with sound.
+        if RadioPlayer.shared.isPlaying {
+            if muted { return }
+            RadioPlayer.shared.pause()
+        }
         let session = AVAudioSession.sharedInstance()
         if muted {
             try? session.setCategory(.ambient, mode: .default, options: [])
