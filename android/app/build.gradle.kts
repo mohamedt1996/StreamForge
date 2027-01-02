@@ -95,7 +95,9 @@ android {
             useLegacyPackaging = true
             excludes += setOf("lib/x86/**", "lib/x86_64/**")
             // Ours, which can also write (scripts/build-libavformat-android.sh), instead of the player library's copy.
-            pickFirsts += "lib/*/libavformat.so"
+            // Only for ARM: a pick wins over the line above, and one Intel file in the app makes Intel devices look for
+            // all of them there, where the rest is missing, and the app closes at once.
+            pickFirsts += setOf("lib/arm64-v8a/libavformat.so", "lib/armeabi-v7a/libavformat.so")
         }
     }
 

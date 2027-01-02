@@ -266,7 +266,7 @@ jobs:
             for abi in arm64-v8a armeabi-v7a; do
               unzip -p "$u" "lib/$abi/libavformat.so" | grep -aq cluster_size_limit && echo "::notice::$app: libavformat with the writer ($abi)" || { echo "::error::$app: the wrong libavformat was packaged ($abi)"; exit 1; }
             done
-            if unzip -l "$u" | grep -q "lib/x86"; then echo "::error::$app: x86 libraries should not be packaged"; fi
+            if unzip -l "$u" | grep -q "lib/x86"; then echo "::error::$app: x86 libraries should not be packaged, Intel devices would close the app at once"; exit 1; fi
           done
       - uses: actions/upload-artifact@v4
         with:
