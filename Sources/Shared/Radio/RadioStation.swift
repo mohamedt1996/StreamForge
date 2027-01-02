@@ -43,6 +43,12 @@ struct RadioStation: Codable, Hashable, Identifiable {
 
     var pictureURL: URL? { picture.flatMap(URL.init(string:)) }
 
+    /// For a station without a picture. Apart, or Arabic letters would join.
+    var initials: String {
+        let letters = name.split(separator: " ").prefix(2).compactMap(\.first).map { String($0).uppercased() }
+        return letters.joined(separator: letters.contains { $0 > "\u{24F}" } ? " " : "")
+    }
+
     /// "Egypt · quran, religious · 128 kbps"
     var detail: String {
         [country.flatMap { Locale.current.localizedString(forRegionCode: $0) },
@@ -62,9 +68,20 @@ struct RadioStation: Codable, Hashable, Identifiable {
 
     /// Older stations send their titles in the alphabet of their country instead of UTF-8.
     static func text(_ bytes: Data, country: String?) -> String {
-        if let s = String(data: bytes, encoding: .utf8) { return s }
-        let arabic = ["EG", "SA", "AE", "KW", "QA", "BH", "OM", "YE", "JO", "LB", "SY", "IQ", "PS", "LY", "TN", "DZ", "MA", "SD"].contains(country ?? "")
-        let encoding = arabic ? String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.windowsArabic.rawValue))) : .windowsCP1252
+        let isArabic = ["EG", "SA", "AE", "KW", "QA", "BH", "OM", "YE", "JO", "LB", "SY", "IQ", "PS", "LY", "TN", "DZ", "MA", "SD"].contains(country ?? "")
+        let arabic = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.windowsArabic.rawValue)))
+        if let s = String(data: bytes, encoding: .utf8) {
+            // The player may have taken the Arabic alphabet of Windows for the western one: "ÚãÑæ" for "عمرو". Only for
+            // words without a single plain letter, so that "Beyoncé" stays.
+            guard isArabic, !s.unicodeScalars.contains(where: { (0x600...0x6FF).contains($0.value) }),
+                  s.split(whereSeparator: { !$0.isLetter }).contains(where: { $0.count > 2 && $0.allSatisfy { !$0.isASCII } }) else { return s }
+            let western = s.flatMap { c -> [UInt8] in
+                if let v = c.unicodeScalars.first?.value, v < 256 { return [UInt8(v)] }
+                return String(c).data(using: .windowsCP1252).map(Array.init) ?? [63]
+            }
+            return String(data: Data(western), encoding: arabic) ?? s
+        }
+        let encoding: String.Encoding = isArabic ? arabic : .windowsCP1252
         return String(data: bytes, encoding: encoding) ?? String(decoding: bytes, as: UTF8.self)
     }
 }

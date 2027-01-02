@@ -109,6 +109,8 @@ struct RadioView: View {
         }
         .screenBackground()
         .navigationTitle("Radio")
+        // Decided once: the first star must not take the person away from the list.
+        .onAppear { if source == nil { source = shown } }
         #if os(iOS)
         .searchable(text: $name, prompt: "Search stations")
         #endif
