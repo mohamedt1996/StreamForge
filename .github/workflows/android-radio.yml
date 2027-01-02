@@ -43,9 +43,8 @@ jobs:
           adb shell getprop ro.product.cpu.abilist
       - name: Take the pictures
         run: |
-          sudo apt-get update >/dev/null; sudo apt-get install -y imagemagick ffmpeg >/dev/null
-          ffmpeg -loglevel error -f lavfi -i "sine=440:d=30" -b:a 128k /tmp/tone.mp3
-          nohup python3 scripts/radio-check/icy.py /tmp/tone.mp3 > /tmp/icy.log 2>&1 &
+          sudo apt-get update >/dev/null; sudo apt-get install -y imagemagick >/dev/null
+          nohup python3 scripts/radio-check/icy.py > /tmp/icy.log 2>&1 &
           sleep 1
           PATH="$ANDROID_HOME/platform-tools:$PATH" python3 scripts/radio-check/android.py || { tail -30 /tmp/emulator.log; exit 1; }
       - uses: actions/upload-artifact@v4

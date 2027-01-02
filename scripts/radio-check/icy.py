@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """A radio station of its own for the bench: endless MP3 with titles. /utf8, /old (Arabic in the old Windows alphabet),
-/latin, /emoji say their titles that way. /cut drops every listener and refuses for 8 seconds. /seen: seconds sent per path."""
-import json, sys, threading, time
+/latin, /emoji say their titles that way, once and then only on a change, as stations do; /repeat says it every second. /cut drops every listener and refuses for 8 seconds. /seen: seconds sent per path."""
+import json, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-MP3 = open(sys.argv[1], "rb").read()
+# Silence: MPEG 1 layer III frames of 24 ms, 128 kbps at 48 kHz, with nothing in them.
+MP3 = (b"\xff\xfb\x94\x00" + b"\0" * 380) * 1250
 RATE = 16000 # bytes a second: 128 kbps
-TITLES = {"/utf8": "عمرو دياب - تملي معاك".encode(), "/old": "عمرو دياب - تملي معاك".encode("cp1256"), "/latin": "Beyoncé - Déjà vu".encode("cp1252"), "/emoji": "Party 🎉 - Song".encode()}
+TITLES = {"/repeat": b"Repeat - Song", "/utf8": "عمرو دياب - تملي معاك".encode(), "/old": "عمرو دياب - تملي معاك".encode("cp1256"), "/latin": "Beyoncé - Déjà vu".encode("cp1252"), "/emoji": "Party 🎉 - Song".encode()}
 cut = 0.0
 refuse = 0.0
 seen = {}
@@ -33,7 +34,8 @@ class Station(BaseHTTPRequestHandler):
         try:
             while cut < begin:
                 block = (MP3 + MP3)[pos:pos + RATE]; pos = (pos + RATE) % len(MP3)
-                self.wfile.write(block + (bytes([len(meta) // 16]) + meta if icy else b"")); sent += 1
+                say = bytes([len(meta) // 16]) + meta if sent == 0 or self.path == "/repeat" else b"\0"
+                self.wfile.write(block + (say if icy else b"")); sent += 1
                 seen[self.path] = seen.get(self.path, 0) + 1
                 ahead = sent - 4 - (time.time() - begin)
                 if ahead > 0: time.sleep(ahead)
