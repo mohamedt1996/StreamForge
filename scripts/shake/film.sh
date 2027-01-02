@@ -7,7 +7,7 @@ V=(-c:v libx264 -preset veryfast -b:v 400k -g 24 -pix_fmt yuv420p)
 ffmpeg -v error -y -f lavfi -i "testsrc2=s=320x180:r=12" -ss 405 -t 150 -i tos.flac -shortest "${V[@]}" -c:a ac3 -b:a 448k film.mkv
 ffmpeg -v error -y -f lavfi -i "testsrc2=s=320x180:r=12" -ss 440 -t 60 -i tos.flac -shortest "${V[@]}" -ac 2 -ar 44100 -c:a aac -b:a 160k -movflags +faststart film.mp4
 ffmpeg -v error -y -f lavfi -i "testsrc2=s=320x180:r=12" -t 300 -i tos.flac -shortest "${V[@]}" -c:a ac3 -b:a 448k ep1.mkv
-curl -sSLf --retry 3 -o right.srt https://download.blender.org/demo/movies/ToS/subtitles/TOS-en.srt
+curl -sSLf --retry 3 -A 'subtitle-timing-test/1.0 (automated test)' -o right.srt https://download.blender.org/demo/movies/ToS/subtitles/TOS-en.srt
 python3 - <<'P'
 import re, os, json
 s = open('right.srt', encoding='utf-8-sig', errors='replace').read()
