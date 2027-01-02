@@ -75,9 +75,12 @@ struct RadioStation: Codable, Hashable, Identifiable {
             // words without a single plain letter, so that "Beyoncé" stays.
             guard isArabic, !s.unicodeScalars.contains(where: { (0x600...0x6FF).contains($0.value) }),
                   s.split(whereSeparator: { !$0.isLetter }).contains(where: { $0.count > 2 && $0.allSatisfy { !$0.isASCII } }) else { return s }
-            let western = s.flatMap { c -> [UInt8] in
-                if let v = c.unicodeScalars.first?.value, v < 256 { return [UInt8(v)] }
-                return String(c).data(using: .windowsCP1252).map(Array.init) ?? [63]
+            var western: [UInt8] = []
+            for c in s.unicodeScalars {
+                if c.value < 256 { western.append(UInt8(c.value)) } else {
+                    guard let byte = String(c).data(using: .windowsCP1252)?.first else { return s }
+                    western.append(byte)
+                }
             }
             return String(data: Data(western), encoding: arabic) ?? s
         }
