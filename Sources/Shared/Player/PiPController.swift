@@ -141,6 +141,8 @@ final class PiPController {
             pip = controller
             refused = nil
             opening = false
+            // Asked in the moment it is made, a controller never answers, though it says that it's possible.
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
             // `isPictureInPicturePossible` turns true a moment later, and only an app on screen may start it.
             guard await wait(15, { controller.isPictureInPicturePossible && UIApplication.shared.applicationState == .active ? true : nil }) else {
                 return giveUp("iOS doesn't allow it right now")
@@ -155,7 +157,7 @@ final class PiPController {
             if await wait(opening ? 20 : 0, { self.isActive ? true : self.refused != nil ? false : nil }) { return }
             guard !Task.isCancelled else { return }
             if attempt == 3 { return giveUp("iOS refused it (\(refused ?? "no answer"))") }
-            controller.stopPictureInPicture()
+            if opening { controller.stopPictureInPicture() }
             controller.delegate = nil
             pip = nil
             try? await Task.sleep(nanoseconds: 700_000_000)
@@ -290,10 +292,15 @@ final class PiPController {
             reopenTask = Task { [weak self] in
                 // Its connection has to be closed first, and the provider to have noticed.
                 await gone?.closed()
-                try? await Task.sleep(nanoseconds: 300_000_000)
-                guard !Task.isCancelled else { return }
-                self?.reopenTask = nil
-                model.reopenAfterHandoff(at: position, play: playing)
+                for wait in [0.5, 1.5, 3] {
+                    try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                    guard !Task.isCancelled else { return }
+                    model.reopenAfterHandoff(at: position, play: playing)
+                    // Refused, when the provider still counts the other player.
+                    _ = await self?.wait(20) { model.hasStarted || model.isPaused || model.errorText != nil ? true : nil }
+                    if Task.isCancelled || model.errorText == nil { break }
+                }
+                if !Task.isCancelled { self?.reopenTask = nil }
             }
         } else {
             model.resumeAfterHandoff(at: model.isLive ? nil : at, play: playing)
@@ -303,7 +310,7 @@ final class PiPController {
 
     // MARK: Delegate callbacks (via proxy, on the main actor)
 
-    fileprivate func willStart() { opening = true }
+    fileprivate func willStart() { opening = true; print("PIP   will start") }
 
     fileprivate func didStart() {
         isStarting = false

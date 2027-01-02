@@ -26,7 +26,7 @@ final class PiPBench: XCTestCase {
         let before = model.position
         model.togglePictureInPicture()
         var said: [String] = []
-        let on = await until(60) { if let t = model.toast, said.last != t { said.append(t) }; return model.pip.isActive || !model.pip.isStarting }
+        let on = await until(110) { if let t = model.toast, said.last != t { said.append(t) }; return model.pip.isActive || !model.pip.isStarting }
         try? await Task.sleep(nanoseconds: 300_000_000); if let t = model.toast, said.last != t { said.append(t) }
         let active = model.pip.isActive
         if active { try? await Task.sleep(nanoseconds: 4_000_000_000); model.togglePictureInPicture() }
@@ -38,9 +38,10 @@ final class PiPBench: XCTestCase {
         print("PIP supported \(PiPController.isSupported), state \(UIApplication.shared.applicationState.rawValue)")
         await run("HLS", "/hls/list.m3u8")
         await run("slow film", "/slow.mkv")
-        await run("slow film again", "/slow.mkv")
         await run("channel, one connection", "/one.ts", live: true)
         await run("mkv named mp4", "/lies.mp4")
         await run("channel again", "/one.ts", live: true)
+        await run("slow film again", "/slow.mkv")
+        await run("HLS again", "/hls/list.m3u8")
     }
 }
