@@ -36,10 +36,12 @@ final class PiPBench: XCTestCase {
     }
     func testBench() async {
         print("PIP supported \(PiPController.isSupported), state \(UIApplication.shared.applicationState.rawValue)")
+        await run("HLS", "/hls/list.m3u8")
         await run("slow film", "/slow.mkv")
         await run("slow film again", "/slow.mkv")
         await run("channel, one connection", "/one.ts", live: true)
-        await run("HLS", "/hls/list.m3u8")
         await run("mkv named mp4", "/lies.mp4")
+        PiPController.settle = 1_000_000
+        await run("slow film, asked at once", "/slow.mkv")
     }
 }

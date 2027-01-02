@@ -232,6 +232,11 @@ final class MPVSoftwareRenderer: @unchecked Sendable {
         }
     }
 
+    /// After `destroy`: returns once everything is freed.
+    func closed() async {
+        await withCheckedContinuation { done in renderQueue.async { done.resume() } }
+    }
+
     func destroy() {
         guard !destroyed else { return }
         destroyed = true

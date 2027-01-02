@@ -42,4 +42,4 @@ jobs:
           A=(-project StreamForge.xcodeproj -scheme StreamForge -destination "id=$ID" -derivedDataPath build-pip -clonedSourcePackagesDirPath .build/spm -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="")
           xcodebuild build-for-testing "${A[@]}" > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -30; tail -5 build.log; exit 1; }
           perl -e 'alarm shift; exec @ARGV' 900 xcodebuild test-without-building "${A[@]}" > run.log 2>&1; S=$?
-          grep -E "^PIP |error:|Executed|crash" run.log | awk '!x[$0]++' | head -40; echo == site; tail -60 site.log; exit $S
+          grep -E "^PIP |error:|Executed|crash|egasus|PGPicture" run.log | grep -v '\[ProcessSuspension\]' | cut -c1-500 | head -90; echo == site; tail -60 site.log; exit $S
