@@ -65,13 +65,19 @@ def install(flavor, size, density):
     adb("uninstall", PKG); print(adb("install", "-g", apk).strip())
     sh(f"wm size {size}"); sh(f"wm density {density}"); sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 0"); time.sleep(3)
     adb("logcat", "-c"); launch()
+def front(*path):
+    """A new emulator updates Google's services in its first minutes, which ends apps that use them: then from the start of the path."""
+    for _ in range(3):
+        if all(tap(*p) if isinstance(p, tuple) else tap(p, wait=4) for p in path): return
+        ended(); launch()
 def launch():
     sh(f"am start -W -n {PKG}/com.mohamedt.streamforge.MainActivity"); time.sleep(8)
 
 def phone():
     install("mobile", "1080x2280", 420)
     tap("Not now", tries=2)
-    tap("Live TV", wait=3); shoot("phone-1-live"); tap("Radio", wait=8); shoot("phone-2-radio")
+    front("Live TV"); shoot("phone-1-live"); front("Live TV", "Radio"); time.sleep(5); shoot("phone-2-radio")
+    if find("United States  ", exact=False) is None: front("Live TV", "Radio"); time.sleep(5)
     tap("United States  ", exact=False); time.sleep(4); shoot("phone-3-countries"); tap("Search", wait=1); sh("input text egy"); time.sleep(2); tap("Egypt", wait=8); shoot("phone-4-egypt")
     stars = find("Add to favorites", all=True)[:3]
     for n in stars: tapon(n, 1)
@@ -84,7 +90,7 @@ def phone():
     bar = [n for n in find(first, all=True)]
     if bar: tapon(bar[-1], 3); shoot("phone-7-page"); tap("Close", wait=2, tries=3) or key("BACK")
     tap("Home", wait=4); shoot("phone-8-home")
-    tap("Live TV", wait=3); tap("Radio", wait=3); tap("Search stations", wait=1); sh("input text quran"); time.sleep(6); shoot("phone-9-search"); key("BACK", "BACK")
+    front("Live TV", "Radio", "Search stations"); sh("input text quran"); time.sleep(6); shoot("phone-9-search"); key("BACK", "BACK")
     # In the background, then with the screen off, asleep.
     key("HOME", wait=3); sh("cmd statusbar expand-notifications"); time.sleep(3); shoot("phone-10-notification"); sh("cmd statusbar collapse")
     say("play", url=LOCAL + "/utf8", name="Bench FM", country="EG"); until(heard, 30); time.sleep(3); s = state()
@@ -115,7 +121,7 @@ def phone():
     expect(ok is not None and heard(state()) and server("/seen")["/utf8"] > begin + 5, "phone: comes back after 100 seconds without a network", state())
     # Titles in other alphabets.
     for path in ("/repeat", "/old", "/latin", "/emoji"):
-        say("play", url=LOCAL + path, name="Bench FM", country="EG" if path == "/old" else "US"); until(heard, 30); time.sleep(3); s = state(); print("TITLE", path, s.split("|")[4]); expect(not ended(), f"phone: survives the title of {path}")
+        say("play", url=LOCAL + path, name="Bench FM", country="EG" if path == "/old" else "US"); until(heard, 30); time.sleep(3); s = state(); print("TITLE", path, s.split("|")[4]); expect(s.split("|")[4] == "song=" + {"/repeat": "Repeat - Song", "/old": "عمرو دياب - تملي معاك", "/latin": "Beyoncé - Déjà vu", "/emoji": "Party 🎉 - Song"}[path], "phone: the title of " + path); expect(not ended(), f"phone: survives the title of {path}")
     # A film takes the sound; the station waits in the bar.
     key("WAKEUP", "MENU", wait=2); sh("wm dismiss-keyguard"); launch()
     say("play", url=LOCAL + "/utf8", name="Bench FM", country="EG"); until(heard, 30)
@@ -135,7 +141,7 @@ def tv():
     key("DPAD_LEFT", "DPAD_RIGHT"); shoot("tv-1-home"); say("page"); time.sleep(8); shoot("tv-2-radio")
     key("DPAD_DOWN", wait=1); shoot("tv-3-filters"); key("DPAD_DOWN", wait=1); shoot("tv-4-row"); key("DPAD_CENTER", wait=1)
     expect(until(heard, 40) is not None, "tv: a station plays from the remote", state()); shoot("tv-5-playing")
-    key("DPAD_RIGHT", "DPAD_CENTER", "DPAD_DOWN", "DPAD_CENTER", wait=1); expect("favorites=2" in state(), "tv: two favorites", state())
+    key("DPAD_RIGHT", "DPAD_CENTER", "DPAD_DOWN", "DPAD_CENTER", wait=1); n = state().split("|")[-1]; expect(n == "favorites=2", "tv: two favorites", n); shoot("tv-5-stars")
     say("home"); time.sleep(4); key("DPAD_DOWN", "DPAD_DOWN", wait=1); shoot("tv-6-home"); expect(heard(state()), "tv: goes on on another page", state())
     key("MEDIA_PLAY_PAUSE", wait=3); expect("|silent|" in state(), "tv: the remote's pause key", state()); key("MEDIA_PLAY_PAUSE", wait=1); expect(until(heard, 30) is not None, "tv: and play", state())
     key("HOME", wait=10); expect(heard(state()), "tv: goes on after Home", state())
