@@ -152,7 +152,8 @@ private const val COUNTRY = "radio.country"
 fun RadioScreen() {
     val tv = isTv()
     val scope = rememberCoroutineScope()
-    var picked by rememberSaveable { mutableStateOf<RadioSource?>(null) }
+    // Decided once: the first star must not take the person away from the list.
+    var source by rememberSaveable { mutableStateOf(if (Library.favoriteRadio.isEmpty()) RadioSource.WORLD else RadioSource.FAVORITES) }
     var name by rememberSaveable { mutableStateOf("") }
     // Starts with the country the device is set to; empty: all of them.
     var country by remember { mutableStateOf(Store.prefs.getString(COUNTRY, null) ?: Locale.getDefault().country.takeIf { it.length == 2 }.orEmpty()) }
@@ -165,7 +166,6 @@ fun RadioScreen() {
     val words = name.trim()
     val favorites = Library.favoriteRadio
     val playlists = remember(DispatcharrRepo.channels) { DispatcharrRepo.channels.filter { it.isRadio }.map { RadioStation.of(it) } }
-    val source = picked ?: if (favorites.isEmpty()) RadioSource.WORLD else RadioSource.FAVORITES
     val world = source == RadioSource.WORLD || words.isNotEmpty()
     // A name is looked for everywhere, with the chosen country's stations first.
     val query = if (words.isEmpty()) RadioQuery(country = country.ifEmpty { null }, language = language?.id, genre = genre?.id) else RadioQuery(name = words)
@@ -205,7 +205,7 @@ fun RadioScreen() {
             val room = PaddingValues(horizontal = Dims.gutter(), vertical = if (tv) 10.dp else 8.dp)
             LazyRow(contentPadding = room, horizontalArrangement = Arrangement.spacedBy(if (tv) 14.dp else 8.dp)) {
                 items(RadioSource.entries.filter { it != RadioSource.PLAYLISTS || playlists.isNotEmpty() }) { s ->
-                    Chip(s.title, source == s, focusRequester = if (s == source) first else null) { picked = s }
+                    Chip(s.title, source == s, focusRequester = if (s == source) first else null) { source = s }
                 }
             }
             if (source == RadioSource.WORLD) LazyRow(contentPadding = PaddingValues(start = Dims.gutter(), end = Dims.gutter(), bottom = 10.dp),
@@ -249,7 +249,7 @@ fun RadioScreen() {
                 RadioKind.GENRES -> genre = pick
                 RadioKind.LANGUAGES -> language = pick
             }
-            picked = RadioSource.WORLD
+            source = RadioSource.WORLD
             picking = null
         }
     }
@@ -320,7 +320,7 @@ private fun RadioRow(station: RadioStation, list: List<RadioStation>) {
 private fun RadioLogo(station: RadioStation, size: Dp) {
     var failed by remember(station.picture) { mutableStateOf(station.picture == null) }
     Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.22f)).background(Palette.surfaceHigh), contentAlignment = Alignment.Center) {
-        if (failed) Text(station.name.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }.uppercase(), fontWeight = FontWeight.Bold, fontSize = (size.value * 0.32f).sp)
+        if (failed) Text(station.initials, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.32f).sp)
         else AsyncImage(station.picture, null, Modifier.fillMaxSize().padding(size * 0.1f), contentScale = ContentScale.Fit, onError = { failed = true })
     }
 }

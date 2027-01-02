@@ -381,7 +381,7 @@ object RadioPlayer {
 
     private fun loadArtwork(s: RadioStation) {
         if (artwork != null) return
-        artwork = picture(null, s.name)
+        artwork = picture(null, s.initials)
         publish()
         val url = s.picture ?: return
         scope.launch {
@@ -389,13 +389,13 @@ object RadioPlayer {
                 SingletonImageLoader.get(app).execute(ImageRequest.Builder(app).data(url).size(512).allowHardware(false).build()).image?.toBitmap()
             }.getOrNull() ?: return@launch
             if (station?.id != s.id) return@launch
-            artwork = runCatching { picture(logo, s.name) }.getOrNull() ?: return@launch
+            artwork = runCatching { picture(logo, s.initials) }.getOrNull() ?: return@launch
             publish()
         }
     }
 
     /** A square for the lock screen: station logos come in every shape, small, and often transparent. */
-    private fun picture(logo: Bitmap?, name: String): Bitmap {
+    private fun picture(logo: Bitmap?, initials: String): Bitmap {
         val side = 512f
         val out = Bitmap.createBitmap(side.toInt(), side.toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
@@ -407,7 +407,6 @@ object RadioPlayer {
             canvas.drawBitmap(logo, null, RectF((side - w) / 2, (side - h) / 2, (side + w) / 2, (side + h) / 2), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
         } else {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; textSize = 190f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
-            val initials = name.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }.uppercase()
             canvas.drawText(initials, side / 2, side / 2 - (paint.descent() + paint.ascent()) / 2, paint)
         }
         return out

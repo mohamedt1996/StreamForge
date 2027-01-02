@@ -59,6 +59,11 @@ class RadioTests {
         assertEquals("Fairuz - Nassam", RadioStation.song("Fairuz - Nassam\";StreamUrl=\"http://x", nogoum))
         assertEquals("عمرو دياب - تملي معاك", RadioStation.song("عمرو دياب - تملي معاك", nogoum))
         for (nothing in listOf(null, "", " - ", "nogoum fm", "http://a.example")) assertNull(RadioStation.song(nothing, nogoum))
+        val old = String("عمرو دياب - تملي معاك".toByteArray(charset("windows-1256")), charset("windows-1252"))
+        assertEquals("عمرو دياب - تملي معاك", RadioStation.song(old, nogoum))
+        assertEquals("only where it is spoken", old, RadioStation.song(old, nogoum.copy(country = "FR")))
+        assertEquals("إ ا", RadioStation("x", "إذاعة القرآن الكريم", "").initials)
+        assertEquals("1S", RadioStation("x", "101 smooth jazz", "").initials)
         // Titles in an old alphabet arrive as nonsense: better none.
         assertNull(RadioStation.song("\u01E1\u03D5\u0451 \u0161\u0254", nogoum))
         assertNull(RadioStation.song("Beyonc\u982D Halo", nogoum.copy(country = "US")))
