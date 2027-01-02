@@ -433,6 +433,7 @@ private fun PlayerSection(s: SettingsValues) {
         Field("Preferred audio language", s.audioLanguage) { v -> upd { it.copy(audioLanguage = v) } }
         Field("Preferred subtitle language", s.subtitleLanguage) { v -> upd { it.copy(subtitleLanguage = v) } }
         Toggle("Turn on subtitles automatically", s.autoSubtitles) { v -> upd { it.copy(autoSubtitles = v) } }
+        Toggle("Line up addon subtitles with the voices", s.subtitleSync) { v -> upd { it.copy(subtitleSync = v) } }
         Field("Custom User-Agent (optional)", s.userAgent) { v -> upd { it.copy(userAgent = v) } }
     }
 }

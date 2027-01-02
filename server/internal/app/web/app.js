@@ -1465,6 +1465,28 @@
       list);
   }
 
+  // Connection settings: the request headers that channels are opened with, the two usual ones by name. `used`: what goes
+  // along where nothing is entered. `value()` gives the headers.
+  function connectionFields(had, used, intro, extra, open) {
+    const more = (x) => Object.keys(x || {}).filter((k) => k !== "User-Agent" && k !== "Referer").map((k) => k + ": " + x[k]).join("\n");
+    const line = (name, hint) => h("input", { class: "input", autocomplete: "off", spellcheck: "false", value: had[name] || "", placeholder: used[name] ? "now " + used[name] : hint });
+    const agent = line("User-Agent", "if your provider gave you one"), referer = line("Referer", "https://…");
+    const others = h("textarea", { class: "input", rows: "2", autocomplete: "off", spellcheck: "false", placeholder: more(used) ? "now " + more(used) : "Origin: https://…", value: more(had) });
+    const field = (label, el, hint) => h("label", { class: "field" }, h("span", null, label), el, hint ? h("small", { class: "muted" }, hint) : null);
+    const box = h("details", { class: "assign-details connect", open: Object.keys(had).length > 0 || open }, h("summary", null, "Connection settings"),
+      h("p", { class: "muted small" }, intro), extra, field("User-Agent", agent), field("Referer", referer), field("Other headers", others, "One per line, as Name: value."));
+    const check = () => others.setCustomValidity(others.value.split("\n").every((x) => !x.trim() || /^[^:\s]+:\s*\S/.test(x.trim())) ? "" : "Write each line as Name: value.");
+    others.addEventListener("input", check);
+    others.addEventListener("invalid", () => { box.open = true; });
+    return { box, value() {
+      const out = {};
+      if (agent.value.trim()) out["User-Agent"] = agent.value.trim();
+      if (referer.value.trim()) out.Referer = referer.value.trim();
+      for (const x of others.value.split("\n")) { const i = x.indexOf(":"); if (i > 0) out[x.slice(0, i).trim()] = x.slice(i + 1).trim(); }
+      return out;
+    }, clear() { agent.value = referer.value = others.value = ""; box.open = false; } };
+  }
+
   // ---------- Playlists (the user's own) ----------
   function viewPlaylists() {
     const list = h("div", null, loadingCard());
@@ -1494,6 +1516,10 @@
         } }, "Take out"));
         return row;
       }) : null;
+      const saved = (p && p.connection) || { useOwn: true, headers: {} };
+      const useOwn = h("input", { type: "checkbox", class: "chk", checked: saved.useOwn });
+      const connection = connectionFields(saved.headers, {}, "Some channels only play with a certain User-Agent or Referer. Many playlists name it, and StreamForge uses that by itself. If your provider gave you one, enter it here for the channels whose playlist names none.",
+        h("label", { class: "inline-check" }, useOwn, "Use what the playlist names"), !saved.useOwn);
       const address = text("https://sync.example.com", { required: true, inputmode: "url", type: "url", value: p ? p.address : location.origin });
       const err = h("div", { class: "form-error", role: "alert" });
       const btn = h("button", { class: "btn primary", type: "submit" }, p ? "Save" : "Add playlist");
@@ -1508,6 +1534,7 @@
           } else if (!p) throw new Error("Enter the playlist's link or choose a file.");
           if (more && more.value.trim()) body.addUrl = more.value.trim();
           if (daily) body.checkDaily = daily.checked;
+          if (!p || p.connection) body.connection = { useOwn: useOwn.checked, headers: connection.value() };
           if (guide.value.trim()) body[p ? "addGuide" : "guide"] = guide.value.trim();
           if (/^https?:\/\/(localhost|127\.|\[::1\])/i.test(body.address)) throw new Error("Your phones and TVs can't open " + body.address + ". Enter this server's address on your network or on the internet.");
           if (p) {
@@ -1515,7 +1542,7 @@
             if (guides.length > 1) body.guideOrder = guides.map((g) => g.id);
           }
           await api(p ? "PATCH" : "POST", "/api/playlists" + (p ? "/" + enc(p.id) : ""), body);
-          if (!p) { label.value = url.value = guide.value = ""; file.value = ""; }
+          if (!p) { label.value = url.value = guide.value = ""; file.value = ""; connection.clear(); useOwn.checked = true; }
           done();
         } catch (e) { err.textContent = e.message; }
       });
@@ -1529,6 +1556,7 @@
         extraRows,
         p ? field("Add another playlist under this label", more, "Its channels are added to the ones above.") : null,
         p ? h("label", { class: "inline-check" }, daily, "Check the channels every day") : null,
+        !p || p.connection ? connection.box : null,
         field("This server's address", address, "Your phones and TVs must be able to open it. Change it if you use a different address away from home."),
         err,
         h("div", { class: "btns" }, p ? h("button", { class: "btn ghost", type: "button", onclick: () => done() }, "Cancel") : null, btn));
@@ -1540,7 +1568,7 @@
       const picked = await showDialog((close) => {
         const boxes = users.map((u) => ({ u, el: h("input", { type: "checkbox", class: "chk", checked: p.shared.includes(u.id) }) }));
         return h("form", { class: "dlg", onsubmit: (e) => { e.preventDefault(); close(boxes.filter((b) => b.el.checked).map((b) => b.u.id)); } },
-          h("h3", null, "Share " + p.label), h("p", null, "They get the same channels and guide. Each of them can open the channels' own addresses, which may contain your sign-in."),
+          h("h3", null, "Share " + p.label), h("p", null, "They get the same channels and guide. Each of them can open the channels' own addresses, which may contain your sign-in, with your connection settings."),
           boxes.map((b) => h("div", null, h("label", { class: "inline-check" }, b.el, b.u.username))),
           h("div", { class: "btns" }, h("button", { class: "btn ghost", type: "button", onclick: () => close(undefined) }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, "Save")));
       });
@@ -1582,6 +1610,9 @@
           p.blocked ? [h("a", { href: "#/channels?id=" + enc(p.id) + "&state=blocked" }, plural(p.blocked, "channel")), " refused this server but may still work for you. "] : null, h("span", { class: "muted small" }, "Checked ", timeEl(p.healthAt), ".")) : null,
         p.shared.length ? h("p", { class: "muted small" }, "Shared with " + plural(p.shared.length, "user") + ".") : null,
         p.channels ? h("p", null, plural(p.channels, "channel"), ". ", guide) : null,
+        p.channels && (p.ownSettings || (p.connection && Object.keys(p.connection.headers).length)) ? h("p", { class: "muted small" }, "Connection settings: ",
+          [p.ownSettings ? "the playlist names them for " + plural(p.ownSettings, "channel") + (p.connection && !p.connection.useOwn ? ", which you turned off" : "") : null,
+            p.connection && Object.keys(p.connection.headers).length ? "you entered " + Object.keys(p.connection.headers).join(", ") : null].filter(Boolean).join("; "), ".") : null,
         p.skipped ? h("p", { class: "muted small" }, plural(p.skipped, "entry").replace("entrys", "entries") + " left out (films, episodes or addresses StreamForge can't open).") : null,
         p.error ? h("p", { class: "form-error" }, p.error, p.channels ? " Your devices keep the channels loaded before." : "") : null,
         p.guideError ? h("p", { class: "form-error" }, "Guide: " + p.guideError) : null,
@@ -1674,17 +1705,19 @@
               : [h("span", { class: "muted small" }, r.total ? "Nothing found." : "This playlist has no guide yet.")]));
           } catch (e) { fill(hits, e.message); }
         };
+        const connection = data.canConnect ? connectionFields(had.headers || {}, c.headers || {}, "For this channel only. What you leave empty stays as the playlist has it.") : null;
         find.addEventListener("input", search);
         find.addEventListener("focus", () => { if (!last) search(); });
         find.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
         show();
         return h("form", { class: "dlg", onsubmit: (e) => {
           e.preventDefault();
-          close({ name: name.value.trim(), num: +number.value || 0, group: group.value.trim(), logo: logo.value.trim(), shift: Math.trunc(+shift.value) || 0, guide, guideName });
+          close({ name: name.value.trim(), num: +number.value || 0, group: group.value.trim(), logo: logo.value.trim(), shift: Math.trunc(+shift.value) || 0, guide, guideName, headers: connection ? connection.value() : {} });
         } },
           h("h3", null, "Edit " + c.name), h("p", null, "In the playlist it's called " + c.original + "."),
           row("Name", name), h("div", { class: "row" }, row("Number", number), row("Group", group)), row("Logo link", logo),
           now, find, hits, row("Move its guide by minutes", shift, "Programmes show an hour early? Enter 60. An hour late? Enter -60."),
+          connection ? connection.box : null,
           h("div", { class: "btns" }, h("button", { type: "button", class: "btn ghost", onclick: () => close(undefined) }, "Cancel"), h("button", { type: "submit", class: "btn primary" }, "Done")));
       });
     }
@@ -1755,12 +1788,13 @@
           const show = h("input", { type: "checkbox", class: "chk", checked: !c.hidden, "aria-label": "Show " + c.name, onchange: () => { c.hidden = !show.checked; change(edits.channels, c.id, { hide: c.hidden }); drawFound(matching()); } });
           const st = STATES[c.state];
           return h("div", { class: "edit-row" }, show, h("span", { class: "grow" }, h("span", { class: "muted small" }, c.num + " "), c.name, " ", h("span", { class: "muted small" }, c.group), " ",
-            h("div", { class: "muted small" }, c.guide ? "Guide: " + c.guideName + (c.byHand ? " (chosen by you)" : "") : "No guide"),
+            h("div", { class: "muted small" }, c.guide ? "Guide: " + c.guideName + (c.byHand ? " (chosen by you)" : "") : "No guide",
+              (edits.channels[c.id] || {}).headers ? " · Connection settings by you" : c.headers ? " · Connection settings" : ""),
             st ? h("span", { class: "badge " + st[0] }, st[1]) : null),
             h("button", { class: "btn sm", type: "button", onclick: async () => {
               const v = await channelDialog(c, edits.channels[c.id] || {});
               if (!v) return;
-              const patch = { logo: v.logo, guide: v.guide, shift: v.shift };
+              const patch = { logo: v.logo, guide: v.guide, shift: v.shift, headers: Object.keys(v.headers).length ? v.headers : null };
               if (v.name !== c.name) patch.name = v.name === c.original ? "" : v.name;
               if (v.num && v.num !== c.num) patch.num = v.num;
               if (v.group !== c.group) { patch.group = v.group; if (!edits.order.includes(v.group)) edits.order.push(v.group); }
@@ -1773,7 +1807,7 @@
       };
       search.addEventListener("input", () => { words = search.value; drawChannels(); });
       const reset = h("button", { class: "btn ghost", type: "button", onclick: async () => {
-        if (!await confirmDialog("Undo all changes?", "Names, groups, numbers and hidden channels go back to what the playlist says.", "Undo all", true)) return;
+        if (!await confirmDialog("Undo all changes?", "Names, groups, numbers, hidden channels and their connection settings go back to what the playlist says.", "Undo all", true)) return;
         edits = { channels: {}, groups: {}, order: [], hideDead: false, shift: 0 }; save.click();
       } }, "Undo all changes");
       const channels = h("div", { class: "card jump" }, h("h2", null, "Channels"),

@@ -34,7 +34,8 @@ class RadioEngine(context: Context, private val report: (Event) -> Unit) : MPVLi
         for ((name, value) in listOf(
             "config" to "no", "vid" to "no", "vo" to "null", "sid" to "no", "audio-display" to "no", "force-window" to "no",
             "ao" to "audiotrack,opensles", "idle" to "yes", "keep-open" to "no", "ytdl" to "no", "tls-verify" to "no",
-            "cache" to "yes", "demuxer-max-bytes" to "8MiB", "demuxer-max-back-bytes" to "0", "demuxer-readahead-secs" to "20",
+            // With nothing kept behind, mpv never tells a song after the first.
+            "cache" to "yes", "demuxer-max-bytes" to "8MiB", "demuxer-max-back-bytes" to "1MiB", "demuxer-readahead-secs" to "20",
             // Two seconds in hand before it starts and after a gap, so a weak signal doesn't stutter.
             "cache-pause-initial" to "yes", "cache-pause-wait" to "2", "network-timeout" to "20",
             "stream-lavf-o" to "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=6",
@@ -51,7 +52,7 @@ class RadioEngine(context: Context, private val report: (Event) -> Unit) : MPVLi
     fun open(url: String, channel: Boolean, plan: LivePlan?) {
         if (closed) return
         lib.setPropertyString("http-proxy", if (channel) ControlD.playerProxy else "")
-        plan?.headers?.takeIf { it.isNotEmpty() }?.let { h ->
+        plan?.sent?.takeIf { it.isNotEmpty() }?.let { h ->
             lib.setPropertyString("http-header-fields", h.entries.joinToString(",") { "${it.key}: ${it.value.replace(",", "\\,")}" })
         }
         if (plan?.ownList == true) {

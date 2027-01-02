@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +12,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.mohamedt.streamforge.core.Store
+import com.mohamedt.streamforge.core.dbl
 import com.mohamedt.streamforge.core.str
 import com.mohamedt.streamforge.core.tr
 import com.mohamedt.streamforge.dispatcharr.Channel
@@ -70,6 +72,12 @@ object RemotePhone {
     /** What is typed on the search page. */
     var query by mutableStateOf("")
 
+    /** Where the TV's film is, while somebody follows it ([followFilm]). Main thread. */
+    val clock get() = filmClock
+    private var filmClock = FilmClock()
+    private var followers = 0
+    private var asking: Job? = null
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val pairs = RemotePairs("remote.tvs")
     private lateinit var app: Context
@@ -78,7 +86,7 @@ object RemotePhone {
     private var pendingKey: ByteArray? = null
     private var discovery: NsdManager.DiscoveryListener? = null
     private var looking = false
-    private var foreground = false
+    internal var foreground = false; private set
     private var pinger: Job? = null
     private val found = LinkedHashMap<String, Tv>()
     private val waiting = ArrayDeque<NsdServiceInfo>()
@@ -95,10 +103,11 @@ object RemotePhone {
         app = context.applicationContext
         if (DeviceInput.isTv(app)) return
         follow = Store.prefs.getBoolean("remote.follow", true)
+        FilmShaker.init(app)
         listPaired()
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) { foreground = true; discover() }
-            override fun onStop(owner: LifecycleOwner) { foreground = false; discover() }
+            override fun onStart(owner: LifecycleOwner) { foreground = true; discover(); FilmShaker.update() }
+            override fun onStop(owner: LifecycleOwner) { foreground = false; discover(); FilmShaker.update() }
         })
     }
 
@@ -247,7 +256,14 @@ object RemotePhone {
                 }
                 while (true) {
                     val m = opened.read()
+                    val at = SystemClock.elapsedRealtimeNanos() / 1e9
                     when (m.str("t")) {
+                        "clock" -> FilmTime.parse(m)?.let { t -> ui {
+                            val turns = filmClock.turns
+                            filmClock.feed(t, m.dbl("at")?.div(1000), at)
+                            if (filmClock.turns != turns) FilmShaker.turned()
+                        } }
+                        "shake" -> FilmShake.parse(m)?.let { s -> ui { FilmShaker.take(s) } }
                         "state" -> { val s = RemoteWire.state(m).copy(radio = m.bool("radio")); ui { arrived(tv, opened, s) } }
                         "note" -> ui { note = m.str("text") }
                         "bye" -> { ui { Store.prefs.edit().putLong(LAST_AT, System.currentTimeMillis()).apply() }; break }
@@ -293,7 +309,7 @@ object RemotePhone {
     private fun arrived(tv: Tv, l: RemoteLink, s: RemoteState) {
         state = s
         stateAt = System.currentTimeMillis()
-        if (connected != null) return
+        if (connected != null) return FilmShaker.update()
         connected = tv.name
         connecting = null
         Store.prefs.edit().putString(LAST, tv.id).putLong(LAST_AT, stateAt).apply()
@@ -305,6 +321,29 @@ object RemotePhone {
             }
         }
         discover()
+        askClock()
+        FilmShaker.update()
+    }
+
+    /** Keeps [clock] right until called with false as often as with true. */
+    fun followFilm(on: Boolean) {
+        followers += if (on) 1 else -1
+        askClock()
+    }
+
+    private fun askClock() {
+        if (followers <= 0 || connected == null) { asking?.cancel(); asking = null; return }
+        if (asking?.isActive == true) return
+        filmClock = FilmClock()
+        asking = scope.launch {
+            var turns = -1
+            var quick = 0
+            while (isActive) {
+                link?.send(buildJsonObject { put("t", "clock"); put("at", SystemClock.elapsedRealtimeNanos() / 1e6) })
+                if (filmClock.turns != turns) { turns = filmClock.turns; quick = 8 }
+                delay(if (quick-- > 0) 150 else 1000)
+            }
+        }
     }
 
     private fun lost(why: String?) {
@@ -317,6 +356,9 @@ object RemotePhone {
     private fun close() {
         attempt++
         pinger?.cancel()
+        asking?.cancel()
+        asking = null
+        filmClock = FilmClock()
         link?.close()
         link = null
         connected = null
@@ -324,6 +366,7 @@ object RemotePhone {
         pairing = null
         pendingKey = null
         state = RemoteState()
+        FilmShaker.update()
     }
 
     /** Back to playing on this phone. */
@@ -337,6 +380,9 @@ object RemotePhone {
     fun forget(id: String) { pairs.remove(id); listPaired(); if (active) disconnect() }
 
     // MARK: Commands
+
+    /** The TV tells this phone about the film's big moments, or no longer does. */
+    fun askForShakes(on: Boolean) { link?.send(buildJsonObject { put("t", "shake"); put("on", on) }) }
 
     fun act(what: String, value: Double? = null) {
         link?.send(buildJsonObject { put("t", "do"); put("what", what); value?.let { put("value", it) } })

@@ -2,11 +2,16 @@
 """A playlist of made-up channels with a guide, for the pictures and for trying things out by hand.
 
 python3 scripts/screens/sample.py [port]  →  http://127.0.0.1:8485/sample.m3u
+/sample.m3u?at=203.0.113.5:8485 puts the channels at that address instead, which has to lead here: the apps don't save
+addresses of the home network, so only such channels play without the sync server.
 Some channels answer, some refuse (403) and some are gone (404), so the server's channel check has something to find.
 Those that answer play an endless picture in two qualities, LOW and HIGH, to try the change of quality with:
 /speed/600 sends the pictures at 600 kbit/s from then on (0: as fast as it goes), /seen says what was fetched, newest last.
+Some of them answer only when they are asked with the headers that the playlist names for them, in every way there is to
+write them; /refused says what was asked without.
 """
 import http.server, json, pathlib, sys, threading, time
+from urllib.parse import quote
 from xml.sax.saxutils import escape
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8485
@@ -25,13 +30,29 @@ CHANNELS = [
 ]
 
 
+# What a channel must be asked with. named() says it in the playlist: lines before its address, and what is behind it.
+SETTINGS = {
+    "NileNews": {"User-Agent": "Sample Box/1.0 (TV; a, b)", "Referer": "https://sample.example/watch?a=1&b=2"},
+    "NileCinemaHD": {"User-Agent": "Sample Box/2.0", "Referer": "https://sample.example/"},
+    "AlexandriaTV": {"User-Agent": "Sample Box/3.0", "X-Sample": "yes"},
+}
+
+
+def named(name):
+    s = SETTINGS.get(name)
+    if name == "NileNews": return [f'#EXTVLCOPT:http-user-agent={s["User-Agent"]}', f'#EXTVLCOPT:http-referrer={s["Referer"]}'], ""
+    if name == "NileCinemaHD": return [], "|" + "&".join(f"{k}={quote(v, safe='')}" for k, v in s.items())
+    return ["#EXTHTTP:" + json.dumps(s)] if s else [], ""
+
+
 def key(name): return name.split(" (")[0].replace(" ", "")
 
 
-def playlist(host):
+def playlist(host, at):
     out = [f'#EXTM3U url-tvg="http://{host}/guide.xml"']
     for name, country, language, group, answer, _ in CHANNELS:
-        out += [f'#EXTINF:-1 tvg-id="{key(name)}.{country}" tvg-language="{language}" group-title="{group}",{name}', f"http://{host}/{answer}/{key(name)}.m3u8"]
+        before, behind = named(key(name))
+        out += [f'#EXTINF:-1 tvg-id="{key(name)}.{country}" tvg-language="{language}" group-title="{group}",{name}', *before, f"http://{at or host}/{answer}/{key(name)}.m3u8{behind}"]
     return "\n".join(out) + "\n"
 
 
@@ -50,7 +71,7 @@ def guide():
 LENGTH, WINDOW, BEGAN = 2, 6, time.time()
 QUALITIES = {"180": 400, "360": 2500}  # height: kbit/s, padded to that
 CLIPS = {q: (pathlib.Path(__file__).parent / f"live-{q}.ts").read_bytes() for q in QUALITIES}
-speed, seen, turn = 0, [], threading.Lock()
+speed, seen, refused, turn = 0, [], [], threading.Lock()
 
 
 def piece(quality, n):
@@ -95,18 +116,23 @@ def window():
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         global speed
-        path = self.path.split("?")[0]
+        path, _, query = self.path.partition("?")
         kind = path.split("/")[1]
+        if kind in ("ok", "live") and not self.asked(path.split("/")[2].removesuffix(".m3u8")):
+            refused.append([path, self.headers["User-Agent"]])
+            return self.send_error(403)
         if kind == "live": return self.live(*path.split("/")[2:])
         if kind == "speed": speed = int(path.split("/")[2])
         status, body = {"no": (403, ""), "gone": (404, ""), "ok": (200, master(path.split("/")[-1].removesuffix(".m3u8"))),
-                        "speed": (200, str(speed)), "seen": (200, json.dumps(seen)),
-                        "sample.m3u": (200, playlist(self.headers["Host"])), "guide.xml": (200, guide())}.get(kind, (404, ""))
+                        "speed": (200, str(speed)), "seen": (200, json.dumps(seen)), "refused": (200, json.dumps(refused)),
+                        "sample.m3u": (200, playlist(self.headers["Host"], query.removeprefix("at="))), "guide.xml": (200, guide())}.get(kind, (404, ""))
         data = body.encode()
         self.send_response(status)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+    def asked(self, name): return all(self.headers[k] == v for k, v in SETTINGS.get(name, {}).items())
 
     def live(self, name, quality, file):
         if file == "list.m3u8":

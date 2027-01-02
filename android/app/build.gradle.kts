@@ -11,6 +11,10 @@ java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
 // Version comes from CI (run number) so every release upgrades in place.
 val buildNumber = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
 
+// The player library's own copy has no sound filters; this one takes its place.
+val soundFilters = file("libs/libavfilter")
+val measuresSound = soundFilters.resolve("arm64-v8a/libavfilter.so").exists() && soundFilters.resolve("armeabi-v7a/libavfilter.so").exists()
+
 android {
     namespace = "com.mohamedt.streamforge"
     compileSdk = 37
@@ -29,6 +33,8 @@ android {
         fun quoted(env: String) = "\"" + (System.getenv(env) ?: "").trim().replace("\\", "").replace("\"", "") + "\""
         buildConfigField("String", "TMDB_KEY", quoted("SF_TMDB_KEY"))
         buildConfigField("String", "OMDB_KEY", quoted("SF_OMDB_KEY"))
+        // scripts/build-libavfilter-android.sh was run: the player can measure the sound it plays (PulseTap.kt).
+        buildConfigField("boolean", "MEASURES_SOUND", measuresSound.toString())
     }
 
     // Two separate apps from one codebase:
@@ -47,6 +53,8 @@ android {
             buildConfigField("boolean", "TV_BUILD", "true")
         }
     }
+
+    if (measuresSound) sourceSets.getByName("main").jniLibs.srcDir(soundFilters)
 
     signingConfigs {
         create("release") {
@@ -95,6 +103,10 @@ android {
         jniLibs {
             useLegacyPackaging = true
             excludes += setOf("lib/x86/**", "lib/x86_64/**")
+            // Ours instead of the player library's copies: one that can also write (scripts/build-libavformat-android.sh)
+            // and one that can measure sound (scripts/build-libavfilter-android.sh). By name of the kinds of processor
+            // that are packaged: a rule for all of them would bring these two back for x86, without the player.
+            for (abi in listOf("arm64-v8a", "armeabi-v7a")) pickFirsts += listOf("lib/$abi/libavformat.so", "lib/$abi/libavfilter.so")
         }
     }
 

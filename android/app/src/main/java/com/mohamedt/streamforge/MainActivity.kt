@@ -193,8 +193,14 @@ class MainActivity : ComponentActivity() {
                 com.mohamedt.streamforge.ui.TailscalePrompt()
                 com.mohamedt.streamforge.ui.RemoteRequest()
                 com.mohamedt.streamforge.ui.RemoteSheet()
+                com.mohamedt.streamforge.ui.FilmCurtain()
             }
         }
+    }
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        com.mohamedt.streamforge.remote.FilmShaker.touched()
+        return super.dispatchTouchEvent(event)
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =

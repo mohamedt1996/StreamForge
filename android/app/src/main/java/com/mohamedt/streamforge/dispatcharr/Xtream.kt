@@ -214,12 +214,15 @@ class XtreamClient(val server: Server, private val rest: DispatcharrRest? = null
     private suspend fun xcChannels(): List<Channel> {
         val list = Http.json(api("get_live_streams"), timeoutSeconds = 120).arr()?.mapNotNull { it.obj() } ?: return emptyList()
         if (ChannelAddresses.isPlaylist(server)) {
-            ChannelAddresses.replace(server.id, buildMap {
-                for (o in list) {
-                    val address = o.str("direct_source")?.takeIf(ChannelAddresses::isUseful) ?: continue
-                    put(o.long("stream_id") ?: continue, address)
-                }
-            })
+            val addresses = HashMap<Long, String>()
+            val headers = HashMap<Long, Map<String, String>>()
+            for (o in list) {
+                val id = o.long("stream_id") ?: continue
+                o.str("direct_source")?.takeIf(ChannelAddresses::isUseful)?.let { addresses[id] = it }
+                val own = o["sf_headers"]?.obj() ?: continue
+                ChannelAddresses.usable(own.keys.mapNotNull { k -> own.str(k)?.let { k to it } }.toMap()).takeIf { it.isNotEmpty() }?.let { headers[id] = it }
+            }
+            ChannelAddresses.replace(server.id, addresses, headers)
         }
         return list.mapNotNull { o ->
             val id = o.long("stream_id") ?: return@mapNotNull null
@@ -380,6 +383,9 @@ class XtreamClient(val server: Server, private val rest: DispatcharrRest? = null
     fun playUrl(channelId: Long): String? = savedUrl(channelId) ?: liveUrl(channelId)
 
     fun savedUrl(channelId: Long): String? = if (ChannelAddresses.isPlaylist(server)) ChannelAddresses.get(server.id, channelId) else null
+
+    /** The request headers a channel of a playlist only answers to. */
+    fun liveHeaders(channelId: Long): Map<String, String> = if (ChannelAddresses.isPlaylist(server)) ChannelAddresses.headers(server.id, channelId) else emptyMap()
 
     fun movieUrl(id: Long, ext: String): String? =
         if (server.usesRestStreaming) proxyUrl(DispatcharrUuids.MOVIE, id, "proxy/vod/movie") else "${base}/movie/$u/$p/$id.$ext"

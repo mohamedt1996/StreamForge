@@ -30,7 +30,15 @@ import kotlinx.serialization.json.put
 /** A page of the app: what the phone shows and the TV follows. */
 data class RemotePlace(val tab: Tab, val screen: Screen? = null, val query: String? = null)
 
-data class RemoteTrack(val id: Int, val name: String, val on: Boolean)
+data class RemoteTrack(
+    val id: Int,
+    val name: String,
+    val on: Boolean,
+    /** As the file writes it, such as "fre" or "pt-BR". */
+    val lang: String? = null,
+    /** Subtitles that a phone can read aloud from the film itself. */
+    val text: Boolean = false,
+)
 
 /** What the TV is playing. Times in seconds, as in the protocol. */
 data class RemotePlaying(
@@ -47,6 +55,12 @@ data class RemotePlaying(
     val skip: String? = null,
     val audio: List<RemoteTrack> = emptyList(),
     val subtitles: List<RemoteTrack> = emptyList(),
+    val episode: Episode? = null,
+    /** The film's file, for finding subtitles that fit it. */
+    val file: String? = null,
+    val size: Long? = null,
+    /** Phones can have the film's soundtracks. */
+    val shares: Boolean = false,
 )
 
 data class RemoteState(
@@ -54,6 +68,10 @@ data class RemoteState(
     val title: String? = null,
     val arrows: Boolean = false,
     val kids: Boolean = false,
+    /** The TV answers `clock`. */
+    val clock: Boolean = false,
+    /** The TV can find the big moments of a film, see [FilmShaker]. */
+    val shake: Boolean = false,
     val player: RemotePlaying? = null,
     /** The TV can play a radio station it is given. */
     val radio: Boolean = false,
@@ -215,8 +233,8 @@ internal object RemoteWire {
         return RemotePlace(tab, screen, o.str("query"))
     }
 
-    private fun tracks(list: List<RemoteTrack>) = JsonArray(list.map { buildJsonObject { put("id", it.id); put("name", it.name); put("on", it.on) } })
-    private fun tracks(o: JsonObject, key: String) = o.objects(key).mapNotNull { t -> t.int("id")?.let { RemoteTrack(it, t.str("name") ?: "", t.bool("on")) } }
+    private fun tracks(list: List<RemoteTrack>) = JsonArray(list.map { buildJsonObject { put("id", it.id); put("name", it.name); put("on", it.on); it.lang?.let { l -> put("lang", l) }; if (it.text) put("text", true) } })
+    private fun tracks(o: JsonObject, key: String) = o.objects(key).mapNotNull { t -> t.int("id")?.let { RemoteTrack(it, t.str("name") ?: "", t.bool("on"), t.str("lang"), t.bool("text")) } }
 
     fun state(s: RemoteState): JsonObject = buildJsonObject {
         put("t", "state")
@@ -225,6 +243,8 @@ internal object RemoteWire {
         s.title?.let { put("title", it) }
         put("arrows", s.arrows)
         put("kids", s.kids)
+        put("clock", s.clock)
+        put("shake", s.shake)
         s.player?.let { p ->
             put("player", buildJsonObject {
                 put("title", p.title)
@@ -240,14 +260,20 @@ internal object RemoteWire {
                 p.skip?.let { put("skip", it) }
                 put("audio", tracks(p.audio))
                 put("subtitles", tracks(p.subtitles))
+                p.episode?.let { put("episode", SyncMapping.episodeJson(it)) }
+                p.file?.let { put("file", it) }
+                p.size?.let { put("size", it) }
+                put("shares", p.shares)
             })
         }
     }
 
     fun state(o: JsonObject): RemoteState = RemoteState(
-        tab(o.str("tab")) ?: Tab.HOME, o.str("title"), o.bool("arrows"), o.bool("kids"),
+        tab(o.str("tab")) ?: Tab.HOME, o.str("title"), o.bool("arrows"), o.bool("kids"), o.bool("clock"), o.bool("shake"),
         o.child("player")?.let { p ->
-            RemotePlaying(p.str("title") ?: "", p.str("subtitle"), p.str("poster"), item(p.child("item")), p.bool("live"), p.bool("paused"), p.bool("buffering"),
-                p.dbl("position") ?: 0.0, p.dbl("duration") ?: 0.0, p.bool("next"), p.str("skip"), tracks(p, "audio"), tracks(p, "subtitles"))
+            val item = item(p.child("item"))
+            RemotePlaying(p.str("title") ?: "", p.str("subtitle"), p.str("poster"), item, p.bool("live"), p.bool("paused"), p.bool("buffering"),
+                p.dbl("position") ?: 0.0, p.dbl("duration") ?: 0.0, p.bool("next"), p.str("skip"), tracks(p, "audio"), tracks(p, "subtitles"),
+                item?.let { episode(p.child("episode"), it) }, p.str("file"), p.long("size"), p.bool("shares"))
         })
 }

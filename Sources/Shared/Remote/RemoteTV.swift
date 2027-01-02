@@ -36,6 +36,8 @@ final class RemoteTV {
     @ObservationIgnored private let pairs = RemotePairs(store: "remote.phones")
     @ObservationIgnored private var listener: NWListener?
     @ObservationIgnored private var phones: [Phone] = []
+    /// When each phone last asked where the film is.
+    @ObservationIgnored private var following: [String: Date] = [:]
     @ObservationIgnored private var visitors = 0
     @ObservationIgnored private var refusals = 0
     @ObservationIgnored private var asking: (link: RemoteLink, pairing: RemoteLink.Pairing)?
@@ -96,11 +98,11 @@ final class RemoteTV {
     }
 
     private func newListener() -> NWListener? {
-        guard usualPort, let port = NWEndpoint.Port(rawValue: RemoteAddress.port) else { return try? NWListener(using: .tcp) }
-        let tcp = NWParameters.tcp
+        guard usualPort, let port = NWEndpoint.Port(rawValue: RemoteAddress.port) else { return try? NWListener(using: RemoteLink.parameters) }
+        let tcp = RemoteLink.parameters
         // The app was left and opened again a moment later.
         tcp.allowLocalEndpointReuse = true
-        return (try? NWListener(using: tcp, on: port)) ?? (try? NWListener(using: .tcp))
+        return (try? NWListener(using: tcp, on: port)) ?? (try? NWListener(using: RemoteLink.parameters))
     }
 
     /// Also when the settings open: the network may have changed.
@@ -158,7 +160,13 @@ final class RemoteTV {
                 link.send(RemoteWire.state(state.withRadio))
                 while true {
                     let message = try await link.read()
-                    if message["t"]?.stringValue == "ping" { link.send(["t": .string("pong")]) } else { handle(message, phone) }
+                    switch message["t"]?.stringValue {
+                    case "ping": link.send(["t": .string("pong")])
+                    case "clock":
+                        following[id] = Date()
+                        if let now = filmTime { link.send(now.json(at: message["at"]?.doubleValue)) }
+                    default: handle(message, phone)
+                    }
                 }
             default:
                 break
@@ -213,8 +221,17 @@ final class RemoteTV {
         }
     }
 
+    private var filmTime: FilmTime? { PlayerCoordinator.shared.current == nil ? nil : model?.filmTime }
+
+    /// The film started, stopped or jumped: phones that go along with it shouldn't have to find out.
+    func filmTurned() {
+        let close = phones.filter { Date().timeIntervalSince(following[$0.id] ?? .distantPast) < 5 }
+        guard !close.isEmpty, let now = filmTime else { return }
+        for phone in close { phone.link.send(now.json(at: nil)) }
+    }
+
     private var state: RemoteState {
-        var s = RemoteState(tab: AppRouter.shared.tab, kids: ProfileStore.shared.isKidsMode)
+        var s = RemoteState(tab: AppRouter.shared.tab, kids: ProfileStore.shared.isKidsMode, clock: true)
         guard PlayerCoordinator.shared.current != nil, let m = model else { return s }
         let item = m.request.item
         s.player = RemotePlaying(title: m.title, subtitle: m.subtitle, poster: item.poster ?? item.backdrop,
@@ -223,8 +240,9 @@ final class RemoteTV {
                                  // Whole seconds: the phone counts on by itself between them.
                                  position: m.position.isFinite ? m.position.rounded(.down) : 0, duration: m.duration.isFinite ? m.duration.rounded(.down) : 0,
                                  next: m.isLive || m.nextEpisode != nil, skip: m.activeSkip?.buttonTitle,
-                                 audio: m.audioTracks.map { RemoteTrack(id: $0.id, name: $0.displayName, on: $0.isSelected) },
-                                 subtitles: m.subtitleTracks.map { RemoteTrack(id: $0.id, name: $0.displayName, on: $0.isSelected) })
+                                 audio: m.audioTracks.map { RemoteTrack(id: $0.id, name: $0.displayName, on: $0.isSelected, lang: $0.lang) },
+                                 subtitles: m.subtitleTracks.map { RemoteTrack(id: $0.id, name: $0.displayName, on: $0.isSelected, lang: $0.lang) },
+                                 episode: m.request.episode, file: m.request.source.filename, size: m.request.source.sizeBytes)
         return s
     }
 

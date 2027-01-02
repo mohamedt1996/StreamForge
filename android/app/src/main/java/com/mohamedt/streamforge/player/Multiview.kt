@@ -123,7 +123,7 @@ class Multiview(private val context: Context, private val limit: Int) {
             plan = next
             started = false
             fileStarted = false
-            mpv.load(next.url, headers = next.headers, live = true, title = channel.name, ownList = next.ownList, limit = next.limit)
+            mpv.load(next.url, headers = next.sent, live = true, title = channel.name, ownList = next.ownList, limit = next.limit)
         }
 
         /** Another quality, or the channel's address as it is. False when that was tried. */

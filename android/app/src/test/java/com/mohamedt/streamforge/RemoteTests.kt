@@ -69,6 +69,27 @@ class RemoteTests {
         assertEquals("ping", fromPhone)
     }
 
+    @Test fun sendsSoundBetweenMessages() {
+        val key = bytes(32, 9)
+        val sound = ByteArray(70_000) { it.toByte() }
+        val (got, _) = talk({ link ->
+            assertTrue(link.phoneHello(phone, "tv-id", key, "sound"))
+            listOf(link.readAny(), link.readAny(), link.readAny()).also { link.close() }
+        }, { link ->
+            val first = link.read()
+            assertEquals("sound", first.str("for"))
+            link.tvHello(tv, first, key)
+            link.send(buildJsonObject { put("t", "sound") })
+            assertTrue(link.sendData(sound))
+            link.send(buildJsonObject { put("t", "pong") })
+            // Until the phone has read it all.
+            runCatching { link.read() }
+        })
+        assertEquals("sound", (got[0] as kotlinx.serialization.json.JsonObject).str("t"))
+        assertArrayEquals(sound, got[1] as ByteArray)
+        assertEquals("pong", (got[2] as kotlinx.serialization.json.JsonObject).str("t"))
+    }
+
     @Test fun readsATypedAddress() {
         assertEquals("192.168.1.20" to 47180, RemoteAddress.parse(" 192.168.1.20 "))
         assertEquals("10.0.0.5" to 5000, RemoteAddress.parse("10.0.0.5:5000"))

@@ -71,4 +71,21 @@ final class RemoteTests: XCTestCase {
         XCTAssertEqual(place?.route, .detail(film))
         XCTAssertNil(RemoteWire.place(tab: .home, route: .settings, query: nil))
     }
+
+    /// What a phone that listens goes by.
+    @MainActor
+    func testKeepsWhatPlays() {
+        let series = MediaItem(id: "tt0944947", type: .series, title: "Series", imdbID: "tt0944947", origin: .stremio(addonID: "a", metaID: "tt0944947"))
+        let player = RemotePlaying(title: "Series", item: series, position: 12, duration: 3000, audio: [RemoteTrack(id: 1, name: "French", on: true, lang: "fre")],
+                                   subtitles: [RemoteTrack(id: 2, name: "Arabic", on: false, lang: "ara", text: true)],
+                                   episode: EpisodeRef(id: "x", season: 1, episode: 2, title: "Two"), file: "a.mkv", size: 5_000_000_000, shares: true)
+        let back = RemoteWire.state(.object(RemoteWire.state(RemoteState(clock: true, player: player))))
+        XCTAssertTrue(back.clock)
+        XCTAssertEqual(back.player?.audio, player.audio)
+        XCTAssertEqual(back.player?.subtitles, player.subtitles)
+        XCTAssertEqual(back.player?.episode?.episode, 2)
+        XCTAssertEqual(back.player?.file, "a.mkv")
+        XCTAssertEqual(back.player?.size, 5_000_000_000)
+        XCTAssertEqual(back.player?.shares, true)
+    }
 }

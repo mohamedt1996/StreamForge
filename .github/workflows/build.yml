@@ -178,9 +178,33 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
+  libavformat-android:
+    name: Player library (Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache library
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: android/app/src/main/jniLibs
+          key: libavformat-android-${{ hashFiles('scripts/build-libavformat-android.sh') }}
+      - name: Build library
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          command -v meson && command -v ninja || { sudo apt-get update -q >/dev/null; sudo apt-get install -yq meson ninja-build >/dev/null; }
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          bash scripts/build-libavformat-android.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libavformat-android
+          path: android/app/src/main/jniLibs
+          retention-days: 3
+
   android:
     name: Android (phone + TV)
-    needs: torrserver-android
+    needs: [torrserver-android, libavformat-android]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -190,11 +214,26 @@ jobs:
         with:
           name: torrserver-android
           path: android/app/libs
+      - uses: actions/download-artifact@v4
+        with:
+          name: libavformat-android
+          path: android/app/src/main/jniLibs
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Cache the player's sound filters
+        id: filters
+        uses: actions/cache@v4
+        with:
+          path: android/app/libs/libavfilter
+          key: libavfilter-android-${{ hashFiles('scripts/build-libavfilter-android.sh') }}
+      - name: Build the player's sound filters
+        if: steps.filters.outputs.cache-hit != 'true'
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          bash scripts/build-libavfilter-android.sh
       - name: Build release APKs
         env:
           BUILD_NUMBER: ${{ github.run_number }}
@@ -234,7 +273,17 @@ jobs:
             [ -f "$u" ] || { echo "::error::$u was not built"; continue; }
             unzip -l "$u" | grep -q "libmpv.so" && echo "::notice::$app: libmpv packaged" || echo "::error::$app: libmpv missing from APK"
             unzip -l "$u" | grep -qi "libgojni.so" && echo "::notice::$app: TorrServer engine packaged" || echo "::warning::$app: on-device torrent engine not packaged (remote TorrServer only)"
-            if unzip -l "$u" | grep -q "lib/x86"; then echo "::error::$app: x86 libraries should not be packaged"; fi
+            # Ours can write Matroska; the player library's own copy, of the same name, can't.
+            for abi in arm64-v8a armeabi-v7a; do
+              unzip -p "$u" "lib/$abi/libavformat.so" | grep -aq cluster_size_limit && echo "::notice::$app: libavformat with the writer ($abi)" || { echo "::error::$app: the wrong libavformat was packaged ($abi)"; exit 1; }
+            done
+            for abi in armeabi-v7a arm64-v8a; do
+              filters=$(unzip -p "$u" "lib/$abi/libavfilter.so" | strings -n 3)
+              grep -qx astats <<< "$filters" && echo "::notice::$app $abi: the player can measure sound" || echo "::error::$app $abi: the player's sound filters are missing (no shaking with the film)"
+              # Without these, a film that starts with Night mode on has no sound at all.
+              for f in acompressor dynaudnorm; do grep -qx $f <<< "$filters" || { echo "::error::$app $abi: $f is missing (Night mode would be silent)"; exit 1; }; done
+            done
+            if unzip -l "$u" | grep -q "lib/x86"; then echo "::error::$app: x86 libraries should not be packaged, Intel devices would close the app at once"; exit 1; fi
           done
       - uses: actions/upload-artifact@v4
         with:
