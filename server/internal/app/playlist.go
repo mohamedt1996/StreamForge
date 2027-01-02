@@ -90,11 +90,13 @@ type playlistRow struct {
 	edits, health                             string
 	checkDaily                                bool
 	healthAt                                  int64
+	ownSettings                               int    // channels whose playlist names connection settings
+	connection                                string // encrypted, see openConnection
 }
 
 const playlistColumns = `p.id, p.user_id, p.label, p.address, p.links, p.secret, p.sort_order, p.version, p.channels, p.skipped,
 	p.guide_channels, p.guide_source, p.error, p.guide_error, p.checked_at, p.loaded_at, p.created_at, u.username, u.role = 'admin', u.disabled,
-	p.edits, p.health, p.check_daily, p.health_at
+	p.edits, p.health, p.check_daily, p.health_at, p.own_settings, p.connection
 	FROM playlists p JOIN users u ON u.id = p.user_id`
 
 func (a *App) loadPlaylists(where string, args ...any) ([]playlistRow, error) {
@@ -108,7 +110,7 @@ func (a *App) loadPlaylists(where string, args ...any) ([]playlistRow, error) {
 		var p playlistRow
 		if err := rows.Scan(&p.id, &p.userID, &p.label, &p.address, &p.links, &p.secret, &p.order, &p.version, &p.channels, &p.skipped,
 			&p.guideChannels, &p.guideSource, &p.err, &p.guideErr, &p.checkedAt, &p.loadedAt, &p.createdAt, &p.username, &p.admin, &p.disabled,
-			&p.edits, &p.health, &p.checkDaily, &p.healthAt); err != nil {
+			&p.edits, &p.health, &p.checkDaily, &p.healthAt, &p.ownSettings, &p.connection); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -276,8 +278,8 @@ var errBlockedAddress = errors.New("blocked address")
 
 // playlistClient downloads one user-entered link. The address check runs on the resolved IP of
 // every connection, so neither DNS nor a redirect can get around it; private addresses are open
-// only to the host that was typed, not to one it redirects to.
-func playlistClient(homeHost string) *http.Client {
+// only to the host that was typed, not to one it redirects to. h goes with every request.
+func playlistClient(homeHost string, h headers) *http.Client {
 	tr := &http.Transport{
 		Proxy:                 nil,
 		TLSHandshakeTimeout:   15 * time.Second,
@@ -303,7 +305,7 @@ func playlistClient(homeHost string) *http.Client {
 			return d.DialContext(ctx, network, addr)
 		},
 	}
-	return &http.Client{Transport: tr, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+	return &http.Client{Transport: headerTransport{tr, h}, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {
 			return errors.New("too many redirects")
 		}
@@ -332,7 +334,7 @@ func (c *cappedReader) Read(p []byte) (int, error) {
 
 // download fetches link and hands the decompressed body to read. Errors are safe to show: they
 // never contain the link or anything the other side sent.
-func (a *App) download(ctx context.Context, link, homeHost string, timeout time.Duration, limit int64, tooBig error, read func(io.Reader) error) error {
+func (a *App) download(ctx context.Context, link, homeHost string, h headers, timeout time.Duration, limit int64, tooBig error, read func(io.Reader) error) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
@@ -341,7 +343,7 @@ func (a *App) download(ctx context.Context, link, homeHost string, timeout time.
 	}
 	req.Header.Set("User-Agent", "StreamForgeSync/"+a.cfg.Version)
 	req.Header.Set("Accept", "*/*")
-	client := playlistClient(homeHost)
+	client := playlistClient(homeHost, h)
 	defer client.CloseIdleConnections()
 	res, err := client.Do(req)
 	switch {
@@ -522,6 +524,8 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 		return ""
 	}
 
+	// A provider that wants its channels asked for in a certain way may want that for its lists too.
+	typed := a.openConnection(p).Headers
 	old, _ := a.playlistChannels(p)
 	var parsed parsedPlaylist
 	sources := links.sources()
@@ -533,7 +537,7 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 			one, err = parseM3U(strings.NewReader(s.Content), "")
 		} else {
 			hosts[strings.ToLower(linkHost(s.URL))] = true
-			err = a.download(ctx, s.URL, home(s.URL), playlistTimeout, maxPlaylistBytes, errPlaylistSize, func(r io.Reader) (err error) {
+			err = a.download(ctx, s.URL, home(s.URL), typed, playlistTimeout, maxPlaylistBytes, errPlaylistSize, func(r io.Reader) (err error) {
 				one, err = parseM3U(r, s.URL)
 				return err
 			})
@@ -590,7 +594,10 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 		}
 		defer b.close()
 		for _, g := range guides {
-			host := ""
+			host, with := "", headers(nil)
+			if hosts[strings.ToLower(linkHost(g))] {
+				with = typed // not for someone else's guide
+			}
 			// A link found inside the playlist wasn't typed by the user: it may only reach a
 			// private network on the very host the playlist came from.
 			if source == "link" || hosts[strings.ToLower(linkHost(g))] {
@@ -602,7 +609,7 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 			if source == "playlist" {
 				b.own = parsed.guideOf[g]
 			}
-			err := a.download(ctx, g, host, guideTimeout, maxGuideBytes, errGuideSize, func(r io.Reader) error { return b.add(guideKey(g), r) })
+			err := a.download(ctx, g, host, with, guideTimeout, maxGuideBytes, errGuideSize, func(r io.Reader) error { return b.add(guideKey(g), r) })
 			if ctx.Err() != nil {
 				return
 			}
@@ -670,9 +677,14 @@ func (a *App) runPlaylist(ctx context.Context, id string) {
 		a.log.Printf("playlist %s: save: %v", id, err)
 		return
 	}
-	now := a.nowMs()
-	if _, err := a.db.Exec(`UPDATE playlists SET channels = ?, skipped = ?, guide_channels = ?, guide_source = ?, error = ?, guide_error = ?, checked_at = ?, loaded_at = ?
-		WHERE id = ? AND version = ?`, len(parsed.Channels), parsed.Skipped, covered, source, sourceErr, guideErr, now, now, id, p.version); err != nil {
+	now, ownSettings := a.nowMs(), 0
+	for _, c := range parsed.Channels {
+		if len(c.Headers) > 0 {
+			ownSettings++
+		}
+	}
+	if _, err := a.db.Exec(`UPDATE playlists SET channels = ?, skipped = ?, guide_channels = ?, guide_source = ?, error = ?, guide_error = ?, checked_at = ?, loaded_at = ?, own_settings = ?
+		WHERE id = ? AND version = ?`, len(parsed.Channels), parsed.Skipped, covered, source, sourceErr, guideErr, now, now, ownSettings, id, p.version); err != nil {
 		a.log.Printf("playlist %s: %v", id, err)
 		return
 	}
@@ -734,6 +746,15 @@ type playlistView struct {
 	Dead       int          `json:"dead"`
 	Blocked    int          `json:"blocked"`
 	Checking   bool         `json:"checking"`
+
+	OwnSettings int             `json:"ownSettings"`          // channels whose playlist names connection settings
+	Connection  *connectionView `json:"connection,omitempty"` // only for devices with the secrets scope
+}
+
+// connectionView is the part of playlistConnection that is about the whole playlist.
+type connectionView struct {
+	UseOwn  bool    `json:"useOwn"` // use what the playlist itself names
+	Headers headers `json:"headers"`
 }
 
 type sourceView struct {
@@ -741,11 +762,12 @@ type sourceView struct {
 	Host string `json:"host"`
 }
 
-func (a *App) playlistView(p playlistRow, loading map[string]bool, dismissed map[string]dismissalRow) playlistView {
+// secrets: whoever asks may see the channels' connection settings, as in the channel list for the apps.
+func (a *App) playlistView(p playlistRow, loading map[string]bool, dismissed map[string]dismissalRow, secrets bool) playlistView {
 	v := playlistView{
 		ID: p.id, Label: p.label, Address: p.address, Source: "file", GuideSource: p.guideSource, Order: p.order,
 		Channels: p.channels, Skipped: p.skipped, GuideChannels: p.guideChannels, Error: p.err, GuideError: p.guideErr,
-		Loading: loading[p.id], Extra: []sourceView{}, Guides: []sourceView{}, CheckedAt: p.checkedAt, LoadedAt: p.loadedAt, CreatedAt: p.createdAt,
+		OwnSettings: p.ownSettings, Loading: loading[p.id], Extra: []sourceView{}, Guides: []sourceView{}, CheckedAt: p.checkedAt, LoadedAt: p.loadedAt, CreatedAt: p.createdAt,
 	}
 	if l, err := a.openLinks(p); err == nil {
 		if l.URL != "" {
@@ -764,6 +786,13 @@ func (a *App) playlistView(p playlistRow, loading map[string]bool, dismissed map
 	v.Shared, _ = a.queryStrings(`SELECT user_id FROM playlist_shares WHERE playlist_id = ?`, p.id)
 	v.CheckDaily, v.HealthAt, v.HideDead = p.checkDaily, p.healthAt, p.openEdits().HideDead
 	v.Checking = loading["check "+p.id]
+	if secrets {
+		c := a.openConnection(p)
+		v.Connection = &connectionView{UseOwn: !c.IgnoreOwn, Headers: c.Headers}
+		if c.Headers == nil {
+			v.Connection.Headers = headers{} // {} instead of null
+		}
+	}
 	for _, s := range p.openHealth() {
 		switch s.state() {
 		case "dead":
@@ -790,7 +819,7 @@ func (a *App) handleListPlaylists(w http.ResponseWriter, r *http.Request, p *pri
 	}
 	out := []playlistView{}
 	for _, x := range list {
-		out = append(out, a.playlistView(x, loading, dismissed))
+		out = append(out, a.playlistView(x, loading, dismissed, p.device.has("secrets")))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"playlists": out})
 }
@@ -811,6 +840,8 @@ type playlistInput struct {
 	RemoveGuide string   `json:"removeGuide"`
 	GuideOrder  []string `json:"guideOrder"`
 	CheckDaily  *bool    `json:"checkDaily"`
+	// Replaces what was entered for the whole playlist.
+	Connection *connectionView `json:"connection"`
 }
 
 // playlistChange checks what every change needs: the scopes and the per-user budget.
@@ -831,10 +862,17 @@ func cleanLink(s string) (string, bool) {
 	return s, s == "" || (webURL(s) && len(s) <= 4096)
 }
 
-// apply validates the input into row and links; the returned message is empty when it is fine.
-func (in playlistInput) apply(row *playlistRow, l *playlistLinks) string {
+// apply validates the input into row, links and connection settings; the returned message is empty when it is fine.
+func (in playlistInput) apply(row *playlistRow, l *playlistLinks, c *playlistConnection) string {
 	if in.Label != nil {
 		row.label = cleanText(*in.Label, 60)
+	}
+	if in.Connection != nil {
+		h, msg := in.Connection.Headers.clean()
+		if msg != "" {
+			return msg
+		}
+		c.IgnoreOwn, c.Headers = !in.Connection.UseOwn, h
 	}
 	if row.label == "" {
 		return "enter a label"
@@ -963,23 +1001,24 @@ func (a *App) handleCreatePlaylist(w http.ResponseWriter, r *http.Request, p *pr
 	// After the Dispatcharr servers, so a playlist doesn't take their place in the apps.
 	row := playlistRow{id: newUUID(), userID: p.user.ID, order: last + 1}
 	var links playlistLinks
-	if msg := in.apply(&row, &links); msg != "" {
+	var conn playlistConnection
+	if msg := in.apply(&row, &links, &conn); msg != "" {
 		writeErr(w, http.StatusBadRequest, "invalid_playlist", msg)
 		return
 	}
 	now := a.nowMs()
-	if _, err := a.db.Exec(`INSERT INTO playlists(id, user_id, label, address, links, secret, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		row.id, row.userID, row.label, row.address, a.sealLinks(row.userID, row.id, links),
+	if _, err := a.db.Exec(`INSERT INTO playlists(id, user_id, label, address, links, connection, secret, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		row.id, row.userID, row.label, row.address, a.sealLinks(row.userID, row.id, links), a.sealConnection(row, conn),
 		a.encrypt(row.userID, playlistAAD, row.id+"/secret", []byte(newToken())), row.order, now, now); err != nil {
 		writeInternal(w, a, "create playlist", err)
 		return
 	}
 	a.audit(p.user.ID, p.user.Username, p.device.ID, "playlist.create", row.label, p.ip)
 	a.refreshPlaylist(row.id)
-	a.writePlaylist(w, row.id)
+	a.writePlaylist(w, p, row.id)
 }
 
-func (a *App) writePlaylist(w http.ResponseWriter, id string) {
+func (a *App) writePlaylist(w http.ResponseWriter, p *principal, id string) {
 	loading := a.playlists.loading()
 	row, err := a.loadPlaylist(id)
 	if err != nil {
@@ -987,7 +1026,7 @@ func (a *App) writePlaylist(w http.ResponseWriter, id string) {
 		return
 	}
 	dismissed, _ := activeDismissals(a.db, row.userID)
-	writeJSON(w, http.StatusOK, a.playlistView(row, loading, dismissed))
+	writeJSON(w, http.StatusOK, a.playlistView(row, loading, dismissed, p.device.has("secrets")))
 }
 
 // ownPlaylist loads the playlist in the path if it belongs to the caller.
@@ -1021,17 +1060,18 @@ func (a *App) handlePatchPlaylist(w http.ResponseWriter, r *http.Request, p *pri
 		writeErr(w, http.StatusBadRequest, "invalid_playlist", "the saved link can't be read any more, enter it again")
 		return
 	}
-	before := links
-	if msg := in.apply(&row, &links); msg != "" {
+	conn := a.openConnection(row)
+	before, had := links, conn
+	if msg := in.apply(&row, &links, &conn); msg != "" {
 		writeErr(w, http.StatusBadRequest, "invalid_playlist", msg)
 		return
 	}
 	bump := 0
-	if x, y := mustJSON(links), mustJSON(before); x != y {
+	if mustJSON(links) != mustJSON(before) || mustJSON(conn.Headers) != mustJSON(had.Headers) {
 		bump = 1
 	}
-	if _, err := a.db.Exec(`UPDATE playlists SET label = ?, address = ?, links = ?, sort_order = ?, check_daily = ?, version = version + ?, updated_at = ? WHERE id = ?`,
-		row.label, row.address, a.sealLinks(row.userID, row.id, links), row.order, row.checkDaily, bump, a.nowMs(), row.id); err != nil {
+	if _, err := a.db.Exec(`UPDATE playlists SET label = ?, address = ?, links = ?, connection = ?, sort_order = ?, check_daily = ?, version = version + ?, updated_at = ? WHERE id = ?`,
+		row.label, row.address, a.sealLinks(row.userID, row.id, links), a.sealConnection(row, conn), row.order, row.checkDaily, bump, a.nowMs(), row.id); err != nil {
 		writeInternal(w, a, "save playlist", err)
 		return
 	}
@@ -1042,10 +1082,13 @@ func (a *App) handlePatchPlaylist(w http.ResponseWriter, r *http.Request, p *pri
 	}
 	_ = a.reconcilePlaylist(row)
 	a.audit(p.user.ID, p.user.Username, p.device.ID, "playlist.update", row.label, p.ip)
+	if mustJSON(conn) != mustJSON(had) {
+		a.signalPlaylist(row, topicChannels)
+	}
 	if bump > 0 {
 		a.refreshPlaylist(row.id)
 	}
-	a.writePlaylist(w, row.id)
+	a.writePlaylist(w, p, row.id)
 }
 
 func (a *App) handleRefreshPlaylist(w http.ResponseWriter, r *http.Request, p *principal) {
@@ -1057,7 +1100,7 @@ func (a *App) handleRefreshPlaylist(w http.ResponseWriter, r *http.Request, p *p
 		return
 	}
 	a.refreshPlaylist(row.id)
-	a.writePlaylist(w, row.id)
+	a.writePlaylist(w, p, row.id)
 }
 
 func (a *App) handleDeletePlaylist(w http.ResponseWriter, r *http.Request, p *principal) {
@@ -1164,6 +1207,7 @@ func (a *App) handlePlaylistAPI(w http.ResponseWriter, r *http.Request) {
 		out := []map[string]any{}
 		health, facts := p.openHealth(), channelsByID(list) // from the source: a renamed channel stays HD
 		list, _ = p.edited(list)
+		list = a.openConnection(p).connect(list)
 		for _, c := range list {
 			gid := groupID(c.Group)
 			if want := q.Get("category_id"); want != "" && want != gid {
@@ -1178,6 +1222,10 @@ func (a *App) handlePlaylistAPI(w http.ResponseWriter, r *http.Request) {
 				"epg_channel_id": c.Guide, "category_id": gid, "is_adult": 0, "tv_archive": 0, "tv_archive_duration": 0,
 				// So the apps can play it while they can't reach this server; handlePlaylistLive gives the same.
 				"direct_source": c.URL,
+			}
+			// To open that address with.
+			if len(c.Headers) > 0 {
+				row["sf_headers"] = c.Headers
 			}
 			// For the apps' channel filter; other players ignore them.
 			src := facts[c.ID]

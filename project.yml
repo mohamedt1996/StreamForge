@@ -88,9 +88,9 @@ targets:
         NSLocalNetworkUsageDescription: StreamForge connects to your Dispatcharr and TorrServer on your local network, and to your TV when you use the phone as its remote.
         NSBonjourServices: [_http._tcp, _streamforge._tcp, _sfremote._tcp]
         NSAppTransportSecurity:
+          # Alone: iOS and tvOS take this as "no" as soon as NSAllowsArbitraryLoadsForMedia or NSAllowsLocalNetworking stands
+          # beside it, and then the app can't read a channel's list, record it or load a picture from a plain http address.
           NSAllowsArbitraryLoads: true
-          NSAllowsArbitraryLoadsForMedia: true
-          NSAllowsLocalNetworking: true
         CFBundleURLTypes:
           - CFBundleURLName: com.mohamedt.streamforge.links
             CFBundleURLSchemes: [streamforge, stremio, magnet]
@@ -152,9 +152,9 @@ targets:
         NSLocalNetworkUsageDescription: StreamForge connects to your Dispatcharr and TorrServer on your local network, and to your TV when you use the phone as its remote.
         NSBonjourServices: [_http._tcp, _streamforge._tcp, _sfremote._tcp]
         NSAppTransportSecurity:
+          # Alone: iOS and tvOS take this as "no" as soon as NSAllowsArbitraryLoadsForMedia or NSAllowsLocalNetworking stands
+          # beside it, and then the app can't read a channel's list, record it or load a picture from a plain http address.
           NSAllowsArbitraryLoads: true
-          NSAllowsArbitraryLoadsForMedia: true
-          NSAllowsLocalNetworking: true
         CFBundleURLTypes:
           - CFBundleURLName: com.mohamedt.streamforge.links
             CFBundleURLSchemes: [streamforge, stremio]

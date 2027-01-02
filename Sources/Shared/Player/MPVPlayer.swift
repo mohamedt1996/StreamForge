@@ -268,6 +268,45 @@ final class MPVPlayer {
             mpv_set_property_string(mpv, "demuxer-max-back-bytes", "\(max(32, options.cacheMB / 3))MiB")
         }
         command("loadfile", target, "replace")
+        if ahead == .asked { stopAsking() }
+        ahead = nil
+    }
+
+    // MARK: The next file
+
+    private enum Ahead { case asked, reading }
+    private var ahead: Ahead?
+
+    /// Everything up to the end is in memory, so the connection is free, and nothing was loaded ahead yet.
+    var canLoadAhead: Bool { ahead == nil && (node("demuxer-cache-state") as? [String: Any])?["eof"] as? Bool == true }
+
+    /// Opens another file and reads its start while this one plays to its end. A `load` of the same address goes on with it.
+    @MainActor
+    func loadAhead(_ url: URL, headers: [String: String], megabytes: Int) {
+        guard let mpv = handle, ahead == nil else { return }
+        ahead = .asked
+        // Applies to both files. The one playing needs no more.
+        mpv_set_property_string(mpv, "demuxer-max-bytes", "\(megabytes)MiB")
+        mpv_set_property_string(mpv, "keep-open", "always")
+        mpv_set_property_string(mpv, "prefetch-playlist", "yes")
+        command("loadfile", Self.prepare(mpv, url, headers: headers, tv: false, plan: nil), "append")
+    }
+
+    /// A moment later: mpv is reading, and no longer needs the entry. It would play it by itself if this file failed.
+    /// `url` and `headers`: those of the file that plays.
+    @MainActor
+    func settleAhead(_ url: URL, headers: [String: String]) {
+        guard let mpv = handle, ahead == .asked else { return }
+        ahead = .reading
+        command("playlist-clear")
+        stopAsking()
+        _ = Self.prepare(mpv, url, headers: headers, tv: false, plan: nil)
+    }
+
+    /// Commands, so that they wait for the one before.
+    private func stopAsking() {
+        command("set", "prefetch-playlist", "no")
+        command("set", "keep-open", "yes")
     }
 
     /// Sets what belongs to one address, and returns what to open: with a plan for a live channel, that.
@@ -275,7 +314,7 @@ final class MPVPlayer {
         // Control D is for channels only: they connect through the app, everything else by itself.
         mpv_set_property_string(mpv, "http-proxy", tv ? ControlD.playerProxy : "")
         // The fields are told apart by commas, which values may hold too.
-        let fields = headers.merging(plan?.headers ?? [:]) { $1 }
+        let fields = headers.merging(plan?.sent ?? [:]) { $1 }
             .map { "\($0.key): \($0.value.replacingOccurrences(of: ",", with: "\\,"))" }.joined(separator: ",")
         if fields.isEmpty {
             // Set to nothing, mpv sends an empty line in their place: the request ends there, before the proxy's password.
@@ -347,6 +386,28 @@ final class MPVPlayer {
         return mpv_get_property(mpv, name, MPV_FORMAT_DOUBLE, &v) >= 0 ? v : nil
     }
 
+    /// The moment of the film that is heard and seen now, in seconds, when that was (`FilmClock.now`) and how fast it goes on;
+    /// nil while it stands still.
+    func clock() -> (position: Double, at: Double, speed: Double)? {
+        guard handle != nil, !flag("core-idle") else { return nil }
+        let speed = double("speed") ?? 1
+        var best: (position: Double, at: Double, speed: Double)?
+        var took = Double.infinity
+        for _ in 1...3 {
+            let before = FilmClock.now
+            // The sound's own clock: the picture's goes up in steps of a frame.
+            guard let position = double("audio-pts") ?? double("time-pos") else { break }
+            let after = FilmClock.now
+            // mpv answers when it gets to it: a slow answer says less about the moment it was true.
+            if after - before < took {
+                took = after - before
+                best = (position, (before + after) / 2, speed)
+            }
+            if took < 0.002 { break }
+        }
+        return best
+    }
+
     func int(_ name: String) -> Int? {
         guard let mpv = handle else { return nil }
         var v = Int64()
@@ -413,6 +474,36 @@ final class MPVPlayer {
             return Data(bytes: bytes, count: ba.pointee.size)
         default:
             return nil
+        }
+    }
+
+    // MARK: Listening ahead (SubtitleSync)
+
+    /// Writes what is loaded between two moments to a Matroska file, and returns where that starts: at the keyframe
+    /// before `from`. mpv does nothing else meanwhile, a few hundredths of a second. Not for the main thread.
+    func writeLoaded(from: Double, to: Double, path: String) -> Double? {
+        // Like `copyVideoFrame`, so it can't race `mpv_terminate_destroy`.
+        queue.sync { () -> Double? in
+            guard let mpv = self.handle else { return nil }
+            func run(_ args: [String]) {
+                var words: [UnsafePointer<CChar>?] = args.map { UnsafePointer(strdup($0)) }
+                words.append(nil)
+                mpv_command(mpv, &words)
+                for word in words where word != nil { free(UnsafeMutablePointer(mutating: word)) }
+            }
+            let a = String(format: "%.3f", from), b = String(format: "%.3f", to)
+            // mpv only tells where it would cut through its A-B loop, which stays off.
+            mpv_set_property_string(mpv, "ab-loop-count", "0")
+            mpv_set_property_string(mpv, "ab-loop-a", a)
+            mpv_set_property_string(mpv, "ab-loop-b", b)
+            run(["ab-loop-align-cache"])
+            var start = Double()
+            let known = mpv_get_property(mpv, "ab-loop-a", MPV_FORMAT_DOUBLE, &start) >= 0
+            mpv_set_property_string(mpv, "ab-loop-a", "no")
+            mpv_set_property_string(mpv, "ab-loop-b", "no")
+            guard known else { return nil }
+            run(["dump-cache", a, b, path])
+            return start
         }
     }
 

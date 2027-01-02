@@ -116,7 +116,7 @@ struct RemoteBar: View {
             HStack(spacing: 12) {
                 Button { remote.isOpen = true } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "tv").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.accent)
+                        Image(systemName: FilmListener.shared.isOn ? "headphones" : "tv").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.accent)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(remote.state.player?.title ?? tv).font(.subheadline.weight(.semibold)).lineLimit(1)
                             Text(remote.state.player == nil ? "What you pick here plays on the TV".localizedUI : String(format: "Playing on %@".localizedUI, tv))
@@ -327,6 +327,7 @@ private struct RemoteControls: View {
                     chip("TV Guide", on: false) { remote.open(.live, .guide) }
                 }
             }
+            FilmShakeCard()
             Toggle("The TV shows the page I open here", isOn: Binding(get: { remote.follow }, set: { remote.follow = $0 }))
                 .padding(14)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -371,6 +372,36 @@ private struct RemoteControls: View {
         }
         .frame(width: 248, height: 248)
         .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+/// How much this phone shakes with the film on the TV.
+private struct FilmShakeCard: View {
+    var body: some View {
+        if FilmShaker.isPossible, RemotePhone.shared.state.shake {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Feel the film", systemImage: "iphone.radiowaves.left.and.right").font(.subheadline.weight(.semibold))
+                FilmShakePicker()
+                Text("This phone shakes with the explosions and engines of a film on the TV. Keep StreamForge open on it: the screen stays on, but dark. It uses some battery.")
+                    .font(.footnote).foregroundStyle(Theme.secondaryText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .hairline(16)
+        }
+    }
+}
+
+private struct FilmShakePicker: View {
+    private var shaker: FilmShaker { .shared }
+
+    var body: some View {
+        Picker("Feel the film", selection: Binding(get: { shaker.strength }, set: { shaker.strength = $0 })) {
+            ForEach(FilmShaker.Strength.allCases) { Text($0.title.localizedUI).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
     }
 }
 
@@ -430,6 +461,7 @@ private struct NowOnTV: View {
                 Button { remote.act("stop") } label: { ActionLabel(title: "Stop", icon: "stop.fill") }
             }
             .buttonStyle(.plain)
+            if !p.live { ListenButton(p: p) }
         }
         .padding(16)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -483,6 +515,11 @@ struct RemoteSettingsView: View {
                 Toggle("The TV shows the page I open here", isOn: Binding(get: { remote.follow }, set: { remote.follow = $0 }))
             } footer: {
                 Text("Open StreamForge on the TV, then connect. What you pick on this phone plays there.")
+            }
+            if FilmShaker.isPossible {
+                Section { FilmShakePicker() } header: { Text("Feel the film") } footer: {
+                    Text("This phone shakes with the explosions and engines of a film on the TV. Keep StreamForge open on it: the screen stays on, but dark. It uses some battery.")
+                }
             }
             if !remote.paired.isEmpty {
                 Section("Paired") {

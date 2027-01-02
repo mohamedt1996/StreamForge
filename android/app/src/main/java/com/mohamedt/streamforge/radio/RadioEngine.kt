@@ -51,7 +51,7 @@ class RadioEngine(context: Context, private val report: (Event) -> Unit) : MPVLi
     fun open(url: String, channel: Boolean, plan: LivePlan?) {
         if (closed) return
         lib.setPropertyString("http-proxy", if (channel) ControlD.playerProxy else "")
-        plan?.headers?.takeIf { it.isNotEmpty() }?.let { h ->
+        plan?.sent?.takeIf { it.isNotEmpty() }?.let { h ->
             lib.setPropertyString("http-header-fields", h.entries.joinToString(",") { "${it.key}: ${it.value.replace(",", "\\,")}" })
         }
         if (plan?.ownList == true) {

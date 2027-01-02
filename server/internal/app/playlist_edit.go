@@ -93,6 +93,8 @@ type channelEdit struct {
 	Logo  string `json:"logo,omitempty"`
 	Guide string `json:"guide,omitempty"` // "<guide>|<id>" (guideCatalog), "-" = none, "" = found by itself
 	Shift int    `json:"shift,omitempty"` // minutes its guide is moved, on top of playlistEdits.Shift
+	// Its connection settings. They travel with the edits but are kept in playlistConnection, encrypted.
+	Headers headers `json:"headers,omitempty"`
 }
 
 type groupEdit struct {
@@ -244,9 +246,24 @@ func (a *App) handlePlaylistChannels(w http.ResponseWriter, r *http.Request, p *
 		Languages []string `json:"languages"`
 		Quality   string   `json:"quality"`
 		From      string   `json:"from"` // the playlist it is in, when there are several under this label
+		// Connection settings it is opened with unless its edits say otherwise, for devices with the secrets scope.
+		Headers headers `json:"headers,omitempty"`
 	}
+	secrets := p.device.has("secrets")
 	from := a.sourceNames(row)
 	e, h := row.openEdits(), row.openHealth()
+	conn := a.openConnection(row)
+	if secrets {
+		for id, x := range conn.Channels {
+			c := e.Channels[id]
+			c.Headers = x
+			if e.Channels == nil {
+				e.Channels = map[string]channelEdit{}
+			}
+			e.Channels[id] = c
+		}
+	}
+	conn.Channels = nil
 	out := make([]channelView, 0, len(list))
 	seen := map[string]bool{}
 	var groups []string
@@ -256,6 +273,9 @@ func (a *App) handlePlaylistChannels(w http.ResponseWriter, r *http.Request, p *
 			Hidden: e.channel(c).Hide, State: h[id].state(), Guide: c.Guide != "",
 			Logo: c.Logo, GuideRef: c.GuideRef, GuideName: c.GuideName, ByHand: e.channel(c).Guide != "",
 			Country: c.country(), Languages: append([]string{}, c.languages()...), Quality: c.quality(), From: from[c.Src]}
+		if secrets {
+			v.Headers = conn.of(c)
+		}
 		if x := e.channel(c); x.Logo != "" {
 			v.Logo = x.Logo
 		}
@@ -272,7 +292,7 @@ func (a *App) handlePlaylistChannels(w http.ResponseWriter, r *http.Request, p *
 		out = append(out, v)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Num < out[j].Num })
-	writeJSON(w, http.StatusOK, map[string]any{"channels": out, "groups": orderGroups(groups, e.Order), "edits": e})
+	writeJSON(w, http.StatusOK, map[string]any{"channels": out, "groups": orderGroups(groups, e.Order), "edits": e, "canConnect": secrets})
 }
 
 // handleGuideChannels searches what the guides offer: ?q=<words>.
@@ -325,6 +345,8 @@ func (a *App) handlePlaylistEdits(w http.ResponseWriter, r *http.Request, p *pri
 		writeErr(w, http.StatusBadRequest, "invalid_edits", "a guide can be moved by up to 12 hours")
 		return
 	}
+	conn := a.openConnection(row)
+	secrets, entered := p.device.has("secrets"), map[string]headers{}
 	for id, c := range in.Channels {
 		if _, err := strconv.ParseInt(id, 10, 64); err != nil || c.Num < 0 || c.Num > 999999 {
 			writeErr(w, http.StatusBadRequest, "invalid_edits", "channel numbers go from 1 to 999999")
@@ -343,7 +365,15 @@ func (a *App) handlePlaylistEdits(w http.ResponseWriter, r *http.Request, p *pri
 			return
 		}
 		c.Name, c.Group = cleanText(c.Name, 200), cleanText(c.Group, 100)
-		if c != (channelEdit{}) {
+		h, msg := c.Headers.clean()
+		if msg != "" {
+			writeErr(w, http.StatusBadRequest, "invalid_edits", msg)
+			return
+		}
+		if c.Headers = nil; h != nil {
+			entered[id] = h
+		}
+		if mustJSON(c) != "{}" {
 			clean.Channels[id] = c
 		}
 	}
@@ -356,7 +386,10 @@ func (a *App) handlePlaylistEdits(w http.ResponseWriter, r *http.Request, p *pri
 	for _, g := range in.Order {
 		clean.Order = append(clean.Order, cleanText(g, 100))
 	}
-	if _, err := a.db.Exec(`UPDATE playlists SET edits = ?, updated_at = ? WHERE id = ?`, mustJSON(clean), a.nowMs(), row.id); err != nil {
+	if secrets { // others don't see them, so they can't mean to remove them
+		conn.Channels = entered
+	}
+	if _, err := a.db.Exec(`UPDATE playlists SET edits = ?, connection = ?, updated_at = ? WHERE id = ?`, mustJSON(clean), a.sealConnection(row, conn), a.nowMs(), row.id); err != nil {
 		writeInternal(w, a, "save channel edits", err)
 		return
 	}
@@ -365,7 +398,7 @@ func (a *App) handlePlaylistEdits(w http.ResponseWriter, r *http.Request, p *pri
 		a.refreshPlaylist(row.id) // the guide is put together again
 	}
 	a.audit(p.user.ID, p.user.Username, p.device.ID, "playlist.channels", row.label, p.ip)
-	a.writePlaylist(w, row.id)
+	a.writePlaylist(w, p, row.id)
 }
 
 // ---- channel check ------------------------------------------------------------------------------
@@ -405,7 +438,7 @@ const (
 
 // probeChannel opens a stream just long enough to see that something plays. known is false when
 // the server can't tell (an address it must not fetch).
-func (a *App) probeChannel(ctx context.Context, link, homeHost string) (h channelHealth, known bool) {
+func (a *App) probeChannel(ctx context.Context, link, homeHost string, with headers) (h channelHealth, known bool) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
@@ -413,7 +446,7 @@ func (a *App) probeChannel(ctx context.Context, link, homeHost string) (h channe
 		return channelHealth{Fails: 1}, true
 	}
 	req.Header.Set("User-Agent", "StreamForgeSync/"+a.cfg.Version)
-	client := playlistClient(homeHost)
+	client := playlistClient(homeHost, with)
 	defer client.CloseIdleConnections()
 	res, err := client.Do(req)
 	if errors.Is(err, errBlockedAddress) {
@@ -483,6 +516,7 @@ func (a *App) runCheck(ctx context.Context, id string) {
 			homes[linkHost(s.URL)] = true
 		}
 	}
+	list = a.openConnection(p).connect(list)
 	before := p.openHealth()
 	after := make(map[string]channelHealth, len(list))
 	byHost := map[string][]playlistChannel{}
@@ -515,7 +549,7 @@ func (a *App) runCheck(ctx context.Context, id string) {
 				if ctx.Err() != nil {
 					return
 				}
-				h, known := a.probeChannel(ctx, c.URL, home)
+				h, known := a.probeChannel(ctx, c.URL, home, c.Headers)
 				if ctx.Err() != nil {
 					return
 				}
@@ -562,7 +596,7 @@ func (a *App) handleCheckPlaylist(w http.ResponseWriter, r *http.Request, p *pri
 		return
 	}
 	a.checkPlaylist(row.id)
-	a.writePlaylist(w, row.id)
+	a.writePlaylist(w, p, row.id)
 }
 
 // ---- sharing ------------------------------------------------------------------------------------
@@ -641,5 +675,5 @@ func (a *App) handleSharePlaylist(w http.ResponseWriter, r *http.Request, p *pri
 		return
 	}
 	a.auditAdmin(p, "playlist.share", row.label)
-	a.writePlaylist(w, row.id)
+	a.writePlaylist(w, p, row.id)
 }

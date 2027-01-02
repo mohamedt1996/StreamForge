@@ -15,7 +15,11 @@ concurrency:
 
 jobs:
   screens:
-    name: iPhone screens
+    name: ${{ matrix.kind == 'tv' && 'Apple TV screens' || 'iPhone screens' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [ios, tv]
     runs-on: macos-15-intel # the Arm ones are taken for hours
     timeout-minutes: 75
     steps:
@@ -33,11 +37,11 @@ jobs:
           SF_OMDB_KEY: ${{ secrets.OMDB_API_KEY }}
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
-          bash scripts/screens/run.sh
+          bash scripts/screens/run.sh ${{ matrix.kind }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: iphone-screens
+          name: screens-${{ matrix.kind }}
           path: |
             /tmp/sf-shots/done/*.png
             *screens.log

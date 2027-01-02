@@ -44,6 +44,10 @@ enum TrailerAudio {
     static func prepare(muted: Bool) {
         // The main player owns the session while it is up (trailers are paused then anyway).
         guard PlayerCoordinator.shared.current == nil, PlayerCoordinator.shared.multiview == nil else { return }
+        #if os(iOS)
+        // Nor while the TV's film is heard here.
+        guard !FilmListener.shared.isOn else { return }
+        #endif
         let session = AVAudioSession.sharedInstance()
         if muted {
             try? session.setCategory(.ambient, mode: .default, options: [])
