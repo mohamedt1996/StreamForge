@@ -11,7 +11,7 @@ import UIKit
 /// because AVKit needs its source layer to be in the window.
 final class PiPLayerHostView: UIView {
     let playerLayer = AVPlayerLayer()
-    let sampleLayer = AVSampleBufferDisplayLayer()
+    private(set) var sampleLayer = AVSampleBufferDisplayLayer()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -24,6 +24,15 @@ final class PiPLayerHostView: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    /// A used layer may be refused the next time.
+    func renewSampleLayer() {
+        sampleLayer.removeFromSuperlayer()
+        sampleLayer = AVSampleBufferDisplayLayer()
+        sampleLayer.videoGravity = .resizeAspect
+        sampleLayer.frame = bounds
+        layer.addSublayer(sampleLayer)
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -65,6 +74,14 @@ final class PiPController {
     @ObservationIgnored private var avPlayer: AVPlayer?
     @ObservationIgnored private var renderer: MPVSoftwareRenderer?
     @ObservationIgnored private var startTask: Task<Void, Never>?
+    /// The player let go of the stream, and has to open it again afterwards.
+    @ObservationIgnored private var tookConnection = false
+    /// Opens it again once the other player is gone.
+    @ObservationIgnored private var reopenTask: Task<Void, Never>?
+    /// iOS said that the window is on its way.
+    @ObservationIgnored private var opening = false
+    /// What iOS answered when it didn't start.
+    @ObservationIgnored private var refused: String?
 
     static var isSupported: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
 
@@ -79,72 +96,151 @@ final class PiPController {
     }
 
     func start(model: PlayerModel) {
-        guard pip == nil, Self.isSupported, model.hasStarted else { return }
+        guard pip == nil, !isStarting, Self.isSupported, model.hasStarted, let url = model.resolvedURL else { return }
+        guard hostView.window != nil, !hostView.bounds.isEmpty else {
+            return model.showToast("Picture in Picture can't start: the player isn't on screen")
+        }
         self.model = model
         isStarting = true
+        if let reopenTask { reopenTask.cancel(); self.reopenTask = nil; tookConnection = true }
+        let playing = !model.isPaused
+        let position = model.position
+        takeSound()
+        model.pauseForHandoff()
+        model.showToast("Starting Picture in Picture…")
+        startTask = Task { [weak self] in await self?.begin(url, model, at: position, playing: playing) }
+    }
+
+    /// Opens the stream a second time and waits for its picture: AVKit only takes a layer that shows something.
+    private func begin(_ url: URL, _ model: PlayerModel, at position: Double, playing: Bool) async {
         let proxy = PiPDelegateProxy()
         proxy.owner = self
+        proxy.paused = !playing
+        proxy.live = model.isLive
+        proxy.duration = model.duration
+        proxy.position = position
         self.proxy = proxy
-
-        let controller: AVPictureInPictureController
-        if let url = model.resolvedURL, !model.isLive, model.isAVPlayerCompatible {
-            mode = .handoff
-            let options: [String: Any]? = model.resolvedHeaders.isEmpty ? nil : ["AVURLAssetHTTPHeaderFieldsKey": model.resolvedHeaders]
-            let asset = AVURLAsset(url: url, options: options)
-            let player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
-            player.allowsExternalPlayback = true
-            hostView.playerLayer.player = player
-            hostView.playerLayer.isHidden = false
-            hostView.sampleLayer.isHidden = true
-            let wasPlaying = !model.isPaused
-            player.seek(to: CMTime(seconds: max(0, model.position), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-            if wasPlaying { player.play() }
-            model.pauseForHandoff()
-            avPlayer = player
-            controller = AVPictureInPictureController(contentSource: .init(playerLayer: hostView.playerLayer))
-        } else {
-            guard let url = model.resolvedURL,
-                  let renderer = MPVSoftwareRenderer(layer: hostView.sampleLayer, userAgent: AppSettings.shared.values.customUserAgent) else {
-                isStarting = false
-                model.showToast("Picture in Picture isn't available for this stream")
-                return
-            }
-            mode = .frames
-            hostView.playerLayer.isHidden = true
-            hostView.sampleLayer.isHidden = false
-            hostView.sampleLayer.flush()
-            hostView.sampleLayer.controlTimebase = nil
-            let wasPlaying = !model.isPaused
-            renderer.load(url, start: model.isLive ? nil : model.position, headers: model.resolvedHeaders, tv: model.request.isTV, live: model.isLive, plan: model.livePlan)
-            renderer.setPaused(!wasPlaying)
-            model.pauseForHandoff()
-            self.renderer = renderer
-            proxy.paused = !wasPlaying
-            proxy.live = model.isLive
-            proxy.duration = model.duration
-            proxy.position = model.position
-            let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: hostView.sampleLayer, playbackDelegate: proxy)
-            controller = AVPictureInPictureController(contentSource: source)
+        var source: AVPictureInPictureController.ContentSource?
+        if !model.isLive, model.isAVPlayerCompatible, await openHandoff(url, model, at: position, playing: playing) {
+            source = .init(playerLayer: hostView.playerLayer)
+        }
+        guard !Task.isCancelled else { return }
+        if source == nil {
+            let problem = await openFrames(url, model, at: position, playing: playing)
+            guard !Task.isCancelled else { return }
+            if let problem { return giveUp(problem) }
+            source = .init(sampleBufferDisplayLayer: hostView.sampleLayer, playbackDelegate: proxy)
+        }
+        guard let source else { return }
+        // iOS may refuse the first time and take a new controller right after.
+        for attempt in 1...3 {
+            let controller = AVPictureInPictureController(contentSource: source)
             controller.requiresLinearPlayback = model.isLive
-        }
-        controller.delegate = proxy
-        controller.canStartPictureInPictureAutomaticallyFromInline = false
-        pip = controller
-
-        // `isPictureInPicturePossible` turns true asynchronously once the layer is ready.
-        startTask?.cancel()
-        startTask = Task { [weak self] in
-            for _ in 0..<40 {
-                guard let self, !Task.isCancelled else { return }
-                if let pip = self.pip, pip.isPictureInPicturePossible {
-                    pip.startPictureInPicture()
-                    return
-                }
-                try? await Task.sleep(nanoseconds: 100_000_000)
+            controller.delegate = proxy
+            controller.canStartPictureInPictureAutomaticallyFromInline = false
+            pip = controller
+            refused = nil
+            opening = false
+            // Asked in the moment it is made, a controller never answers, though it says that it's possible.
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            // `isPictureInPicturePossible` turns true a moment later, and only an app on screen may start it.
+            guard await wait(15, { controller.isPictureInPicturePossible && UIApplication.shared.applicationState == .active ? true : nil }) else {
+                return giveUp("iOS doesn't allow it right now")
             }
-            self?.model?.showToast("Picture in Picture isn't available right now")
-            self?.stop(resume: true)
+            refreshProxyFromRenderer()
+            // The player that let go of the stream may have ended the session.
+            takeSound()
+            controller.startPictureInPicture()
+            // No sign within a few seconds: ask again. Once it opens, it may take its time.
+            _ = await wait(6, { self.opening || self.isActive || self.refused != nil ? true : nil })
+            if await wait(opening ? 20 : 0, { self.isActive ? true : self.refused != nil ? false : nil }) { return }
+            guard !Task.isCancelled else { return }
+            if attempt == 3 { return giveUp("iOS refused it (\(refused ?? "no answer"))") }
+            if opening { controller.stopPictureInPicture() }
+            controller.delegate = nil
+            pip = nil
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled else { return }
         }
+    }
+
+    /// AVPlayer plays on. False when it can't open the file, whatever its name says.
+    private func openHandoff(_ url: URL, _ model: PlayerModel, at position: Double, playing: Bool) async -> Bool {
+        mode = .handoff
+        let options: [String: Any]? = model.resolvedHeaders.isEmpty ? nil : ["AVURLAssetHTTPHeaderFieldsKey": model.resolvedHeaders]
+        let item = AVPlayerItem(asset: AVURLAsset(url: url, options: options))
+        let player = AVPlayer(playerItem: item)
+        player.allowsExternalPlayback = true
+        hostView.playerLayer.player = player
+        hostView.playerLayer.isHidden = false
+        hostView.sampleLayer.isHidden = true
+        player.seek(to: CMTime(seconds: max(0, position), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: { _ in })
+        if playing { player.play() }
+        avPlayer = player
+        let layer = hostView.playerLayer
+        if await wait(12, { item.status == .failed ? false : item.status == .readyToPlay && layer.isReadyForDisplay ? true : nil }) { return true }
+        guard !Task.isCancelled else { return false }
+        player.pause()
+        layer.player = nil
+        avPlayer = nil
+        return false
+    }
+
+    /// The second mpv plays on. Returns what went wrong.
+    private func openFrames(_ url: URL, _ model: PlayerModel, at position: Double, playing: Bool) async -> String? {
+        mode = .frames
+        hostView.playerLayer.isHidden = true
+        hostView.renewSampleLayer()
+        guard let renderer = MPVSoftwareRenderer(layer: hostView.sampleLayer, userAgent: AppSettings.shared.values.customUserAgent) else {
+            return "the second player didn't start"
+        }
+        self.renderer = renderer
+        // A channel's provider may allow one connection only: let go of it first. For a file, when it turns out to be so.
+        if model.isLive { await letGo(model) }
+        for attempt in 1...3 {
+            guard !Task.isCancelled else { return nil }
+            renderer.load(url, start: model.isLive ? nil : position, headers: model.resolvedHeaders, tv: model.request.isTV, live: model.isLive, plan: model.livePlan)
+            renderer.setPaused(!playing)
+            if await wait(model.isLive ? 20 : 30, { renderer.hasPicture ? true : renderer.failure != nil ? false : nil }) { return nil }
+            guard !Task.isCancelled else { return nil }
+            guard let failure = renderer.failure else { return "no picture came in time" }
+            if attempt == 3 { return "the stream didn't open again (\(failure))" }
+            if !tookConnection { await letGo(model) }
+            // The provider may need a moment to notice that the first one is gone.
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+        }
+        return nil
+    }
+
+    private func letGo(_ model: PlayerModel) async {
+        tookConnection = true
+        model.player.command("stop")
+        _ = await wait(2) { model.player.flag("idle-active") ? true : nil }
+    }
+
+    /// Asks ten times a second. `answer`: nil to go on waiting. False also when the time is up.
+    private func wait(_ seconds: Double, _ answer: () -> Bool?) async -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while !Task.isCancelled {
+            if let done = answer() { return done }
+            if Date() > end { return false }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        return false
+    }
+
+    /// A trailer on the page behind the player leaves the sound in a mode that Picture in Picture waits long for.
+    private func takeSound() {
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .playback { try? session.setCategory(.playback, mode: .moviePlayback) }
+        try? session.setActive(true)
+    }
+
+    private func giveUp(_ reason: String) {
+        guard !Task.isCancelled else { return }
+        let model = self.model
+        stop(resume: true)
+        model?.showToast("Picture in Picture can't start: \(reason)")
     }
 
     /// Ends PiP and hands playback back to mpv.
@@ -155,39 +251,65 @@ final class PiPController {
         finish(restored: resume)
     }
 
+    /// `restored`: the player goes on, here or in the background. False when it is closing.
     private func finish(restored: Bool) {
-        if mode == .handoff, let player = avPlayer {
+        startTask?.cancel()
+        startTask = nil
+        if !restored { reopenTask?.cancel(); reopenTask = nil }
+        var at: Double?
+        var gone: MPVSoftwareRenderer?
+        var playing = !(proxy?.paused ?? false)
+        if let player = avPlayer {
             let t = player.currentTime().seconds
-            let playing = player.rate > 0
+            at = t.isFinite ? t : nil
+            playing = player.rate > 0
             player.pause()
             hostView.playerLayer.player = nil
-            model?.resumeAfterHandoff(at: t.isFinite ? t : nil, play: playing)
         }
-        if mode == .frames, let renderer {
-            let t = renderer.position
-            let playing = !renderer.isPaused
+        if let renderer {
+            // Without a picture it never got to where the player was.
+            at = renderer.hasPicture ? renderer.position : proxy?.position
+            playing = !renderer.isPaused
             renderer.destroy()
+            gone = renderer
             hostView.sampleLayer.flush()
-            if let model {
-                if model.isLive {
-                    model.resumeAfterHandoff(at: nil, play: playing)
-                    model.goLive()
-                } else {
-                    model.resumeAfterHandoff(at: t, play: playing)
-                }
-            }
         }
+        let reopens = tookConnection && restored
+        let handedOver = isStarting || isActive
         renderer = nil
         avPlayer = nil
         pip?.delegate = nil
         pip = nil
         proxy = nil
         mode = nil
+        tookConnection = false
         isActive = false
         isStarting = false
+        guard handedOver, let model else { return }
+        if reopens {
+            let position = model.isLive ? nil : at
+            reopenTask = Task { [weak self] in
+                // Its connection has to be closed first, and the provider to have noticed.
+                await gone?.closed()
+                for wait in [0.5, 1.5, 3] {
+                    try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                    guard !Task.isCancelled else { return }
+                    model.reopenAfterHandoff(at: position, play: playing)
+                    // Refused, when the provider still counts the other player.
+                    _ = await self?.wait(20) { model.hasStarted || model.isPaused || model.errorText != nil ? true : nil }
+                    if Task.isCancelled || model.errorText == nil { break }
+                }
+                if !Task.isCancelled { self?.reopenTask = nil }
+            }
+        } else {
+            model.resumeAfterHandoff(at: model.isLive ? nil : at, play: playing)
+            if model.isLive { model.goLive() }
+        }
     }
 
     // MARK: Delegate callbacks (via proxy, on the main actor)
+
+    fileprivate func willStart() { opening = true }
 
     fileprivate func didStart() {
         isStarting = false
@@ -195,13 +317,12 @@ final class PiPController {
     }
 
     fileprivate func failed(_ message: String) {
-        model?.showToast("Picture in Picture failed: \(message)")
-        finish(restored: true)
+        refused = message
     }
 
-    fileprivate func didStop(restored: Bool) {
+    fileprivate func didStop() {
         guard pip != nil else { return }
-        finish(restored: restored)
+        finish(restored: true)
     }
 
     fileprivate func setPlaying(_ playing: Bool) {
@@ -241,9 +362,13 @@ final class PiPDelegateProxy: NSObject, AVPictureInPictureControllerDelegate, AV
     var live = false
     var duration: Double = 0
     var position: Double = 0
-    private var restoreRequested = false
 
     // MARK: AVPictureInPictureControllerDelegate
+
+    func pictureInPictureControllerWillStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        let o = owner
+        Task { @MainActor in o?.willStart() }
+    }
 
     func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
         let o = owner
@@ -259,15 +384,12 @@ final class PiPDelegateProxy: NSObject, AVPictureInPictureControllerDelegate, AV
 
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
                                     restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
-        restoreRequested = true
         completionHandler(true)
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
-        let restored = restoreRequested
-        restoreRequested = false
         let o = owner
-        Task { @MainActor in o?.didStop(restored: restored) }
+        Task { @MainActor in o?.didStop() }
     }
 
     // MARK: AVPictureInPictureSampleBufferPlaybackDelegate
