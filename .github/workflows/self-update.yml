@@ -10,51 +10,62 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    strategy:
+      matrix:
+        n: [9000, 9001, 9002, 9004]
+    name: build ${{ matrix.n }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
-      - run: bash scripts/gradle-annotate.sh :app:testTvDebugUnitTest --tests '*UpdateTests*' --tests '*PlaybackTests*'
-      - run: |
+      - if: matrix.n == 9001
+        run: bash scripts/gradle-annotate.sh :app:testTvDebugUnitTest --tests '*UpdateTests*' --tests '*PlaybackTests*'
+      - env:
+          BUILD_NUMBER: ${{ matrix.n }}
+        run: |
           mkdir -p apks; cp -r scripts/updates /tmp/updates
-          build() { BUILD_NUMBER=$1 bash scripts/gradle-annotate.sh :app:assembleTvRelease :app:assembleMobileRelease; for f in $(find android/app/build/outputs/apk -name '*release*.apk'); do n=$(basename $f | sed 's/^app-//; s/-release.*//'); mv $f apks/$1-$n.apk; done; ls -l apks; }
-          python3 /tmp/updates/patch.py; build 9001; build 9002
-          keytool -genkeypair -keystore /tmp/other.jks -storepass otherother -keypass otherother -alias streamforge -keyalg RSA -dname CN=other -validity 99
-          ANDROID_KEYSTORE_PATH=/tmp/other.jks ANDROID_KEYSTORE_PASSWORD=otherother ANDROID_KEY_PASSWORD=otherother build 9004
-          git checkout -q -f ad8fd7b7261ab1ec34f4d4369abb5a581cfcae1f; python3 /tmp/updates/patch.py old; build 9000
+          case $BUILD_NUMBER in
+            9000) git checkout -q -f ad8fd7b7261ab1ec34f4d4369abb5a581cfcae1f; python3 /tmp/updates/patch.py old;;
+            9004) python3 /tmp/updates/patch.py; keytool -genkeypair -keystore /tmp/other.jks -storepass otherother -keypass otherother -alias streamforge -keyalg RSA -dname CN=other -validity 99
+                  export ANDROID_KEYSTORE_PATH=/tmp/other.jks ANDROID_KEYSTORE_PASSWORD=otherother ANDROID_KEY_PASSWORD=otherother;;
+            *) python3 /tmp/updates/patch.py;;
+          esac
+          bash scripts/gradle-annotate.sh :app:assembleTvRelease :app:assembleMobileRelease
+          for f in $(find android/app/build/outputs/apk -name '*release*.apk'); do mv $f apks/$BUILD_NUMBER-$(basename $f | sed 's/^app-//; s/-release.*//').apk; done; ls -l apks
       - uses: actions/upload-artifact@v4
-        with: { name: apks, path: apks, retention-days: 3 }
+        with: { name: "apks-${{ matrix.n }}", path: apks, retention-days: 3 }
   try:
     needs: build
     strategy:
       fail-fast: false
       matrix:
-        include:
+        on:
           - { flavor: tv, kind: silent, image: "system-images;android-34;google-tv;x86", device: tv_1080p }
           - { flavor: tv, kind: silent, image: "system-images;android-31;android-tv;x86", device: tv_1080p }
           - { flavor: tv, kind: confirm, image: "system-images;android-30;android-tv;x86", device: tv_1080p }
           - { flavor: mobile, kind: silent, image: "system-images;android-34;google_apis;x86_64", device: pixel_6 }
-    name: ${{ matrix.flavor }} ${{ matrix.image }}
+        part: ["s1,s2,s3", "s4,s9,s10", "s5,s6,s7,s8"]
+    name: ${{ matrix.on.flavor }} ${{ matrix.on.image }} ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: apks, path: apks }
+        with: { pattern: "apks-*", merge-multiple: true, path: apks }
       - name: Start an emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
-          IMAGE="${{ matrix.image }}"
+          IMAGE="${{ matrix.on.image }}"
           sdkmanager --list 2>/dev/null | grep -o 'system-images;[^ ]*\(tv\|android-3[67][^ ]*google_apis;x86\)[^ ]*' | sort -u | tr '\n' ' '
           (yes || true) | sdkmanager --install emulator platform-tools "$IMAGE" >/dev/null
-          echo no | avdmanager create avd -n bench -k "$IMAGE" -d ${{ matrix.device }}
+          echo no | avdmanager create avd -n bench -k "$IMAGE" -d ${{ matrix.on.device }}
           [ -f ~/.android/adbkey.pub ] || { adb kill-server; rm -f ~/.android/adbkey; adb keygen ~/.android/adbkey; } # Google TV images let in only a key they saw at the start
           nohup emulator -avd bench -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -partition-size 6000 > /tmp/emulator.log 2>&1 &
           timeout 120 adb wait-for-device || { cat /tmp/emulator.log; exit 1; }
@@ -65,6 +76,6 @@ jobs:
           command -v ffmpeg >/dev/null || { sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg >/dev/null; }
           ffmpeg -v error -y -f lavfi -i testsrc2=s=640x360:r=24 -f lavfi -i sine=f=300 -t 900 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -movflags +faststart /tmp/film.mp4
           export PATH="$ANDROID_HOME/platform-tools:$PATH"; S=0
-          timeout 4000 python3 scripts/updates/bench.py ${{ matrix.flavor }} ${{ matrix.kind }} apks "$(cat scripts/updates/only.txt 2>/dev/null)" || S=$?
+          timeout 2000 python3 scripts/updates/bench.py ${{ matrix.on.flavor }} ${{ matrix.on.kind }} apks "${{ matrix.part }}" || S=$?
           for f in /tmp/shots/*.png; do ffmpeg -v error -y -i $f -vf "scale='if(gt(iw,ih),800,360)':-2" -q:v 6 ${f%.png}.jpg && echo "@@$(basename ${f%.png})" && base64 -w 4000 ${f%.png}.jpg | sed 's/^/@/' && echo "@@end"; done
           exit $S
