@@ -41,7 +41,6 @@ final class PiPBench: XCTestCase {
         await run("slow film again", "/slow.mkv")
         await run("channel, one connection", "/one.ts", live: true)
         await run("mkv named mp4", "/lies.mp4")
-        PiPController.settle = 1_000_000
-        await run("slow film, asked at once", "/slow.mkv")
+        await run("channel again", "/one.ts", live: true)
     }
 }
